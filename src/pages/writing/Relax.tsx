@@ -3,8 +3,6 @@ import {
   useEffect,
   useMemo,
   useRef,
-  type PointerEvent,
-  type CSSProperties,
 } from "react";
 import { useStopwatch } from "@/hooks/useStopwatch";
 import type { EssayPdfTask } from "@/lib/essayPdf";
@@ -30,15 +28,15 @@ import {
 import { ModeBrand } from "@/components/writing/ModeBrand";
 import { useHumanCheck } from "@/hooks/useHumanCheck";
 import { useUnsavedWork } from "@/hooks/useUnsavedWork";
+import { useSplitPane } from "@/hooks/useSplitPane";
 import { useAuth } from "@/hooks/useAuth";
 import { useDraft } from "@/hooks/useDraft";
 import { DraftSavedStatus } from "@/components/writing/DraftSavedStatus";
 import { ReportAllowance } from "@/components/writing/ReportAllowance";
 import { DraftRestoredNotice } from "@/components/ui/DraftRestoredNotice";
 import { useFeatureFlag } from "@/hooks/useFeatureFlag";
-import { TeacherPickerModal } from "@/components/ui/TeacherPickerModal";
 import { ModalCard, ModalTitle, ModalDescription } from "@/components/ui/ModalCard";
-import { HumanCheckConfirmModal } from "@/components/ui/HumanCheckConfirmModal";
+import { HumanCheckDialogs } from "@/components/writing/HumanCheckDialogs";
 import { FullscreenButton } from "@/components/ui/FullscreenButton";
 import { WritingSettingsButton } from "@/components/appearance/WritingSettingsButton";
 import { ScoreTestButton, ScoreTestDialog, type ScoreTestTask } from "@/components/writing/ScoreTestDialog";
@@ -50,6 +48,8 @@ import { hasAccess } from "@/lib/reportAccess";
 import { allowFeedbackStart } from "@/lib/feedbackIntent";
 import { questionDataPath, type QuestionPageData } from "@/lib/questionData";
 import { useWritingTrace } from "@/lib/writingTrace";
+import { PlanNotes } from "@/components/writing/PlanNotes";
+import { readPlans, type PlanLines } from "@/lib/planNotes";
 
 /**
  * A question to open with, from a sample-answer page whose question a student
@@ -75,6 +75,9 @@ function Relax() {
   const [prompt, setPrompt] = useState("");
   const [task2Prompt, setTask2Prompt] = useState("");
   const [userText, setUserText] = useState("");
+  // The student's own notes for the question on screen, kept with the draft.
+  const [plan, setPlan] = useState<PlanLines>(["", "", ""]);
+  const [planOpen, setPlanOpen] = useState(false);
   // How the answer was written, for the sample-answer review (src/lib/writingTrace.ts).
   const trace = useWritingTrace("relax", 0, userText);
   const [imageUrl, setImageUrl] = useState<string | null>(null);
@@ -95,14 +98,12 @@ function Relax() {
         ? [{ taskType: "Task 2", question: task2Prompt, essay: userText }]
         : [];
 
-  const [splitRatio, setSplitRatio] = useState(0.46);
+  const split = useSplitPane();
   const confirmLeave = useUnsavedWork(
     userText.trim().length > 0 && !checkingAccess,
   );
   const [timerRunning, setTimerRunning] = useState(false);
   const elapsed = useStopwatch(timerRunning);
-  const splitContainerRef = useRef<HTMLDivElement>(null);
-  const isDraggingSplit = useRef(false);
 
   const wordCount =
     userText.trim() === "" ? 0 : userText.trim().split(/\s+/).length;
@@ -124,8 +125,8 @@ function Relax() {
   // the part let go if the browser's storage is full.
   const { user, loading: authLoading } = useAuth();
   const draftValue = useMemo(
-    () => ({ step, activeTask, prompt, task2Prompt, userText, imageUrl }),
-    [step, activeTask, prompt, task2Prompt, userText, imageUrl],
+    () => ({ step, activeTask, prompt, task2Prompt, userText, imageUrl, plan }),
+    [step, activeTask, prompt, task2Prompt, userText, imageUrl, plan],
   );
   const draft = useDraft({
     page: "relax",
@@ -147,6 +148,10 @@ function Relax() {
       setTask2Prompt(typeof d.task2Prompt === "string" ? d.task2Prompt : "");
       setUserText(typeof d.userText === "string" ? d.userText : "");
       setImageUrl(typeof d.imageUrl === "string" && d.imageUrl.startsWith("data:image/") ? d.imageUrl : null);
+      const savedPlan = readPlans({ 1: d.plan })[1];
+      setPlan(savedPlan);
+      // Notes that came back are shown, not left folded away.
+      if (savedPlan.some((line) => line.trim())) setPlanOpen(true);
     },
   });
 
@@ -210,31 +215,20 @@ function Relax() {
     }
   };
 
+  const confirmReset = () => {
+    if (userText.trim() && !window.confirm("Start over? Your answer will be deleted.")) return;
+    handleReset();
+  };
+
   const handleReset = () => {
     setStep("select");
     setActiveTask(null);
     setPrompt("");
     setTask2Prompt("");
     setUserText("");
+    setPlan(["", "", ""]);
     setImageUrl(null);
     setShowFeedbackModal(false);
-  };
-
-  const handleSplitPointerDown = (e: PointerEvent<HTMLDivElement>) => {
-    isDraggingSplit.current = true;
-    e.currentTarget.setPointerCapture(e.pointerId);
-  };
-  const handleSplitPointerMove = (e: PointerEvent<HTMLDivElement>) => {
-    if (!isDraggingSplit.current || !splitContainerRef.current) return;
-    const rect = splitContainerRef.current.getBoundingClientRect();
-    setSplitRatio(
-      Math.min(0.72, Math.max(0.28, (e.clientX - rect.left) / rect.width)),
-    );
-  };
-  const handleSplitPointerUp = (e: PointerEvent<HTMLDivElement>) => {
-    isDraggingSplit.current = false;
-    if (e.currentTarget.hasPointerCapture(e.pointerId))
-      e.currentTarget.releasePointerCapture(e.pointerId);
   };
 
   const handleDownloadPDF = () => {
@@ -574,7 +568,7 @@ function Relax() {
             <WritingSettingsButton className="inline-flex items-center justify-center p-1.5 text-black/70 dark:text-neutral-300 hover:text-black dark:hover:text-white border border-black/20 dark:border-neutral-700 hover:border-black/40 dark:hover:border-neutral-600 rounded-md transition-colors" />
             <FullscreenButton className="inline-flex items-center justify-center p-1.5 text-black/70 dark:text-neutral-300 hover:text-black dark:hover:text-white border border-black/20 dark:border-neutral-700 hover:border-black/40 dark:hover:border-neutral-600 rounded-md transition-colors" />
             <button
-              onClick={handleReset}
+              onClick={confirmReset}
               className="hidden sm:inline-flex px-3 py-1.5 text-xs text-black/70 dark:text-neutral-300 hover:text-black dark:hover:text-white border border-black/20 dark:border-neutral-700 hover:border-black/40 dark:hover:border-neutral-600 rounded-md transition-colors"
             >
               Start over
@@ -638,15 +632,16 @@ function Relax() {
 
       {/* Split panel */}
       <div
-        ref={splitContainerRef}
+        ref={split.containerRef}
         className="flex flex-col flex-1 overflow-hidden md:flex-row"
-        style={{ "--split": splitRatio } as unknown as CSSProperties}
+        style={split.containerStyle}
       >
         <div className="w-full overflow-y-auto bg-white dark:bg-neutral-900 border-b border-slate-200 dark:border-neutral-800 md:w-[calc(var(--split)*100%)] md:border-b-0 md:border-r max-h-[42vh] md:max-h-none">
           <div className="p-6 w-full">
             {activeTask === 2 && <WritingTask2Preview task2={task2Prompt} />}
             {activeTask === 1 && imageUrl && (
               <WritingTask1Preview
+                zoomable
                 task1={{ image: imageUrl, report: prompt }}
               />
             )}
@@ -657,13 +652,26 @@ function Relax() {
                 </p>
               </div>
             )}
+            {activeTask && (
+              <PlanNotes
+                task={activeTask}
+                lines={plan}
+                onChange={(index, text) =>
+                  setPlan((lines) => {
+                    const next = [...lines] as PlanLines;
+                    next[index] = text;
+                    return next;
+                  })
+                }
+                open={planOpen}
+                onToggle={() => setPlanOpen((o) => !o)}
+              />
+            )}
           </div>
         </div>
 
         <div
-          onPointerDown={handleSplitPointerDown}
-          onPointerMove={handleSplitPointerMove}
-          onPointerUp={handleSplitPointerUp}
+          {...split.handleProps}
           className="relative hidden w-1.5 shrink-0 cursor-col-resize select-none touch-none bg-slate-100 dark:bg-neutral-800 hover:bg-brand-blue-200 dark:hover:bg-brand-blue-900 active:bg-brand-blue-300 dark:active:bg-brand-blue-800 transition-colors md:flex items-center justify-center group"
         >
           <div className="flex flex-col gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
@@ -691,7 +699,7 @@ function Relax() {
             data-gramm_editor="false"
             data-enable-grammarly="false"
             style={answerTextStyle(writing)}
-            className="flex-1 w-full p-6 text-slate-800 dark:text-neutral-200 caret-[var(--ink-blue)] bg-transparent outline-none focus-visible:ring-2 focus-visible:ring-brand-blue-500 focus-visible:ring-inset resize-none placeholder:text-slate-300 dark:placeholder:text-neutral-600 focus:bg-white dark:focus:bg-neutral-900 transition-colors duration-200 min-h-[300px] [scrollbar-gutter:stable]"
+            className="flex-1 w-full py-6 pl-6 pr-[max(1.5rem,calc(100%_-_47.5rem))] text-slate-800 dark:text-neutral-200 caret-[var(--ink-blue)] bg-transparent outline-none focus-visible:ring-2 focus-visible:ring-brand-blue-500 focus-visible:ring-inset resize-none placeholder:text-slate-300 dark:placeholder:text-neutral-600 focus:bg-white dark:focus:bg-neutral-900 transition-colors duration-200 min-h-[300px] [scrollbar-gutter:stable]"
           />
 
           <div className="flex items-center justify-between gap-4 px-5 py-3 border-t border-slate-200 dark:border-neutral-800 bg-white dark:bg-neutral-900">
@@ -711,9 +719,10 @@ function Relax() {
               <DraftSavedStatus pending={draft.pending} savedAt={draft.savedAt} />
             </div>
 
-            <div className="flex items-center gap-2">
+            {/* Phones only: from sm up the same two actions sit in the top bar. */}
+            <div className="flex items-center gap-2 sm:hidden">
               <button
-                onClick={handleReset}
+                onClick={confirmReset}
                 className="text-xs text-slate-400 dark:text-neutral-400 hover:text-slate-700 dark:hover:text-neutral-200 transition-colors"
               >
                 Start over
@@ -793,52 +802,7 @@ function Relax() {
 
       <ScoreTestDialog open={scoreTestOpen} onClose={() => setScoreTestOpen(false)} tasks={scoreTestTasks} />
 
-      <HumanCheckConfirmModal
-        open={humanCheck.showCostConfirm}
-        priceLoading={humanCheck.priceLoading}
-        price={humanCheck.price}
-        balance={humanCheck.balance}
-        canAfford={humanCheck.canAfford}
-        onCancel={humanCheck.cancelCostConfirm}
-        onConfirm={humanCheck.confirmCost}
-      />
-
-      <TeacherPickerModal
-        open={humanCheck.showPicker}
-        onClose={humanCheck.closePicker}
-        onSelect={humanCheck.handleSelectTeacher}
-        submitting={humanCheck.submitting}
-      />
-
-      <ModalCard open={humanCheck.success} onClose={() => humanCheck.setSuccess(false)}>
-          <div className="w-full max-w-sm bg-white dark:bg-neutral-900 rounded-2xl shadow-2xl overflow-hidden">
-            <div className="h-1.5 bg-linear-to-r from-emerald-500 to-teal-500" />
-            <div className="p-7 text-center">
-              <div className="flex items-center justify-center w-11 h-11 mx-auto rounded-full bg-emerald-50 dark:bg-emerald-950/40">
-                <CheckIcon className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
-              </div>
-              <ModalTitle className="mt-4 text-base font-semibold text-slate-900 dark:text-neutral-100">
-                Sent for human review
-              </ModalTitle>
-              <ModalDescription className="mt-2 text-sm leading-6 text-slate-500 dark:text-neutral-400">
-                You'll get a notification once your teacher has reviewed your
-                essay.
-              </ModalDescription>
-              <Button
-                onClick={() => humanCheck.setSuccess(false)}
-                className="w-full mt-6 bg-brand-blue-600 hover:bg-brand-blue-700 text-white"
-              >
-                Done
-              </Button>
-            </div>
-          </div>
-        </ModalCard>
-
-      {humanCheck.error && (
-        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 bg-red-600 text-white text-sm px-4 py-2.5 rounded-lg shadow-lg">
-          {humanCheck.error}
-        </div>
-      )}
+      <HumanCheckDialogs humanCheck={humanCheck} />
       <DraftRestoredNotice
         savedAt={draft.restoredAt}
         onStartOver={() => {

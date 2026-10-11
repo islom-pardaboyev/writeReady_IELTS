@@ -1,7 +1,5 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
-import { useLocation } from "react-router";
+import { useEffect, useState, type KeyboardEvent } from "react";
 import { X } from "lucide-react";
-import { Card } from "@/components/ui/Card";
 import {
   ALT_LABEL,
   checkRecordedKey,
@@ -17,14 +15,12 @@ import {
 import { ShortcutKeys } from "./ShortcutKeys";
 
 /**
- * The "Keyboard shortcuts" card on My Account. Click a shortcut, then press
- * the new keys; Escape cancels. Hidden on touch-only devices, which have no
- * keyboard to use them with.
+ * The shortcut list on My Account: click a shortcut, then press the new keys;
+ * Escape cancels. It opens from the Preferences card, and that card is hidden
+ * on touch-only devices, which have no keyboard to use shortcuts with.
  */
-export function ShortcutSettings({ className = "" }: { className?: string }) {
+export function ShortcutEditor() {
   const bindings = useShortcutBindings();
-  const { hash } = useLocation();
-  const cardRef = useRef<HTMLDivElement>(null);
   const [recordingId, setRecordingId] = useState<ShortcutId | null>(null);
   const [message, setMessage] = useState<{ id: ShortcutId; text: string; error: boolean } | null>(null);
   const changed = SHORTCUT_ACTIONS.some((a) => bindings[a.id] !== a.defaultCode);
@@ -33,11 +29,6 @@ export function ShortcutSettings({ className = "" }: { className?: string }) {
     setRecordingShortcut(recordingId !== null);
     return () => setRecordingShortcut(false);
   }, [recordingId]);
-
-  // Arriving from "Change shortcuts" in the shortcut list.
-  useEffect(() => {
-    if (hash === "#shortcuts") cardRef.current?.scrollIntoView({ block: "start" });
-  }, [hash]);
 
   const record = (id: ShortcutId) => (e: KeyboardEvent<HTMLButtonElement>) => {
     if (e.key === "Tab") {
@@ -63,21 +54,20 @@ export function ShortcutSettings({ className = "" }: { className?: string }) {
   };
 
   return (
-    <Card id="shortcuts" ref={cardRef} className={`hidden pointer-fine:block scroll-mt-6 p-6 ${className}`}>
-      <div className="flex items-start justify-between gap-4 mb-1">
-        <div className="font-sans font-bold text-lg text-[var(--text-primary)]">Keyboard shortcuts</div>
+    <div className="mt-4">
+      <div className="mb-3 flex items-start justify-between gap-4">
+        <p className="text-sm leading-relaxed text-[var(--text-secondary)]">
+          Hold {ALT_LABEL} and press a key to jump around the site, even while you're writing. To change one, click
+          it and press your new keys. Press <ShortcutKeys keys={["?"]} /> on any page to see them all.
+        </p>
         <button
           type="button"
           onClick={openShortcutsHelp}
-          className="shrink-0 text-sm font-medium text-[var(--ink-blue)] bg-transparent border-none cursor-pointer hover:underline p-0 mt-1"
+          className="shrink-0 cursor-pointer border-none bg-transparent p-0 text-sm font-medium text-[var(--ink-blue)] hover:underline"
         >
           Show list
         </button>
       </div>
-      <p className="text-sm text-[var(--text-secondary)] leading-relaxed mb-4">
-        Hold {ALT_LABEL} and press a key to jump around the site, even while you're writing. To change one, click
-        it and press your new keys. Press <ShortcutKeys keys={["?"]} /> on any page to see them all.
-      </p>
 
       <ul>
         {SHORTCUT_ACTIONS.map((a) => {
@@ -160,6 +150,6 @@ export function ShortcutSettings({ className = "" }: { className?: string }) {
           </button>
         </div>
       )}
-    </Card>
+    </div>
   );
 }

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { Loader2 } from "lucide-react";
+import { Loader2, X, ZoomIn } from "lucide-react";
+import { ModalCard, ModalTitle } from "@/components/ui/ModalCard";
 import { isPdfSrc as isPdf } from "@/lib/loadImageForPdf";
 import { cn } from "@/lib/utils";
 import type { ChartStatus } from "@/lib/task1Chart";
@@ -18,6 +19,10 @@ interface Props {
    */
   chartStatus?: ChartStatus;
   onRetryChart?: () => void;
+  /** Mock Exam: the question set as on the exam paper, with no box round it. */
+  paper?: boolean;
+  /** Click the chart to see it large. Not for Mock Exam: the real test has no zoom. */
+  zoomable?: boolean;
 }
 
 // Pictures that have already been drawn once this visit. The shuffle bag comes
@@ -29,11 +34,13 @@ const drawn = new Set<string>();
 // The frame is the same box before, during and after the picture arrives, so
 // the question text above it never jumps. 3:2 is the shape the <img> already
 // reserves through its width and height.
-function ChartFrame({ src }: { src: string }) {
+function ChartFrame({ src, zoomable }: { src: string; zoomable: boolean }) {
   const pdf = src !== "" && isPdf(src);
   // A PDF has no load event to wait for; once it is in hand it shows.
   const [painted, setPaintedState] = useState(() => pdf || drawn.has(src));
   const imgRef = useRef<HTMLImageElement>(null);
+  const [zoomed, setZoomed] = useState(false);
+  const canZoom = zoomable && !pdf && src !== "" && painted;
 
   const markPainted = () => {
     drawn.add(src);
@@ -70,6 +77,39 @@ function ChartFrame({ src }: { src: string }) {
           onError={markPainted}
           className="w-full h-auto object-contain"
         />
+      )}
+      {canZoom && (
+        <>
+          {/* Over the whole picture, so a click anywhere on the chart opens it. */}
+          <button
+            type="button"
+            onClick={() => setZoomed(true)}
+            aria-label="Enlarge the chart"
+            title="Enlarge the chart"
+            className="group absolute inset-0 flex cursor-zoom-in items-start justify-end p-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-blue-500"
+          >
+            <span className="flex size-8 items-center justify-center rounded-md border border-gray-200 bg-white/90 text-gray-600 opacity-70 shadow-sm transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
+              <ZoomIn aria-hidden="true" className="size-4" />
+            </span>
+          </button>
+          <ModalCard open={zoomed} onClose={() => setZoomed(false)}>
+            {/* A click beside the picture closes it, like any lightbox. */}
+            <div className="flex size-full items-center justify-center" onClick={() => setZoomed(false)}>
+              <div className="relative max-h-full max-w-[1400px] overflow-auto rounded-xl bg-white p-2 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+                <ModalTitle className="sr-only">Task 1 chart, enlarged</ModalTitle>
+                <img src={src} alt="Task 1 chart or diagram, enlarged" className="block max-h-[calc(100dvh-4rem)] w-auto max-w-full object-contain" />
+                <button
+                  type="button"
+                  onClick={() => setZoomed(false)}
+                  aria-label="Close"
+                  className="absolute right-3 top-3 flex size-9 items-center justify-center rounded-md border border-gray-200 bg-white text-gray-700 shadow-sm hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue-500"
+                >
+                  <X aria-hidden="true" className="size-4" />
+                </button>
+              </div>
+            </div>
+          </ModalCard>
+        </>
       )}
       <span role="status" className="sr-only">{painted ? "" : "Loading chart…"}</span>
       <div
@@ -108,11 +148,11 @@ function ChartError({ onRetry }: { onRetry?: () => void }) {
   );
 }
 
-export default function WritingTask1Preview({ task1, chartStatus, onRetryChart }: Props) {
+export default function WritingTask1Preview({ task1, chartStatus, onRetryChart, paper = false, zoomable = false }: Props) {
   const status: ChartStatus = chartStatus ?? (task1.image ? "ready" : "none");
   return (
-    <div className="space-y-4 text-sm">
-      <div className="border-gray-200 dark:border-neutral-800 font-bold border p-4 text-gray-900 dark:text-neutral-100 leading-relaxed">
+    <div className={cn("space-y-4", paper ? "text-[15px]" : "text-sm")}>
+      <div className={cn("font-bold text-gray-900 dark:text-neutral-100 leading-relaxed", !paper && "border border-gray-200 dark:border-neutral-800 p-4")}>
         <p className="mb-4">{task1.report}</p>
         <p>Summarise the information by selecting and reporting the main features, and make comparisons where relevant.</p>
       </div>
@@ -120,7 +160,7 @@ export default function WritingTask1Preview({ task1, chartStatus, onRetryChart }
         <ChartError onRetry={onRetryChart} />
       ) : status !== "none" ? (
         // Keyed by the picture, so a new chart starts with the loader up again.
-        <ChartFrame key={task1.image} src={task1.image} />
+        <ChartFrame key={task1.image} src={task1.image} zoomable={zoomable} />
       ) : null}
     </div>
   );

@@ -3,10 +3,7 @@ import {
   useEffect,
   useMemo,
   useRef,
-  type PointerEvent,
-  type CSSProperties,
 } from "react";
-import { useStopwatch } from "@/hooks/useStopwatch";
 import { auth, db } from "@/firebase/firebase";
 import { doc, getDoc } from "firebase/firestore";
 import { loadPrompts } from "@/lib/promptCache";
@@ -17,9 +14,10 @@ import { useSingleRun } from "@/hooks/useSingleRun";
 import { BusyLabel } from "@/components/ui/BusyLabel";
 import { LogoLoader } from "@/components/ui/LogoLoader";
 import WritingTask1Preview from "@/components/writingTask1Preview/WritingTask1Preview";
-import { NavLink, useNavigate } from "react-router";
+import { useNavigate } from "react-router";
 import { useAuth } from "@/hooks/useAuth";
 import { useUnsavedWork } from "@/hooks/useUnsavedWork";
+import { useSplitPane } from "@/hooks/useSplitPane";
 import { useDraft } from "@/hooks/useDraft";
 import { DraftSavedStatus } from "@/components/writing/DraftSavedStatus";
 import { ReportAllowance } from "@/components/writing/ReportAllowance";
@@ -28,14 +26,13 @@ import { effectivePlan } from "@/lib/plans";
 import { Button } from "@/components/ui/Button";
 import WritingTask2Preview from "@/components/writingTask2Preview/WritingTask2Preview";
 import { encodeReport } from "@/lib/reportEncoding";
-import { CheckIcon, ClockIcon, Bot, GraduationCap, FlaskConical } from "lucide-react";
+import { CheckIcon, Bot, GraduationCap, FlaskConical } from "lucide-react";
 import { ModeBrand } from "@/components/writing/ModeBrand";
 import { PromptSource } from "@/components/writing/PromptSource";
 import { useHumanCheck } from "@/hooks/useHumanCheck";
 import { useFeatureFlag } from "@/hooks/useFeatureFlag";
-import { TeacherPickerModal } from "@/components/ui/TeacherPickerModal";
 import { ModalCard, ModalTitle, ModalDescription } from "@/components/ui/ModalCard";
-import { HumanCheckConfirmModal } from "@/components/ui/HumanCheckConfirmModal";
+import { HumanCheckDialogs } from "@/components/writing/HumanCheckDialogs";
 import { FullscreenButton } from "@/components/ui/FullscreenButton";
 import { WritingSettingsButton } from "@/components/appearance/WritingSettingsButton";
 import { ScoreTestButton, ScoreTestDialog, type ScoreTestTask } from "@/components/writing/ScoreTestDialog";
@@ -45,6 +42,9 @@ import { ShuffleBag } from "@/lib/shuffleBag";
 import { useTask1ChartState } from "@/lib/task1Chart";
 import { allowFeedbackStart } from "@/lib/feedbackIntent";
 import { useWritingTrace } from "@/lib/writingTrace";
+import { clockText, TARGET_MINUTES, targetShare } from "@/lib/practiceClock";
+import { PlanNotes } from "@/components/writing/PlanNotes";
+import { emptyPlans, hasPlan, readPlans, type Plans } from "@/lib/planNotes";
 
 interface Task1 {
   id: string;
@@ -81,7 +81,11 @@ function Practice() {
   const [task1, setTask1] = useState<Task1 | null>(null);
   const [task2, setTask2] = useState<Task2 | null>(null);
   const [loading, setLoading] = useState(true);
-  const [showHeader, setShowHeader] = useState(true);
+  // The student's own notes for each task, kept with the draft.
+  const [plans, setPlans] = useState<Plans>(emptyPlans);
+  const [planOpen, setPlanOpen] = useState(false);
+  // Seconds with each task on screen, shown against the exam's suggested time.
+  const [spent, setSpent] = useState<Record<1 | 2, number>>({ 1: 0, 2: 0 });
   const [showFeedbackModal, setShowFeedbackModal] = useState(false);
   const [checkingAccess, setCheckingAccess] = useState(false);
   const humanCheck = useHumanCheck("practice");
@@ -95,16 +99,10 @@ function Practice() {
     ...(task2 && userText2.trim() ? [{ taskType: "Task 2" as const, question: task2.report, essay: userText2 }] : []),
   ];
 
-  const [splitRatio, setSplitRatio] = useState(0.46);
+  const split = useSplitPane();
   const confirmLeave = useUnsavedWork(
     (userText1.trim().length > 0 || userText2.trim().length > 0) && !checkingAccess,
   );
-  const [timerRunning, setTimerRunning] = useState(false);
-  // Counts "New question" presses: each one starts the stopwatch again from 0:00.
-  const [questionRun, setQuestionRun] = useState(0);
-  const elapsed = useStopwatch(timerRunning, questionRun);
-  const splitContainerRef = useRef<HTMLDivElement>(null);
-  const isDraggingSplit = useRef(false);
   const task1BagRef = useRef(new ShuffleBag<Task1>());
   const task2BagRef = useRef(new ShuffleBag<Task2>());
   // Charts live in their own Firestore documents, so only the one on screen is
@@ -134,16 +132,19 @@ function Practice() {
     fetchTasks();
   }, [user]);
 
-  // Start the timer as soon as the writing screen is shown, not on first keystroke
+  // The clock runs from the moment the writing screen is shown, for the task on
+  // screen. It is not saved with the draft: a tick a second is not worth a save.
   useEffect(() => {
-    if (!loading) setTimerRunning(true);
-  }, [loading]);
+    if (loading) return;
+    const id = window.setInterval(() => setSpent((p) => ({ ...p, [activeTask]: p[activeTask] + 1 })), 1000);
+    return () => window.clearInterval(id);
+  }, [loading, activeTask]);
 
   // The essays as they stand, kept in this browser, so a page the browser
   // reloads (a laptop waking from sleep) opens with them (src/hooks/useDraft.ts).
   const draftValue = useMemo(
-    () => ({ task1, task2, userText1, userText2, activeTask }),
-    [task1, task2, userText1, userText2, activeTask],
+    () => ({ task1, task2, userText1, userText2, activeTask, plans }),
+    [task1, task2, userText1, userText2, activeTask, plans],
   );
   const draft = useDraft({
     page: "practice",
@@ -158,6 +159,10 @@ function Practice() {
       setUserText1(typeof d.userText1 === "string" ? d.userText1 : "");
       setUserText2(typeof d.userText2 === "string" ? d.userText2 : "");
       setActiveTask(d.activeTask === 2 ? 2 : 1);
+      const savedPlans = readPlans(d.plans);
+      setPlans(savedPlans);
+      // Notes that came back are shown, not left folded away.
+      if (hasPlan(savedPlans)) setPlanOpen(true);
     },
   });
 
@@ -166,6 +171,8 @@ function Practice() {
     setUserText1("");
     setUserText2("");
     setActiveTask(1);
+    setPlans(emptyPlans());
+    setSpent({ 1: 0, 2: 0 });
     if (task1List.length) setTask1(task1BagRef.current.next());
     if (task2List.length) setTask2(task2BagRef.current.next());
   };
@@ -202,36 +209,22 @@ function Practice() {
     ),
   );
   const currentProgress = activeTask === 1 ? taskProgress1 : taskProgress2;
+  const overTarget = spent[activeTask] >= TARGET_MINUTES[activeTask] * 60;
 
   const handleGetAnother = () => {
+    // A new question replaces the answer written for the old one.
+    if (activeText.trim() && !window.confirm("Get a new question? Your answer to this one will be deleted.")) return;
+    if ((activeTask === 1 ? task1List : task2List).length === 0) return;
     if (activeTask === 1) {
-      if (task1List.length === 0) return;
       setUserText1("");
       setTask1(task1BagRef.current.next());
-      setQuestionRun((n) => n + 1);
-      return;
+    } else {
+      setUserText2("");
+      setTask2(task2BagRef.current.next());
     }
-    if (task2List.length === 0) return;
-    setUserText2("");
-    setTask2(task2BagRef.current.next());
-    setQuestionRun((n) => n + 1);
-  };
-
-  const handleSplitPointerDown = (e: PointerEvent<HTMLDivElement>) => {
-    isDraggingSplit.current = true;
-    e.currentTarget.setPointerCapture(e.pointerId);
-  };
-  const handleSplitPointerMove = (e: PointerEvent<HTMLDivElement>) => {
-    if (!isDraggingSplit.current || !splitContainerRef.current) return;
-    const rect = splitContainerRef.current.getBoundingClientRect();
-    setSplitRatio(
-      Math.min(0.72, Math.max(0.28, (e.clientX - rect.left) / rect.width)),
-    );
-  };
-  const handleSplitPointerUp = (e: PointerEvent<HTMLDivElement>) => {
-    isDraggingSplit.current = false;
-    if (e.currentTarget.hasPointerCapture(e.pointerId))
-      e.currentTarget.releasePointerCapture(e.pointerId);
+    // The plan and the clock belonged to the old question.
+    setPlans((p) => ({ ...p, [activeTask]: ["", "", ""] }));
+    setSpent((p) => ({ ...p, [activeTask]: 0 }));
   };
 
   const handleDownloadPDF = () => {
@@ -306,12 +299,21 @@ function Practice() {
         <div className="flex items-center justify-between gap-2 px-5 py-2.5 sm:gap-4">
           <ModeBrand label="Practice Mode" confirmLeave={confirmLeave} />
 
-          {/* Centre: timer */}
-          <div className="flex items-center gap-2 text-slate-600 dark:text-neutral-300">
-            <ClockIcon aria-hidden="true" className="hidden w-3.5 h-3.5 sm:block" />
-            <span className="text-sm font-mono font-semibold tabular-nums">
-              {elapsed}
+          {/* Centre: time on this task, against the exam's suggestion */}
+          <div
+            className="flex items-center gap-2.5 text-slate-500 dark:text-neutral-400"
+            title={`The exam suggests about ${TARGET_MINUTES[activeTask]} minutes for Task ${activeTask}. Nothing happens when you pass it.`}
+          >
+            <span className="text-sm font-mono font-semibold tabular-nums text-slate-900 dark:text-neutral-100">
+              {clockText(spent[activeTask])}
             </span>
+            <span aria-hidden="true" className="hidden h-1.5 w-20 overflow-hidden rounded-full bg-slate-200 sm:block dark:bg-neutral-800">
+              <span
+                className={`block h-full rounded-full transition-[width] duration-500 ${overTarget ? "bg-amber-500" : "bg-brand-blue-600"}`}
+                style={{ width: `${targetShare(spent[activeTask], activeTask) * 100}%` }}
+              />
+            </span>
+            <span className="hidden text-xs md:inline">aim for {TARGET_MINUTES[activeTask]} min</span>
           </div>
 
           <div id="right-actions" className="flex items-center gap-2">
@@ -320,12 +322,6 @@ function Practice() {
             )}
             <WritingSettingsButton className="inline-flex items-center justify-center p-1.5 text-slate-500 dark:text-neutral-400 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-neutral-700 hover:border-slate-300 dark:hover:border-neutral-600 rounded-md transition-colors" />
             <FullscreenButton className="inline-flex items-center justify-center p-1.5 text-slate-500 dark:text-neutral-400 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-neutral-700 hover:border-slate-300 dark:hover:border-neutral-600 rounded-md transition-colors" />
-            <button
-              onClick={() => setShowHeader((p) => !p)}
-              className="hidden sm:inline-flex items-center gap-1 px-3 py-1.5 text-xs text-slate-600 dark:text-neutral-300 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-neutral-700 hover:border-slate-300 dark:hover:border-neutral-600 rounded-md transition-colors"
-            >
-              {showHeader ? "Hide panel" : "Show panel"}
-            </button>
             <button
               onClick={handleGetAnother}
               className="hidden sm:inline-flex items-center gap-1 px-3 py-1.5 text-xs text-slate-600 dark:text-neutral-300 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-neutral-700 hover:border-slate-300 dark:hover:border-neutral-600 rounded-md transition-colors"
@@ -338,121 +334,56 @@ function Practice() {
               aria-busy={finishing}
               className="flex shrink-0 items-center gap-1.5 whitespace-nowrap px-4 py-1.5 text-xs font-semibold text-white bg-brand-blue-600 hover:bg-brand-blue-500 rounded-md transition-colors disabled:opacity-60"
             >
-              <BusyLabel busy={finishing} busyText="Saving PDF…">Save PDF</BusyLabel>
+              <BusyLabel busy={finishing} busyText="Saving PDF…">Finish</BusyLabel>
             </button>
           </div>
         </div>
 
-        {/* Progress bar */}
-        <div className="h-0.5 bg-slate-100 dark:bg-neutral-800">
-          <div
-            className="h-full bg-brand-blue-600 transition-[width] duration-500"
-            style={{ width: `${currentProgress}%` }}
-          />
-        </div>
       </div>
 
-      {/* ── Collapsible secondary header ── */}
-      {showHeader && (
-        <div className="sticky top-[45px] z-20 bg-white dark:bg-neutral-900 border-b border-slate-200 dark:border-neutral-800 shadow-sm">
-          <div className="flex items-center justify-between gap-4 px-5 py-3">
-            <div className="flex items-center gap-1">
-              {([1, 2] as const).map((t) => {
-                const done =
-                  t === 1 ? taskProgress1 >= 100 : taskProgress2 >= 100;
-                return (
-                  <button
-                    key={t}
-                    onClick={() => setActiveTask(t)}
-                    className={`relative flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-lg transition-[color,background-color,box-shadow] ${
-                      activeTask === t
-                        ? "bg-brand-blue-600 text-white shadow-sm"
-                        : "text-slate-600 dark:text-neutral-300 hover:bg-slate-100 dark:hover:bg-neutral-800"
-                    }`}
-                  >
-                    Task {t}
-                    {done && (
-                      <span
-                        className={`flex items-center justify-center w-4 h-4 rounded-full text-[10px] ${activeTask === t ? "bg-white/20 text-white" : "bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300"}`}
-                      >
-                        <CheckIcon aria-hidden="true" className="w-2.5 h-2.5" />
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-
-            <nav className="hidden md:flex items-center gap-1 text-xs text-slate-500 dark:text-neutral-400">
-              <NavLink onClick={confirmLeave}
-                to="/"
-                className="px-2 py-1 hover:text-slate-900 dark:hover:text-neutral-100 hover:bg-slate-100 dark:hover:bg-neutral-800 rounded transition-colors"
-              >
-                Home
-              </NavLink>
-              <NavLink onClick={confirmLeave}
-                to="/writing/mock"
-                className="px-2 py-1 hover:text-slate-900 dark:hover:text-neutral-100 hover:bg-slate-100 dark:hover:bg-neutral-800 rounded transition-colors"
-              >
-                Mock Test
-              </NavLink>
-              <NavLink onClick={confirmLeave}
-                to="/writing/quick"
-                className="px-2 py-1 hover:text-slate-900 dark:hover:text-neutral-100 hover:bg-slate-100 dark:hover:bg-neutral-800 rounded transition-colors"
-              >
-                Quick Write
-              </NavLink>
-              <NavLink onClick={confirmLeave}
-                to="/writing/relax"
-                className="px-2 py-1 hover:text-slate-900 dark:hover:text-neutral-100 hover:bg-slate-100 dark:hover:bg-neutral-800 rounded transition-colors"
-              >
-                Relax
-              </NavLink>
-            </nav>
-          </div>
-
-          <div className="flex items-center gap-3 px-5 py-2.5 bg-slate-50 dark:bg-neutral-950 border-t border-slate-100 dark:border-neutral-800">
-            <span className="shrink-0 inline-flex items-center justify-center w-6 h-6 rounded-full bg-brand-blue-600 text-white text-[10px] font-bold">
-              {activeTask}
-            </span>
-            <p className="text-xs text-slate-600 dark:text-neutral-300">
-              Spend about{" "}
-              <strong>{activeTask === 1 ? "20" : "40"} minutes</strong> on this
-              task. Write at least <strong>{minWords} words</strong>.
-            </p>
-          </div>
-        </div>
-      )}
-
-      {!showHeader && (
-        <div className="flex items-center gap-3 px-5 py-2 bg-slate-50 dark:bg-neutral-950 border-b border-slate-200 dark:border-neutral-800">
-          <div className="flex gap-1">
-            {([1, 2] as const).map((t) => (
+      {/* ── Task tabs ── */}
+      <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 border-b border-slate-200 bg-white px-5 py-2.5 dark:border-neutral-800 dark:bg-neutral-900">
+        <div className="flex items-center gap-1">
+          {([1, 2] as const).map((t) => {
+            const done =
+              t === 1 ? taskProgress1 >= 100 : taskProgress2 >= 100;
+            return (
               <button
                 key={t}
                 onClick={() => setActiveTask(t)}
-                className={`px-3 py-1 text-xs font-medium rounded-md transition-colors ${activeTask === t ? "bg-brand-blue-600 text-white" : "text-slate-500 dark:text-neutral-400 hover:bg-slate-100 dark:hover:bg-neutral-800"}`}
+                className={`relative flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-lg transition-[color,background-color,box-shadow] ${
+                  activeTask === t
+                    ? "bg-brand-blue-600 text-white shadow-sm"
+                    : "text-slate-600 dark:text-neutral-300 hover:bg-slate-100 dark:hover:bg-neutral-800"
+                }`}
               >
                 Task {t}
+                {done && (
+                  <span
+                    className={`flex items-center justify-center w-4 h-4 rounded-full text-[10px] ${activeTask === t ? "bg-white/20 text-white" : "bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300"}`}
+                  >
+                    <CheckIcon aria-hidden="true" className="w-2.5 h-2.5" />
+                  </span>
+                )}
               </button>
-            ))}
-          </div>
-          <span className="text-xs text-slate-400 dark:text-neutral-400">
-            {minWords} words minimum
-          </span>
+            );
+          })}
         </div>
-      )}
+        <p className="text-xs text-slate-600 dark:text-neutral-300">
+          Write at least <strong>{minWords} words</strong>. The time target is only a guide.
+        </p>
+      </div>
 
       {/* ── Split panel ── */}
       <div
-        ref={splitContainerRef}
+        ref={split.containerRef}
         className="flex flex-col flex-1 overflow-hidden md:flex-row"
-        style={{ "--split": splitRatio } as unknown as CSSProperties}
+        style={split.containerStyle}
       >
         <div className="w-full overflow-y-auto bg-white dark:bg-neutral-900 border-b border-slate-200 dark:border-neutral-800 md:w-[calc(var(--split)*100%)] md:border-b-0 md:border-r max-h-[42vh] md:max-h-none">
           <div className="p-6 w-full">
             {activeTask === 1 && task1 ? (
-              <WritingTask1Preview task1={{ image: task1Chart, report: task1.report }} chartStatus={chartStatus} onRetryChart={retryChart} />
+              <WritingTask1Preview zoomable task1={{ image: task1Chart, report: task1.report }} chartStatus={chartStatus} onRetryChart={retryChart} />
             ) : activeTask === 2 && task2 ? (
               <WritingTask2Preview task2={task2.report} />
             ) : (
@@ -461,29 +392,26 @@ function Practice() {
               </p>
             )}
             {(activeTask === 1 ? task1 : task2) && <PromptSource />}
+            {(activeTask === 1 ? task1 : task2) && (
+              <PlanNotes
+                task={activeTask}
+                lines={plans[activeTask]}
+                onChange={(index, text) =>
+                  setPlans((p) => {
+                    const next = [...p[activeTask]] as Plans[1];
+                    next[index] = text;
+                    return { ...p, [activeTask]: next };
+                  })
+                }
+                open={planOpen}
+                onToggle={() => setPlanOpen((o) => !o)}
+              />
+            )}
           </div>
         </div>
 
         <div
-          onPointerDown={handleSplitPointerDown}
-          onPointerMove={handleSplitPointerMove}
-          onPointerUp={handleSplitPointerUp}
-          role="separator"
-          aria-orientation="vertical"
-          aria-label="Resize question and answer panels"
-          aria-valuenow={Math.round(splitRatio * 100)}
-          aria-valuemin={28}
-          aria-valuemax={72}
-          tabIndex={0}
-          onKeyDown={(e) => {
-            if (e.key === "ArrowLeft") {
-              e.preventDefault();
-              setSplitRatio((r) => Math.max(0.28, r - 0.02));
-            } else if (e.key === "ArrowRight") {
-              e.preventDefault();
-              setSplitRatio((r) => Math.min(0.72, r + 0.02));
-            }
-          }}
+          {...split.handleProps}
           className="relative hidden w-1.5 shrink-0 cursor-col-resize select-none touch-none bg-slate-100 dark:bg-neutral-800 hover:bg-brand-blue-200 dark:hover:bg-brand-blue-900 active:bg-brand-blue-300 dark:active:bg-brand-blue-800 transition-colors md:flex items-center justify-center group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue-500"
         >
           <div className="flex flex-col gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
@@ -518,7 +446,7 @@ function Practice() {
             data-gramm_editor="false"
             data-enable-grammarly="false"
             style={answerTextStyle(writing)}
-            className="flex-1 w-full p-6 text-slate-800 dark:text-neutral-200 caret-[var(--ink-blue)] bg-white dark:bg-neutral-900 outline-none focus-visible:ring-2 focus-visible:ring-brand-blue-500 focus-visible:ring-inset resize-none placeholder:text-slate-300 dark:placeholder:text-neutral-600 focus:bg-white dark:focus:bg-neutral-900 transition-colors duration-200 min-h-[300px] [scrollbar-gutter:stable]"
+            className="flex-1 w-full py-6 pl-6 pr-[max(1.5rem,calc(100%_-_47.5rem))] text-slate-800 dark:text-neutral-200 caret-[var(--ink-blue)] bg-white dark:bg-neutral-900 outline-none focus-visible:ring-2 focus-visible:ring-brand-blue-500 focus-visible:ring-inset resize-none placeholder:text-slate-300 dark:placeholder:text-neutral-600 focus:bg-white dark:focus:bg-neutral-900 transition-colors duration-200 min-h-[300px] [scrollbar-gutter:stable]"
           />
 
           <div className="flex items-center justify-between gap-4 px-5 py-3 border-t border-slate-200 dark:border-neutral-800 bg-white dark:bg-neutral-900">
@@ -538,7 +466,8 @@ function Practice() {
               <DraftSavedStatus pending={draft.pending} savedAt={draft.savedAt} />
             </div>
 
-            <div className="flex items-center gap-2">
+            {/* Phones only: from sm up the same two actions sit in the top bar. */}
+            <div className="flex items-center gap-2 sm:hidden">
               <button
                 onClick={handleGetAnother}
                 className="text-xs text-slate-400 dark:text-neutral-400 hover:text-slate-700 dark:hover:text-neutral-200 transition-colors"
@@ -552,7 +481,7 @@ function Practice() {
                 aria-busy={finishing}
                 className="text-xs font-medium text-brand-blue-600 dark:text-brand-blue-400 hover:text-brand-blue-800 dark:hover:text-brand-blue-300 transition-colors disabled:opacity-60"
               >
-                <BusyLabel busy={finishing} busyText="Saving PDF…">Save PDF</BusyLabel>
+                <BusyLabel busy={finishing} busyText="Saving PDF…">Finish</BusyLabel>
               </button>
             </div>
           </div>
@@ -644,50 +573,7 @@ function Practice() {
 
       <ScoreTestDialog open={scoreTestOpen} onClose={() => setScoreTestOpen(false)} tasks={scoreTestTasks} />
 
-      <HumanCheckConfirmModal
-        open={humanCheck.showCostConfirm}
-        priceLoading={humanCheck.priceLoading}
-        price={humanCheck.price}
-        balance={humanCheck.balance}
-        canAfford={humanCheck.canAfford}
-        onCancel={humanCheck.cancelCostConfirm}
-        onConfirm={humanCheck.confirmCost}
-      />
-
-      <TeacherPickerModal
-        open={humanCheck.showPicker}
-        onClose={humanCheck.closePicker}
-        onSelect={humanCheck.handleSelectTeacher}
-        submitting={humanCheck.submitting}
-      />
-
-      <ModalCard open={humanCheck.success} onClose={() => humanCheck.setSuccess(false)}>
-          <div className="w-full max-w-sm bg-white dark:bg-neutral-900 rounded-2xl shadow-2xl overflow-hidden">
-            <div className="h-1.5 bg-linear-to-r from-emerald-500 to-teal-500" />
-            <div className="p-7 text-center">
-              <div className="flex items-center justify-center w-11 h-11 mx-auto rounded-full bg-emerald-50 dark:bg-emerald-950/40">
-                <CheckIcon aria-hidden="true" className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
-              </div>
-              <ModalTitle className="mt-4 text-base font-semibold text-slate-900 dark:text-neutral-100">Sent for human review</ModalTitle>
-              <ModalDescription className="mt-2 text-sm leading-6 text-slate-500 dark:text-neutral-400">
-                You'll get a notification once your teacher has reviewed your essay.
-              </ModalDescription>
-              <Button onClick={() => humanCheck.setSuccess(false)} className="w-full mt-6 bg-brand-blue-600 hover:bg-brand-blue-700 text-white">
-                Done
-              </Button>
-            </div>
-          </div>
-        </ModalCard>
-
-      {humanCheck.error && (
-        <div
-          role="status"
-          aria-live="polite"
-          className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 bg-red-600 text-white text-sm px-4 py-2.5 rounded-lg shadow-lg"
-        >
-          {humanCheck.error}
-        </div>
-      )}
+      <HumanCheckDialogs humanCheck={humanCheck} />
       <DraftRestoredNotice savedAt={draft.restoredAt} onStartOver={startOver} onDismiss={draft.dismiss} />
     </div>
   );

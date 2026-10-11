@@ -787,6 +787,17 @@ html.dark [data-exam-look] .exam-answer {
    made both pages download the animation library (about 45 KB gzipped) for a
    one-off fade. `backwards` fill: once finished, the card's own transforms
    (the mode cards' hover lift) apply again. */
+/* The dashboard's right column stays in view while the history scrolls, but
+   only on a screen tall enough to show all of it: a taller column would hide
+   its bottom cards until the very end of the page. */
+@media (min-width: 1280px) and (min-height: 1100px) {
+  .db-rail {
+    position: sticky;
+    top: 1.5rem;
+    align-self: start;
+  }
+}
+
 @keyframes rise-in {
   from {
     opacity: 0;

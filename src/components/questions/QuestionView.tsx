@@ -45,6 +45,8 @@ function SectionTitle({ icon: Icon, children, id }: { icon: typeof BookOpen; chi
   );
 }
 
+const STICKY = 'lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto';
+
 function Criteria({ sample, taskType }: { sample: PublicSample; taskType: QuestionPageData['taskType'] }) {
   if (!sample.criteria) return null;
   const c = sample.criteria;
@@ -149,7 +151,7 @@ function SampleAnswer({
         </span>
         <div className="min-w-0">
           <h3 id={headingId} className="m-0 font-display text-lg font-extrabold tracking-[-0.01em] text-[var(--text-primary)]">
-            {student ? 'Student answer' : 'Model answer'} — Band <span className="font-mono tabular-nums">{fmtBand(sample.band)}</span>
+            {student ? 'Student answer' : 'Model answer'} — Band {fmtBand(sample.band)}
           </h3>
           <p className="m-0 mt-1 text-xs leading-relaxed text-[var(--text-secondary)]">
             {student
@@ -244,6 +246,13 @@ export function QuestionView({ data }: { data: QuestionPageData }) {
     { title: 'Write it yourself', text: 'Answer this question and get your own band score.', href: writeItPathFor(data), chip: 'bg-field-amber' },
   ];
   const stepClass = 'group flex h-full items-start gap-3 rounded-2xl border border-[var(--border-color)] bg-[var(--bg-card)] p-4 no-underline transition-colors hover:border-[var(--border-strong)] hover:bg-[var(--bg-subtle)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]';
+  // From the desktop layout up, the two columns sit side by side and the
+  // shorter one stays in view while the longer one scrolls past it: one essay
+  // beside a long list of notes keeps the essay; several essays beside the
+  // notes keep the notes. Either is capped to the screen, so a column taller
+  // than the window scrolls inside itself instead of hiding its end.
+  const stickEssays = hasNotes && data.samples.length === 1;
+  const stickNotes = hasNotes && data.samples.length > 1;
   const jumpTo = data.vocabulary.length > 0 ? { id: 'vocab-title', label: 'Jump to vocabulary' } : data.grammarHighlights.length > 0 ? { id: 'grammar-title', label: 'Jump to grammar notes' } : null;
   return (
     <div className={`mx-auto w-full px-4 pb-16 pt-6 sm:px-6 sm:pt-10 ${hasNotes ? 'max-w-[1120px]' : 'max-w-[860px]'}`}>
@@ -361,7 +370,7 @@ export function QuestionView({ data }: { data: QuestionPageData }) {
         <SectionTitle icon={BookOpen} id="samples-title">{data.samples.length > 1 ? 'Sample answers' : 'Sample answer'}</SectionTitle>
         <Tooltip.Provider delayDuration={150}>
           <div className={hasNotes ? 'mt-4 lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start lg:gap-6' : 'mt-4'}>
-            <div className={hasNotes ? 'space-y-5 lg:sticky lg:top-20' : 'space-y-5'}>
+            <div className={hasNotes ? `space-y-5 ${stickEssays ? STICKY : ''}` : 'space-y-5'}>
               {data.samples.map((s, i) => (
                 <SampleAnswer
                   key={s.id}
@@ -373,7 +382,7 @@ export function QuestionView({ data }: { data: QuestionPageData }) {
               ))}
             </div>
             {hasNotes && (
-              <div className="mt-8 space-y-8 lg:mt-0">
+              <div className={`mt-8 space-y-8 lg:mt-0 ${stickNotes ? STICKY : ''}`}>
                 {data.vocabulary.length > 0 && (
                   <div aria-labelledby="vocab-title">
                     <SectionTitle icon={Sparkles} id="vocab-title">Vocabulary</SectionTitle>

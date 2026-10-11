@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { useId, type ReactNode } from "react";
 import {
   LINE_SPACINGS,
   TEXT_SIZES,
@@ -15,13 +15,69 @@ import { SegmentedControl } from "./SegmentedControl";
 const GLYPH_PX: Record<TextSize, number> = { s: 12, m: 14, l: 16, xl: 18 };
 
 /**
+ * One setting. Stacked (the "Aa" popover, which is narrow) it is a label over
+ * its control. As a row (My Account) the label and its note sit at the left and
+ * the control at the right, so a list of settings lines up on one edge.
+ */
+function Field({
+  rows,
+  labelId,
+  label,
+  note,
+  noteId,
+  children,
+}: {
+  rows: boolean;
+  labelId: string;
+  label: string;
+  note?: ReactNode;
+  noteId?: string;
+  children: ReactNode;
+}) {
+  if (rows) {
+    return (
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2.5 border-t border-[var(--border-color)] py-3.5 first:border-t-0 first:pt-0">
+        <div className="min-w-0">
+          <p id={labelId} className="text-sm font-medium text-[var(--text-primary)]">
+            {label}
+          </p>
+          {note && (
+            <p id={noteId} className="mt-0.5 text-xs leading-relaxed text-[var(--text-secondary)]">
+              {note}
+            </p>
+          )}
+        </div>
+        <div className="shrink-0">{children}</div>
+      </div>
+    );
+  }
+  return (
+    <div>
+      <div className="mb-1.5 flex items-baseline justify-between gap-3">
+        <p id={labelId} className="text-sm font-medium text-[var(--text-primary)]">
+          {label}
+        </p>
+      </div>
+      {children}
+      {note && (
+        <p id={noteId} className="mt-1.5 text-xs leading-relaxed text-[var(--text-secondary)]">
+          {note}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/**
  * Text size, font and line spacing for the answer box, and the Mock Exam
- * "exam look" switch. Used by the Writing card on My Account and by the text
- * settings popover in every writing mode, so both always agree.
+ * "exam look" switch. Used by the Preferences card on My Account (as rows) and
+ * by the text settings popover in every writing mode (stacked), so both
+ * always agree.
  */
 export function WritingSettingsFields({
   showExamLook,
   examLookLocksFont = false,
+  rows = false,
 }: {
   /** Show the exam look switch (My Account and Mock Exam only). */
   showExamLook: boolean;
@@ -30,6 +86,8 @@ export function WritingSettingsFields({
    * font choice is locked there while it is on, instead of silently doing nothing.
    */
   examLookLocksFont?: boolean;
+  /** Lay the settings out as label-and-control rows, for a wide card. */
+  rows?: boolean;
 }) {
   const s = useWritingSettings();
   const id = useId();
@@ -38,14 +96,8 @@ export function WritingSettingsFields({
   const fontLocked = examLookLocksFont && s.examLook;
 
   return (
-    <div className="flex flex-col gap-4">
-      <div>
-        <div className="mb-1.5 flex items-baseline justify-between gap-3">
-          <p id={`${id}-size`} className="text-sm font-medium text-[var(--text-primary)]">
-            Text size
-          </p>
-          <span className="text-xs tabular-nums text-[var(--text-secondary)]">{size.px} px</span>
-        </div>
+    <div className={rows ? "flex flex-col" : "flex flex-col gap-4"}>
+      <Field rows={rows} labelId={`${id}-size`} label="Text size" note={rows ? `${size.px} px` : undefined}>
         <SegmentedControl<TextSize>
           labelledBy={`${id}-size`}
           value={s.size}
@@ -61,12 +113,15 @@ export function WritingSettingsFields({
             ),
           }))}
         />
-      </div>
+      </Field>
 
-      <div>
-        <p id={`${id}-font`} className="mb-1.5 text-sm font-medium text-[var(--text-primary)]">
-          Font
-        </p>
+      <Field
+        rows={rows}
+        labelId={`${id}-font`}
+        label="Font"
+        noteId={`${id}-font-hint`}
+        note={fontLocked ? "The exam look always uses Arial. Turn it off to use your own font." : font.hint}
+      >
         <SegmentedControl<WritingFont>
           labelledBy={`${id}-font`}
           describedBy={`${id}-font-hint`}
@@ -78,31 +133,31 @@ export function WritingSettingsFields({
             label: <span style={{ fontFamily: f.family }}>{f.label}</span>,
           }))}
         />
-        <p id={`${id}-font-hint`} className="mt-1.5 text-xs leading-relaxed text-[var(--text-secondary)]">
-          {fontLocked ? "The exam look always uses Arial. Turn it off to use your own font." : font.hint}
-        </p>
-      </div>
+      </Field>
 
-      <div>
-        <p id={`${id}-spacing`} className="mb-1.5 text-sm font-medium text-[var(--text-primary)]">
-          Line spacing
-        </p>
+      <Field rows={rows} labelId={`${id}-spacing`} label="Line spacing">
         <SegmentedControl<LineSpacing>
           labelledBy={`${id}-spacing`}
           value={s.spacing}
           onChange={(v) => updateWritingSettings({ spacing: v })}
           options={LINE_SPACINGS.map((l) => ({ value: l.id, label: l.label }))}
         />
-      </div>
+      </Field>
 
       {showExamLook && (
-        <div className="flex items-start justify-between gap-4 border-t border-[var(--border-color)] pt-4">
+        <div
+          className={
+            rows
+              ? "flex items-center justify-between gap-6 border-t border-[var(--border-color)] pt-3.5"
+              : "flex items-start justify-between gap-4 border-t border-[var(--border-color)] pt-4"
+          }
+        >
           <div className="min-w-0">
             <p id={`${id}-exam`} className="text-sm font-medium text-[var(--text-primary)]">
               Exam look in Mock Exam
             </p>
             <p id={`${id}-exam-hint`} className="mt-0.5 text-xs leading-relaxed text-[var(--text-secondary)]">
-              Arial text on a plain black and white screen, with no accent color.
+              Arial text on a plain black and white screen, like the real test. Turn it off for WriteReady colors.
             </p>
           </div>
           <button

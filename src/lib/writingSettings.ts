@@ -13,7 +13,7 @@ export interface WritingSettings {
   size: TextSize;
   font: WritingFont;
   spacing: LineSpacing;
-  /** Mock Exam only: Arial and a black-and-white screen instead of the accent. */
+  /** Mock Exam only: Arial and a black-and-white screen instead of the accent. On unless switched off. */
   examLook: boolean;
 }
 
@@ -45,10 +45,13 @@ export const DEFAULT_WRITING: WritingSettings = {
   size: "m",
   font: "sans",
   spacing: "normal",
-  examLook: false,
+  examLook: true,
 };
 
 const STORAGE_KEY = "writingSettings";
+// Version 2 turned the exam look on by default. A value saved before that
+// holds "off" only because off was the default then, so it is not a choice.
+const STORAGE_VERSION = 2;
 
 const pick = <T extends string>(options: { id: T }[], value: unknown, fallback: T): T =>
   options.some((o) => o.id === value) ? (value as T) : fallback;
@@ -63,7 +66,7 @@ function readSettings(): WritingSettings {
       size: pick(TEXT_SIZES, s.size, DEFAULT_WRITING.size),
       font: pick(WRITING_FONTS, s.font, DEFAULT_WRITING.font),
       spacing: pick(LINE_SPACINGS, s.spacing, DEFAULT_WRITING.spacing),
-      examLook: s.examLook === true,
+      examLook: s.v === STORAGE_VERSION ? s.examLook !== false : DEFAULT_WRITING.examLook,
     };
   } catch {
     return DEFAULT_WRITING;
@@ -77,7 +80,7 @@ function commit(next: WritingSettings) {
   settings = next;
   try {
     if (isDefaultWriting(next)) localStorage.removeItem(STORAGE_KEY);
-    else localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+    else localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...next, v: STORAGE_VERSION }));
   } catch {
     // Private mode or storage blocked: the change still applies until reload.
   }

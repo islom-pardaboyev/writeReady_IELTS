@@ -3,8 +3,6 @@ import {
   useEffect,
   useMemo,
   useRef,
-  type PointerEvent,
-  type CSSProperties,
 } from "react";
 import { auth, db } from "@/firebase/firebase";
 import { doc, getDoc } from "firebase/firestore";
@@ -19,6 +17,7 @@ import WritingTask1Preview from "@/components/writingTask1Preview/WritingTask1Pr
 import { NavLink, useLocation, useNavigate, useSearchParams } from "react-router";
 import { useAuth } from "@/hooks/useAuth";
 import { useUnsavedWork } from "@/hooks/useUnsavedWork";
+import { useSplitPane } from "@/hooks/useSplitPane";
 import { useDraft } from "@/hooks/useDraft";
 import { DraftSavedStatus } from "@/components/writing/DraftSavedStatus";
 import { ReportAllowance } from "@/components/writing/ReportAllowance";
@@ -26,15 +25,17 @@ import { DraftRestoredNotice } from "@/components/ui/DraftRestoredNotice";
 import { Button } from "@/components/ui/Button";
 import WritingTask2Preview from "@/components/writingTask2Preview/WritingTask2Preview";
 import { encodeReport } from "@/lib/reportEncoding";
-import { CheckIcon, ChevronRightIcon, ClockIcon, ZapIcon, Bot, GraduationCap, FlaskConical } from "lucide-react";
+import { BarChart3, CheckIcon, ChevronRightIcon, ClockIcon, PenLine, ZapIcon, Bot, GraduationCap, FlaskConical } from "lucide-react";
 import { ModeBrand } from "@/components/writing/ModeBrand";
+import { SegmentedControl } from "@/components/appearance/SegmentedControl";
+import { clockText, countdown, TARGET_MINUTES } from "@/lib/practiceClock";
+import { PlanNotes } from "@/components/writing/PlanNotes";
+import { readPlans, type PlanLines } from "@/lib/planNotes";
 import { PromptSource } from "@/components/writing/PromptSource";
-import { useStopwatch } from "@/hooks/useStopwatch";
 import { useHumanCheck } from "@/hooks/useHumanCheck";
 import { useFeatureFlag } from "@/hooks/useFeatureFlag";
-import { TeacherPickerModal } from "@/components/ui/TeacherPickerModal";
 import { ModalCard, ModalTitle, ModalDescription } from "@/components/ui/ModalCard";
-import { HumanCheckConfirmModal } from "@/components/ui/HumanCheckConfirmModal";
+import { HumanCheckDialogs } from "@/components/writing/HumanCheckDialogs";
 import { FullscreenButton } from "@/components/ui/FullscreenButton";
 import { WritingSettingsButton } from "@/components/appearance/WritingSettingsButton";
 import { ScoreTestButton, ScoreTestDialog, type ScoreTestTask } from "@/components/writing/ScoreTestDialog";
@@ -92,7 +93,14 @@ function Quick() {
   const [task1, setTask1] = useState<Task1 | null>(null);
   const [task2, setTask2] = useState<Task2 | null>(null);
   const [loading, setLoading] = useState(true);
-  const [showHeader, setShowHeader] = useState(true);
+  // Picked on the task cards: write against the exam's time for that task, or without a clock.
+  const [timed, setTimed] = useState<Record<1 | 2, boolean>>({ 1: false, 2: false });
+  // The countdown for the task being written, in seconds; null means no clock.
+  const [limit, setLimit] = useState<number | null>(null);
+  const [elapsedSec, setElapsedSec] = useState(0);
+  // The student's own notes for the question on screen, kept with the draft.
+  const [plan, setPlan] = useState<PlanLines>(["", "", ""]);
+  const [planOpen, setPlanOpen] = useState(false);
   const [showFeedbackModal, setShowFeedbackModal] = useState(false);
   const [checkingAccess, setCheckingAccess] = useState(false);
   const humanCheck = useHumanCheck("quick");
@@ -109,16 +117,12 @@ function Quick() {
         ? [{ taskType: "Task 2", question: task2.report, essay: userText }]
         : [];
 
-  const [splitRatio, setSplitRatio] = useState(0.46);
+  const split = useSplitPane();
   const confirmLeave = useUnsavedWork(
     userText.trim().length > 0 && !checkingAccess,
   );
-  const [timerRunning, setTimerRunning] = useState(false);
-  // Counts "New question" presses: each one starts the stopwatch again from 0:00.
+  // Counts "New question" presses: each one starts the clock again from 0:00.
   const [questionRun, setQuestionRun] = useState(0);
-  const elapsed = useStopwatch(timerRunning, questionRun);
-  const splitContainerRef = useRef<HTMLDivElement>(null);
-  const isDraggingSplit = useRef(false);
   const task1BagRef = useRef(new ShuffleBag<Task1>());
   const task2BagRef = useRef(new ShuffleBag<Task2>());
   // Charts live in their own Firestore documents, so only the one on screen is
@@ -167,16 +171,26 @@ function Quick() {
     fetchTasks();
   }, [user, preload]);
 
-  // Start the timer as soon as the writing screen is shown, not on first keystroke
+  // The clock runs from the moment the writing screen is shown. It is not saved
+  // with the draft: a tick a second is not worth a save.
   useEffect(() => {
-    if (selectedTaskType !== null) setTimerRunning(true);
-  }, [selectedTaskType]);
+    if (selectedTaskType === null) return;
+    const id = window.setInterval(() => setElapsedSec((n) => n + 1), 1000);
+    return () => window.clearInterval(id);
+  }, [selectedTaskType, questionRun]);
+
+  const startTask = (task: 1 | 2) => {
+    setElapsedSec(0);
+    setPlan(["", "", ""]);
+    setLimit(timed[task] ? TARGET_MINUTES[task] * 60 : null);
+    setSelectedTaskType(task);
+  };
 
   // The essay as it stands, kept in this browser, so a page the browser
   // reloads (a laptop waking from sleep) opens with it (src/hooks/useDraft.ts).
   const draftValue = useMemo(
-    () => ({ selectedTaskType, task1, task2, userText }),
-    [selectedTaskType, task1, task2, userText],
+    () => ({ selectedTaskType, task1, task2, userText, limit, plan }),
+    [selectedTaskType, task1, task2, userText, limit, plan],
   );
   const draft = useDraft({
     page: "quick",
@@ -195,7 +209,14 @@ function Quick() {
       if (typeof d.task1?.report === "string") setTask1(d.task1);
       if (typeof d.task2?.report === "string") setTask2(d.task2);
       setUserText(typeof d.userText === "string" ? d.userText : "");
-      setSelectedTaskType(d.selectedTaskType === 1 || d.selectedTaskType === 2 ? d.selectedTaskType : null);
+      const task = d.selectedTaskType === 1 || d.selectedTaskType === 2 ? d.selectedTaskType : null;
+      setSelectedTaskType(task);
+      // Only the exam's own time for that task counts as a saved countdown.
+      setLimit(task && d.limit === TARGET_MINUTES[task] * 60 ? d.limit : null);
+      const savedPlan = readPlans({ 1: d.plan })[1];
+      setPlan(savedPlan);
+      // Notes that came back are shown, not left folded away.
+      if (savedPlan.some((line) => line.trim())) setPlanOpen(true);
     },
   });
 
@@ -206,28 +227,26 @@ function Quick() {
   };
 
   const handleGetAnother = () => {
+    // A new question replaces the answer written for the old one.
+    if (userText.trim() && !window.confirm("Get a new question? Your answer to this one will be deleted.")) return;
     setUserText("");
     if (selectedTaskType === 1) setTask1(task1BagRef.current.next());
     else if (selectedTaskType === 2) setTask2(task2BagRef.current.next());
     else return;
+    // The plan and the clock belonged to the old question.
+    setPlan(["", "", ""]);
+    setElapsedSec(0);
     setQuestionRun((n) => n + 1);
   };
 
-  const handleSplitPointerDown = (e: PointerEvent<HTMLDivElement>) => {
-    isDraggingSplit.current = true;
-    e.currentTarget.setPointerCapture(e.pointerId);
-  };
-  const handleSplitPointerMove = (e: PointerEvent<HTMLDivElement>) => {
-    if (!isDraggingSplit.current || !splitContainerRef.current) return;
-    const rect = splitContainerRef.current.getBoundingClientRect();
-    const ratio = (e.clientX - rect.left) / rect.width;
-    setSplitRatio(Math.min(0.72, Math.max(0.28, ratio)));
-  };
-  const handleSplitPointerUp = (e: PointerEvent<HTMLDivElement>) => {
-    isDraggingSplit.current = false;
-    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
-      e.currentTarget.releasePointerCapture(e.pointerId);
+  // The answer was written for this task's question, so it does not follow
+  // the student to the other task.
+  const handleChangeTask = () => {
+    if (userText.trim()) {
+      if (!window.confirm("Change task? Your answer to this question will be deleted.")) return;
+      setUserText("");
     }
+    setSelectedTaskType(null);
   };
 
   const handleFinish = () => {
@@ -303,7 +322,7 @@ function Quick() {
   if (selectedTaskType === null) {
     return (
       <div className="min-h-screen bg-slate-50 dark:bg-neutral-950 flex flex-col items-center justify-center p-6">
-        <div className="w-full max-w-xl">
+        <div className="w-full max-w-2xl">
           {/* Header */}
           <div className="text-center mb-10">
             <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-brand-violet-600 mb-4">
@@ -311,41 +330,51 @@ function Quick() {
             </div>
             <h1 className="text-3xl font-bold text-slate-900 dark:text-neutral-100 mb-2">Quick Write</h1>
             <p className="text-slate-500 dark:text-neutral-400 text-base">
-              Choose a task, write your response, then get AI feedback.
+              One task, one question. Pick a task and whether you want the clock.
             </p>
           </div>
 
           {/* Task cards */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-8">
-            {/* Task 1 */}
-            <button
-              onClick={() => setSelectedTaskType(1)}
-              className="group relative rounded-2xl border-2 border-slate-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 p-6 text-left hover:border-brand-violet-400 dark:hover:border-brand-violet-500 hover:shadow-lg transition-[border-color,box-shadow] duration-200 cursor-pointer"
-            >
-              <div className="text-3xl mb-3">🖼️</div>
-              <h2 className="text-lg font-bold text-slate-900 dark:text-neutral-100 mb-1">Task 1</h2>
-              <p className="text-sm text-slate-500 dark:text-neutral-400 leading-relaxed">
-                Describe a graph, chart, diagram or map. Minimum <strong>150 words</strong>.
-              </p>
-              <div className="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-brand-violet-600 dark:text-brand-violet-400">
-                Start Task 1 <ChevronRightIcon className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
-              </div>
-            </button>
-
-            {/* Task 2 */}
-            <button
-              onClick={() => setSelectedTaskType(2)}
-              className="group relative rounded-2xl border-2 border-slate-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 p-6 text-left hover:border-brand-violet-400 dark:hover:border-brand-violet-500 hover:shadow-lg transition-[border-color,box-shadow] duration-200 cursor-pointer"
-            >
-              <div className="text-3xl mb-3">✍️</div>
-              <h2 className="text-lg font-bold text-slate-900 dark:text-neutral-100 mb-1">Task 2</h2>
-              <p className="text-sm text-slate-500 dark:text-neutral-400 leading-relaxed">
-                Respond to an argument or opinion question. Minimum <strong>250 words</strong>.
-              </p>
-              <div className="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-brand-violet-600 dark:text-brand-violet-400">
-                Start Task 2 <ChevronRightIcon className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
-              </div>
-            </button>
+            {([1, 2] as const).map((task) => {
+              const Icon = task === 1 ? BarChart3 : PenLine;
+              return (
+                <div
+                  key={task}
+                  className="flex flex-col rounded-2xl border-2 border-slate-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 p-6 text-left transition-colors hover:border-brand-violet-300 dark:hover:border-brand-violet-700 focus-within:border-brand-violet-400"
+                >
+                  <div className="mb-4 inline-flex size-11 items-center justify-center rounded-xl bg-brand-violet-50 text-brand-violet-600 dark:bg-brand-violet-950/40 dark:text-brand-violet-300">
+                    <Icon aria-hidden="true" className="size-5" />
+                  </div>
+                  <h2 className="text-lg font-bold text-slate-900 dark:text-neutral-100 mb-1">Task {task}</h2>
+                  <p className="text-sm text-slate-500 dark:text-neutral-400 leading-relaxed">
+                    {task === 1
+                      ? "Describe a graph, chart, diagram or map."
+                      : "Respond to an argument or opinion question."}{" "}
+                    At least <strong>{task === 1 ? 150 : 250} words</strong>.
+                  </p>
+                  <p id={`quick-timer-${task}`} className="sr-only">Timer for Task {task}</p>
+                  <SegmentedControl<"off" | "on">
+                    className="mt-5"
+                    labelledBy={`quick-timer-${task}`}
+                    value={timed[task] ? "on" : "off"}
+                    onChange={(v) => setTimed((t) => ({ ...t, [task]: v === "on" }))}
+                    options={[
+                      { value: "off", label: "No timer" },
+                      { value: "on", label: `${TARGET_MINUTES[task]} minutes` },
+                    ]}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => startTask(task)}
+                    className="group mt-4 inline-flex h-11 items-center justify-center gap-1 rounded-xl bg-brand-violet-600 text-sm font-semibold text-white transition-colors hover:bg-brand-violet-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-violet-500 focus-visible:ring-offset-2"
+                  >
+                    Start Task {task}
+                    <ChevronRightIcon aria-hidden="true" className="w-3.5 h-3.5 transition-transform group-hover:translate-x-1 motion-reduce:transition-none" />
+                  </button>
+                </div>
+              );
+            })}
           </div>
 
           {/* Nav links */}
@@ -363,6 +392,8 @@ function Quick() {
     );
   }
 
+  const clock = countdown(elapsedSec, limit ?? 0);
+
   /* ── Writing screen ── */
   return (
     <div className="flex flex-col min-h-screen bg-slate-50 dark:bg-neutral-950 font-sans md:h-dvh md:min-h-0 md:overflow-hidden">
@@ -377,13 +408,28 @@ function Quick() {
             confirmLeave={confirmLeave}
           />
 
-          {/* Centre: timer */}
-          <div className="flex items-center gap-2 text-slate-600 dark:text-neutral-300">
-            <ClockIcon aria-hidden="true" className="hidden w-3.5 h-3.5 sm:block" />
-            <span className="text-sm font-mono font-semibold tabular-nums">
-              {elapsed}
-            </span>
-          </div>
+          {/* Centre: a countdown when the student asked for one, else time spent */}
+          {limit === null ? (
+            <div className="flex items-center gap-2 text-slate-600 dark:text-neutral-300">
+              <ClockIcon aria-hidden="true" className="hidden w-3.5 h-3.5 sm:block" />
+              <span className="text-sm font-mono font-semibold tabular-nums">{clockText(elapsedSec)}</span>
+            </div>
+          ) : (
+            <div
+              className={`flex items-center gap-2 whitespace-nowrap rounded-md px-2.5 py-1 transition-colors duration-500 ${
+                clock.over
+                  ? "bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300"
+                  : "bg-brand-violet-50 text-brand-violet-700 dark:bg-brand-violet-950/40 dark:text-brand-violet-300"
+              }`}
+            >
+              <ClockIcon aria-hidden="true" className="hidden w-3.5 h-3.5 sm:block" />
+              <span className="text-sm font-mono font-semibold tabular-nums">{clock.text}</span>
+              <span className="text-xs">
+                {clock.over ? "over" : <>left<span className="max-md:hidden"> of {limit / 60} min</span></>}
+              </span>
+              <span role="status" className="sr-only">{clock.over ? "Time is up. You can keep writing." : ""}</span>
+            </div>
+          )}
 
           {/* Right: actions */}
           <div className="flex items-center gap-2">
@@ -393,19 +439,13 @@ function Quick() {
             <WritingSettingsButton className="inline-flex items-center justify-center p-1.5 text-slate-500 dark:text-neutral-400 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-neutral-700 hover:border-slate-300 dark:hover:border-neutral-600 rounded-md transition-colors" />
             <FullscreenButton className="inline-flex items-center justify-center p-1.5 text-slate-500 dark:text-neutral-400 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-neutral-700 hover:border-slate-300 dark:hover:border-neutral-600 rounded-md transition-colors" />
             <button
-              onClick={() => setShowHeader((p) => !p)}
-              className="hidden sm:inline-flex items-center gap-1 px-3 py-1.5 text-xs text-slate-600 dark:text-neutral-300 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-neutral-700 hover:border-slate-300 dark:hover:border-neutral-600 rounded-md transition-colors"
-            >
-              {showHeader ? "Hide panel" : "Show panel"}
-            </button>
-            <button
               onClick={handleGetAnother}
               className="hidden sm:inline-flex items-center gap-1 px-3 py-1.5 text-xs text-slate-600 dark:text-neutral-300 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-neutral-700 hover:border-slate-300 dark:hover:border-neutral-600 rounded-md transition-colors"
             >
               New question
             </button>
             <button
-              onClick={() => setSelectedTaskType(null)}
+              onClick={handleChangeTask}
               className="hidden sm:inline-flex items-center gap-1 px-3 py-1.5 text-xs text-slate-600 dark:text-neutral-300 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-neutral-700 hover:border-slate-300 dark:hover:border-neutral-600 rounded-md transition-colors"
             >
               Change task
@@ -417,84 +457,60 @@ function Quick() {
               className="flex shrink-0 items-center gap-1.5 whitespace-nowrap px-4 py-1.5 text-xs font-semibold text-white bg-brand-violet-600 hover:bg-brand-violet-500 rounded-md transition-colors disabled:opacity-60"
             >
               <BusyLabel busy={finishing} busyText="Saving PDF…">
-                {/* Phones get the short label, so the top bar stays one line. */}
-                <span className="sm:hidden">Finish</span>
-                <span className="hidden sm:inline">Finish & save PDF</span>
+                Finish
               </BusyLabel>
             </button>
           </div>
         </div>
 
-        {/* Word count progress stripe */}
-        <div className="h-0.5 bg-slate-100 dark:bg-neutral-800">
-          <div
-            className="h-full bg-brand-violet-600 transition-[width] duration-500"
-            style={{ width: `${progress}%` }}
-          />
-        </div>
       </div>
 
-      {/* ── Secondary header ── */}
-      {showHeader && (
-        <div className="sticky top-[45px] z-20 bg-white dark:bg-neutral-900 border-b border-slate-200 dark:border-neutral-800 shadow-sm">
-          <div className="flex items-center justify-between gap-4 px-5 py-3">
-            <div className="flex items-center gap-2">
-              <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-brand-violet-600 text-white text-[10px] font-bold">
-                {selectedTaskType}
-              </span>
-              <span className="text-sm font-medium text-slate-900 dark:text-neutral-100">Task {selectedTaskType}</span>
-              <span className="text-xs text-slate-500 dark:text-neutral-400">— minimum {minWords} words</span>
-            </div>
-            <nav className="hidden md:flex items-center gap-1 text-xs text-slate-500 dark:text-neutral-400">
-              <NavLink onClick={confirmLeave} to="/" className="px-2 py-1 hover:text-slate-900 dark:hover:text-neutral-100 hover:bg-slate-100 dark:hover:bg-neutral-800 rounded transition-colors">Home</NavLink>
-              <NavLink onClick={confirmLeave} to="/writing/mock" className="px-2 py-1 hover:text-slate-900 dark:hover:text-neutral-100 hover:bg-slate-100 dark:hover:bg-neutral-800 rounded transition-colors">Mock</NavLink>
-              <NavLink onClick={confirmLeave} to="/writing/practice" className="px-2 py-1 hover:text-slate-900 dark:hover:text-neutral-100 hover:bg-slate-100 dark:hover:bg-neutral-800 rounded transition-colors">Practice</NavLink>
-              <NavLink onClick={confirmLeave} to="/writing/relax" className="px-2 py-1 hover:text-slate-900 dark:hover:text-neutral-100 hover:bg-slate-100 dark:hover:bg-neutral-800 rounded transition-colors">Relax</NavLink>
-            </nav>
-          </div>
-          <div className="flex items-center gap-3 px-5 py-2 bg-slate-100 dark:bg-neutral-950 border-t border-slate-200 dark:border-neutral-800">
-            <p className="text-xs text-slate-500 dark:text-neutral-400">
-              {selectedTaskType === 1
-                ? "Describe the information in the chart or diagram. Organise, summarise and compare where relevant."
-                : "Present your argument clearly. Give your opinion and support it with examples and explanations."}
-            </p>
-          </div>
-        </div>
-      )}
-
-      {/* Minimal task bar when header hidden */}
-      {!showHeader && (
-        <div className="flex items-center gap-3 px-5 py-2 bg-white dark:bg-neutral-900 border-b border-slate-200 dark:border-neutral-800">
-          <span className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-brand-violet-600 text-white text-[10px] font-bold">{selectedTaskType}</span>
-          <span className="text-xs text-slate-500 dark:text-neutral-400">Task {selectedTaskType} · {minWords} words minimum</span>
-        </div>
-      )}
+      {/* ── Task line ── */}
+      <div className="shrink-0 border-b border-slate-200 bg-white px-5 py-2.5 dark:border-neutral-800 dark:bg-neutral-900">
+        <p className="text-xs text-slate-600 dark:text-neutral-300">
+          <strong className="text-slate-900 dark:text-neutral-100">Task {selectedTaskType}</strong> · at least {minWords} words.
+          {limit !== null && " When the clock reaches 0 you can keep writing."}
+        </p>
+      </div>
 
       {/* ── Split panel ── */}
       <div
-        ref={splitContainerRef}
+        ref={split.containerRef}
         className="flex flex-col flex-1 overflow-hidden md:flex-row"
-        style={{ "--split": splitRatio } as unknown as CSSProperties}
+        style={split.containerStyle}
       >
         {/* Question panel */}
         <div className="w-full overflow-y-auto bg-white dark:bg-neutral-900 border-b border-slate-200 dark:border-neutral-800 md:w-[calc(var(--split)*100%)] md:border-b-0 md:border-r max-h-[42vh] md:max-h-none">
           <div className="p-6 w-full">
             {selectedTaskType === 1 && task1 ? (
-              <WritingTask1Preview task1={{ image: task1Chart, report: task1.report }} chartStatus={chartStatus} onRetryChart={retryChart} />
+              <WritingTask1Preview zoomable task1={{ image: task1Chart, report: task1.report }} chartStatus={chartStatus} onRetryChart={retryChart} />
             ) : selectedTaskType === 2 && task2 ? (
               <WritingTask2Preview task2={task2.report} />
             ) : (
               <p className="text-sm text-slate-500 dark:text-neutral-400">No question available.</p>
             )}
             {((selectedTaskType === 1 && task1) || (selectedTaskType === 2 && task2)) && <PromptSource />}
+            {((selectedTaskType === 1 && task1) || (selectedTaskType === 2 && task2)) && (
+              <PlanNotes
+                task={selectedTaskType}
+                lines={plan}
+                onChange={(index, text) =>
+                  setPlan((lines) => {
+                    const next = [...lines] as PlanLines;
+                    next[index] = text;
+                    return next;
+                  })
+                }
+                open={planOpen}
+                onToggle={() => setPlanOpen((o) => !o)}
+              />
+            )}
           </div>
         </div>
 
         {/* Drag handle */}
         <div
-          onPointerDown={handleSplitPointerDown}
-          onPointerMove={handleSplitPointerMove}
-          onPointerUp={handleSplitPointerUp}
+          {...split.handleProps}
           className="relative hidden w-1.5 shrink-0 cursor-col-resize select-none touch-none bg-slate-100 dark:bg-neutral-800 hover:bg-brand-violet-200 dark:hover:bg-brand-violet-900 active:bg-brand-violet-300 dark:active:bg-brand-violet-800 transition-colors md:flex items-center justify-center group"
         >
           <div className="flex flex-col gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
@@ -523,7 +539,7 @@ function Quick() {
             data-gramm_editor="false"
             data-enable-grammarly="false"
             style={answerTextStyle(writing)}
-            className="flex-1 w-full p-6 text-slate-900 dark:text-neutral-100 caret-[var(--ink-blue)] bg-white dark:bg-neutral-900 outline-none focus-visible:ring-2 focus-visible:ring-brand-violet-500 focus-visible:ring-inset resize-none placeholder:text-slate-500/40 dark:placeholder:text-neutral-500 focus:bg-white dark:focus:bg-neutral-900 transition-colors min-h-[300px] [scrollbar-gutter:stable]"
+            className="flex-1 w-full py-6 pl-6 pr-[max(1.5rem,calc(100%_-_47.5rem))] text-slate-900 dark:text-neutral-100 caret-[var(--ink-blue)] bg-white dark:bg-neutral-900 outline-none focus-visible:ring-2 focus-visible:ring-brand-violet-500 focus-visible:ring-inset resize-none placeholder:text-slate-500/40 dark:placeholder:text-neutral-500 focus:bg-white dark:focus:bg-neutral-900 transition-colors min-h-[300px] [scrollbar-gutter:stable]"
           />
 
           {/* Status bar */}
@@ -541,7 +557,8 @@ function Quick() {
               </span>
               <DraftSavedStatus pending={draft.pending} savedAt={draft.savedAt} />
             </div>
-            <div className="flex items-center gap-2">
+            {/* Phones only: from sm up the same two actions sit in the top bar. */}
+            <div className="flex items-center gap-2 sm:hidden">
               <button
                 onClick={handleGetAnother}
                 className="text-xs text-slate-500 dark:text-neutral-400 hover:text-slate-900 dark:hover:text-neutral-100 transition-colors"
@@ -555,7 +572,7 @@ function Quick() {
                 aria-busy={finishing}
                 className="text-xs font-medium text-brand-violet-600 dark:text-brand-violet-400 hover:text-brand-violet-800 dark:hover:text-brand-violet-300 transition-colors disabled:opacity-60"
               >
-                <BusyLabel busy={finishing} busyText="Saving PDF…">Finish & save PDF</BusyLabel>
+                <BusyLabel busy={finishing} busyText="Saving PDF…">Finish</BusyLabel>
               </button>
             </div>
           </div>
@@ -622,46 +639,7 @@ function Quick() {
 
       <ScoreTestDialog open={scoreTestOpen} onClose={() => setScoreTestOpen(false)} tasks={scoreTestTasks} />
 
-      <HumanCheckConfirmModal
-        open={humanCheck.showCostConfirm}
-        priceLoading={humanCheck.priceLoading}
-        price={humanCheck.price}
-        balance={humanCheck.balance}
-        canAfford={humanCheck.canAfford}
-        onCancel={humanCheck.cancelCostConfirm}
-        onConfirm={humanCheck.confirmCost}
-      />
-
-      <TeacherPickerModal
-        open={humanCheck.showPicker}
-        onClose={humanCheck.closePicker}
-        onSelect={humanCheck.handleSelectTeacher}
-        submitting={humanCheck.submitting}
-      />
-
-      <ModalCard open={humanCheck.success} onClose={() => humanCheck.setSuccess(false)}>
-          <div className="w-full max-w-sm bg-white dark:bg-neutral-900 rounded-2xl shadow-2xl overflow-hidden">
-            <div className="h-1.5 bg-linear-to-r from-emerald-500 to-teal-500" />
-            <div className="p-7 text-center">
-              <div className="flex items-center justify-center w-11 h-11 mx-auto rounded-full bg-emerald-50 dark:bg-emerald-950/40">
-                <CheckIcon className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
-              </div>
-              <ModalTitle className="mt-4 text-base font-semibold text-slate-900 dark:text-neutral-100">Sent for human review</ModalTitle>
-              <ModalDescription className="mt-2 text-sm leading-6 text-slate-500 dark:text-neutral-400">
-                You'll get a notification once your teacher has reviewed your essay.
-              </ModalDescription>
-              <Button onClick={() => humanCheck.setSuccess(false)} className="w-full mt-6 bg-brand-violet-600 hover:bg-brand-violet-700 text-white">
-                Done
-              </Button>
-            </div>
-          </div>
-        </ModalCard>
-
-      {humanCheck.error && (
-        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 bg-red-600 text-white text-sm px-4 py-2.5 rounded-lg shadow-lg">
-          {humanCheck.error}
-        </div>
-      )}
+      <HumanCheckDialogs humanCheck={humanCheck} accent="violet" />
       <DraftRestoredNotice savedAt={draft.restoredAt} onStartOver={startOver} onDismiss={draft.dismiss} />
     </div>
   );

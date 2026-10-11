@@ -1,11 +1,12 @@
-import { useEffect, useState, type ReactNode } from 'react';
-import { ChevronDown, Info, TrendingUp } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Info, TrendingUp } from 'lucide-react';
 import { Meter } from '../profile/parts';
+import { CRITERION_LOOK } from './criterionLook';
 
-// The top of the feedback report (.impeccable/surfaces/src-pages-feedbackpage-tsx.md):
-// the overall band first, the four criteria in one row of tiles under it, what
-// the next band needs, and the question folded away. The reason behind each
-// band is in the report's "By criterion" tab, not here.
+// The top of the feedback report (DESIGN.md, "Feedback report"): the overall
+// band on an indigo field beside the four criteria, with what the next band
+// needs as the criteria card's foot. The reason behind each band is in the
+// report's "By criterion" tab, and the question is opened from the page header.
 
 export interface SheetCriterion {
   key: string;
@@ -19,73 +20,89 @@ function bandBar(band: number) {
 }
 
 export function ResultSheet({
-  question,
   criteria,
   overall,
   descriptor,
   bandGap,
 }: {
-  question: ReactNode;
   criteria: SheetCriterion[];
   overall: number;
   descriptor: string;
   bandGap?: string;
 }) {
+  // Where the band sits inside its whole-band step, so the card says how far
+  // the next whole band is without claiming what the AI's note will name.
+  const floor = Math.floor(overall);
+  const nextWhole = Math.min(9, floor + 1);
+  const stepFill = overall >= 9 ? 1 : overall - floor;
+
   return (
-    <section aria-label="Your result" className="overflow-hidden rounded-[18px] border border-[var(--border-color)] bg-[var(--bg-card)] shadow-[var(--shadow-sm)]">
-      <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-4 px-5 pb-6 pt-6 sm:px-7">
-        <div>
-          <p className="m-0 text-sm font-medium text-[var(--text-secondary)]">Estimated overall band</p>
-          {/* The ± sits on the number itself: the band is an estimate, and it must never read as exact. */}
-          <p className="m-0 mt-1.5 flex items-baseline gap-2 font-mono tabular-nums">
-            <span className="text-[4rem] font-semibold leading-none tracking-[-0.045em] text-[var(--text-primary)]">{overall.toFixed(1)}</span>
-            <span className="text-2xl font-semibold leading-none text-[var(--text-secondary)]">
-              ±0.5<span className="sr-only"> (plus or minus half a band)</span>
-            </span>
-          </p>
-        </div>
-        <div className="pb-1 sm:max-w-[28rem] sm:text-right">
-          <p className="m-0 text-lg font-semibold text-[var(--text-primary)]">{descriptor}</p>
-          {/* Right beside the number, so a student who reads only the band still sees it. */}
-          <p role="note" className="m-0 mt-1 flex items-start gap-1.5 text-xs leading-relaxed text-[var(--text-secondary)] sm:justify-end">
-            <Info className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
-            AI estimate: your real band can be half a band higher or lower.
-          </p>
-        </div>
+    <section aria-label="Your result" className="grid gap-4 lg:grid-cols-[5fr_7fr]">
+      <div className="flex flex-col rounded-[22px] bg-brand-600 p-6 text-white sm:p-7">
+        <p className="m-0 text-sm font-medium text-white/85">Estimated overall band</p>
+        {/* The ± sits on the number itself: the band is an estimate, and it must never read as exact. */}
+        <p className="m-0 mt-2.5 flex items-baseline gap-2 font-mono tabular-nums">
+          <span className="text-[4.5rem] font-semibold leading-none tracking-[-0.05em] sm:text-[5.5rem]">{overall.toFixed(1)}</span>
+          <span className="text-2xl font-semibold leading-none text-white/70">
+            ±0.5<span className="sr-only"> (plus or minus half a band)</span>
+          </span>
+        </p>
+        <p className="m-0 mt-3.5 w-fit rounded-full bg-white/15 px-3.5 py-1 text-sm font-semibold">{descriptor}</p>
+
+        {overall < 9 && (
+          <div className="mt-auto pt-7">
+            <p className="m-0 mb-2 flex items-baseline justify-between gap-3 text-sm font-medium text-white/85">
+              <span>Next whole band</span>
+              <span className="font-mono tabular-nums">{floor.toFixed(1)} to {nextWhole.toFixed(1)}</span>
+            </p>
+            <Meter
+              value={stepFill}
+              label={`Band ${overall.toFixed(1)}, ${(nextWhole - overall).toFixed(1)} below band ${nextWhole}`}
+              className="bg-white"
+              trackClassName="bg-white/25"
+            />
+          </div>
+        )}
+        {/* Right under the number, so a student who reads only the band still sees it. */}
+        <p role="note" className="m-0 mt-4 flex items-start gap-2 text-xs leading-relaxed text-white/85">
+          <Info className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+          AI estimate: your real band can be half a band higher or lower.
+        </p>
       </div>
 
-      <dl className="m-0 grid grid-cols-2 gap-px border-t border-[var(--border-color)] bg-[var(--border-color)] lg:grid-cols-4">
-        {criteria.map((c) => (
-          <div key={c.key} className="flex flex-col justify-between gap-3 bg-[var(--bg-card)] px-5 py-4 sm:px-6">
-            <dt className="text-sm leading-snug text-[var(--text-secondary)]">{c.name}</dt>
-            <dd className="m-0 flex items-center gap-3">
-              <span className="font-mono text-2xl font-semibold leading-none tracking-[-0.02em] text-[var(--text-primary)] tabular-nums">
-                {c.band.toFixed(1)}
-              </span>
-              <span className="flex-1">
-                <Meter value={c.band / 9} label={`${c.name}: band ${c.band.toFixed(1)} of 9`} className={bandBar(c.band)} />
-              </span>
-            </dd>
+      <div className="flex flex-col overflow-hidden rounded-[22px] border border-[var(--border-color)] bg-[var(--bg-card)]">
+        <ul className="m-0 list-none p-0">
+          {criteria.map((c) => {
+            const look = CRITERION_LOOK[c.key] ?? CRITERION_LOOK.taskAchievement;
+            const Icon = look.icon;
+            const bar = (
+              <Meter value={c.band / 9} label={`${c.name}: band ${c.band.toFixed(1)} of 9`} className={bandBar(c.band)} />
+            );
+            return (
+              <li key={c.key} className="flex items-center gap-3.5 border-t border-[var(--border-color)] px-5 py-3.5 first:border-t-0 sm:gap-4 sm:px-6">
+                <span className={`flex size-10 shrink-0 items-center justify-center rounded-[14px] ${look.well}`}>
+                  <Icon className="size-5" aria-hidden="true" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-base font-semibold leading-snug text-[var(--text-primary)]">{c.name}</span>
+                  <span className="mt-2 block sm:hidden">{bar}</span>
+                </span>
+                <span className="hidden w-36 shrink-0 sm:block">{bar}</span>
+                <span className="w-12 shrink-0 text-right font-mono text-2xl font-semibold leading-none tracking-[-0.02em] text-[var(--text-primary)] tabular-nums">
+                  {c.band.toFixed(1)}
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+
+        {bandGap && (
+          <div className="mt-auto flex items-start gap-3 border-t border-[var(--border-color)] bg-[var(--bg-tint)] px-5 py-4 sm:px-6">
+            <TrendingUp className="mt-0.5 size-[18px] shrink-0 text-[var(--gold)]" aria-hidden="true" />
+            <p className="m-0 text-base leading-relaxed text-[var(--text-primary)]">{bandGap}</p>
           </div>
-        ))}
-      </dl>
-
-      {bandGap && (
-        <div className="flex items-start gap-3 border-t border-[var(--border-color)] px-5 py-4 sm:px-7">
-          <TrendingUp className="mt-0.5 size-4 shrink-0 text-[var(--gold)]" aria-hidden="true" />
-          <p className="m-0 text-[0.9375rem] leading-relaxed text-[var(--text-primary)]">{bandGap}</p>
-        </div>
-      )}
-
-      {/* Folded away: the student has just written it. */}
-      <details className="group border-t border-[var(--border-color)]">
-        <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-3.5 text-sm font-medium text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--ring)] sm:px-7 [&::-webkit-details-marker]:hidden">
-          <span className="group-open:hidden">Show the question</span>
-          <span className="hidden group-open:inline">Hide the question</span>
-          <ChevronDown className="size-4 transition-transform duration-150 group-open:rotate-180 motion-reduce:transition-none" aria-hidden="true" />
-        </summary>
-        <div className="px-5 pb-5 sm:px-7">{question}</div>
-      </details>
+        )}
+      </div>
     </section>
   );
 }
@@ -123,9 +140,9 @@ export function FixChecklist({ fixes, storageKey }: { fixes: string[]; storageKe
   const count = done.filter(Boolean).length;
 
   return (
-    <section aria-labelledby="fp-fixes" className="mt-6 overflow-hidden rounded-[18px] border border-[var(--border-color)] bg-[var(--bg-card)] shadow-[var(--shadow-sm)]">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-5 pb-3 pt-5 sm:px-6">
-        <h2 id="fp-fixes" className="text-lg font-bold text-[var(--text-primary)]">Fix these first</h2>
+    <section aria-labelledby="fp-fixes" className="mt-4 overflow-hidden rounded-[22px] border border-[var(--border-color)] bg-[var(--bg-card)]">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-5 pb-3.5 pt-[1.125rem] sm:px-6">
+        <h2 id="fp-fixes" className="m-0 font-display text-lg font-extrabold tracking-[-0.01em] text-[var(--text-primary)]">Fix these first</h2>
         <p className="text-sm text-[var(--text-secondary)]" aria-live="polite">
           <span className="font-mono tabular-nums">{count}</span> of {fixes.length} done
         </p>

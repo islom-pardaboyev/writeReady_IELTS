@@ -1,22 +1,8 @@
 import { useEffect, useState } from 'react';
 
-// Pieces the dashboard header and My Account share, so a student sees the
-// same banner, photo and meters in both places.
+// Pieces My Account and the photo editor share: the student's picture (or
+// initials) and the thin progress meter.
 
-/** The ruled lines and margin of an answer sheet, in the student's own ink. */
-export function InkBanner({ className = '', children }: { className?: string; children?: React.ReactNode }) {
-  return (
-    <div className={`relative overflow-hidden bg-linear-to-br from-brand-500 via-brand-700 to-brand-900 dark:from-brand-700 dark:via-brand-800 dark:to-brand-950 ${className}`}>
-      <div
-        aria-hidden="true"
-        className="absolute inset-0 bg-[repeating-linear-gradient(to_bottom,transparent_0,transparent_27px,rgb(255_255_255/0.1)_27px,rgb(255_255_255/0.1)_28px)]"
-      />
-      <div aria-hidden="true" className="absolute inset-y-0 left-[4.75rem] w-px bg-white/30 sm:left-[5.75rem]" />
-      <div aria-hidden="true" className="absolute inset-0 bg-[radial-gradient(90%_120%_at_88%_0%,rgb(255_255_255/0.24),transparent_60%)]" />
-      {children}
-    </div>
-  );
-}
 
 const AVATAR_SIZE = {
   lg: 'size-24 sm:size-28 text-3xl',

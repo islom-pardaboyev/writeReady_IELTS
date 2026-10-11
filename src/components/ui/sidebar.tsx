@@ -94,7 +94,7 @@ export function Sidebar({
       className={cn(
         "flex flex-col min-h-screen sticky top-0 h-screen shrink-0 overflow-hidden transition-[width] duration-300 ease-in-out motion-reduce:transition-none",
         colors,
-        open ? "w-[220px]" : "w-16",
+        open ? "w-[248px]" : "w-16",
         className
       )}
     >

@@ -57,7 +57,8 @@ export function AppShell({ children, minimal = false }: AppShellProps) {
       <div className="min-h-screen bg-[var(--bg-base)] text-[var(--text-primary)]">
         <SkipLink />
         <MinimalTopBar />
-        <main id="main-content" tabIndex={-1} className="outline-none bg-[var(--bg-base)]">{children}</main>
+        {/* The bottom padding keeps the assistant button from covering the last row of a page. */}
+        <main id="main-content" tabIndex={-1} className="outline-none bg-[var(--bg-base)] pb-20">{children}</main>
         <ChatBot />
       </div>
     );
@@ -76,7 +77,7 @@ export function AppShell({ children, minimal = false }: AppShellProps) {
           <div className="md:hidden sticky top-0 z-20 flex items-center px-3 py-2 bg-[var(--bg-card)]/95 backdrop-blur-[8px] border-b border-[var(--border-color)]">
             <SidebarTrigger />
           </div>
-          <main id="main-content" tabIndex={-1} className="outline-none flex-1 bg-[var(--bg-base)]">{children}</main>
+          <main id="main-content" tabIndex={-1} className="outline-none flex-1 bg-[var(--bg-base)] pb-20">{children}</main>
         </SidebarInset>
       </div>
       <ChatBot />

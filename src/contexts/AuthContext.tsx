@@ -19,6 +19,7 @@ import type { UserProfile } from '../types';
 import { AuthContext } from './authContextDef';
 import { clearAllDrafts } from '../hooks/useDraft';
 import { forgetProgressCache } from '../lib/progressCache';
+import { clearAssistantHistory } from '../lib/assistantHistory';
 import { clearWritingTraces } from '../lib/writingTrace';
 import { fetchProfilePhoto, rememberProfilePhoto } from '../lib/profilePhoto';
 
@@ -129,6 +130,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     clearAllDrafts();
     clearWritingTraces();
     forgetProgressCache();
+    clearAssistantHistory();
   };
 
   const refreshProfile = async () => {

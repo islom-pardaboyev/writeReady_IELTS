@@ -11,8 +11,10 @@ import { readProgressCache, saveProgressCache } from '../lib/progressCache';
 import { getHumanReviewsForStudent } from '../firebase/teachers';
 import type { HumanReview } from '../types';
 import { ProgressSection } from '../components/ui/ProgressSection';
-import { ProfileHeader, StatsOverview } from '../components/dashboard/ProfileOverview';
-import { dashboardStats, hasProgress } from '../lib/dashboardStats';
+import { StatusRail } from '../components/dashboard/StatusRail';
+import { HumanReviewRow, ReportRow } from '../components/dashboard/HistoryRows';
+import { dashboardStats, hasProgress, nextHalfBand } from '../lib/dashboardStats';
+import { profileName } from '../lib/profileInfo';
 import { TelegramBotCard } from '../components/ui/TelegramBotCard';
 import { doc, updateDoc } from 'firebase/firestore';
 import { hasFreeReportThisWeek } from '../lib/weeklyFree';
@@ -20,90 +22,31 @@ import { PLAN_INFO, isPaidPlan as isPaidPlanFn, pdfHistoryLimit } from '../lib/p
 import { downloadArchivedReport, listDownloadableReports } from '../lib/reportDownload';
 import { useSingleRun } from '../hooks/useSingleRun';
 import { db } from '../firebase/config';
-import { GraduationCap, Clock, Coffee, Download, FileText, Gift, Loader2, PenLine, School, Timer, X, Zap } from 'lucide-react';
-import { CRITERIA, reportBand, type Criterion } from '@shared/bandScore';
+import { ArrowRight, Coffee, FileText, Gift, GraduationCap, PenLine, School, Timer, X, Zap } from 'lucide-react';
 
 // A plan's allowance renews at 00:00 UTC on its day (api/_lib/planCycle.ts).
 const renewDay = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', timeZone: 'UTC' });
 
-
-// The same icon and colour each mode wears on the home page.
+// The same icon and colour each mode wears in the sidebar and on the home page.
 const modes = [
-  { id: 'mock', Icon: Timer, well: 'bg-brand-600 text-white', title: 'Mock Exam', desc: '60-min timer · Exam simulation' },
-  { id: 'practice', Icon: PenLine, well: 'bg-field-mint text-field-ink', title: 'Practice', desc: 'No timer · Build your skills' },
-  { id: 'quick', Icon: Zap, well: 'bg-field-amber text-field-ink', title: 'Quick Write', desc: 'Task 1 or 2 · PDF + AI feedback' },
-  { id: 'relax', Icon: Coffee, well: 'bg-field-lilac text-field-ink', title: 'Relax', desc: 'Your prompt · Write freely' },
+  { id: 'mock', Icon: Timer, well: 'bg-brand-600 text-white', title: 'Mock Exam', desc: '60 minutes · test-day conditions' },
+  { id: 'practice', Icon: PenLine, well: 'bg-field-mint text-field-ink', title: 'Practice', desc: 'Plan first · no clock pressure' },
+  { id: 'quick', Icon: Zap, well: 'bg-field-amber text-field-ink', title: 'Quick Write', desc: 'One task · optional timer' },
+  { id: 'relax', Icon: Coffee, well: 'bg-field-lilac text-field-ink', title: 'Relax', desc: 'Your own question · no limit' },
 ];
 
 const SECTION_TITLE = 'font-display text-[1.375rem] font-extrabold tracking-[-0.02em] text-[var(--text-primary)]';
 
-// Recent Analyses cards shown before "See more" — one row on desktop.
-const RECENT_PREVIEW_COUNT = 3;
+// Recent analyses shown before "See more".
+const RECENT_PREVIEW_COUNT = 4;
 
-// The report's official overall band, the same number the report showed.
-function overallBand(scores: Record<string, number>): string {
-  const band = reportBand(scores);
-  return band === null ? '—' : band.toFixed(1);
-}
+const count = new Intl.NumberFormat();
 
-const relativeTimeFormat = new Intl.RelativeTimeFormat(navigator.language, { numeric: 'auto' });
-
-function timeAgo(date: Date | null): string {
-  if (!date) return '';
-  const diff = Date.now() - date.getTime();
-  const mins = Math.floor(diff / 60000);
-  if (mins < 60) return relativeTimeFormat.format(-mins, 'minute');
-  const hrs = Math.floor(mins / 60);
-  if (hrs < 24) return relativeTimeFormat.format(-hrs, 'hour');
-  const days = Math.floor(hrs / 24);
-  if (days < 7) return relativeTimeFormat.format(-days, 'day');
-  return new Intl.DateTimeFormat(navigator.language, { day: 'numeric', month: 'short' }).format(date);
-}
-
-function bandColor(band: string): string {
-  const n = parseFloat(band);
-  if (isNaN(n)) return 'text-[var(--text-secondary)]';
-  if (n >= 7) return 'text-emerald-600 dark:text-emerald-400';
-  if (n >= 6) return 'text-blue-600 dark:text-blue-400';
-  if (n >= 5) return 'text-amber-600 dark:text-amber-400';
-  return 'text-red-500 dark:text-red-400';
-}
-
-function ScoreBar({ label, value }: { label: string; value: number }) {
-  const pct = Math.min(100, (value / 9) * 100);
-  const color = value >= 7 ? 'bg-emerald-500' : value >= 6 ? 'bg-blue-500' : value >= 5 ? 'bg-amber-500' : 'bg-red-400';
-  return (
-    <div className="flex items-center gap-2">
-      <span className="text-[0.7rem] text-[var(--text-secondary)] w-8 shrink-0 font-mono">{value.toFixed(1)}</span>
-      <div className="flex-1 h-1 bg-[var(--bg-subtle)] rounded-full overflow-hidden">
-        <div className={`h-full rounded-full ${color}`} style={{ width: `${pct}%` }} />
-      </div>
-      <span className="text-[0.65rem] text-[var(--text-secondary)] w-8 shrink-0 text-right truncate">{label}</span>
-    </div>
-  );
-}
-
-const SCORE_LABELS: Record<Criterion, string> = {
-  taskAchievement: 'TA',
-  coherenceCohesion: 'CC',
-  lexicalResource: 'LR',
-  grammaticalRangeAccuracy: 'GRA',
-};
-
-/**
- * The four criteria in the examiner's order. The stored scores also hold the
- * overall band (shown large on the card already, and listed as "ove" when
- * every key was printed), and a stored map keeps no fixed key order, so the
- * rows came out shuffled from card to card.
- */
-function criterionRows(scores: Record<string, number>, taskType: string) {
-  const task2 = !taskType.toLowerCase().includes('1');
-  return CRITERIA.filter((c) => typeof scores[c] === 'number').map((c) => ({
-    key: c,
-    // Task 2 calls the first criterion Task Response.
-    label: c === 'taskAchievement' && task2 ? 'TR' : SCORE_LABELS[c],
-    value: scores[c],
-  }));
+function greeting(): string {
+  const hour = new Date().getHours();
+  if (hour >= 5 && hour < 12) return 'Good morning';
+  if (hour >= 12 && hour < 18) return 'Good afternoon';
+  return 'Good evening';
 }
 
 export function DashboardPage() {
@@ -240,352 +183,298 @@ export function DashboardPage() {
   // After every hook above, so the hook count never changes between renders.
   if (!loading && !user) return <Navigate to="/" replace />;
 
+  const firstName = user ? profileName(user, profile).split(' ')[0] : '';
+  const band = stats?.currentBand ?? null;
+  const toNext = band === null ? null : nextHalfBand(band);
+  const summary = statsLoading
+    ? 'Pick a mode and start writing.'
+    : band === null
+      ? 'Write your first essay to get a band estimate.'
+      : `${toNext ? `You are ${toNext.toGo.toFixed(1)} from band ${toNext.next.toFixed(1)}. ` : 'You are at band 9, the top of the scale. '}${
+          stats?.wroteToday ? 'You have written today.' : 'You have not written today yet.'
+        }`;
+
+  const showQuota = isPro || bonusAnalyses > 0 || onFreePlan;
+
   return (
     <AppShell>
-      <div className="py-10">
-        <div className="max-w-[1160px] mx-auto px-6">
+      <div className="py-8 sm:py-10">
+        <div className="mx-auto max-w-[1280px] px-4 sm:px-6 lg:px-8">
+          <div className="grid gap-x-8 gap-y-10 xl:grid-cols-[minmax(0,1fr)_21.5rem]">
 
-          {/* Bonus notification banner — hide for paid users */}
-          {notification && !isPaidPlan && (
-            <div role="status" aria-live="polite" className="mb-6 flex items-center gap-3 rounded-3xl bg-field-amber px-5 py-4 text-field-ink">
-              <Gift className="size-5 shrink-0" aria-hidden="true" />
-              <p className="flex-1 text-sm font-medium leading-relaxed">{notification}</p>
-              <button
-                onClick={dismissNotification}
-                className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-full border-none bg-transparent text-field-ink transition-colors hover:bg-field-ink/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-field-ink"
-                aria-label="Dismiss"
-              >
-                <X className="size-4" aria-hidden="true" />
-              </button>
-            </div>
-          )}
-
-          {/* Who you are, then where you stand */}
-          {user && profile ? (
-            <ProfileHeader user={user} profile={profile} />
-          ) : (
-            <div aria-hidden="true" className="mb-6 h-[236px] rounded-3xl border border-[var(--border-color)] bg-[var(--bg-card)] animate-pulse motion-reduce:animate-none" />
-          )}
-          <StatsOverview
-            stats={stats}
-            loading={statsLoading}
-            totalReports={reportCount ?? progress.length}
-            showAnalytics={hasProgress(progress)}
-          />
-
-          {/* Learning Center student info card */}
-          {isStudent && (
-            <Card className="gs-db-quota mb-8 rounded-3xl border-transparent bg-field-mint px-6 py-5 text-field-ink shadow-none">
-              <div className="flex items-center gap-4 flex-wrap">
-                <div className="grid size-12 shrink-0 place-items-center rounded-2xl bg-[var(--bg-card)] text-[var(--text-primary)]">
-                  <School className="size-6" aria-hidden="true" />
+            {/* What to do: the greeting and the four writing modes */}
+            <section aria-labelledby="dashboard-title" className="min-w-0 xl:col-start-1">
+              {/* Bonus notification banner — hide for paid users */}
+              {notification && !isPaidPlan && (
+                <div role="status" aria-live="polite" className="mb-6 flex items-center gap-3 rounded-3xl bg-field-amber px-5 py-4 text-field-ink">
+                  <Gift className="size-5 shrink-0" aria-hidden="true" />
+                  <p className="flex-1 text-sm font-medium leading-relaxed">{notification}</p>
+                  <button
+                    onClick={dismissNotification}
+                    className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-full border-none bg-transparent text-field-ink transition-colors hover:bg-field-ink/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-field-ink"
+                    aria-label="Dismiss"
+                  >
+                    <X className="size-4" aria-hidden="true" />
+                  </button>
                 </div>
-                <div className="flex-1 min-w-0">
-                  <p className="mb-0.5 text-sm font-semibold text-field-ink/80">Learning center student</p>
-                  <p className="font-display text-lg font-extrabold leading-tight text-field-ink">{centerName}</p>
-                  <div className="flex items-center gap-3 mt-1 flex-wrap">
-                    <span className="text-sm text-field-ink/80">
-                      {centerPlanEnded ? (
-                        "Your center's plan has ended. You're on the free plan until it renews."
-                      ) : (
-                        <>
-                          <span className="font-semibold text-field-ink">{planName}</span> plan ·{' '}
-                          <span className="font-semibold text-field-ink">{remaining}</span> AI analyses remaining this month
-                        </>
-                      )}
+              )}
+
+              <div className="gs-db-welcome">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                  <h1 id="dashboard-title" className="break-words font-display text-[1.75rem] font-extrabold leading-tight tracking-[-0.03em] text-[var(--text-primary)] sm:text-[2.125rem]">
+                    {user && profile ? `${greeting()}, ${firstName}` : 'Dashboard'}
+                  </h1>
+                  {profile?.founder && <Badge variant="outline">Founding student</Badge>}
+                </div>
+                <p className="mt-1.5 text-[0.9375rem] text-[var(--text-secondary)]">{summary}</p>
+              </div>
+
+              <h2 className="sr-only">Choose a practice mode</h2>
+              <div className="mt-6 grid grid-cols-2 gap-3 sm:gap-4">
+                {modes.map((m) => (
+                  <Link
+                    key={m.id}
+                    to={`/writing/${m.id}`}
+                    className="gs-db-mode-card group flex cursor-pointer flex-col items-start gap-3 rounded-3xl border border-[var(--border-color)] bg-[var(--bg-card)] p-4 no-underline transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-0.5 hover:border-[var(--border-strong)] hover:shadow-[var(--shadow-md)] focus-visible:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg-base)] motion-reduce:hover:translate-y-0 motion-reduce:focus-visible:translate-y-0 sm:flex-row sm:items-center sm:gap-4 sm:p-5"
+                  >
+                    <span className={`grid size-12 shrink-0 place-items-center rounded-2xl sm:size-14 ${m.well}`}>
+                      <m.Icon className="size-6 sm:size-7" aria-hidden="true" />
                     </span>
-                    {subscriptionExpiresAt && (
-                      <span className="rounded-full bg-field-ink/10 px-2 py-0.5 text-xs text-field-ink">
-                        {centerPlanEnded ? 'Ended' : 'Access until'}{' '}
-                        {new Date(subscriptionExpiresAt).toLocaleDateString(navigator.language, { day: 'numeric', month: 'short', year: 'numeric' })}
-                      </span>
-                    )}
+                    <span className="min-w-0 flex-1">
+                      <span className="block font-display text-lg font-extrabold tracking-[-0.01em] text-[var(--text-primary)]">{m.title}</span>
+                      <span className="mt-0.5 block text-[0.8125rem] text-[var(--text-secondary)]">{m.desc}</span>
+                    </span>
+                    <span className="hidden size-9 shrink-0 place-items-center rounded-full bg-[var(--bg-subtle)] sm:grid text-[var(--text-secondary)] transition-colors group-hover:text-[var(--text-primary)]" aria-hidden="true">
+                      <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none motion-reduce:group-hover:translate-x-0" />
+                    </span>
+                  </Link>
+                ))}
+              </div>
+            </section>
+
+            {/* Where you stand: below 1280px this flows between the modes and the history */}
+            <StatusRail
+              stats={stats}
+              loading={statsLoading}
+              totalReports={reportCount ?? progress.length}
+              showAnalytics={hasProgress(progress)}
+              className="db-rail xl:col-start-2 xl:row-span-2 xl:row-start-1"
+            >
+              {/* Learning Center student info card */}
+              {isStudent && (
+                <Card className="gs-db-quota rounded-3xl border-transparent bg-field-mint p-5 text-field-ink shadow-none">
+                  <div className="flex items-center gap-3">
+                    <div className="grid size-11 shrink-0 place-items-center rounded-2xl bg-[var(--bg-card)] text-[var(--text-primary)]">
+                      <School className="size-5" aria-hidden="true" />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-xs font-semibold text-field-ink/80">Learning center student</p>
+                      <p className="truncate font-display text-base font-extrabold leading-tight text-field-ink">{centerName}</p>
+                    </div>
+                    <div className="shrink-0 text-right">
+                      <div className="font-mono text-xl font-semibold tabular-nums text-field-ink">{usedCount}/{usageLimit}</div>
+                      <div className="text-[0.6875rem] text-field-ink/75">used</div>
+                    </div>
                   </div>
-                </div>
-                <div className="text-right shrink-0">
-                  <div className="font-mono text-2xl font-semibold tabular-nums text-field-ink">{usedCount}/{usageLimit}</div>
-                  <div className="text-xs text-field-ink/75">used</div>
-                </div>
-              </div>
-              <div className="mt-4 h-2 overflow-hidden rounded-full bg-field-ink/15">
-                <div
-                  className={`h-full rounded-full transition-[width] duration-300 ${usagePct >= 85 ? 'bg-red-500' : 'bg-field-ink'}`}
-                  style={{ width: `${usagePct}%` }}
-                />
-              </div>
-            </Card>
-          )}
-
-          {/* Quota bar */}
-          {(isPro || bonusAnalyses > 0 || onFreePlan) && (
-            <Card className="gs-db-quota mb-8 rounded-3xl px-6 py-5">
-              <div className="flex items-center justify-between mb-3 flex-wrap gap-2">
-                <span className="font-semibold text-[0.9375rem] text-[var(--text-primary)]">
-                  {isPro ? `${planName} · Monthly AI analyses` : 'Free weekly analysis'}
-                </span>
-                <div className="flex items-center gap-2">
-                  {bonusAnalyses > 0 && (
-                    <Badge variant="warning" className="gap-1"><Gift className="size-3.5" aria-hidden="true" />+{bonusAnalyses} bonus</Badge>
-                  )}
-                  {isPro && (
-                    <span className={`font-mono text-[0.9375rem] font-medium ${usagePct >= 85 ? 'text-red-500' : 'text-brand-600 dark:text-brand-400'}`}>
-                      {usedCount}/{usageLimit}
-                    </span>
-                  )}
-                  {onFreePlan && (
-                    <Badge variant={freeReportAvailable ? 'success' : 'secondary'}>
-                      {freeReportAvailable ? 'Available' : 'Used · resets Monday'}
-                    </Badge>
-                  )}
-                </div>
-              </div>
-              {isPro && (
-                <>
-                  <div className="mb-2 h-2 overflow-hidden rounded-full bg-[var(--border-color)] dark:bg-[var(--border-strong)]">
+                  <p className="mt-3 text-xs leading-relaxed text-field-ink/80">
+                    {centerPlanEnded ? (
+                      "Your center's plan has ended. You're on the free plan until it renews."
+                    ) : (
+                      <>
+                        <span className="font-semibold text-field-ink">{planName}</span> plan ·{' '}
+                        <span className="font-semibold text-field-ink">{remaining}</span> analyses remaining this month
+                      </>
+                    )}
+                    {subscriptionExpiresAt && (
+                      <>
+                        {' '}· {centerPlanEnded ? 'ended' : 'access until'}{' '}
+                        {new Date(subscriptionExpiresAt).toLocaleDateString(navigator.language, { day: 'numeric', month: 'short', year: 'numeric' })}
+                      </>
+                    )}
+                  </p>
+                  <div className="mt-3 h-2 overflow-hidden rounded-full bg-field-ink/15">
                     <div
-                      className={`h-full rounded-full transition-[width] duration-300 ${usagePct >= 85 ? 'bg-red-500' : 'bg-brand-600 dark:bg-brand-400'}`}
+                      className={`h-full rounded-full transition-[width] duration-300 ${usagePct >= 85 ? 'bg-red-500' : 'bg-field-ink'}`}
                       style={{ width: `${usagePct}%` }}
                     />
                   </div>
-                  <p className="text-xs text-[var(--text-secondary)]">
-                    {usedCount} of {usageLimit} analyses used · {remaining} remaining
-                    {usage?.renewsAt && <> · renews {renewDay.format(usage.renewsAt)}</>}
-                  </p>
-                </>
-              )}
-              {onFreePlan && (
-                <p className="text-xs text-[var(--text-secondary)]">
-                  Free-plan users get 1 AI feedback report every week, and one report covers one essay. Upgrade for a
-                  higher monthly allowance.
-                </p>
-              )}
-            </Card>
-          )}
-
-          {/* Mode picker */}
-          <h2 className={`${SECTION_TITLE} mb-4`}>Choose a practice mode</h2>
-          <div className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-4 mb-10">
-            {modes.map((m) => (
-              <Link
-                key={m.id}
-                to={`/writing/${m.id}`}
-                className="gs-db-mode-card block cursor-pointer rounded-3xl border border-[var(--border-color)] bg-[var(--bg-card)] p-6 text-left no-underline transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-1 hover:border-[var(--border-strong)] hover:shadow-[var(--shadow-md)] focus-visible:-translate-y-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg-base)] motion-reduce:hover:translate-y-0 motion-reduce:focus-visible:translate-y-0"
-              >
-                <span className={`grid size-12 place-items-center rounded-2xl ${m.well}`}>
-                  <m.Icon className="size-6" aria-hidden="true" />
-                </span>
-                <div className="mt-4 font-display text-lg font-extrabold tracking-[-0.01em] text-[var(--text-primary)]">{m.title}</div>
-                <div className="mt-1 text-[0.8125rem] text-[var(--text-secondary)]">{m.desc}</div>
-              </Link>
-            ))}
-          </div>
-
-          <TelegramBotCard paidPlan={isPaidPlan} />
-
-          {/* Progress Section */}
-          {user?.uid && <ProgressSection reports={progress} loading={reportsLoading} />}
-
-          {/* Recent Analyses */}
-          {isPro && (
-            <div className="gs-db-history mb-10">
-              <div className="flex items-center justify-between mb-4">
-                <h2 className={SECTION_TITLE}>Recent analyses</h2>
-                {reports.length > 0 && (
-                  <span className="text-xs text-[var(--text-secondary)] font-medium">
-                    {showAllReports ? `Last ${reports.length} sessions` : `${visibleReports.length} of ${reports.length}`}
-                  </span>
-                )}
-              </div>
-              {pdfLimit > 0 && (
-                <p className="text-xs text-[var(--text-secondary)] -mt-2 mb-4">
-                  You can download your last {pdfLimit} reports as PDFs. Each new report replaces the oldest one.
-                </p>
-              )}
-              {downloadError && (
-                <p role="alert" className="text-xs text-red-600 dark:text-red-400 -mt-2 mb-4">{downloadError}</p>
-              )}
-
-              {reportsLoading ? (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                  {[1, 2, 3].map((i) => (
-                    <div key={i} className="h-[160px] rounded-3xl bg-[var(--bg-card)] border border-[var(--border-color)] animate-pulse motion-reduce:animate-none" />
-                  ))}
-                </div>
-              ) : reports.length === 0 ? (
-                <Card className="rounded-3xl px-8 py-10 text-center">
-                  <span className="mx-auto mb-4 grid size-12 place-items-center rounded-2xl bg-field-lilac text-field-ink">
-                    <FileText className="size-6" aria-hidden="true" />
-                  </span>
-                  <p className="font-semibold text-[var(--text-primary)] mb-1">No analyses yet</p>
-                  <p className="text-sm text-[var(--text-secondary)]">Submit an essay and get AI feedback to see your progress here.</p>
                 </Card>
-              ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                  {visibleReports.map((r) => {
-                    const band = overallBand(r.scores);
-                    const scoreRows = criterionRows(r.scores, r.taskType ?? '');
-                    return (
-                      <Card
-                        key={r.id}
-                        className="group flex flex-col gap-4 rounded-3xl p-5 transition-[transform,box-shadow] duration-200 hover:-translate-y-0.5 hover:shadow-[var(--shadow-md)] motion-reduce:hover:translate-y-0"
+              )}
+
+              {/* Allowance */}
+              {showQuota && (
+                <Card className="gs-db-quota rounded-3xl p-5">
+                  <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+                    <h2 className="text-sm font-semibold text-[var(--text-primary)]">
+                      {isPro ? `${planName} · AI analyses` : 'Free weekly analysis'}
+                    </h2>
+                    {isPro && (
+                      <span className={`font-mono text-sm font-medium tabular-nums ${usagePct >= 85 ? 'text-red-500' : 'text-brand-600 dark:text-brand-400'}`}>
+                        {count.format(usedCount)} / {count.format(usageLimit)}
+                      </span>
+                    )}
+                    {onFreePlan && (
+                      <Badge variant={freeReportAvailable ? 'success' : 'secondary'}>
+                        {freeReportAvailable ? 'Available' : 'Used · resets Monday'}
+                      </Badge>
+                    )}
+                  </div>
+                  {isPro && (
+                    <div className="mt-3 h-2 overflow-hidden rounded-full bg-[var(--border-color)] dark:bg-[var(--border-strong)]">
+                      <div
+                        className={`h-full rounded-full transition-[width] duration-300 ${usagePct >= 85 ? 'bg-red-500' : 'bg-brand-600 dark:bg-brand-400'}`}
+                        style={{ width: `${usagePct}%` }}
+                      />
+                    </div>
+                  )}
+                  <div className="mt-2.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+                    <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
+                      {isPro ? (
+                        <>
+                          {count.format(Math.max(0, remaining))} remaining
+                          {usage?.renewsAt && <> · renews {renewDay.format(usage.renewsAt)}</>}
+                        </>
+                      ) : (
+                        <>
+                          One report a week, one essay each.{' '}
+                          <Link to="/pricing" className="font-semibold text-brand-600 no-underline hover:underline dark:text-brand-400">See plans</Link>
+                        </>
+                      )}
+                    </p>
+                    {bonusAnalyses > 0 && (
+                      <Badge variant="warning" className="gap-1"><Gift className="size-3.5" aria-hidden="true" />+{bonusAnalyses} bonus</Badge>
+                    )}
+                  </div>
+                </Card>
+              )}
+
+              <TelegramBotCard paidPlan={isPaidPlan} compact />
+            </StatusRail>
+
+            {/* What you have done: history, teacher reviews, progress */}
+            <div className="min-w-0 xl:col-start-1">
+
+              {/* Recent Analyses */}
+              {isPro && (
+                <section aria-labelledby="recent-title" className="gs-db-history mb-10">
+                  <div className="mb-4 flex items-baseline justify-between gap-3">
+                    <h2 id="recent-title" className={SECTION_TITLE}>Recent analyses</h2>
+                    {reports.length > 0 && (
+                      <span className="text-xs font-medium text-[var(--text-secondary)]">
+                        {showAllReports ? `Last ${reports.length} sessions` : `${visibleReports.length} of ${reports.length}`}
+                      </span>
+                    )}
+                  </div>
+                  {pdfLimit > 0 && (
+                    <p className="-mt-2 mb-4 text-xs text-[var(--text-secondary)]">
+                      You can download your last {pdfLimit} reports as PDFs. Each new report replaces the oldest one.
+                    </p>
+                  )}
+                  {downloadError && (
+                    <p role="alert" className="-mt-2 mb-4 text-xs text-red-600 dark:text-red-400">{downloadError}</p>
+                  )}
+
+                  {reportsLoading ? (
+                    <div className="space-y-3">
+                      {[1, 2, 3].map((i) => (
+                        <div key={i} className="h-[88px] animate-pulse rounded-3xl border border-[var(--border-color)] bg-[var(--bg-card)] motion-reduce:animate-none" />
+                      ))}
+                    </div>
+                  ) : reports.length === 0 ? (
+                    <Card className="rounded-3xl px-8 py-10 text-center">
+                      <span className="mx-auto mb-4 grid size-12 place-items-center rounded-2xl bg-field-lilac text-field-ink">
+                        <FileText className="size-6" aria-hidden="true" />
+                      </span>
+                      <p className="mb-1 font-semibold text-[var(--text-primary)]">No analyses yet</p>
+                      <p className="text-sm text-[var(--text-secondary)]">Submit an essay and get AI feedback to see your progress here.</p>
+                    </Card>
+                  ) : (
+                    <Card className="overflow-hidden rounded-3xl">
+                      <ul className="divide-y divide-[var(--border-color)]">
+                        {visibleReports.map((r) => (
+                          <ReportRow
+                            key={r.id}
+                            report={r}
+                            canDownload={downloadable.has(r.id)}
+                            downloading={downloadingId === r.id}
+                            downloadsBusy={downloadingId !== null}
+                            onDownload={downloadReport}
+                          />
+                        ))}
+                      </ul>
+                    </Card>
+                  )}
+
+                  {!reportsLoading && reports.length > RECENT_PREVIEW_COUNT && (
+                    <div className="mt-4 flex justify-center">
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => setShowAllReports((v) => !v)}
+                        aria-expanded={showAllReports}
                       >
-                        {/* Header */}
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="flex-1 min-w-0">
-                            <Badge variant={r.taskType?.toLowerCase().includes('1') ? 'purple' : 'info'} className="mb-2">
-                              {r.taskType?.toLowerCase().includes('1') ? 'Task 1' : 'Task 2'}
-                            </Badge>
-                            <p className="text-sm font-semibold text-[var(--text-primary)] truncate leading-tight">
-                              {r.topic}
-                            </p>
-                          </div>
-                          <div className="text-right shrink-0">
-                            <div className={`font-mono text-[1.75rem] font-semibold leading-none tracking-[-0.03em] tabular-nums ${bandColor(band)}`}>
-                              {band}
-                            </div>
-                            <div className="mt-1 text-[0.6875rem] text-[var(--text-secondary)]">Overall</div>
-                          </div>
-                        </div>
-
-                        {/* Score bars */}
-                        {scoreRows.length > 0 && (
-                          <div className="flex flex-col gap-1.5">
-                            {scoreRows.map((row) => (
-                              <ScoreBar key={row.key} label={row.label} value={row.value} />
-                            ))}
-                          </div>
-                        )}
-
-                        {/* Footer */}
-                        <div className="flex items-center justify-between pt-1 border-t border-[var(--border-color)] mt-auto">
-                          <span className="text-[0.7rem] text-[var(--text-secondary)]">
-                            {timeAgo(r.createdAt)}
-                          </span>
-                          {downloadable.has(r.id) && (
-                            <button
-                              type="button"
-                              onClick={() => downloadReport(r.id)}
-                              disabled={downloadingId !== null}
-                              aria-label={`Download PDF: ${r.topic}`}
-                              className="flex items-center gap-1 text-[0.7rem] font-medium text-brand-blue-600 dark:text-brand-blue-400 bg-transparent border-0 p-0 cursor-pointer hover:underline underline-offset-4 disabled:opacity-60 disabled:cursor-default"
-                            >
-                              {downloadingId === r.id
-                                ? <Loader2 className="w-3 h-3 animate-spin" aria-hidden />
-                                : <Download className="w-3 h-3" aria-hidden />}
-                              {downloadingId === r.id ? 'Preparing…' : 'Download PDF'}
-                            </button>
-                          )}
-                        </div>
-                      </Card>
-                    );
-                  })}
-                </div>
+                        {showAllReports ? 'Show less' : `See more (${reports.length - RECENT_PREVIEW_COUNT})`}
+                      </Button>
+                    </div>
+                  )}
+                </section>
               )}
 
-              {!reportsLoading && reports.length > RECENT_PREVIEW_COUNT && (
-                <div className="mt-4 flex justify-center">
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => setShowAllReports((v) => !v)}
-                    aria-expanded={showAllReports}
+              {/* Human Check */}
+              {isPro && (
+                <section id="gs-db-history" aria-labelledby="human-title" className="mb-10">
+                  <div className="mb-4 flex items-baseline justify-between gap-3">
+                    <h2 id="human-title" className={SECTION_TITLE}>Human Check</h2>
+                    <span className="text-xs font-medium text-[var(--text-secondary)]">Teacher reviews</span>
+                  </div>
+
+                  {humanReviewsLoading ? (
+                    <div className="h-[72px] animate-pulse rounded-3xl border border-[var(--border-color)] bg-[var(--bg-card)] motion-reduce:animate-none" />
+                  ) : humanReviews.length === 0 ? (
+                    <Card className="rounded-3xl px-8 py-10 text-center">
+                      <span className="mx-auto mb-4 grid size-12 place-items-center rounded-2xl bg-field-mint text-field-ink">
+                        <GraduationCap className="size-6" aria-hidden="true" />
+                      </span>
+                      <p className="mb-1 font-semibold text-[var(--text-primary)]">No teacher reviews yet</p>
+                      <p className="text-sm text-[var(--text-secondary)]">Tap "Human Check" after submitting an essay to get real feedback from a teacher.</p>
+                    </Card>
+                  ) : (
+                    <Card className="overflow-hidden rounded-3xl">
+                      <ul className="divide-y divide-[var(--border-color)]">
+                        {humanReviews.map((r) => (
+                          <HumanReviewRow key={r.id} review={r} />
+                        ))}
+                      </ul>
+                    </Card>
+                  )}
+                </section>
+              )}
+
+              {/* Progress Section */}
+              {user?.uid && <ProgressSection reports={progress} loading={reportsLoading} />}
+
+              {!isPro && (
+                <div className="gs-db-upsell flex flex-wrap items-center justify-between gap-5 rounded-3xl bg-brand-600 p-7 sm:p-9">
+                  <div>
+                    <h3 className="mb-1.5 font-display text-2xl font-extrabold tracking-[-0.02em] text-white">
+                      Unlock AI Feedback
+                    </h3>
+                    <p className="m-0 max-w-[52ch] text-[0.9375rem] leading-relaxed text-white/85">
+                      Get sentence-level corrections, vocabulary upgrades, and a band score estimate.
+                    </p>
+                  </div>
+                  <Link
+                    to="/pricing"
+                    className="inline-flex h-12 shrink-0 items-center rounded-full bg-white px-6 text-[0.9375rem] font-bold text-brand-700 no-underline transition-transform duration-150 hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-brand-600 motion-reduce:hover:translate-y-0"
                   >
-                    {showAllReports ? 'Show less' : `See more (${reports.length - RECENT_PREVIEW_COUNT})`}
-                  </Button>
+                    Upgrade Plan
+                  </Link>
                 </div>
               )}
             </div>
-          )}
-
-          {/* Human Check */}
-          {isPro && (
-            <div id="gs-db-history" className=" mb-10">
-              <div className="flex items-center justify-between mb-4">
-                <h2 className={SECTION_TITLE}>Human Check</h2>
-                <span className="text-xs text-[var(--text-secondary)] font-medium">Teacher reviews</span>
-              </div>
-
-              {humanReviewsLoading ? (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                  {[1, 2, 3].map((i) => (
-                    <div key={i} className="h-[140px] rounded-3xl bg-[var(--bg-card)] border border-[var(--border-color)] animate-pulse motion-reduce:animate-none" />
-                  ))}
-                </div>
-              ) : humanReviews.length === 0 ? (
-                <Card className="rounded-3xl px-8 py-10 text-center">
-                  <span className="mx-auto mb-4 grid size-12 place-items-center rounded-2xl bg-field-mint text-field-ink">
-                    <GraduationCap className="size-6" aria-hidden="true" />
-                  </span>
-                  <p className="font-semibold text-[var(--text-primary)] mb-1">No teacher reviews yet</p>
-                  <p className="text-sm text-[var(--text-secondary)]">Tap "Human Check" after submitting an essay to get real feedback from a teacher.</p>
-                </Card>
-              ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                  {humanReviews.map((r) => {
-                    const taskLabel = [r.task1 && 'Task 1', r.task2 && 'Task 2'].filter(Boolean).join(' & ');
-                    const isChecked = r.status === 'checked';
-                    return (
-                      <Link key={r.id} to={`/human-review/${r.id}`} className="no-underline">
-                        <Card className="group flex h-full flex-col gap-4 rounded-3xl p-5 transition-[transform,box-shadow] duration-200 hover:-translate-y-0.5 hover:shadow-[var(--shadow-md)] motion-reduce:hover:translate-y-0">
-                          <div className="flex items-start justify-between gap-2">
-                            <div className="flex-1 min-w-0">
-                              <Badge variant="purple" className="mb-2">
-                                {taskLabel || r.mode}
-                              </Badge>
-                              <p className="text-sm font-semibold text-[var(--text-primary)] truncate leading-tight">
-                                {r.teacherName}
-                              </p>
-                            </div>
-                            <Badge variant={isChecked ? 'success' : 'warning'} className="shrink-0">
-                              {isChecked ? 'Checked' : 'Unchecked'}
-                            </Badge>
-                          </div>
-
-                          <div className="flex items-center justify-between pt-1 border-t border-[var(--border-color)] mt-auto">
-                            <span className="text-[0.7rem] text-[var(--text-secondary)]">
-                              {timeAgo(r.requestedAt)}
-                            </span>
-                            {isChecked ? (
-                              <span className="flex items-center gap-1 text-[0.7rem] font-medium text-emerald-600 dark:text-emerald-400">
-                                <Download className="w-3 h-3" /> Feedback ready
-                              </span>
-                            ) : (
-                              <span className="flex items-center gap-1 text-[0.7rem] font-medium text-amber-600 dark:text-amber-400">
-                                <Clock className="w-3 h-3" /> Awaiting review
-                              </span>
-                            )}
-                          </div>
-                        </Card>
-                      </Link>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          )}
-
-          {!isPro && (
-            <div className="gs-db-upsell mt-4 flex flex-wrap items-center justify-between gap-5 rounded-3xl bg-brand-600 p-7 sm:p-9">
-              <div>
-                <h3 className="mb-1.5 font-display text-2xl font-extrabold tracking-[-0.02em] text-white">
-                  Unlock AI Feedback
-                </h3>
-                <p className="m-0 max-w-[52ch] text-[0.9375rem] leading-relaxed text-white/85">
-                  Get sentence-level corrections, vocabulary upgrades, and a band score estimate.
-                </p>
-              </div>
-              <Link
-                to="/pricing"
-                className="inline-flex h-12 shrink-0 items-center rounded-full bg-white px-6 text-[0.9375rem] font-bold text-brand-700 no-underline transition-transform duration-150 hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-brand-600 motion-reduce:hover:translate-y-0"
-              >
-                Upgrade Plan
-              </Link>
-            </div>
-          )}
-
+          </div>
         </div>
       </div>
-
     </AppShell>
   );
 }

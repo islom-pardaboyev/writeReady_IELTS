@@ -176,7 +176,7 @@ export function ProgressSection({ reports: all, loading }: { reports: FeedbackRe
   return (
     <div id={PROGRESS_ID} className="mb-10 scroll-mt-24">
       <h2 className="mb-4 font-display text-[1.375rem] font-extrabold tracking-[-0.02em] text-[var(--text-primary)]">Your progress</h2>
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 gap-4">
         <Card className="rounded-3xl p-5 sm:p-6">
           <TrendChart reports={reports} />
         </Card>

@@ -1,9 +1,9 @@
-import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef, type ReactNode } from 'react';
 import { useParams, Link, useNavigate } from 'react-router';
 import {
   ArrowLeft, Download, ChevronLeft, ChevronRight, Loader2, Lock, AlertTriangle,
-  Target, ListChecks, FileText, PenLine, BookOpen, SpellCheck2, SearchCheck, Brain,
-  Repeat2, Check, RotateCcw, CheckCircle2, XCircle, ChevronDown, ChevronUp, Sparkles, Link2, Award, Info,
+  Target, FileText, PenLine, BookOpen, SpellCheck2, SearchCheck, Brain,
+  Repeat2, Check, RotateCcw, CheckCircle2, XCircle, ChevronDown, ChevronUp, Sparkles, Award, Info,
 } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import { AppShell } from '../components/layout/AppShell';
@@ -26,6 +26,7 @@ import { LogoLoader } from '@/components/ui/LogoLoader';
 import { FeedbackRating } from '@/components/ui/FeedbackRating';
 import { ScoreCardDialog } from '@/components/ui/ScoreCardDialog';
 import { FixChecklist, ResultSheet } from '@/components/report/ResultSheet';
+import { CRITERION_LOOK } from '@/components/report/criterionLook';
 import { SampleConsentCard } from '@/components/feedback/SampleConsentCard';
 
 type TaskKey = 'task1' | 'task2';
@@ -44,22 +45,15 @@ const TABS: { id: Tab; label: string }[] = [
   { id: 'quiz', label: 'Practice' },
 ];
 
-// A single consistent color identity per scoring category, reused across the
-// hero, overview cards and detailed accordion so the whole page reads as one system.
-type CategoryColor = 'teal' | 'indigo' | 'purple' | 'amber';
-const CATEGORY_META: { key: string; shortLabel: string; icon: typeof Target; color: CategoryColor }[] = [
-  { key: 'taskAchievement', shortLabel: 'Task Achievement', icon: Target, color: 'teal' },
-  { key: 'coherenceCohesion', shortLabel: 'Coherence & Cohesion', icon: Link2, color: 'indigo' },
-  { key: 'lexicalResource', shortLabel: 'Lexical Resource', icon: BookOpen, color: 'purple' },
-  { key: 'grammaticalRangeAccuracy', shortLabel: 'Grammatical Range', icon: SpellCheck2, color: 'amber' },
+// The four criteria, in report order. Each one's icon and field colour live in
+// ResultSheet's CRITERION_LOOK, so the result sheet and the By criterion tab
+// always show a criterion the same way.
+const CATEGORY_META: { key: string }[] = [
+  { key: 'taskAchievement' },
+  { key: 'coherenceCohesion' },
+  { key: 'lexicalResource' },
+  { key: 'grammaticalRangeAccuracy' },
 ];
-const CATEGORY_COLOR_CLASSES: Record<CategoryColor, { icon: string; iconBg: string }> = {
-  teal: { icon: 'text-teal-600 dark:text-teal-400', iconBg: 'bg-teal-500/10' },
-  indigo: { icon: 'text-indigo-600 dark:text-indigo-400', iconBg: 'bg-indigo-500/10' },
-  purple: { icon: 'text-purple-600 dark:text-purple-400', iconBg: 'bg-purple-500/10' },
-  amber: { icon: 'text-amber-600 dark:text-amber-400', iconBg: 'bg-amber-500/10' },
-};
-const CATEGORY_BY_KEY = Object.fromEntries(CATEGORY_META.map((c) => [c.key, c]));
 
 // ── LanguageTool spelling checker ──────────────────────────────────────────
 interface LTMatch {
@@ -186,11 +180,11 @@ function FreeTaskGate({
 
   if (hasCredit && !markedTask) {
     return (
-      <div className="rounded-2xl border border-[var(--border-color)] bg-[var(--bg-card)] p-6 sm:p-8 shadow-sm">
-        <span className="flex items-center justify-center w-11 h-11 rounded-2xl bg-[var(--ink-blue)]/10 mb-4">
-          <Sparkles className="w-5 h-5 text-[var(--ink-blue)]" />
+      <div className="rounded-[22px] border border-[var(--border-color)] bg-[var(--bg-card)] p-6 sm:p-8">
+        <span className="mb-4 flex size-11 items-center justify-center rounded-[14px] bg-[var(--accent)] text-[var(--accent-foreground)]">
+          <Sparkles className="size-5" aria-hidden />
         </span>
-        <h2 className="text-xl font-bold text-[var(--text-primary)]">Which essay should we mark?</h2>
+        <h2 className="font-display text-xl font-extrabold text-[var(--text-primary)]">Which essay should we mark?</h2>
         <p className="mt-2 max-w-prose text-base leading-relaxed text-[var(--text-secondary)]">
           You wrote two essays, and the free plan includes <strong className="text-[var(--text-primary)]">one AI
           report a week</strong>. Pick the essay you want marked. The other one stays saved and unmarked, and your
@@ -215,11 +209,11 @@ function FreeTaskGate({
   }
 
   return (
-    <div className="rounded-2xl border border-[var(--border-color)] bg-[var(--bg-card)] p-6 sm:p-8 shadow-sm">
-      <span className="flex items-center justify-center w-11 h-11 rounded-2xl bg-[var(--ink-blue)]/10 mb-4">
-        <Lock className="w-5 h-5 text-[var(--ink-blue)]" />
+    <div className="rounded-[22px] border border-[var(--border-color)] bg-[var(--bg-card)] p-6 sm:p-8">
+      <span className="mb-4 flex size-11 items-center justify-center rounded-[14px] bg-[var(--accent)] text-[var(--accent-foreground)]">
+        <Lock className="size-5" aria-hidden />
       </span>
-      <h2 className="text-xl font-bold text-[var(--text-primary)]">This essay is not marked</h2>
+      <h2 className="font-display text-xl font-extrabold text-[var(--text-primary)]">This essay is not marked</h2>
       <p className="mt-2 max-w-prose text-base leading-relaxed text-[var(--text-secondary)]">
         The free plan includes one AI report a week
         {markedTask ? <>, and this week&rsquo;s went to <strong className="text-[var(--text-primary)]">{label(markedTask)}</strong></> : null}
@@ -253,16 +247,16 @@ function StartGate({
   onStart: () => void;
 }) {
   return (
-    <div className="rounded-2xl border border-[var(--border-color)] bg-[var(--bg-card)] p-6 sm:p-8 shadow-sm">
-      <span className="flex items-center justify-center w-11 h-11 rounded-2xl bg-[var(--ink-blue)]/10 mb-4">
-        <Sparkles className="w-5 h-5 text-[var(--ink-blue)]" />
+    <div className="rounded-[22px] border border-[var(--border-color)] bg-[var(--bg-card)] p-6 sm:p-8">
+      <span className="mb-4 flex size-11 items-center justify-center rounded-[14px] bg-[var(--accent)] text-[var(--accent-foreground)]">
+        <Sparkles className="size-5" aria-hidden />
       </span>
-      <h2 className="text-xl font-bold text-[var(--text-primary)]">Get AI feedback on this essay?</h2>
+      <h2 className="font-display text-xl font-extrabold text-[var(--text-primary)]">Get AI feedback on this essay?</h2>
       <p className="mt-2 max-w-prose text-base leading-relaxed text-[var(--text-secondary)]">
         You opened this report from a link, so nothing has been marked yet. Marking uses{' '}
         <strong className="text-[var(--text-primary)]">one report</strong> from your plan. Check that the essay below is yours first.
       </p>
-      <div className="mt-4 rounded-xl bg-[var(--bg-subtle)] p-4 text-sm">
+      <div className="mt-4 rounded-[14px] bg-[var(--bg-subtle)] p-4 text-sm">
         <p className="m-0 font-semibold text-[var(--text-primary)]">{taskName} · {words} words</p>
         {question && <p className="mt-2 mb-0 line-clamp-2 text-[var(--text-secondary)]">{question}</p>}
         <p className="mt-2 mb-0 line-clamp-4 whitespace-pre-line break-words text-[var(--text-primary)]">{essay}</p>
@@ -285,10 +279,10 @@ function StartGate({
  */
 function FreeReportNotice({ onGetFull }: { onGetFull?: () => void }) {
   return (
-    <div className="rounded-2xl border border-[var(--border-color)] bg-[var(--bg-card)] p-6 shadow-sm">
-      <p className="flex items-center gap-2 font-bold text-[var(--text-primary)]">
-        <span className="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-[var(--ink-blue)]/10">
-          <Lock className="w-4 h-4 text-[var(--ink-blue)]" />
+    <div className="rounded-[22px] border border-[var(--border-color)] bg-[var(--bg-card)] p-6 sm:p-7">
+      <p className="m-0 flex items-center gap-3 font-display text-lg font-extrabold text-[var(--text-primary)]">
+        <span className="inline-flex size-10 items-center justify-center rounded-[14px] bg-field-lilac text-field-ink">
+          <Lock className="size-5" aria-hidden />
         </span>
         Your free report is the band score
       </p>
@@ -316,7 +310,7 @@ function FreeReportNotice({ onGetFull }: { onGetFull?: () => void }) {
       ) : (
         <Link
           to="/pricing"
-          className="mt-5 inline-flex items-center gap-1.5 rounded-xl bg-[var(--ink-blue-solid)] px-6 py-3 text-sm font-bold text-white no-underline transition-opacity hover:opacity-90"
+          className="mt-5 inline-flex items-center gap-1.5 rounded-full bg-[var(--ink-blue-solid)] px-6 py-3 text-sm font-bold text-white no-underline transition-opacity hover:opacity-90"
         >
           See plans <ChevronRight className="w-4 h-4" />
         </Link>
@@ -328,10 +322,10 @@ function FreeReportNotice({ onGetFull }: { onGetFull?: () => void }) {
 function UpgradePrompt() {
   return (
     <div className="flex flex-col items-center justify-center py-20 px-6 text-center">
-      <div className="w-16 h-16 rounded-2xl bg-[var(--ink-blue)]/10 flex items-center justify-center mb-5">
-        <Lock className="w-7 h-7 text-[var(--ink-blue)]" />
+      <div className="mb-5 flex size-16 items-center justify-center rounded-[18px] bg-field-lilac text-field-ink">
+        <Lock className="size-7" aria-hidden />
       </div>
-      <h3 className="text-xl font-bold text-[var(--text-primary)] mb-2">This section is locked</h3>
+      <h3 className="mb-2 font-display text-xl font-extrabold text-[var(--text-primary)]">This section is locked</h3>
       <p className="text-[var(--text-secondary)] text-sm max-w-xs mb-6 leading-relaxed">
         Your free report shows the full estimated band scores. Upgrade to
         Basic, Standard, or Premium to unlock the detailed analysis, corrections,
@@ -339,7 +333,7 @@ function UpgradePrompt() {
       </p>
       <a
         href="/pricing"
-        className="inline-flex items-center gap-1.5 bg-[var(--ink-blue-solid)] text-white px-6 py-3 rounded-xl font-bold text-sm hover:opacity-90 transition-opacity no-underline"
+        className="inline-flex items-center gap-1.5 rounded-full bg-[var(--ink-blue-solid)] px-6 py-3 text-sm font-bold text-white no-underline transition-opacity hover:opacity-90"
       >
         View plans <ChevronRight className="w-4 h-4" />
       </a>
@@ -408,42 +402,57 @@ function GrammarCard({ g, onShowInEssay }: { g: GrammarPoint; onShowInEssay?: ()
   const labels = GRAMMAR_LABELS[g.kind ?? 'other'];
   const isAdd = g.kind === 'add';
   return (
-    <div className="bg-[var(--bg-card)] rounded-2xl px-6 py-5 border border-[var(--border-color)] shadow-sm transition-[transform,box-shadow] duration-200 hover:shadow-md hover:-translate-y-0.5">
-      <div className="flex gap-4 items-start">
-        <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${isAdd ? 'bg-[var(--ink-blue)]/10 text-[var(--ink-blue)]' : 'bg-amber-500/10 text-amber-600 dark:text-amber-400'}`}>
-          {isAdd ? <Sparkles className="w-4 h-4" aria-hidden /> : <SpellCheck2 className="w-4 h-4" aria-hidden />}
-        </div>
-        <div className="flex-1 min-w-0">
-          <p className="font-bold text-[var(--text-primary)] mb-1.5 text-base">{g.point}</p>
-          {g.explanation && <p className="text-sm text-[var(--text-secondary)] leading-relaxed mb-2.5">{g.explanation}</p>}
+    <div className="rounded-[22px] border border-[var(--border-color)] bg-[var(--bg-card)] px-5 py-5 sm:px-6">
+      <div className="flex items-start gap-4">
+        {/* A field groups, it never says wrong or right: mistakes sit on amber, structures to add on ink wash. */}
+        <span className={`flex size-10 shrink-0 items-center justify-center rounded-[14px] ${isAdd ? 'bg-[var(--accent)] text-[var(--accent-foreground)]' : 'bg-field-amber text-field-ink'}`}>
+          {isAdd ? <Sparkles className="size-5" aria-hidden /> : <SpellCheck2 className="size-5" aria-hidden />}
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="m-0 mb-1.5 font-display text-base font-extrabold text-[var(--text-primary)]">{g.point}</p>
+          {g.explanation && <p className="m-0 mb-3 text-sm leading-relaxed text-[var(--text-secondary)]">{g.explanation}</p>}
           {yours ? (
             <>
-              <blockquote className="m-0 rounded-lg bg-[var(--bg-subtle)] px-3.5 py-2.5 text-base leading-relaxed text-[var(--text-secondary)]">
-                <span className="block text-xs font-semibold text-[var(--text-secondary)] mb-1">{labels.yours}</span>
+              <blockquote className="m-0 rounded-[10px] bg-[var(--bg-subtle)] px-3.5 py-2.5 text-base leading-relaxed text-[var(--text-secondary)]">
+                <span className="mb-1 block text-xs font-semibold text-[var(--text-secondary)]">{labels.yours}</span>
                 &ldquo;{yours}&rdquo;
               </blockquote>
-              <div className="mt-2 rounded-lg bg-emerald-50 px-3.5 py-2.5 text-base leading-relaxed text-emerald-900 dark:bg-emerald-900/25 dark:text-emerald-200">
-                <span className="block text-xs font-semibold text-emerald-700 dark:text-emerald-400 mb-1">{labels.fixed}</span>
-                {g.example}
+              <div className="mt-2.5">
+                <CorrectionSheet label={labels.fixed}>{g.example}</CorrectionSheet>
               </div>
               {onShowInEssay && (
                 <button
                   type="button"
                   onClick={onShowInEssay}
-                  className="mt-2.5 inline-flex items-center gap-1 text-sm font-semibold text-[var(--ink-blue)] hover:underline underline-offset-4 cursor-pointer bg-transparent border-0 p-0"
+                  className="mt-3 inline-flex cursor-pointer items-center gap-1 border-0 bg-transparent p-0 text-sm font-semibold text-[var(--ink-blue)] underline-offset-4 hover:underline"
                 >
                   See it in your essay <ChevronRight className="w-4 h-4" aria-hidden />
                 </button>
               )}
             </>
           ) : g.example ? (
-            <div className="bg-[var(--gold)]/10 border border-[var(--gold)]/30 rounded-lg px-3.5 py-2.5">
-              <p className="text-sm text-amber-900 dark:text-amber-300 italic m-0">
-                Example: "{g.example}"
-              </p>
-            </div>
+            <CorrectionSheet label="Example">{g.example}</CorrectionSheet>
           ) : null}
         </div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * A corrected or better version of the student's own words: one white sheet
+ * on an amber field, the way the home page shows a corrected sentence. Used
+ * wherever the report rewrites something (essay, readability, grammar,
+ * practice), so a rewrite always looks the same.
+ */
+function CorrectionSheet({ label, icon: Icon = Sparkles, children }: { label: string; icon?: typeof Sparkles; children: ReactNode }) {
+  return (
+    <div className="rounded-[18px] bg-field-amber p-3.5">
+      <div className="rounded-[14px] bg-[var(--bg-card)] px-4 py-3.5 shadow-[0_8px_20px_-6px_rgba(20,19,43,0.16)]">
+        <p className="m-0 mb-1 flex items-center gap-1.5 text-xs font-semibold text-[var(--ink-blue)]">
+          <Icon className="size-3" aria-hidden /> {label}
+        </p>
+        <div className="text-base leading-relaxed text-[var(--text-primary)]">{children}</div>
       </div>
     </div>
   );
@@ -540,7 +549,13 @@ export function FeedbackPage() {
   const [openSentences, setOpenSentences] = useState<Set<number>>(new Set());
   // The sentence a "See it in your essay" link just jumped to, outlined for a moment.
   const [flashSentence, setFlashSentence] = useState<number | null>(null);
+  // Which kind of sentence the Essay tab lists: 'all', a sentence type, or 'hard'.
+  const [essayFilter, setEssayFilter] = useState('all');
+  // The question is folded away: the student has just written it.
+  const [questionOpen, setQuestionOpen] = useState(false);
   const showInEssay = (index: number) => {
+    // A jump must land on a sentence that is listed.
+    setEssayFilter('all');
     setActiveTab('essay');
     setOpenSentences((prev) => new Set(prev).add(index));
     setFlashSentence(index);
@@ -558,6 +573,7 @@ export function FeedbackPage() {
     setOpenSentences(new Set());
     setFlipped({});
     setFlashSentence(null);
+    setEssayFilter('all');
   };
   const toggleSentence = (i: number) =>
     setOpenSentences((prev) => {
@@ -1132,7 +1148,7 @@ export function FeedbackPage() {
            instead of spilling text out of a fixed height. */
         .fp-flip-inner { display: grid; width: 100%; height: 100%; transition: transform 0.55s cubic-bezier(.4,0,.2,1); transform-style: preserve-3d; }
         .fp-flip-inner.is-flipped { transform: rotateY(180deg); }
-        .fp-flip-face { grid-area: 1 / 1; min-height: 185px; backface-visibility: hidden; -webkit-backface-visibility: hidden; border-radius: 14px; display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 1.25rem; box-sizing: border-box; text-align: center; }
+        .fp-flip-face { grid-area: 1 / 1; min-height: 185px; backface-visibility: hidden; -webkit-backface-visibility: hidden; border-radius: 18px; display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 1.25rem; box-sizing: border-box; text-align: center; }
         .fp-flip-back { transform: rotateY(180deg); }
         @keyframes fpFadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
         @keyframes fpFlash { 0%, 100% { outline-color: transparent; } 25%, 60% { outline-color: var(--ink-blue); } }
@@ -1146,8 +1162,8 @@ export function FeedbackPage() {
 
       <div className="bg-[var(--bg-base)] min-h-[calc(100vh-56px)] pb-16">
         {/* ── Page header ── */}
-        <div className="border-b border-[var(--border-color)] bg-[var(--bg-card)]">
-          <div className="mx-auto max-w-5xl px-4 py-5 sm:px-6">
+        <div>
+          <div className="mx-auto max-w-5xl px-4 pt-6 sm:px-6">
             <Link
               to="/dashboard"
               className="group inline-flex items-center gap-1.5 text-sm text-[var(--text-secondary)] no-underline transition-colors hover:text-[var(--text-primary)]"
@@ -1160,6 +1176,22 @@ export function FeedbackPage() {
                 <h1 className="text-2xl font-extrabold tracking-[-0.025em] text-[var(--text-primary)] sm:text-3xl">Your feedback report</h1>
                 <p className="mt-1 text-sm text-[var(--text-secondary)]">
                   {taskName} · <span className="font-mono tabular-nums">{essayWords}</span> words · marked by AI
+                  {feedback && (
+                    // The dot travels with the link, so it never ends a line.
+                    <span className="whitespace-nowrap">
+                      {' · '}
+                      <button
+                        type="button"
+                        aria-expanded={questionOpen}
+                        aria-controls="fp-question"
+                        onClick={() => setQuestionOpen((o) => !o)}
+                        className="inline-flex cursor-pointer items-center gap-1 rounded border-0 bg-transparent p-0 text-sm font-semibold text-[var(--ink-blue)] hover:underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+                      >
+                        {questionOpen ? 'Hide the question' : 'Show the question'}
+                        <ChevronDown className={`size-3.5 transition-transform duration-150 motion-reduce:transition-none ${questionOpen ? 'rotate-180' : ''}`} aria-hidden />
+                      </button>
+                    </span>
+                  )}
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
@@ -1359,8 +1391,12 @@ export function FeedbackPage() {
           {feedback && (
             <div>
               {/* ── The result sheet: the overall band, the four bands, the next band, the question ── */}
+              {questionOpen && (
+                <div id="fp-question" className="mb-4 rounded-[22px] border border-[var(--border-color)] bg-[var(--bg-card)] px-5 py-5 sm:px-6">
+                  {questionBlock}
+                </div>
+              )}
               <ResultSheet
-                question={questionBlock}
                 overall={feedback.scores.overall}
                 descriptor={bandLabel(feedback.scores.overall)}
                 bandGap={feedback.limited ? undefined : feedback.bandGapAnalysis || undefined}
@@ -1493,17 +1529,16 @@ export function FeedbackPage() {
                   </button>
                   <ol className="mt-4 flex flex-col gap-3 list-none p-0">
                     {feedback.readability.tips.map((tip, i) => (
-                      <li key={i} className="rounded-[14px] border border-[var(--border-color)] bg-[var(--bg-card)] px-5 py-4 shadow-[var(--shadow-sm)]">
+                      <li key={i} className="rounded-[22px] border border-[var(--border-color)] bg-[var(--bg-card)] px-5 py-5 sm:px-6">
                         <p className="m-0 font-semibold text-[var(--text-primary)]">{tip.problem}</p>
                         {tip.original && (
-                          <blockquote className="mt-3 mb-0 rounded-lg bg-[var(--bg-base)] px-3.5 py-2.5 text-base leading-relaxed text-[var(--text-secondary)]">
-                            <span className="block text-xs font-semibold text-[var(--text-secondary)] mb-1">Your version</span>
+                          <blockquote className="mt-3 mb-0 rounded-[10px] bg-[var(--bg-subtle)] px-3.5 py-2.5 text-base leading-relaxed text-[var(--text-secondary)]">
+                            <span className="mb-1 block text-xs font-semibold text-[var(--text-secondary)]">Your version</span>
                             &ldquo;{tip.original}&rdquo;
                           </blockquote>
                         )}
-                        <div className="mt-2 rounded-lg bg-emerald-50 px-3.5 py-2.5 text-base leading-relaxed text-emerald-900 dark:bg-emerald-900/25 dark:text-emerald-200">
-                          <span className="block text-xs font-semibold text-emerald-700 dark:text-emerald-400 mb-1">Easier to read</span>
-                          {tip.clearer}
+                        <div className="mt-2.5">
+                          <CorrectionSheet label="Easier to read" icon={BookOpen}>{tip.clearer}</CorrectionSheet>
                         </div>
                       </li>
                     ))}
@@ -1517,65 +1552,66 @@ export function FeedbackPage() {
                   {(Object.entries(feedback.feedback ?? {}) as [string, { strengths: string[]; issues: string[] }][]).map(
                     ([key, cat]) => {
                       const isOpen = expandedCats.has(key);
-                      const catMeta = CATEGORY_BY_KEY[key] as typeof CATEGORY_META[number] | undefined;
-                      const cc = CATEGORY_COLOR_CLASSES[catMeta?.color ?? 'indigo'];
-                      const Icon = catMeta?.icon ?? ListChecks;
+                      // The same icon and field the result sheet gives this criterion.
+                      const look = CRITERION_LOOK[key] ?? CRITERION_LOOK.taskAchievement;
+                      const Icon = look.icon;
+                      const band = feedback.scores[key as keyof typeof feedback.scores];
                       return (
-                        <div key={key} className="bg-[var(--bg-card)] rounded-[14px] border border-[var(--border-color)] overflow-hidden shadow-[var(--shadow-sm)]">
+                        <div key={key} className="overflow-hidden rounded-[22px] border border-[var(--border-color)] bg-[var(--bg-card)]">
                           <button
+                            type="button"
                             onClick={() => toggleCat(key)}
-                            className="w-full px-5 py-4 bg-transparent border-none flex items-center gap-3 cursor-pointer hover:bg-[var(--bg-subtle)] transition-colors"
+                            className="flex w-full cursor-pointer items-center gap-3.5 border-0 bg-transparent px-5 py-4 text-left transition-colors hover:bg-[var(--bg-subtle)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--ring)] sm:px-6"
                             aria-expanded={isOpen}
                           >
-                            <span className={`inline-flex items-center justify-center w-8 h-8 rounded-lg shrink-0 ${cc.iconBg}`}>
-                              <Icon className={`w-4 h-4 ${cc.icon}`} />
+                            <span className={`flex size-10 shrink-0 items-center justify-center rounded-[14px] ${look.well}`}>
+                              <Icon className="size-5" aria-hidden />
                             </span>
-                            <span className="font-bold text-[var(--text-primary)] text-base flex-1 text-left">
+                            <span className="flex-1 font-display text-base font-extrabold text-[var(--text-primary)]">
                               {key === 'taskAchievement' && selectedTask === 'task2' ? 'Task Response' : CAT_LABELS[key] ?? key}
                             </span>
-                            <span className="hidden sm:flex items-center gap-1.5 text-xs text-[var(--text-secondary)]">
+                            <span className="hidden items-center gap-3 text-xs text-[var(--text-secondary)] sm:flex">
                               {cat.strengths.length > 0 && (
-                                <span className="inline-flex items-center gap-1 text-green-700 dark:text-green-400">
-                                  <CheckCircle2 className="w-3 h-3" /> {cat.strengths.length}
+                                <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400">
+                                  <Check className="size-3.5" aria-hidden /> <span className="font-mono tabular-nums">{cat.strengths.length}</span> went well
                                 </span>
                               )}
                               {cat.issues.length > 0 && (
-                                <span className="inline-flex items-center gap-1 text-red-600 dark:text-red-400">
-                                  <XCircle className="w-3 h-3" /> {cat.issues.length}
+                                <span className="inline-flex items-center gap-1.5">
+                                  <span aria-hidden className="size-[7px] rounded-full bg-[var(--ink-blue)]" /> <span className="font-mono tabular-nums">{cat.issues.length}</span> to improve
                                 </span>
                               )}
                             </span>
+                            {typeof band === 'number' && (
+                              <span className="w-12 shrink-0 text-right font-mono text-xl font-semibold tabular-nums text-[var(--text-primary)]">{band.toFixed(1)}</span>
+                            )}
                             {isOpen ? (
-                              <ChevronUp className="w-4 h-4 text-[var(--text-secondary)] shrink-0" />
+                              <ChevronUp className="size-4 shrink-0 text-[var(--text-secondary)]" aria-hidden />
                             ) : (
-                              <ChevronDown className="w-4 h-4 text-[var(--text-secondary)] shrink-0" />
+                              <ChevronDown className="size-4 shrink-0 text-[var(--text-secondary)]" aria-hidden />
                             )}
                           </button>
                           <div className={`grid transition-[grid-template-rows] duration-300 ease-in-out ${isOpen ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'}`}>
                             <div className="overflow-hidden">
-                              <div className="px-5 pb-5 border-t border-[var(--border-color)]">
+                              <div className="flex flex-col gap-4 border-t border-[var(--border-color)] px-5 pb-5 pt-4 sm:px-6">
                                 {cat.strengths.length > 0 && (
-                                  <div className="mt-4 mb-3">
-                                    <p className="text-xs font-semibold text-green-700 dark:text-green-400 mb-2">
-                                      What went well
-                                    </p>
+                                  <div>
+                                    <p className="m-0 mb-2 text-xs font-semibold text-[var(--text-secondary)]">What went well</p>
                                     {cat.strengths.map((s, i) => (
-                                      <div key={i} className="flex gap-2.5 mb-1.5 items-start">
-                                        <CheckCircle2 className="w-4 h-4 text-green-600 dark:text-green-400 mt-0.5 shrink-0" />
-                                        <p className="text-[0.9rem] text-[var(--text-primary)] leading-relaxed m-0">{s}</p>
+                                      <div key={i} className="mb-1.5 flex items-start gap-2.5">
+                                        <Check className="mt-1 size-4 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden />
+                                        <p className="m-0 max-w-[75ch] text-base leading-relaxed text-[var(--text-primary)]">{s}</p>
                                       </div>
                                     ))}
                                   </div>
                                 )}
                                 {cat.issues.length > 0 && (
                                   <div>
-                                    <p className="text-xs font-semibold text-red-600 dark:text-red-400 mb-2">
-                                      What to improve
-                                    </p>
+                                    <p className="m-0 mb-2 text-xs font-semibold text-[var(--text-secondary)]">What to improve</p>
                                     {cat.issues.map((s, i) => (
-                                      <div key={i} className="flex gap-2.5 mb-1.5 items-start">
-                                        <XCircle className="w-4 h-4 text-red-600 dark:text-red-400 mt-0.5 shrink-0" />
-                                        <p className="text-[0.9rem] text-[var(--text-primary)] leading-relaxed m-0">{s}</p>
+                                      <div key={i} className="mb-1.5 flex items-start gap-2.5">
+                                        <span aria-hidden className="mx-1.5 mt-2.5 size-[7px] shrink-0 rounded-full bg-[var(--ink-blue)]" />
+                                        <p className="m-0 max-w-[75ch] text-base leading-relaxed text-[var(--text-primary)]">{s}</p>
                                       </div>
                                     ))}
                                   </div>
@@ -1593,7 +1629,7 @@ export function FeedbackPage() {
               {/* ── VOCABULARY ── */}
               {shownTab === 'vocabulary' && (feedback.limited ? <UpgradePrompt /> :(
                 <div id="fp-panel-vocabulary" role="tabpanel" aria-labelledby="fp-tab-vocabulary" className="fp-tab-panel">
-                  <p className="text-sm text-[var(--text-muted)] mb-5">
+                  <p className="m-0 mb-5 text-sm text-[var(--text-secondary)]">
                     Tap a card to see its Uzbek and English meaning, and the sentence from your essay it fits.
                   </p>
                   <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
@@ -1603,32 +1639,27 @@ export function FeedbackPage() {
                         type="button"
                         aria-pressed={!!flipped[i]}
                         aria-label={`${v.word}, tap to ${flipped[i] ? 'hide' : 'show'} translation`}
-                        className="fp-flip-card text-left bg-transparent border-0 p-0 cursor-pointer transition-transform duration-200 hover:scale-[1.03]"
+                        className="fp-flip-card text-left bg-transparent border-0 p-0 cursor-pointer transition-transform duration-200 hover:scale-[1.03] motion-reduce:transition-none motion-reduce:hover:scale-100"
                         onClick={() => setFlipped((prev) => ({ ...prev, [i]: !prev[i] }))}
                       >
                         <div className={`fp-flip-inner h-full${flipped[i] ? ' is-flipped' : ''}`}>
-                          <div
-                            className="fp-flip-face bg-[var(--bg-card)] text-[var(--text-primary)] border border-[var(--border-color)] shadow-[var(--shadow-sm)]"
-                          >
-                            <p className="mb-3 font-mono text-xs text-[var(--text-secondary)] tabular-nums">
+                          <div className="fp-flip-face border border-[var(--border-color)] bg-[var(--bg-card)] text-[var(--text-primary)]">
+                            <p className="m-0 mb-3 font-mono text-xs tabular-nums text-[var(--text-secondary)]">
                               {i + 1} / {(feedback.vocabulary ?? []).length}
                             </p>
-                            <p className="text-xl font-bold text-[var(--text-primary)] leading-snug">
+                            <p className="m-0 font-display text-xl font-extrabold leading-snug text-[var(--text-primary)]">
                               {v.word}
                             </p>
-                            <p className="mt-auto inline-flex items-center gap-1 pt-3 text-xs text-[var(--text-secondary)]"><RotateCcw className="w-3 h-3" aria-hidden /> Tap to see the meaning</p>
+                            <p className="m-0 mt-auto inline-flex items-center gap-1 pt-3 text-xs text-[var(--text-secondary)]"><RotateCcw className="w-3 h-3" aria-hidden /> Tap to see the meaning</p>
                           </div>
-                          <div
-                            className="fp-flip-face fp-flip-back bg-[var(--accent)] border border-[var(--border-color)] shadow-[var(--shadow-sm)]"
-                          >
+                          {/* The better word on mint, like the home page's word card. */}
+                          <div className="fp-flip-face fp-flip-back bg-field-mint text-field-ink">
                             <div className="w-full">
-                              <span className="mb-1.5 inline-block text-xs font-semibold text-[var(--text-secondary)]">
-                                Uzbek
-                              </span>
-                              <p className="text-[0.9rem] font-bold text-[var(--text-primary)] mb-1">{v.uzbek}</p>
-                              <p className="text-[0.75rem] text-[var(--text-muted)] mb-2 leading-snug">{v.english}</p>
-                              <p className="text-[0.75rem] text-[var(--accent-foreground)] italic leading-snug">
-                                "{v.exampleFromEssay}"
+                              <p className="m-0 mb-1 text-xs font-semibold text-field-ink/75">Uzbek</p>
+                              <p className="m-0 mb-1 font-display text-lg font-extrabold leading-snug">{v.uzbek}</p>
+                              <p className="m-0 mb-2.5 text-xs leading-snug text-field-ink/80">{v.english}</p>
+                              <p className="m-0 rounded-[10px] bg-[var(--bg-card)] px-2.5 py-2 text-xs leading-snug text-[var(--text-primary)]">
+                                &ldquo;{v.exampleFromEssay}&rdquo;
                               </p>
                             </div>
                           </div>
@@ -1648,9 +1679,9 @@ export function FeedbackPage() {
                 // one plain list.
                 const groups = points.some((g) => g.kind)
                   ? [
-                      { key: 'mistake', title: 'Mistakes to fix', hint: 'Grammar mistakes from your essay, most important first.', Icon: SpellCheck2, tone: 'text-amber-600 dark:text-amber-400', items: points.filter((g) => g.kind === 'mistake') },
+                      { key: 'mistake', title: 'Mistakes to fix', hint: 'Grammar mistakes from your essay, most important first.', Icon: SpellCheck2, tone: 'text-[var(--ink-blue)]', items: points.filter((g) => g.kind === 'mistake') },
                       { key: 'add', title: 'Structures to add', hint: 'Structures your essay does not use yet. Using them well raises your grammar score.', Icon: Sparkles, tone: 'text-[var(--ink-blue)]', items: points.filter((g) => g.kind === 'add') },
-                      { key: 'other', title: 'More grammar points', hint: '', Icon: SpellCheck2, tone: 'text-[var(--text-muted)]', items: points.filter((g) => !g.kind) },
+                      { key: 'other', title: 'More grammar points', hint: '', Icon: SpellCheck2, tone: 'text-[var(--text-secondary)]', items: points.filter((g) => !g.kind) },
                     ].filter((group) => group.items.length > 0)
                   : [{ key: 'all', title: '', hint: '', Icon: SpellCheck2, tone: '', items: points }];
                 return (
@@ -1659,9 +1690,9 @@ export function FeedbackPage() {
                       <section key={key} aria-labelledby={title ? `fp-grammar-${key}` : undefined} className="flex flex-col gap-3">
                         {title && (
                           <div>
-                            <h3 id={`fp-grammar-${key}`} className="flex items-center gap-2 m-0 text-lg font-bold text-[var(--text-primary)]">
+                            <h3 id={`fp-grammar-${key}`} className="m-0 flex items-center gap-2 font-display text-lg font-extrabold text-[var(--text-primary)]">
                               <Icon className={`w-[18px] h-[18px] ${tone}`} aria-hidden /> {title}
-                              <span className="rounded-full bg-[var(--bg-subtle)] px-2 py-0.5 text-xs font-semibold text-[var(--text-muted)]">{items.length}</span>
+                              <span className="rounded-full bg-[var(--bg-subtle)] px-2 py-0.5 font-mono text-xs font-medium tabular-nums text-[var(--text-secondary)]">{items.length}</span>
                             </h3>
                             {hint && <p className="mt-1 mb-0 max-w-prose text-base leading-relaxed text-[var(--text-secondary)]">{hint}</p>}
                           </div>
@@ -1680,46 +1711,72 @@ export function FeedbackPage() {
               {shownTab === 'essay' && (feedback.limited ? <UpgradePrompt /> : (() => {
                 const sentences = feedback.sentenceAnalysis ?? [];
                 const hardToRead = readabilityBySentence(sentences, feedback.readability?.tips ?? []);
-                const typeColor: Record<string, { bg: string; border: string; label: string; dot: string; text: string }> = {
-                  word_choice: { bg: 'bg-purple-50 dark:bg-purple-900/20', border: 'border-purple-200 dark:border-purple-800', label: 'Word Choice', dot: 'bg-purple-500', text: 'text-purple-900 dark:text-purple-200' },
-                  grammar:     { bg: 'bg-amber-50 dark:bg-amber-900/20',  border: 'border-amber-200 dark:border-amber-800',  label: 'Grammar',     dot: 'bg-amber-500',  text: 'text-amber-900 dark:text-amber-200'  },
-                  coherence:   { bg: 'bg-indigo-50 dark:bg-indigo-900/20',   border: 'border-indigo-200 dark:border-indigo-800',   label: 'Coherence',   dot: 'bg-indigo-500',   text: 'text-indigo-900 dark:text-indigo-200'   },
-                  structure:   { bg: 'bg-red-50 dark:bg-red-900/20',    border: 'border-red-200 dark:border-red-800',    label: 'Structure',   dot: 'bg-red-500',    text: 'text-red-900 dark:text-red-200'    },
-                  ok:          { bg: 'bg-green-50 dark:bg-green-900/20',  border: 'border-green-200 dark:border-green-800',  label: 'Good',        dot: 'bg-green-500',  text: 'text-green-900 dark:text-green-200'  },
+                // The kind is a small label and a dot: only "Good" speaks in a state
+                // colour, and the rows themselves stay white (DESIGN.md, State-Only Rule).
+                const typeStyle: Record<string, { label: string; dot: string }> = {
+                  word_choice: { label: 'Word choice', dot: 'bg-purple-500' },
+                  grammar:     { label: 'Grammar',     dot: 'bg-indigo-500' },
+                  coherence:   { label: 'Coherence',   dot: 'bg-sky-500' },
+                  structure:   { label: 'Structure',   dot: 'bg-slate-500' },
+                  ok:          { label: 'Good',        dot: 'bg-emerald-500' },
                 };
+                const typeCount: Record<string, number> = {};
+                sentences.forEach((s) => { typeCount[s.type] = (typeCount[s.type] ?? 0) + 1; });
+                const filter =
+                  essayFilter === 'all' ? 'all'
+                  : essayFilter === 'hard' ? (hardToRead.size > 0 ? 'hard' : 'all')
+                  : (typeCount[essayFilter] ? essayFilter : 'all');
+                const chips: { id: string; label: string; count: number }[] = [
+                  { id: 'all', label: 'All', count: sentences.length },
+                  ...Object.entries(typeStyle)
+                    .filter(([type]) => typeCount[type])
+                    .map(([type, st]) => ({ id: type, label: st.label, count: typeCount[type] })),
+                  ...(hardToRead.size > 0 ? [{ id: 'hard', label: 'Hard to read', count: hardToRead.size }] : []),
+                ];
+                const visible = sentences
+                  .map((s, i) => ({ s, i }))
+                  .filter(({ s, i }) => (filter === 'all' ? true : filter === 'hard' ? hardToRead.has(i) : s.type === filter));
                 return (
                   <div id="fp-panel-essay" role="tabpanel" aria-labelledby="fp-tab-essay" className="fp-tab-panel scroll-mt-28">
-                    <div className="flex flex-wrap gap-2 mb-5">
-                      {Object.entries(typeColor).map(([type, style]) => (
-                        <span key={type} className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border ${style.bg} ${style.border} ${style.text}`}>
-                          <span className={`w-2 h-2 rounded-full ${style.dot}`} />
-                          {style.label}
-                        </span>
-                      ))}
-                      {hardToRead.size > 0 && (
-                        <span className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border border-[var(--ink-blue)]/30 bg-[var(--ink-blue)]/8 text-[var(--ink-blue)]">
-                          <BookOpen className="w-3 h-3" aria-hidden /> Hard to read
-                        </span>
-                      )}
+                    <div role="group" aria-label="Show sentences" className="flex flex-wrap gap-2">
+                      {chips.map((chip) => {
+                        const on = filter === chip.id;
+                        return (
+                          <button
+                            key={chip.id}
+                            type="button"
+                            aria-pressed={on}
+                            onClick={() => setEssayFilter(chip.id)}
+                            className={`inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-xs transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] ${
+                              on
+                                ? 'border-transparent bg-[var(--accent)] font-semibold text-[var(--accent-foreground)]'
+                                : 'border-[var(--border-color)] bg-[var(--bg-card)] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                            }`}
+                          >
+                            {typeStyle[chip.id] && chip.id !== 'ok' && <span aria-hidden className={`size-[7px] rounded-full ${typeStyle[chip.id].dot}`} />}
+                            {chip.id === 'hard' && <BookOpen className="size-3" aria-hidden />}
+                            {chip.label}
+                            <span className="font-mono tabular-nums opacity-80">{chip.count}</span>
+                          </button>
+                        );
+                      })}
                     </div>
                     {hardToRead.size > 0 && (
-                      <div className="mb-5 flex gap-3 items-start rounded-2xl border border-[var(--ink-blue)]/25 bg-[var(--ink-blue)]/6 px-5 py-4">
-                        <BookOpen className="w-[18px] h-[18px] mt-0.5 shrink-0 text-[var(--ink-blue)]" aria-hidden />
-                        <div>
-                          <p className="m-0 font-semibold text-[var(--text-primary)]">Readability</p>
-                          <p className="mt-1 mb-0 text-base leading-relaxed text-[var(--text-secondary)]">
-                            {feedback.readability?.summary ? `${feedback.readability.summary} ` : ''}
-                            {hardToRead.size === 1 ? 'One sentence is' : `${hardToRead.size} sentences are`} marked &ldquo;Hard to read&rdquo; below. Tap one to see an easier version.
-                          </p>
-                        </div>
-                      </div>
+                      <p className="m-0 mt-4 flex max-w-[68ch] items-start gap-2.5 text-sm leading-relaxed text-[var(--text-secondary)]">
+                        <BookOpen className="mt-0.5 size-[18px] shrink-0 text-[var(--ink-blue)]" aria-hidden />
+                        <span>
+                          {feedback.readability?.summary ? `${feedback.readability.summary} ` : ''}
+                          {hardToRead.size === 1 ? 'One sentence is' : `${hardToRead.size} sentences are`} marked &ldquo;Hard to read&rdquo; below. Tap one to see an easier version.
+                        </span>
+                      </p>
                     )}
                     {sentences.length === 0 ? (
-                      <p className="text-[var(--text-muted)] text-sm">No sentence analysis available.</p>
+                      <p className="mt-4 text-[var(--text-muted)] text-sm">No sentence analysis available.</p>
                     ) : (
-                      <div className="flex flex-col gap-3">
-                        {sentences.map((s, i) => {
-                          const style = typeColor[s.type] ?? typeColor.ok;
+                      <div className="mt-4 flex flex-col gap-2">
+                        {visible.map(({ s, i }) => {
+                          const style = typeStyle[s.type] ?? typeStyle.ok;
+                          const isGood = s.type === 'ok';
                           const isOpen = openSentences.has(i);
                           const readTips = hardToRead.get(i) ?? [];
                           return (
@@ -1727,50 +1784,42 @@ export function FeedbackPage() {
                               key={i}
                               id={`fp-sentence-${i}`}
                               type="button"
-                              className={`w-full text-left block rounded-[10px] border px-5 py-3.5 cursor-pointer transition-shadow duration-200 hover:shadow-[var(--shadow-md)] ${style.bg} ${style.border}${flashSentence === i ? ' fp-flash' : ''}`}
+                              className={`block w-full cursor-pointer rounded-[14px] border border-[var(--border-color)] px-4 py-3.5 text-left transition-colors duration-150 hover:border-[var(--border-strong)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] ${
+                                isGood ? 'bg-transparent' : 'bg-[var(--bg-card)]'
+                              }${flashSentence === i ? ' fp-flash' : ''}`}
                               onClick={() => toggleSentence(i)}
                               onAnimationEnd={() => setFlashSentence((f) => (f === i ? null : f))}
                               aria-expanded={isOpen}
                             >
                               <div className="flex items-start gap-3">
-                                <span className={`mt-1.5 w-2 h-2 rounded-full shrink-0 ${style.dot}`} />
-                                <div className="flex-1 min-w-0">
-                                  <p className="text-base text-gray-800 dark:text-neutral-100 leading-relaxed m-0">
+                                <span aria-hidden className="w-6 shrink-0 pt-0.5 text-right font-mono text-xs leading-6 tabular-nums text-[var(--text-secondary)]">{i + 1}</span>
+                                <div className="min-w-0 flex-1">
+                                  <p className={`m-0 max-w-[78ch] text-base leading-relaxed ${isGood ? 'text-[var(--text-secondary)]' : 'text-[var(--text-primary)]'}`}>
                                     {s.sentence}
                                   </p>
                                   {readTips.length > 0 && (
-                                    <span className="mt-2 inline-flex items-center gap-1 rounded-full border border-[var(--ink-blue)]/30 bg-[var(--bg-card)] px-2 py-0.5 text-xs font-semibold text-[var(--ink-blue)]">
+                                    <span className="mt-2 inline-flex items-center gap-1 rounded-full bg-[var(--accent)] px-2 py-0.5 text-xs font-semibold text-[var(--accent-foreground)]">
                                       <BookOpen className="w-3 h-3" aria-hidden /> Hard to read
                                     </span>
                                   )}
                                   <div className={`grid transition-[grid-template-rows] duration-300 ease-in-out ${isOpen ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'}`}>
                                     <div className="overflow-hidden">
-                                      <div className="mt-2.5 pt-2.5 border-t border-current/10 flex flex-col gap-2">
-                                        <div>
-                                          <span className={`text-xs font-semibold mr-2 ${style.dot.replace('bg-', 'text-')}`}>
-                                            {style.label}
-                                          </span>
-                                          <span className="text-sm text-gray-700 dark:text-neutral-300">{s.feedback}</span>
-                                        </div>
+                                      <div className="mt-3 flex flex-col gap-2.5">
+                                        {s.feedback && (
+                                          <p className="m-0 max-w-[62ch] text-sm leading-relaxed text-[var(--text-secondary)]">{s.feedback}</p>
+                                        )}
                                         {s.improved && s.type !== 'ok' && (
-                                          <div className="bg-[var(--ink-blue)]/6 border border-[var(--ink-blue)]/20 rounded-lg px-3 py-2.5">
-                                            <p className="flex items-center gap-1.5 text-xs font-semibold text-[var(--ink-blue)] mb-1">
-                                              <Sparkles className="w-3 h-3" aria-hidden /> Better version
-                                            </p>
-                                            <p className="text-sm text-[var(--ink-blue)] leading-relaxed m-0 italic">
-                                              {s.improved}
-                                            </p>
-                                          </div>
+                                          <CorrectionSheet label="Better version">{s.improved}</CorrectionSheet>
                                         )}
                                         {readTips.map((tip, k) => (
-                                          <div key={k} className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2.5 dark:border-emerald-800 dark:bg-emerald-900/25">
-                                            <p className="flex items-center gap-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-400 mb-1">
+                                          <div key={k} className="rounded-[10px] bg-[var(--bg-subtle)] px-3.5 py-3">
+                                            <p className="m-0 mb-1 flex items-center gap-1.5 text-xs font-semibold text-[var(--ink-blue)]">
                                               <BookOpen className="w-3 h-3" aria-hidden /> Easier to read
                                             </p>
-                                            <p className="text-sm text-gray-700 dark:text-neutral-300 leading-relaxed m-0">{tip.problem}</p>
+                                            <p className="m-0 text-sm leading-relaxed text-[var(--text-secondary)]">{tip.problem}</p>
                                             {/* Often the same rewrite as the improved version above: then say it once. */}
                                             {(s.type === 'ok' || looseText(tip.clearer) !== looseText(s.improved ?? '')) && (
-                                              <p className="text-sm text-emerald-900 dark:text-emerald-200 leading-relaxed m-0 mt-1.5">{tip.clearer}</p>
+                                              <p className="m-0 mt-1.5 text-sm leading-relaxed text-[var(--text-primary)]">{tip.clearer}</p>
                                             )}
                                           </div>
                                         ))}
@@ -1778,10 +1827,19 @@ export function FeedbackPage() {
                                     </div>
                                   </div>
                                 </div>
-                                {isOpen ? (
-                                  <ChevronUp className="w-4 h-4 text-[var(--text-muted)] shrink-0 mt-1" />
+                                {isGood ? (
+                                  <span className="inline-flex h-6 shrink-0 items-center gap-1 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+                                    <Check className="size-3.5" aria-hidden /> {style.label}
+                                  </span>
                                 ) : (
-                                  <ChevronDown className="w-4 h-4 text-[var(--text-muted)] shrink-0 mt-1" />
+                                  <span className="inline-flex h-6 shrink-0 items-center gap-1.5 rounded-full bg-[var(--bg-subtle)] px-2.5 text-xs font-semibold text-[var(--text-primary)]">
+                                    <span aria-hidden className={`size-[7px] rounded-full ${style.dot}`} /> {style.label}
+                                  </span>
+                                )}
+                                {isOpen ? (
+                                  <ChevronUp className="mt-1 size-4 shrink-0 text-[var(--text-secondary)]" aria-hidden />
+                                ) : (
+                                  <ChevronDown className="mt-1 size-4 shrink-0 text-[var(--text-secondary)]" aria-hidden />
                                 )}
                               </div>
                             </button>
@@ -1794,16 +1852,19 @@ export function FeedbackPage() {
               })())}
 
               {/* ── SAMPLE RESPONSE ── */}
+              {/* A band 8 to 9 answer on lilac, the same card the home page shows it on. */}
               {shownTab === 'sample' && (feedback.limited ? <UpgradePrompt /> : (
-                <div id="fp-panel-sample" role="tabpanel" aria-labelledby="fp-tab-sample" className="fp-tab-panel rounded-[18px] border border-[var(--border-color)] bg-[var(--bg-card)] px-6 py-6 shadow-[var(--shadow-sm)] sm:px-8 sm:py-7">
-                  <h2 className="m-0 flex items-center gap-2 text-lg font-bold text-[var(--text-primary)]">
-                    <PenLine className="w-[18px] h-[18px] text-[var(--gold)]" aria-hidden />
-                    A band 8 to 9 answer to the same question
-                  </h2>
-                  <p className="mt-1 mb-5 text-sm text-[var(--text-secondary)]">Read it next to your own essay: compare how each paragraph opens and how the ideas link.</p>
-                  <p className="m-0 max-w-[70ch] text-[var(--text-primary)] leading-[1.9] text-base whitespace-pre-wrap">
-                    {feedback.sampleResponse ?? 'Sample response not available for this analysis.'}
-                  </p>
+                <div id="fp-panel-sample" role="tabpanel" aria-labelledby="fp-tab-sample" className="fp-tab-panel rounded-[22px] bg-field-lilac p-3 sm:p-4">
+                  <div className="rounded-[18px] bg-[var(--bg-card)] px-6 py-6 shadow-[0_8px_20px_-6px_rgba(20,19,43,0.16)] sm:px-8 sm:py-7">
+                    <h2 className="m-0 flex items-center gap-2 font-display text-lg font-extrabold text-[var(--text-primary)]">
+                      <PenLine className="w-[18px] h-[18px] text-[var(--gold)]" aria-hidden />
+                      A band 8 to 9 answer to the same question
+                    </h2>
+                    <p className="mt-1 mb-5 text-sm text-[var(--text-secondary)]">Read it next to your own essay: compare how each paragraph opens and how the ideas link.</p>
+                    <p className="m-0 max-w-[70ch] text-[var(--text-primary)] leading-[1.9] text-base whitespace-pre-wrap">
+                      {feedback.sampleResponse ?? 'Sample response not available for this analysis.'}
+                    </p>
+                  </div>
                 </div>
               ))}
 
@@ -1813,7 +1874,7 @@ export function FeedbackPage() {
                 return (
                 <div id="fp-panel-spelling" role="tabpanel" aria-labelledby="fp-tab-spelling" className="fp-tab-panel">
                   {!ltChecked ? (
-                    <div className="bg-[var(--bg-card)] rounded-2xl border border-[var(--border-color)] overflow-hidden shadow-sm">
+                    <div className="overflow-hidden rounded-[22px] border border-[var(--border-color)] bg-[var(--bg-card)]">
                       <div className="flex items-center justify-between px-5 py-3 border-b border-[var(--border-color)] bg-[var(--bg-subtle)]">
                         <div className="flex gap-1">
                           {(['en-GB', 'en-US'] as const).map((lang) => (
@@ -1822,7 +1883,7 @@ export function FeedbackPage() {
                               onClick={() => setLtLang(lang)}
                               className={`px-3 py-1 rounded-full text-xs font-semibold border transition-colors cursor-pointer ${
                                 ltLang === lang
-                                  ? 'bg-[var(--ink-blue-solid)] text-white border-[var(--ink-blue)]'
+                                  ? 'border-transparent bg-[var(--accent)] text-[var(--accent-foreground)]'
                                   : 'bg-[var(--bg-card)] text-[var(--text-secondary)] border-[var(--border-color)]'
                               }`}
                             >
@@ -1841,8 +1902,8 @@ export function FeedbackPage() {
                       {ltError && <p className="px-5 pb-3 text-sm text-red-600 dark:text-red-400">{ltError}</p>}
                     </div>
                   ) : (
-                    <div className="bg-[var(--bg-card)] rounded-2xl border border-[var(--border-color)] shadow-sm">
-                      <div className="flex items-center justify-between px-5 py-3 border-b border-[var(--border-color)] bg-[var(--bg-subtle)] rounded-t-2xl">
+                    <div className="rounded-[22px] border border-[var(--border-color)] bg-[var(--bg-card)]">
+                      <div className="flex items-center justify-between px-5 py-3 border-b border-[var(--border-color)] bg-[var(--bg-subtle)] rounded-t-[22px]">
                         <span className={`inline-flex items-center gap-1.5 text-sm font-semibold ${ltMatches.length === 0 ? 'text-green-700 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}>
                           {ltMatches.length === 0 ? <CheckCircle2 className="w-4 h-4" /> : <AlertTriangle className="w-4 h-4" />}
                           {ltMatches.length === 0 ? 'No issues found' : `${ltMatches.length} issue${ltMatches.length !== 1 ? 's' : ''} found`}
@@ -1919,9 +1980,9 @@ export function FeedbackPage() {
 
                   {ltChecked && ltMatches.length > 0 && (
                     <div className="mt-4 flex flex-col gap-2">
-                      <h2 className="m-0 mb-1 text-base font-bold text-[var(--text-primary)]">Every issue in the essay</h2>
+                      <h2 className="m-0 mb-1 font-display text-base font-extrabold text-[var(--text-primary)]">Every issue in the essay</h2>
                       {ltMatches.map((m, i) => (
-                        <div key={i} className="bg-[var(--bg-card)] rounded-2xl px-4 py-3 border border-[var(--border-color)] flex items-center gap-3">
+                        <div key={i} className="flex items-center gap-3 rounded-[14px] border border-[var(--border-color)] bg-[var(--bg-card)] px-4 py-3">
                           <span className="w-2 h-2 rounded-full shrink-0" style={{ background: ltColor(m.rule.issueType) }} />
                           <div className="flex-1 min-w-0">
                             <span className="font-semibold text-sm text-[var(--text-primary)] block">"{ltCorrected.slice(m.offset, m.offset + m.length)}"</span>
@@ -1944,7 +2005,7 @@ export function FeedbackPage() {
               {/* ── WRITING PRACTICE ── */}
               {shownTab === 'quiz' && (feedback.limited ? <UpgradePrompt /> : (
                 <div id="fp-panel-quiz" role="tabpanel" aria-labelledby="fp-tab-quiz" className="fp-tab-panel">
-                  <p className="text-sm text-[var(--text-muted)] mb-5">
+                  <p className="m-0 mb-5 text-sm text-[var(--text-secondary)]">
                     {(feedback.grammar ?? []).some((g) => g.kind && grammarSentence(g))
                       ? <>Write a sentence with each new word, and fix or rewrite your own sentences for grammar. Tap <strong>Show example</strong> or <strong>Show answer</strong> to compare.</>
                       : <>Write a sentence using each word or grammar rule. Tap <strong>Show example</strong> to check.</>}
@@ -1954,14 +2015,14 @@ export function FeedbackPage() {
                       // Keyed by task too: Task 1 and Task 2 each keep their own answers.
                       const key = `${selectedTask}_vocab_${i}`;
                       return (
-                        <div key={key} className="bg-[var(--bg-card)] rounded-[14px] px-5 py-4 border border-[var(--border-color)] shadow-[var(--shadow-sm)]">
+                        <div key={key} className="rounded-[22px] border border-[var(--border-color)] bg-[var(--bg-card)] px-5 py-4 sm:px-6">
                           <div className="flex items-center gap-3 mb-3">
-                            <span className="bg-purple-500/10 text-purple-700 dark:text-purple-300 text-xs font-semibold px-2 py-0.5 rounded-full">New word</span>
-                            <span className="font-bold text-purple-700 dark:text-purple-300 text-base">{v.word}</span>
-                            <span className="text-xs text-[var(--text-muted)]">{v.uzbek}</span>
+                            <span className="shrink-0 rounded-full bg-[var(--bg-subtle)] px-2.5 py-0.5 text-xs font-semibold text-[var(--text-primary)]">New word</span>
+                            <span className="font-display text-base font-extrabold text-[var(--text-primary)]">{v.word}</span>
+                            <span className="text-xs text-[var(--text-secondary)]">{v.uzbek}</span>
                           </div>
                           <textarea autoComplete="off"
-                            className="w-full border border-[var(--border-color)] bg-[var(--bg-input)] rounded-lg px-3 py-2 text-sm text-[var(--text-primary)] resize-none outline-hidden focus:border-purple-500 focus-visible:ring-2 focus-visible:ring-purple-500/40 transition-colors"
+                            className="w-full resize-none rounded-lg border border-[var(--border-color)] bg-[var(--bg-input)] px-3 py-2 text-sm text-[var(--text-primary)] outline-hidden transition-colors focus:border-[var(--ink-blue)] focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
                             rows={2}
                             name={`practice-${key}`}
                             aria-label={`Sentence using ${v.word}`}
@@ -1973,25 +2034,25 @@ export function FeedbackPage() {
                             <button
                               onClick={() => checkPracticeSentence(key, practiceInputs[key] ?? '', v.word, 'vocab', v.exampleFromEssay)}
                               disabled={practiceChecking[key] || !(practiceInputs[key] ?? '').trim()}
-                              className="inline-flex items-center gap-1.5 text-xs bg-purple-600 text-white px-3 py-1 rounded cursor-pointer border-none disabled:opacity-40 hover:bg-purple-700 transition-colors"
+                              className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-card)] px-3 text-xs font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-subtle)] disabled:cursor-not-allowed disabled:opacity-40"
                             >
                               {practiceChecking[key] ? <Loader2 className="w-3 h-3 animate-spin" /> : <Brain className="w-3 h-3" />}
                               {practiceChecking[key] ? 'Checking…' : 'Check with AI'}
                             </button>
                             <button
                               onClick={() => setPracticeRevealed((p) => ({ ...p, [key]: !p[key] }))}
-                              className="text-xs text-purple-700 dark:text-purple-300 underline cursor-pointer bg-transparent border-none"
+                              className="cursor-pointer border-0 bg-transparent p-0 text-xs font-semibold text-[var(--ink-blue)] underline-offset-4 hover:underline"
                             >
                               {practiceRevealed[key] ? 'Hide' : 'Show example'}
                             </button>
                           </div>
                           {practiceChecked[key] && (
-                            <PracticeResult result={practiceChecked[key]} accentClass="text-purple-700 dark:text-purple-300" />
+                            <PracticeResult result={practiceChecked[key]} />
                           )}
                           {practiceRevealed[key] && (
-                            <p className="mt-2 text-sm text-purple-700 dark:text-purple-300 italic bg-purple-500/5 rounded-lg px-3 py-2">
-                              "{v.exampleFromEssay}"
-                            </p>
+                            <div className="mt-2.5">
+                              <CorrectionSheet label="Example">&ldquo;{v.exampleFromEssay}&rdquo;</CorrectionSheet>
+                            </div>
                           )}
                         </div>
                       );
@@ -2010,21 +2071,21 @@ export function FeedbackPage() {
                       // enough rows for a phone-width line of about 40 characters.
                       const rows = task === 'write' ? 2 : Math.min(10, Math.max(3, Math.ceil(Math.max(input.length, yours.length) / 40)));
                       return (
-                        <div key={key} className="bg-[var(--bg-card)] rounded-[14px] px-5 py-4 border border-[var(--border-color)] shadow-[var(--shadow-sm)]">
+                        <div key={key} className="rounded-[22px] border border-[var(--border-color)] bg-[var(--bg-card)] px-5 py-4 sm:px-6">
                           <div className="flex items-center gap-3 mb-1">
-                            <span className="bg-[var(--gold)]/20 text-amber-800 dark:text-amber-200 text-xs font-semibold px-2 py-0.5 rounded-full shrink-0">
+                            <span className="shrink-0 rounded-full bg-[var(--bg-subtle)] px-2.5 py-0.5 text-xs font-semibold text-[var(--text-primary)]">
                               {task === 'fix' ? 'Fix it' : task === 'rewrite' ? 'Rewrite' : 'Grammar'}
                             </span>
-                            <span className="font-bold text-[var(--text-primary)] text-sm">{g.point}</span>
+                            <span className="font-display text-sm font-extrabold text-[var(--text-primary)]">{g.point}</span>
                           </div>
-                          <p className="text-xs text-[var(--text-muted)] mb-3">{g.explanation}</p>
+                          <p className="m-0 mb-3 text-xs text-[var(--text-secondary)]">{g.explanation}</p>
                           {task === 'rewrite' && (
                             <p className="text-sm text-[var(--text-secondary)] leading-relaxed mb-2">
                               <span className="font-semibold text-[var(--text-primary)]">Your sentence:</span> &ldquo;{yours}&rdquo;
                             </p>
                           )}
                           <textarea autoComplete="off"
-                            className={`w-full border border-[var(--border-color)] bg-[var(--bg-input)] rounded-lg px-3 py-2 text-sm text-[var(--text-primary)] resize-none outline-hidden focus:border-[var(--gold)] focus-visible:ring-2 focus-visible:ring-[var(--gold)]/40 transition-colors${task === 'write' ? '' : ' field-sizing-content min-h-16'}`}
+                            className={`w-full resize-none rounded-lg border border-[var(--border-color)] bg-[var(--bg-input)] px-3 py-2 text-sm text-[var(--text-primary)] outline-hidden transition-colors focus:border-[var(--ink-blue)] focus-visible:ring-2 focus-visible:ring-[var(--ring)]${task === 'write' ? '' : ' field-sizing-content min-h-16'}`}
                             rows={rows}
                             name={`practice-${key}`}
                             aria-label={task === 'fix' ? `Correct your sentence: ${g.point}` : task === 'rewrite' ? `Rewrite your sentence using: ${g.point}` : `Example for ${g.point}`}
@@ -2040,7 +2101,7 @@ export function FeedbackPage() {
                               type="button"
                               onClick={() => checkPracticeSentence(key, input, g.point, 'grammar', g.example)}
                               disabled={practiceChecking[key] || !input.trim() || unchanged}
-                              className="inline-flex items-center gap-1.5 text-xs bg-amber-700 text-white px-3 py-1 rounded cursor-pointer border-none disabled:opacity-40 hover:bg-amber-800 transition-colors"
+                              className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-card)] px-3 text-xs font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-subtle)] disabled:cursor-not-allowed disabled:opacity-40"
                             >
                               {practiceChecking[key] ? <Loader2 className="w-3 h-3 animate-spin" /> : <Brain className="w-3 h-3" />}
                               {practiceChecking[key] ? 'Checking…' : 'Check with AI'}
@@ -2048,7 +2109,7 @@ export function FeedbackPage() {
                             <button
                               type="button"
                               onClick={() => setPracticeRevealed((p) => ({ ...p, [key]: !p[key] }))}
-                              className="text-xs text-amber-700 dark:text-amber-400 underline cursor-pointer bg-transparent border-none"
+                              className="cursor-pointer border-0 bg-transparent p-0 text-xs font-semibold text-[var(--ink-blue)] underline-offset-4 hover:underline"
                             >
                               {task === 'write'
                                 ? (practiceRevealed[key] ? 'Hide' : 'Show example')
@@ -2058,26 +2119,25 @@ export function FeedbackPage() {
                               <button
                                 type="button"
                                 onClick={() => setPracticeInputs((p) => ({ ...p, [key]: yours }))}
-                                className="text-xs text-[var(--text-muted)] underline cursor-pointer bg-transparent border-none"
+                                className="cursor-pointer border-0 bg-transparent p-0 text-xs font-medium text-[var(--text-secondary)] underline underline-offset-4 hover:text-[var(--text-primary)]"
                               >
                                 Start again
                               </button>
                             )}
                           </div>
                           {practiceChecked[key] && (
-                            <PracticeResult result={practiceChecked[key]} accentClass="text-amber-800 dark:text-amber-300" />
+                            <PracticeResult result={practiceChecked[key]} />
                           )}
                           {practiceRevealed[key] && (
-                            <div className="mt-2 text-sm text-amber-900 dark:text-amber-200 bg-amber-50 dark:bg-amber-900/20 rounded-lg px-3 py-2">
-                              {task !== 'write' && (
-                                <span className="block text-xs font-semibold text-amber-700 dark:text-amber-400 mb-0.5">One correct version</span>
-                              )}
-                              <span className="italic">"{g.example}"</span>
-                              {matches && (
-                                <span className="mt-1.5 flex items-center gap-1.5 text-xs font-semibold text-green-700 dark:text-green-400">
-                                  <CheckCircle2 className="w-3.5 h-3.5" aria-hidden /> Yours matches it.
-                                </span>
-                              )}
+                            <div className="mt-2.5">
+                              <CorrectionSheet label={task !== 'write' ? 'One correct version' : 'Example'}>
+                                &ldquo;{g.example}&rdquo;
+                                {matches && (
+                                  <span className="mt-1.5 flex items-center gap-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+                                    <CheckCircle2 className="w-3.5 h-3.5" aria-hidden /> Yours matches it.
+                                  </span>
+                                )}
+                              </CorrectionSheet>
                             </div>
                           )}
                         </div>
