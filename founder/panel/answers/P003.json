@@ -1,0 +1,13 @@
+{
+  "id": "P003",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "trust",
+  "reason": "One free full report every week is enough for me, and I already pay for classes. I would rather use the free one than put my card into something that charges me every month.",
+  "objection": "I worry about being charged every month and not getting a refund. Cancel any time sounds nice but I have no proof they would really stop charging me.",
+  "would_change_my_mind": "A clear refund promise written down, or a one-time payment for a pack of reports with no auto-renewal, so nothing is charged again unless I choose.",
+  "price_too_cheap": 7000,
+  "price_cheap": 15000,
+  "price_expensive": 25000,
+  "price_too_expensive": 40000
+}

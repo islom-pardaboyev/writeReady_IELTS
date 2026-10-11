@@ -68,21 +68,21 @@ const PLANS: SelectedPlan[] = [
     name: "Basic",
     price: "19,000",
     period: "UZS / month",
-    billingNote: "Monthly payment · cancel anytime",
+    billingNote: "One month per payment · no auto-renewal",
   },
   {
     id: "standard",
     name: "Standard",
     price: "29,000",
     period: "UZS / month",
-    billingNote: "Monthly payment · cancel anytime",
+    billingNote: "One month per payment · no auto-renewal",
   },
   {
     id: "premium",
     name: "Premium",
-    price: "49,000",
+    price: "39,000",
     period: "UZS / month",
-    billingNote: "Monthly payment · cancel anytime",
+    billingNote: "One month per payment · no auto-renewal",
   },
 ];
 
@@ -98,7 +98,7 @@ const FEATURES: Record<CoveringPlan, string[]> = {
   ],
   standard: ["12 AI analyses / month", "Everything in Basic"],
   premium: [
-    "25 AI analyses / month (highest)",
+    "20 AI analyses / month (highest)",
     "Everything in Basic & Standard",
     "Download your last 10 reports as PDFs (other plans keep 3)",
     "Priority support",
@@ -226,14 +226,14 @@ export function PricingPage() {
         item: "Customizable plan",
         detail: `${paymentTarget.analyses} AI analyses a month`,
         amount: paymentTarget.price,
-        billing: "Monthly · cancel anytime",
+        billing: "One month · no auto-renewal",
         done: "We activate your Customizable plan",
       }
     : {
         item: `${paymentTarget.plan.name} plan`,
         detail: `${PLAN_INFO[paymentTarget.plan.id].monthlyAnalyses} AI analyses a month`,
         amount: PLAN_INFO[paymentTarget.plan.id].monthlyPriceUZS,
-        billing: "Monthly · cancel anytime",
+        billing: "One month · no auto-renewal",
         done: `We activate your ${paymentTarget.plan.name} plan`,
       };
 
@@ -316,7 +316,7 @@ export function PricingPage() {
                 Every plan uses the same marking. A bigger plan gives you more AI analyses each month.
               </p>
             </div>
-            <p className="text-sm text-[var(--text-secondary)]">Paid monthly by card transfer. Cancel anytime.</p>
+            <p className="text-sm text-[var(--text-secondary)]">Paid for one month at a time, by card transfer. Nothing renews automatically; payments are final (see Terms).</p>
           </header>
 
           {/* Every plan, side by side */}

@@ -27,6 +27,7 @@ import WritingTask2Preview from "@/components/writingTask2Preview/WritingTask2Pr
 import { encodeReport } from "@/lib/reportEncoding";
 import { BarChart3, CheckIcon, ChevronRightIcon, ClockIcon, PenLine, ZapIcon, Bot, GraduationCap, FlaskConical } from "lucide-react";
 import { ModeBrand } from "@/components/writing/ModeBrand";
+import { ModeMenu } from "@/components/writing/ModeMenu";
 import { SegmentedControl } from "@/components/appearance/SegmentedControl";
 import { clockText, countdown, TARGET_MINUTES } from "@/lib/practiceClock";
 import { PlanNotes } from "@/components/writing/PlanNotes";
@@ -450,6 +451,7 @@ function Quick() {
             >
               Change task
             </button>
+            <ModeMenu current="quick" tone="slate" confirmLeave={confirmLeave} />
             <button
               onClick={handleFinish}
               disabled={finishing}

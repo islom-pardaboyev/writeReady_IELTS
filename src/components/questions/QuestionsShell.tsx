@@ -15,6 +15,7 @@ import { Menu, X } from 'lucide-react';
 
 const NAV: [to: string, label: string][] = [
   ['/writing/mock', 'Writing'],
+  ['/level-test', 'Level test'],
   ['/questions', 'Sample answers'],
   ['/blog', 'Blog'],
   ['/pricing', 'Pricing'],

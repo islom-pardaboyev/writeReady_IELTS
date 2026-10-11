@@ -54,7 +54,7 @@ export const PLANS: { id: PlanId; label: string; price?: string }[] = [
   { id: "free", label: "Free" },
   { id: "basic", label: "Basic", price: "19,000 UZS" },
   { id: "standard", label: "Standard", price: "29,000 UZS" },
-  { id: "premium", label: "Premium", price: "49,000 UZS" },
+  { id: "premium", label: "Premium", price: "39,000 UZS" },
   { id: "custom", label: "Customizable" },
   { id: "forever", label: "Lifetime" },
 ];

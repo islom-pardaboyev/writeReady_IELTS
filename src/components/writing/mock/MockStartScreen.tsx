@@ -1,6 +1,7 @@
 import { useState, type MouseEvent } from "react";
 import { RefreshCw } from "lucide-react";
 import { ModeBrand } from "@/components/writing/ModeBrand";
+import { ModeMenu } from "@/components/writing/ModeMenu";
 import WritingTask1Preview from "@/components/writingTask1Preview/WritingTask1Preview";
 import WritingTask2Preview from "@/components/writingTask2Preview/WritingTask2Preview";
 import type { ChartStatus } from "@/lib/task1Chart";
@@ -53,8 +54,9 @@ export function MockStartScreen({
 
   return (
     <div className="flex min-h-dvh flex-col bg-slate-100 text-slate-900 dark:bg-neutral-950 dark:text-neutral-100">
-      <div className="border-b border-slate-200 bg-white px-5 py-2.5 dark:border-neutral-800 dark:bg-neutral-900">
+      <div className="flex items-center justify-between gap-4 border-b border-slate-200 bg-white px-5 py-2.5 dark:border-neutral-800 dark:bg-neutral-900">
         <ModeBrand label="Mock Exam" confirmLeave={confirmLeave} />
+        <ModeMenu current="mock" tone="slate" confirmLeave={confirmLeave} />
       </div>
 
       <main className="flex flex-1 justify-center p-4 sm:py-8">
@@ -100,6 +102,11 @@ export function MockStartScreen({
               </div>
             </section>
           ))}
+
+          <p className="mt-7 rounded border border-amber-300 bg-amber-50 px-4 py-3 text-[15px] leading-relaxed text-amber-900 dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-200">
+            <strong>There is no going back once you start.</strong> The questions stay the same, the clock cannot be
+            paused, and the mode menu is hidden until you finish.
+          </p>
 
           <div className="mt-8 flex flex-wrap items-center justify-between gap-x-5 gap-y-4 border-t border-slate-300 pt-6 dark:border-neutral-700">
             <label className="hidden cursor-pointer items-center gap-2 text-sm text-slate-600 md:flex dark:text-neutral-400">

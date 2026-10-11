@@ -57,7 +57,7 @@ export const AI_COST_PER_REPORT_UZS = 1_500;
  * The least one place can cost for a month: what the AI costs when the student
  * uses every report the plan gives. Discounts stop here. Before, the ladder and
  * the extra discount together could take a Premium place to 14,700 so'm, about
- * half of what its 25 reports cost to write. Whole thousands, like invoices.
+ * half of what its 20 reports cost to write. Whole thousands, like invoices.
  */
 export function floorPerSeatMonthUZS(planId?: string | null): number {
   return Math.ceil((centerPlanInfo(planId).monthlyAnalyses * AI_COST_PER_REPORT_UZS) / 1000) * 1000;

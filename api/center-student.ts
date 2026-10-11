@@ -2,6 +2,7 @@ import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import { getAuth } from 'firebase-admin/auth';
 import { initFirebase, readStaffToken, isAdminToken, isCenterToken } from './_lib/shared.js';
+import { centerPlan, centerEndsAt, studentExpiry } from './_lib/centerPlan.js';
 
 /**
  * Creates, changes or removes a learning-center student. Used by the center
@@ -23,7 +24,7 @@ import { initFirebase, readStaffToken, isAdminToken, isCenterToken } from './_li
  * the only way round that was to trust any address ending in
  * `@writeready.student`, which anyone can register for themselves.
  *
- *   POST { action: 'create', centerId, fullName, login, password }
+ *   POST { action: 'create', centerId, fullName, login, password }   admin only: centers invite students with a link now (api/_lib/routes/centerInvite.ts)
  *   POST { action: 'update', centerId, studentId, fullName, login?, password? }
  *   POST { action: 'remove', centerId, studentId }
  *   POST { action: 'reports', centerId }   the scores of the center's students, for its portal
@@ -52,55 +53,13 @@ const MAX_PASSWORD = 128;
 
 const NOT_LINKED = "This student's sign-in account is not linked to your center, so it cannot be changed. Remove the student and add them again.";
 const OUT_OF_DATE = 'This page is out of date. Reload it and try again.';
-const CONTRACT_ENDED = 'Your contract has ended, so a new student would get nothing. Contact WriteReady to renew it.';
 
-// What a center can sell its students. Same as centerPlanOf in
-// src/lib/centerPricing.ts: anything else, including the old "pro", is the
-// premium allowance every center had before plans existed.
-const CENTER_PLANS = ['basic', 'standard', 'premium'];
-const DEFAULT_CENTER_PLAN = 'premium';
-// Same default as the center portal and the admin panel.
-const DEFAULT_STUDENT_LIMIT = 30;
 // Firestore's limit for an `in` query.
 const IN_LIMIT = 30;
 
 /** A refusal while adding a student, with the status to answer with. */
 class AddError extends Error {
   constructor(public status: number, message: string) { super(message); }
-}
-
-type CenterData = Record<string, unknown>;
-
-function centerPlan(c: CenterData): string {
-  return typeof c.plan === 'string' && CENTER_PLANS.includes(c.plan) ? c.plan : DEFAULT_CENTER_PLAN;
-}
-
-/** The contract's last day ('YYYY-MM-DD'), or '' when there is none. */
-function centerEndsAt(c: CenterData): string {
-  return typeof c.expiresAt === 'string' ? c.expiresAt : '';
-}
-
-/** When the center's students lose access: the end of the contract's last day, as api/_lib/shared.ts reads it. */
-function studentExpiry(c: CenterData): string {
-  const ends = centerEndsAt(c);
-  return ends ? `${ends}T23:59:59` : '';
-}
-
-function contractEnded(c: CenterData): boolean {
-  const expiry = studentExpiry(c);
-  if (!expiry) return false;
-  const end = new Date(expiry);
-  return !Number.isNaN(end.getTime()) && end < new Date();
-}
-
-/** The places the center bought. Same reading as the portal (`studentLimit ?? 30`). */
-function studentLimit(c: CenterData): number {
-  const n = Number(c.studentLimit ?? DEFAULT_STUDENT_LIMIT);
-  return Number.isFinite(n) ? n : DEFAULT_STUDENT_LIMIT;
-}
-
-function placesUsedUp(limit: number): string {
-  return `You have used all ${limit} student places. Remove a student or contact WriteReady for more places.`;
 }
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
@@ -156,6 +115,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
 
   if (action === 'create') {
+    // A center no longer makes accounts for its students: it sends them a
+    // link and they join with their own sign-in (api/_lib/routes/centerInvite.ts).
+    // Manual accounts stay for the admin, for the rare student with no email.
+    if (role !== 'admin') {
+      return res.status(403).json({ error: 'Centers invite students with a link now. Reload this page and use Invite.' });
+    }
     // An older copy of the portal sends no name: it went on to write the
     // profile itself, which firestore.rules no longer allows, and then deleted
     // the account it was handed. Refuse it before anything is made.
@@ -173,24 +138,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
     const centerRef = db.collection('learningCenters').doc(centerId);
     const studentsRef = centerRef.collection('students');
-    // A center is held to what it bought; the admin decides places, so is not.
-    const checkPlaces = async (center: CenterData, countUsed: () => Promise<number>) => {
-      if (role !== 'center') return;
-      if (contractEnded(center)) throw new AddError(409, CONTRACT_ENDED);
-      const limit = studentLimit(center);
-      if ((await countUsed()) >= limit) throw new AddError(409, placesUsedUp(limit));
-    };
-
-    // Checked first so a full center is told so without an account being
-    // made and taken back. The transaction below checks again for real.
+    // Only the admin gets here now, and the admin decides places, so there
+    // is no places or contract check (a center joining by link is held to both:
+    // api/_lib/routes/centerInvite.ts).
     const centerSnap = await centerRef.get();
     if (!centerSnap.exists) return res.status(404).json({ error: 'Center not found.' });
-    try {
-      await checkPlaces(centerSnap.data()!, async () => (await studentsRef.count().get()).data().count);
-    } catch (e) {
-      if (e instanceof AddError) return res.status(e.status).json({ error: e.message });
-      throw e;
-    }
     const taken = await studentsRef.where('login', '==', newLogin).limit(1).get();
     if (!taken.empty) return res.status(409).json({ error: 'That login is already used by one of your students.' });
 
@@ -214,7 +166,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         const center = await tx.get(centerRef);
         if (!center.exists) throw new AddError(404, 'Center not found.');
         const c = center.data()!;
-        await checkPlaces(c, async () => (await tx.get(studentsRef.count())).data().count);
         const endsAt = centerEndsAt(c);
         // The plan and end date the center holds: api/pre-check.ts reads the
         // quota from this profile. Admin -> Centers copies a changed plan or
@@ -341,7 +292,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (mayTouchAccount && userSnap.exists) {
     batch.update(userRef, {
       fullName: name,
-      studentLogin: newLogin,
+      // Students who joined through a link sign in with their own email and
+      // have no login to keep.
+      ...(oldLogin || loginChanged ? { studentLogin: newLogin } : {}),
       ...(loginChanged ? { email: `${newLogin}@${STUDENT_EMAIL_DOMAIN}` } : {}),
     });
   }

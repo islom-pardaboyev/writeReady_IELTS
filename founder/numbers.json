@@ -1,0 +1,21 @@
+{
+  "business": "WriteReady IELTS",
+  "unit": "paying student-month on Standard",
+  "price": 29000,
+  "variable": [
+    {"label": "AI reports used (6 of 12 allowed, 1,100 so'm each: full Sonnet 5 report ~$0.09 at 12,500 so'm per $)", "cost": 6600},
+    {"label": "Free-tier checks given away to win one payer (9 free users x 477 so'm a month; score-only check ~440 so'm, site weekly report or Telegram bot, one a week shared, written one week in four)", "cost": 4290},
+    {"label": "Bank transfer fee (you said nothing)", "cost": 0},
+    {"label": "Help chat (~50 so'm a message) and practice checks (~13 so'm) on Haiku (usage not measured)", "cost": 0}
+  ],
+  "fixed_monthly": [
+    {"label": "Domain writeready.uz (27,000 so'm a year)", "cost": 2250},
+    {"label": "Vercel (free plan for now)", "cost": 0},
+    {"label": "Email, Firebase (free plans for now)", "cost": 0},
+    {"label": "Your own pay (none taken today)", "cost": 0}
+  ],
+  "startup": [],
+  "days_per_month": 30,
+  "plan_per_day": 0.3333,
+  "ramp_per_day": [0.3333, 0.3333, 0.3333, 0.3333, 0.3333, 0.3333, 0.3333, 0.3333, 0.3333, 0.3333, 0.3333, 0.3333]
+}

@@ -12,7 +12,7 @@
 import { existsSync } from 'fs';
 import { mkdir, readFile, writeFile } from 'fs/promises';
 import { dirname, join } from 'path';
-import { buildPages, decodeChart, imageSize, notFoundHtml, pageHtml, renderSite, sitemapXml, type RawQuestion, type RawSample } from './lib/questionSite';
+import { buildPages, decodeChart, imageSize, levelTestFile, notFoundHtml, pageHtml, renderSite, sitemapXml, type RawQuestion, type RawSample } from './lib/questionSite';
 import { EMBEDDED_DATA_ID, pageDescription, pageTitle, titleCase } from '../src/lib/questionData';
 
 let failures = 0;
@@ -153,6 +153,21 @@ const notFound = notFoundHtml(template);
 check('404 page is the app, kept out of search results', notFound.includes('<div id="root">') && count(notFound, /name="robots"/g) === 1 && notFound.includes('<meta name="robots" content="noindex" />'));
 const empty = buildPages([], []);
 check('no samples: an empty list page still builds', renderSite(template, empty).some((f) => f.path === 'questions/index.html') && sitemapXml(staticSitemap, empty).includes('/questions</loc>'));
+
+// The level test page (/level-test): its own head in the HTML, so a search for "level check" can find it.
+{
+  const level = levelTestFile(template);
+  const h = level.content;
+  check('level test: written to level-test/index.html', level.path === 'level-test/index.html');
+  check('level test: its own title, once', count(h, /<title>/g) === 1 && h.includes('<title>English level check: free A1 to C2 test | WriteReady IELTS</title>'));
+  check('level test: description with the Uzbek line, once', count(h, /name="description"/g) === 1 && h.includes('Ingliz tili darajangizni bepul aniqlang'));
+  check('level test: canonical on www, once', count(h, /rel="canonical"/g) === 1 && h.includes('<link rel="canonical" href="https://www.writeready.uz/level-test" />'));
+  check('level test: Open Graph points at the page', h.includes('<meta property="og:url" content="https://www.writeready.uz/level-test" />') && count(h, /property="og:title"/g) === 1);
+  check('level test: structured data parses and names the page', [...h.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].every((m) => { try { JSON.parse(m[1]); return true; } catch { return false; } }) && h.includes('"WebApplication"'));
+  check('level test: the heading and the link are in the HTML', text(h).includes('English level check') && h.includes('href="/level-test"'));
+  check('level test: no noindex', !/name="robots" content="noindex/.test(h));
+  check('level test: is in the sitemap', sitemapXml(staticSitemap, buildPages([], [])).includes('<loc>https://www.writeready.uz/level-test</loc>'));
+}
 
 if (process.argv.includes('--write')) {
   // A real picture for the chart, so the page can be looked at in a browser.

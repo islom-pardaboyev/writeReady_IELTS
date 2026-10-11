@@ -1,0 +1,13 @@
+{
+  "id": "P004",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "habit",
+  "reason": "I already paste my essays into ChatGPT and ask for a band, and it costs me nothing extra. The free weekly report here is nice to try, but one a week is enough for me and I don't see why I'd pay on top of what I already use.",
+  "objection": "Why pay 19,000 so'm when ChatGPT and free Telegram bots already give me a band score and corrections? I don't know if this band is any more accurate than theirs.",
+  "would_change_my_mind": "Proof that its band scores match real IELTS examiner scores better than ChatGPT, or the free report limit being higher so I can use it daily before paying.",
+  "price_too_cheap": 8000,
+  "price_cheap": 15000,
+  "price_expensive": 29000,
+  "price_too_expensive": 45000
+}

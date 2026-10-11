@@ -26,16 +26,16 @@ function oldTotal(planId: string, seats: number, months: number, extra: number):
 console.log('\nThe floor');
 check('Basic: 5 reports, no place under 8,000 a month', floorPerSeatMonthUZS('basic') === 8_000);
 check('Standard: 12 reports, no place under 18,000 a month', floorPerSeatMonthUZS('standard') === 18_000);
-check('Premium: 25 reports, no place under 38,000 a month', floorPerSeatMonthUZS('premium') === 38_000);
+check('Premium: 20 reports, no place under 30,000 a month', floorPerSeatMonthUZS('premium') === 30_000);
 check('every floor is under the retail price', CENTER_PLAN_IDS.every((p) => floorPerSeatMonthUZS(p) < PLAN_INFO[p].monthlyPriceUZS));
 
 console.log('\nThe cases that lost money');
 {
   const q = quoteCenter({ planId: 'premium', seats: 100, months: 12 });
-  check('Premium, 100 places: 38,000 a place instead of 29,400', q.perSeatMonthUZS === 38_000, String(q.perSeatMonthUZS));
-  check('... and the quote says by how much it was raised', q.raisedToFloorUZS === 38_000 * 100 * 12 - 29_400 * 100 * 12, String(q.raisedToFloorUZS));
+  check('Premium, 100 places: 30,000 a place instead of 23,400', q.perSeatMonthUZS === 30_000, String(q.perSeatMonthUZS));
+  check('... and the quote says by how much it was raised', q.raisedToFloorUZS === 30_000 * 100 * 12 - 23_400 * 100 * 12, String(q.raisedToFloorUZS));
   const deep = quoteCenter({ planId: 'premium', seats: 100, months: 12, extraPercent: 50 });
-  check('Premium, 100 places and the full 50% extra: 38,000 instead of 14,700', deep.perSeatMonthUZS === 38_000, String(deep.perSeatMonthUZS));
+  check('Premium, 100 places and the full 50% extra: 30,000 instead of 11,700', deep.perSeatMonthUZS === 30_000, String(deep.perSeatMonthUZS));
   const std = quoteCenter({ planId: 'standard', seats: 50, months: 6, extraPercent: 30 });
   check('Standard, 50 places and 30% extra: 18,000 instead of 14,210', std.perSeatMonthUZS === 18_000, String(std.perSeatMonthUZS));
 }

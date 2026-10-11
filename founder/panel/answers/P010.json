@@ -1,0 +1,13 @@
+{
+  "id": "P010",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "habit",
+  "reason": "I already paste essays into a free AI chat and Telegram bots and get a band score for nothing. One free report a week is enough for me, so I would not pay.",
+  "objection": "Free checkers and Telegram bots already give me a band score, so why pay for the same thing?",
+  "would_change_my_mind": "If the free weekly report ran out right before my exam and I saw clearly that the Uzbek explanations were much better than the free AI chat, I might pay for one month of Basic.",
+  "price_too_cheap": 5000,
+  "price_cheap": 10000,
+  "price_expensive": 19000,
+  "price_too_expensive": 30000
+}

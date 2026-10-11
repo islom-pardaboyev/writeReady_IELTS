@@ -19,7 +19,18 @@ export function initFirebase(): void {
   initializeApp({ credential: cert({ projectId, clientEmail, privateKey }) });
 }
 
-export async function getUid(req: VercelRequest): Promise<string> {
+/** The signed-in student behind a request: who they are, from a verified ID token. */
+export interface StudentToken {
+  uid: string;
+  /** Lower-cased, '' when the account has none. */
+  email: string;
+  /** The token's name claim (Google sign-in), '' when there is none. */
+  name: string;
+  /** A staff sign-in (custom token from api/staff-login.ts), which is never a student. */
+  isStaff: boolean;
+}
+
+export async function getStudent(req: VercelRequest): Promise<StudentToken> {
   const auth = req.headers.authorization ?? '';
   const token = auth.startsWith('Bearer ') ? auth.slice(7) : null;
   if (!token) throw new Error('MISSING_TOKEN');
@@ -29,7 +40,16 @@ export async function getUid(req: VercelRequest): Promise<string> {
   if (mustConfirmEmail(decoded.firebase.sign_in_provider, decoded.email, decoded.email_verified)) {
     throw new Error('EMAIL_NOT_CONFIRMED');
   }
-  return decoded.uid;
+  return {
+    uid: decoded.uid,
+    email: (decoded.email ?? '').toLowerCase(),
+    name: typeof decoded.name === 'string' ? decoded.name : '',
+    isStaff: staffTokenOf(decoded) !== null,
+  };
+}
+
+export async function getUid(req: VercelRequest): Promise<string> {
+  return (await getStudent(req)).uid;
 }
 
 /** The fixed internal email of the admin account. api/staff-login.ts mints its sign-in token. */
@@ -138,12 +158,12 @@ export function currentDayKey(): string {
 // Reports a month, by plan. Mirrors PLAN_INFO in src/lib/plans.ts, which this
 // build cannot import from. The Customizable plan is not here: its number is
 // stored on each student (see customAnalysesOf).
-export const PLAN_LIMITS: Record<string, number> = { forever: 9999, premium: 25, standard: 12, basic: 5 };
+export const PLAN_LIMITS: Record<string, number> = { forever: 9999, premium: 20, standard: 12, basic: 5 };
 
 // The Customizable plan's allowed range. Mirrors CUSTOM_MIN_ANALYSES and
 // CUSTOM_MAX_ANALYSES in src/lib/plans.ts.
 const CUSTOM_MIN_ANALYSES = 5;
-const CUSTOM_MAX_ANALYSES = 25;
+const CUSTOM_MAX_ANALYSES = 20;
 
 /** A Customizable plan's reports a month, or null when the stored number is missing or out of range. */
 export function customAnalysesOf(data: Record<string, unknown>): number | null {

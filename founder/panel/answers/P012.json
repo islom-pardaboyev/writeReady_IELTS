@@ -1,0 +1,13 @@
+{
+  "id": "P012",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "trust",
+  "reason": "I already pay for classes and my teacher marks my essays, so I would only try the free weekly report. I don't believe an AI band score matches what the real examiner gives, so I won't pay a monthly plan on top of that.",
+  "objection": "I don't believe an AI band score is the same as what the real examiner will give. If the number is wrong I will practise for the wrong level and not know it.",
+  "would_change_my_mind": "My class teacher telling us to use it, or seeing proof that its scores match real examiner scores or my teacher's marks on the same essays.",
+  "price_too_cheap": 5000,
+  "price_cheap": 15000,
+  "price_expensive": 35000,
+  "price_too_expensive": 60000
+}

@@ -31,7 +31,7 @@ AI feedback explained in Uzbek as well as English, combined with an optional hum
 ## Capabilities and Constraints
 
 - Stack: Vite + React SPA, Tailwind v4, Firebase Auth + Firestore, Vercel serverless functions in `api/`.
-- Plans: Free (1 AI analysis per week), Basic (19,000 UZS), Standard (29,000 UZS), Premium (49,000 UZS), Lifetime. Students also hold a UZS balance used for Human Check.
+- Plans: Free (1 AI analysis per week), Basic (19,000 UZS), Standard (29,000 UZS), Premium (39,000 UZS), Lifetime. Students also hold a UZS balance used for Human Check.
 - Human Check has a configurable price and platform fee; teachers earn the difference.
 - Learning centers have a student limit, contract expiry, and payment status.
 - Maintenance mode closes the student site for everyone but the admin, with a planned reopening countdown. The staff portals (`/admin`, `/teacher-portal`, `/center-admin`) stay open so teachers and centers keep working (confirmed 2026-09-18).

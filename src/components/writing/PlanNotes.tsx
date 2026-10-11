@@ -30,26 +30,35 @@ export function PlanNotes({
   onChange,
   open,
   onToggle,
+  paper = false,
 }: {
   task: 1 | 2;
   lines: PlanLines;
   onChange: (index: 0 | 1 | 2, text: string) => void;
   open: boolean;
   onToggle: () => void;
+  /** Relax: set like the question beside it, a ruled section with no box round it. */
+  paper?: boolean;
 }) {
   const id = useId();
   const filled = lines.filter((l) => l.trim() !== "").length;
 
   return (
-    <div className="mt-4 rounded-xl border border-dashed border-slate-300 bg-amber-50/40 dark:border-neutral-700 dark:bg-neutral-950">
+    <div
+      className={
+        paper
+          ? "mt-6 border-t border-slate-300 pt-2 dark:border-neutral-700"
+          : "mt-4 rounded-xl border border-dashed border-slate-300 bg-amber-50/40 dark:border-neutral-700 dark:bg-neutral-950"
+      }
+    >
       <button
         type="button"
         onClick={onToggle}
         aria-expanded={open}
         aria-controls={`${id}-lines`}
-        className="flex w-full items-center justify-between gap-3 rounded-xl px-4 py-2.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue-500"
+        className={`flex w-full items-center justify-between gap-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue-500 ${paper ? "rounded py-2" : "rounded-xl px-4 py-2.5"}`}
       >
-        <span className="text-xs font-semibold text-slate-900 dark:text-neutral-100">
+        <span className={paper ? "text-[15px] font-bold text-slate-900 dark:text-neutral-100" : "text-xs font-semibold text-slate-900 dark:text-neutral-100"}>
           Plan your answer
           {!open && filled > 0 && <span className="ml-2 font-normal text-slate-500 dark:text-neutral-400">{filled} of 3 filled in</span>}
         </span>
@@ -60,10 +69,10 @@ export function PlanNotes({
       </button>
 
       {open && (
-        <div id={`${id}-lines`} className="px-4 pb-3">
+        <div id={`${id}-lines`} className={paper ? "pb-1" : "px-4 pb-3"}>
           {LINES[task].map((line, i) => (
-            <div key={line.label} className="flex items-center gap-3 border-t border-amber-200/60 py-1.5 dark:border-neutral-800">
-              <label htmlFor={`${id}-${i}`} className="w-24 shrink-0 text-xs font-semibold text-amber-800 dark:text-amber-300">
+            <div key={line.label} className={`flex items-center gap-3 border-t py-1.5 dark:border-neutral-800 ${paper ? "border-slate-200" : "border-amber-200/60"}`}>
+              <label htmlFor={`${id}-${i}`} className={`w-24 shrink-0 text-xs font-semibold ${paper ? "text-slate-700 dark:text-neutral-300" : "text-amber-800 dark:text-amber-300"}`}>
                 {line.label}
               </label>
               <input

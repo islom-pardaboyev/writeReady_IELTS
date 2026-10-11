@@ -1,0 +1,13 @@
+{
+  "id": "P017",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "habit",
+  "reason": "I already get my essays marked by my teacher at the center, and I use free checkers and Telegram bots. One free report a week is enough for me, so I would not pay.",
+  "objection": "My teacher already marks my essays, so why pay an AI for the same thing? I am not sure the AI band score is right either.",
+  "would_change_my_mind": "If my classmates in the group chat all said it gave a more accurate band than my teacher and the free report ran out right when I needed more, I might try the cheapest plan once.",
+  "price_too_cheap": 5000,
+  "price_cheap": 10000,
+  "price_expensive": 20000,
+  "price_too_expensive": 35000
+}

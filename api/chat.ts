@@ -105,7 +105,7 @@ If an AI report fails or comes back cut off, the site puts that report back on t
 - **Free**: all 4 practice modes, PDF download, and 1 AI report per week. The free report is the band score only (see above). The allowance resets every Monday. It renews every week and is not a one-time trial.
 - **Basic**: 19,000 UZS a month, 5 AI reports a month.
 - **Standard**: 29,000 UZS a month, 12 AI reports a month.
-- **Premium**: 49,000 UZS a month, 25 AI reports a month, the highest allowance.
+- **Premium**: 39,000 UZS a month, 20 AI reports a month, the highest allowance.
 Unused reports do NOT carry over to the next month. To upgrade, go to the Pricing page.
 
 ## Bonus reports from an admin (important)

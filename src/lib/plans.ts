@@ -24,7 +24,7 @@ export const PLAN_INFO: Record<Plan, PlanInfo> = {
   free: { id: 'free', label: 'Free', monthlyPriceUZS: 0, monthlyAnalyses: 0 },
   basic: { id: 'basic', label: 'Basic', monthlyPriceUZS: 19_000, monthlyAnalyses: 5 },
   standard: { id: 'standard', label: 'Standard', monthlyPriceUZS: 29_000, monthlyAnalyses: 12 },
-  premium: { id: 'premium', label: 'Premium', monthlyPriceUZS: 49_000, monthlyAnalyses: 25 },
+  premium: { id: 'premium', label: 'Premium', monthlyPriceUZS: 39_000, monthlyAnalyses: 20 },
   // Price and reports vary per student: see CUSTOM_PLAN_PRICES and the
   // student's `customAnalyses`. Read its limit through monthlyLimitOf(), never
   // from here.
@@ -63,11 +63,11 @@ export function planBadgeVariant(plan: Plan): 'secondary' | 'info' | 'purple' {
  * this range. api/_lib/shared.ts keeps the same two numbers.
  */
 export const CUSTOM_MIN_ANALYSES = 5;
-export const CUSTOM_MAX_ANALYSES = 25;
+export const CUSTOM_MAX_ANALYSES = 20;
 
 /**
  * The price for each count. A straight line between the three fixed plans
- * (5 → 19,000; 12 → 29,000; 25 → 49,000), rounded to the nearest 500 UZS, so
+ * (5 → 19,000; 12 → 29,000; 20 → 39,000), rounded to the nearest 500 UZS, so
  * the per-report price keeps falling smoothly. Kept as a table rather than a
  * formula so every price is one a person has seen and agreed to. Recheck it
  * when a fixed plan's price changes.
@@ -82,18 +82,13 @@ export const CUSTOM_PLAN_PRICES: { analyses: number; price: number }[] = [
   { analyses: 11, price: 27_500 },
   { analyses: 12, price: 29_000 },
   { analyses: 13, price: 30_500 },
-  { analyses: 14, price: 32_000 },
-  { analyses: 15, price: 33_500 },
-  { analyses: 16, price: 35_000 },
-  { analyses: 17, price: 36_500 },
-  { analyses: 18, price: 38_000 },
-  { analyses: 19, price: 40_000 },
-  { analyses: 20, price: 41_500 },
-  { analyses: 21, price: 43_000 },
-  { analyses: 22, price: 44_500 },
-  { analyses: 23, price: 46_000 },
-  { analyses: 24, price: 47_500 },
-  { analyses: 25, price: 49_000 },
+  { analyses: 14, price: 31_500 },
+  { analyses: 15, price: 33_000 },
+  { analyses: 16, price: 34_000 },
+  { analyses: 17, price: 35_500 },
+  { analyses: 18, price: 36_500 },
+  { analyses: 19, price: 38_000 },
+  { analyses: 20, price: 39_000 },
 ];
 
 export const customPriceFor = (analyses: number): number =>
