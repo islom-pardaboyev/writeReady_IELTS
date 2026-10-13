@@ -14,6 +14,7 @@ import {
   Timer,
   Zap,
   type LucideIcon,
+  Gauge,
 } from "lucide-react";
 import Logo from "/logo.svg";
 import { useAuth } from "../../hooks/useAuth";
@@ -65,6 +66,7 @@ const NAV_GROUPS: { label: string | null; items: NavItem[] }[] = [
   {
     label: "Learn",
     items: [
+      { to: "/level-test", label: "Level test", icon: Gauge },
       { to: "/questions", label: "Sample answers", icon: BookOpenCheck, beta: true },
       { to: "/blog", label: "Blog", icon: Newspaper },
     ],

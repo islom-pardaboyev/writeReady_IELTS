@@ -73,6 +73,7 @@ const navLinkClass =
 // build renders to static HTML); keep the two lists in step.
 const NAV_LINKS: [to: string, label: string][] = [
   ["/writing/mock", "Writing"],
+  ["/level-test", "Level test"],
   ["/questions", "Sample answers"],
   ["/blog", "Blog"],
   ["/pricing", "Pricing"],

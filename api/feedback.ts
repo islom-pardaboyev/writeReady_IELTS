@@ -992,6 +992,22 @@ function consistencyLine(c: Consistency, taskType: string): string {
     : `EARLIER VERSION: this student had a nearly identical version of this essay marked for the same question, with these bands: ${bands}. Only a few words differ, so mark consistently: keep each criterion at its earlier band unless the changed words clearly move it into a different band under the scoring method (for example, fixing the errors that held Grammatical Range back). Never move a band only because this is another attempt, and say in bandRationale when a band moved and why.`;
 }
 
+/**
+ * The Lexical Resource error counts are written for an answer of about 250
+ * words. Left to the model, "scale them in proportion" was skipped or done by
+ * eye: a 340-word essay with six vocabulary errors was marked as if it had
+ * seven in 250, which is Band 6. The limits are worked out here and sent with
+ * the essay, because they change with its length and so cannot sit in the
+ * cached half. They only ever relax for a longer answer; a shorter one keeps
+ * the limits as written. Exported for scripts/test-lexical-scaling.ts.
+ */
+export function lengthLine(wordCount: number): string {
+  const f = wordCount / 250;
+  if (!Number.isFinite(f) || f < 1.15) return '';
+  const upTo = (n: number) => Math.floor(n * f + 1e-9);
+  return `\nLENGTH: this answer has ${wordCount} words, ${f.toFixed(2)} times the 250 that the Lexical Resource counts are written for. For this essay, count its vocabulary errors against these limits instead: Band 8 at most ${upTo(3)}; Band 7.5 and Band 7 at most ${upTo(4)}; Band 6.5 from ${upTo(4) + 1} to ${upTo(6)}; Band 6 from ${upTo(6) + 1}. The number of precise items each band asks for stays as written.`;
+}
+
 function essayBlock(
   essay: string, question: string, taskType: string, wordCount: number, chart: ChartNote | undefined, fullReport: boolean,
   consistency?: Consistency | null,
@@ -1004,7 +1020,7 @@ ${studentText(question)}
 </question>${chart ? `\n${chartLine(chart, fullReport)}` : ''}
 <essay words="${wordCount}">
 ${studentText(essay)}
-</essay>${consistency ? `\n\n${consistencyLine(consistency, taskType)}` : ''}`;
+</essay>${lengthLine(wordCount)}${consistency ? `\n\n${consistencyLine(consistency, taskType)}` : ''}`;
 }
 
 function scoringMethod(): string {
@@ -1120,7 +1136,7 @@ TASK ACHIEVEMENT (Task 1, General Training letter), with evidence.mainFeatures h
 - 6 (weakness): a bullet point covered only thinly; purpose generally clear; minor inconsistencies in tone.
 - 5 (weakness): a bullet point presented but not adequately covered; purpose unclear at times; tone variable or sometimes inappropriate.
 - 4 (weakness): a bullet point left out; purpose unclear; tone inappropriate.`
-    : `TASK RESPONSE (Task 2):
+    : `TASK RESPONSE (Task 2): two things are easy to mix up. An idea that is "over-general" or "lacks focus" has a reason or an example, but a general or loosely aimed one: that is Band 7 (see the 7 line) and never a weakness line. An idea is "insufficiently developed" only when it is a bare claim with no reason, explanation or example at all. "Several" means three or more such ideas; one or two is the 6.5 line. A part of the question that gets its own full paragraph is not "much thinner" than a part that gets two.
 - 8: every questionPart answered and developed; a clear position kept to the end; main ideas extended and supported; at most one over-general or loosely focused point. 8.5 to 9 only when every idea is fully extended and nothing is loose.
 - 7.5: as 8, but two or three over-general or loosely focused points, or one part a little lighter than the others.
 - 7: every questionPart addressed; a clear position kept to the end; main ideas extended and supported, though several over-generalise or lack focus.
@@ -1149,7 +1165,7 @@ COHERENCE AND COHESION. A heavy lapse is a place where the reader has to reread 
 - 5 (weakness): no clear overall progression; sentences not fluently linked to each other; paragraphing missing or inadequate.
 - 4 (weakness): ideas not coherently arranged; little or no paragraphing.
 
-LEXICAL RESOURCE. Count each distinct error once (a word misspelt twice is one error), and only clear errors, not words you would merely have chosen differently. A wrong preposition in a fixed phrase ('reasons of') is a collocation error here. A precise item is a less common word or collocation used exactly right and naturally ('levelled off', 'a marginal decline', 'stem from', 'erode'); words taken from the question do not count. The counts are for an answer of about 250 words: scale them in proportion for a longer or shorter one.
+LEXICAL RESOURCE. Count each distinct error once (a word misspelt twice is one error), and only clear errors, not words you would merely have chosen differently. A wrong preposition in a fixed phrase ('reasons of') is a collocation error here. A precise item is a less common word or collocation used exactly right and naturally ('levelled off', 'a marginal decline', 'stem from', 'erode'); words taken from the question do not count. The counts are for an answer of about 250 words: scale them in proportion for a longer or shorter one, and for a longer one the exact limits are given with the essay, under LENGTH. A misspelt or wrongly used word is an error and can never also be a precise item: an item you list in errors must not appear in precise. An apostrophe, an article, a comma or a capital letter is never a vocabulary error (it belongs to Grammatical Range and Accuracy), so keep it out of evidence.vocabulary.errors. List every precise item the essay has, not only the first few.
 - 8: at least four precise items used naturally; at most three errors, none of which hides the meaning. 8.5 to 9 only with at most one error and vocabulary that is natural and sophisticated throughout.
 - 7.5: at least four precise items, with four errors.
 - 7: at least two precise items; at most four errors, none of which hides the meaning.
@@ -1158,7 +1174,7 @@ LEXICAL RESOURCE. Count each distinct error once (a word misspelt twice is one e
 - 5 (weakness): errors that cause the reader some difficulty; or simple vocabulary repeated so that the range does not allow variation.
 - 4 (weakness): basic, repetitive vocabulary; errors that impede meaning; heavy use of memorised chunks or the question's own words.
 
-GRAMMATICAL RANGE AND ACCURACY. The share is evidence.grammar.realErrors (one entry per sentence) divided by evidence.grammar.sentences.
+GRAMMATICAL RANGE AND ACCURACY. The share is evidence.grammar.realErrors (one entry per sentence) divided by evidence.grammar.sentences. A wrong preposition, a wrong fixed phrase or an unnatural collocation ('opposing to', 'try yourself in') is a Lexical Resource error and is not a real grammar error: it is one only when the verb form, tense, agreement or structure around it is wrong as well.
 - 8: real errors in at most 1 sentence in 10; more than half of all sentences entirely error-free; a variety of complex structures working; punctuation well managed. 8.5 to 9 only with no real errors, rare slips, and a wide range used flexibly throughout.
 - 7.5: real errors in at most 1 sentence in 10, but slips leave half or fewer of the sentences error-free.
 - 7: real errors in at most a quarter of the sentences (3 in 12); a variety of complex structures, mostly working.

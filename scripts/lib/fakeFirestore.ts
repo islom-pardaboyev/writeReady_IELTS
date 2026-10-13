@@ -2,7 +2,7 @@
  * An in-memory stand-in for the Admin SDK's Firestore, enough of it for
  * scripts/test-samples.ts: documents, merges (deep, like Firestore's),
  * serverTimestamp / increment / delete, where / limit / select / count,
- * getAll, batches and transactions. Local development shares the live
+ * getAll, batches and transactions (reading a document, a query or a count). Local development shares the live
  * database with the real site, so tests never touch it.
  */
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
@@ -181,7 +181,9 @@ export class FakeFirestore {
     const run = async () => {
       const writes: { ref: ReturnType<FakeFirestore['doc']>; kind: 'set' | 'create' | 'update' | 'delete'; data?: Data; merge?: boolean }[] = [];
       const tx = {
-        get: async (ref: ReturnType<FakeFirestore['doc']>) => ref.snapshot(),
+        // A document, or a query or count (scripts/test-center-invite-flow.ts reads those in a transaction).
+        get: async (target: ReturnType<FakeFirestore['doc']> | { get: () => Promise<unknown> }) =>
+          'snapshot' in target ? target.snapshot() : target.get(),
         getAll: async (...refs: ReturnType<FakeFirestore['doc']>[]) => refs.map((r) => r.snapshot()),
         set: (ref: ReturnType<FakeFirestore['doc']>, data: Data, options?: { merge?: boolean }) => {
           writes.push({ ref, kind: 'set', data, merge: options?.merge });

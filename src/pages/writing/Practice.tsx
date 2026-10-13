@@ -28,6 +28,7 @@ import WritingTask2Preview from "@/components/writingTask2Preview/WritingTask2Pr
 import { encodeReport } from "@/lib/reportEncoding";
 import { CheckIcon, Bot, GraduationCap, FlaskConical } from "lucide-react";
 import { ModeBrand } from "@/components/writing/ModeBrand";
+import { ModeMenu } from "@/components/writing/ModeMenu";
 import { PromptSource } from "@/components/writing/PromptSource";
 import { useHumanCheck } from "@/hooks/useHumanCheck";
 import { useFeatureFlag } from "@/hooks/useFeatureFlag";
@@ -328,6 +329,7 @@ function Practice() {
             >
               New question
             </button>
+            <ModeMenu current="practice" tone="slate" confirmLeave={confirmLeave} />
             <button
               onClick={handleDownloadPDF}
               disabled={finishing}

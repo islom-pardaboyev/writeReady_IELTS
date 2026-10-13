@@ -19,6 +19,8 @@ import { PHOTO_UPLOAD_ID, PhotoSection } from '../components/profile/PhotoEditor
 import { PLAN_INFO, isPaidPlan, planBadgeVariant } from '../lib/plans';
 import { hasFreeReportThisWeek } from '../lib/weeklyFree';
 import { joinedDate, profileName } from '../lib/profileInfo';
+import { useConfirm } from '../hooks/useConfirm';
+import { leaveCenter } from '../lib/centerInvite';
 
 function friendlyAuthError(err: unknown, fallback: string): string {
   const msg = err instanceof Error ? err.message : fallback;
@@ -45,7 +47,10 @@ const renewDay = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'lo
 // three colour fields, then the things you change: Profile and Preferences.
 // Verified score cards close the page.
 export function AccountPage() {
-  const { user, profile, logOut, updateDisplayName, changePassword, avatarUrl, loading: authLoading } = useAuth();
+  const { user, profile, logOut, updateDisplayName, changePassword, avatarUrl, refreshProfile, loading: authLoading } = useAuth();
+  const { confirm, dialog: confirmDialog } = useConfirm();
+  const [leaving, setLeaving] = useState(false);
+  const [leaveError, setLeaveError] = useState<string | null>(null);
   const { usage } = useUsage(user?.uid ?? null);
   const navigate = useNavigate();
   const { hash } = useLocation();
@@ -89,6 +94,24 @@ export function AccountPage() {
   }, [user]);
 
   if (!user || !profile) return null;
+
+  // A student who joined a learning center with its link can leave it any
+  // time: they keep the account and its history, on the free plan.
+  const handleLeaveCenter = async () => {
+    if (!profile.centerName) return;
+    const name = profile.centerName;
+    const ok = await confirm(
+      `You lose the plan ${name} gives you and go back to the free plan. Your essays and reports stay on your account. You can join again with a new link.`,
+      { title: `Leave ${name}?`, confirmLabel: 'Leave center', destructive: true },
+    );
+    if (!ok) return;
+    setLeaveError(null);
+    setLeaving(true);
+    const r = await leaveCenter(await user.getIdToken());
+    if (r.ok) await refreshProfile().catch(() => undefined);
+    else setLeaveError(r.error);
+    setLeaving(false);
+  };
 
   const plan = profile.plan ?? 'free';
   const isPro = isPaidPlan(plan);
@@ -213,6 +236,19 @@ export function AccountPage() {
               <h2 className="text-sm font-semibold text-white/85">Plan</h2>
               <p className="mt-1.5 font-display text-2xl font-extrabold leading-tight tracking-[-0.02em]">{planTitle}</p>
               <p className="mt-0.5 text-sm text-white/85">{planStatus}</p>
+              {profile.centerName && (
+                <div className="mt-3">
+                  <button
+                    type="button"
+                    onClick={handleLeaveCenter}
+                    disabled={leaving}
+                    className="cursor-pointer rounded-md border-0 bg-transparent p-0 text-sm font-medium text-white/85 underline underline-offset-4 transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    {leaving ? 'Leaving…' : `Leave ${profile.centerName}`}
+                  </button>
+                  {leaveError && <p role="alert" className="mt-1.5 text-sm text-white">{leaveError}</p>}
+                </div>
+              )}
 
               <div className="mt-auto pt-5">
                 {isPro ? (
@@ -402,6 +438,7 @@ export function AccountPage() {
           </div>
         </div>
       </div>
+    {confirmDialog}
     </AppShell>
   );
 }

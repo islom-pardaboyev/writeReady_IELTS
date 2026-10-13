@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { useLocation } from 'react-router';
+import { LEVEL_TEST_TITLE } from '@/lib/levelTestMeta';
 
 // The title from index.html, kept for the home page because search results
 // show it. Written out rather than read from document.title: a sample-answer
@@ -13,6 +14,8 @@ const ROUTE_TITLES: [RegExp, TitleFor][] = [
   [/^\/dashboard$/, 'Dashboard'],
   [/^\/feedback\/[^/]+$/, 'Feedback report'],
   [/^\/tg\/[^/]+$/, 'Opening your essay'],
+  [/^\/join\/[^/]+$/, 'Join your learning center'],
+  [/^\/level-test$/, LEVEL_TEST_TITLE],
   [/^\/pricing$/, 'Pricing'],
   [/^\/account$/, 'My Account'],
   [/^\/writing\/mock$/, 'Mock Exam'],

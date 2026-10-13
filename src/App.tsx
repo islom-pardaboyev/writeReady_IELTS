@@ -40,6 +40,8 @@ const TermsPage = lazy(() => import('./pages/legal/TermsPage').then(m => ({ defa
 const FaqPage = lazy(() => import('./pages/FaqPage').then(m => ({ default: m.FaqPage })));
 const VerifyPage = lazy(() => import('./pages/VerifyPage').then(m => ({ default: m.VerifyPage })));
 const TelegramLinkPage = lazy(() => import('./pages/TelegramLinkPage').then(m => ({ default: m.TelegramLinkPage })));
+const JoinPage = lazy(() => import('./pages/JoinPage').then(m => ({ default: m.JoinPage })));
+const LevelTestPage = lazy(() => import('./pages/LevelTestPage').then(m => ({ default: m.LevelTestPage })));
 
 const PageSpinner = (
   <div className="min-h-screen flex items-center justify-center">
@@ -79,6 +81,8 @@ export default function App() {
             <Route path="/dashboard" element={withSuspense(<DashboardPage />)} />
             <Route path="/feedback/:id" element={withSuspense(<FeedbackPage />)} />
             <Route path="/tg/:code" element={withSuspense(<TelegramLinkPage />)} />
+            <Route path="/join/:token" element={withSuspense(<JoinPage />)} />
+            <Route path="/level-test" element={withSuspense(<LevelTestPage />)} />
             <Route path="/pricing" element={withSuspense(<PricingPage />)} />
             <Route path="/account" element={withSuspense(<AccountPage />)} />
             <Route path="/admin" element={withSuspense(<Admin />)} />

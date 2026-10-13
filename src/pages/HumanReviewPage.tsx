@@ -1,14 +1,14 @@
 import { useEffect, useState } from "react";
 import { useParams, Link, useNavigate } from "react-router";
 import { AppShell } from "../components/layout/AppShell";
+import { Badge } from "../components/ui/badge";
 import { Button } from "../components/ui/Button";
-import { Card } from "../components/ui/Card";
 import { useAuth } from "../hooks/useAuth";
 import { getHumanReview } from "../firebase/teachers";
 import { base64ToBlob, downloadBlob } from "../lib/reviewDocx";
 import { LogoLoader } from "@/components/ui/LogoLoader";
 import type { HumanReview } from "../types";
-import { GraduationCap, Download, Clock } from "lucide-react";
+import { ArrowLeft, Clock, Download, GraduationCap } from "lucide-react";
 
 export function HumanReviewPage() {
   const { id } = useParams<{ id: string }>();
@@ -50,9 +50,13 @@ export function HumanReviewPage() {
   if (review === null) {
     return (
       <AppShell>
-        <div className="py-16 text-center">
-          <p className="text-[var(--text-secondary)]">This review could not be found.</p>
-          <Link to="/dashboard" className="text-brand-blue-600 text-sm font-medium">Back to dashboard</Link>
+        <div className="mx-auto w-full max-w-[560px] px-4 py-20 text-center sm:px-6">
+          <h1 className="m-0 font-display text-[22px] font-extrabold tracking-[-0.02em] text-[var(--text-primary)]">
+            This review could not be found.
+          </h1>
+          <Link to="/dashboard" className="mt-6 inline-block no-underline">
+            <Button variant="outline" size="lg" className="rounded-full">Back to dashboard</Button>
+          </Link>
         </div>
       </AppShell>
     );
@@ -60,31 +64,85 @@ export function HumanReviewPage() {
 
   return (
     <AppShell>
-      <div className="py-12 min-h-[calc(100vh-120px)] bg-[var(--bg-base)]">
-        <div className="container mx-auto max-w-[560px] px-6">
-          <Card className="p-8 text-center">
-            <div className="flex items-center justify-center w-12 h-12 mx-auto rounded-full bg-emerald-50 mb-4">
-              <GraduationCap className="w-6 h-6 text-emerald-600" />
+      <HumanReviewView review={review} onDownload={handleDownload} />
+    </AppShell>
+  );
+}
+
+/** The review itself: who marked it, and the download (or that it is still waiting). */
+export function HumanReviewView({ review, onDownload }: { review: HumanReview; onDownload: () => void }) {
+  // Task 1 and Task 2 are labelled the way the dashboard labels them.
+  const taskBadges = [
+    review.task1 && { label: "Task 1", variant: "purple" as const },
+    review.task2 && { label: "Task 2", variant: "info" as const },
+  ].filter((t): t is { label: string; variant: "purple" | "info" } => !!t);
+  const checkedOn =
+    review.checkedAt instanceof Date && !Number.isNaN(review.checkedAt.getTime())
+      ? new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric" }).format(review.checkedAt)
+      : null;
+
+  return (
+    <div className="min-h-[calc(100vh-120px)] bg-[var(--bg-base)] py-10 sm:py-14">
+      <div className="mx-auto w-full max-w-[560px] px-4 sm:px-6">
+        <Link
+          to="/dashboard"
+          className="group inline-flex items-center gap-1.5 text-sm text-[var(--text-secondary)] no-underline transition-colors hover:text-[var(--text-primary)]"
+        >
+          <ArrowLeft className="size-3.5 transition-transform group-hover:-translate-x-0.5 motion-reduce:transition-none" aria-hidden />
+          Dashboard
+        </Link>
+
+        {/* A colour card: the teacher on a mint field, then what to do with it. */}
+        <article className="mt-4 overflow-hidden rounded-[22px] border border-[var(--border-color)] bg-[var(--bg-card)]">
+          <div className="bg-field-mint p-4 sm:p-5">
+            <div className="flex items-center gap-4 rounded-[18px] bg-[var(--bg-card)] p-4 shadow-[0_8px_20px_-6px_rgba(20,19,43,0.16)] sm:p-5">
+              <span className="grid size-12 shrink-0 place-items-center rounded-[14px] bg-field-mint text-field-ink">
+                <GraduationCap className="size-6" aria-hidden />
+              </span>
+              <div className="min-w-0">
+                <p className="m-0 text-xs font-medium text-[var(--text-secondary)]">Reviewed by</p>
+                <p className="m-0 font-display text-lg font-extrabold leading-snug tracking-[-0.01em] text-[var(--text-primary)] [overflow-wrap:anywhere]">
+                  {review.teacherName}
+                </p>
+              </div>
+              {taskBadges.length > 0 && (
+                <div className="ml-auto flex shrink-0 flex-wrap justify-end gap-1.5">
+                  {taskBadges.map((t) => (
+                    <Badge key={t.label} variant={t.variant}>{t.label}</Badge>
+                  ))}
+                </div>
+              )}
             </div>
-            <h1 className="text-lg font-semibold text-[var(--text-primary)] mb-1">Human Check</h1>
-            <p className="text-sm text-[var(--text-secondary)] mb-6">
-              Reviewed by {review.teacherName} · {[review.task1 && "Task 1", review.task2 && "Task 2"].filter(Boolean).join(" & ")}
-            </p>
+          </div>
+
+          <div className="p-6 sm:p-7">
+            <h1 className="m-0 font-display text-[22px] font-extrabold leading-tight tracking-[-0.02em] text-[var(--text-primary)]">
+              Human Check
+            </h1>
 
             {review.status === "pending" ? (
-              <div className="flex items-center justify-center gap-2 text-amber-600 bg-amber-50 rounded-lg py-3 px-4 text-sm font-medium">
-                <Clock className="w-4 h-4" />
+              <p
+                role="status"
+                className="m-0 mt-4 flex items-start gap-2.5 rounded-[14px] border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-300"
+              >
+                <Clock className="mt-0.5 size-4 shrink-0" aria-hidden />
                 Your teacher hasn&rsquo;t reviewed this yet.
-              </div>
+              </p>
             ) : (
-              <Button onClick={handleDownload} className="w-full bg-brand-blue-600 hover:bg-brand-blue-700 text-white">
-                <Download className="w-4 h-4 mr-1.5" />
-                Download feedback (.docx)
-              </Button>
+              <>
+                <p className="m-0 mt-1.5 text-base leading-relaxed text-[var(--text-secondary)]">
+                  Your teacher&rsquo;s written feedback is ready.
+                </p>
+                {checkedOn && <p className="m-0 mt-0.5 text-sm text-[var(--text-secondary)]">Marked on {checkedOn}</p>}
+                <Button onClick={onDownload} size="lg" className="mt-6 h-12 w-full rounded-full text-base font-bold">
+                  <Download aria-hidden />
+                  Download feedback (.docx)
+                </Button>
+              </>
             )}
-          </Card>
-        </div>
+          </div>
+        </article>
       </div>
-    </AppShell>
+    </div>
   );
 }

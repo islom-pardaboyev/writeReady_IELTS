@@ -22,7 +22,7 @@
 import { mkdir, readFile, writeFile } from 'fs/promises';
 import { dirname, join } from 'path';
 import { Timestamp } from 'firebase-admin/firestore';
-import { buildPages, notFoundHtml, renderSite, sitemapXml, type BuiltSite, type RawQuestion, type RawSample } from './lib/questionSite';
+import { buildPages, levelTestFile, notFoundHtml, renderSite, sitemapXml, type BuiltSite, type RawQuestion, type RawSample } from './lib/questionSite';
 import type { QuestionTask } from '../src/lib/questionData';
 
 const DIST = 'dist';
@@ -126,7 +126,7 @@ async function main(): Promise<void> {
     for (const w of site.warnings) console.warn(`prerender: ${w}`);
   }
 
-  const files = renderSite(template, site);
+  const files = [...renderSite(template, site), levelTestFile(template)];
   for (const f of files) await write(f.path, f.content);
   await write('sitemap.xml', sitemapXml(staticSitemap, site));
   await write('404.html', notFoundHtml(template));

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { collection, doc, getDoc, getDocs, query, where } from "firebase/firestore";
 import { onAuthStateChanged, signInWithCustomToken, signOut as fbSignOut } from "firebase/auth";
-import { ChartColumn, LayoutDashboard, Plus, RefreshCw, Trash2, UserPlus, Users } from "lucide-react";
+import { ChartColumn, LayoutDashboard, Link2, RefreshCw, Trash2, Users } from "lucide-react";
 import { adminDb as db, adminAuth, endSessionWithoutRole, staffSessionOf } from "@/firebase/adminConfig";
 import { useConfirm } from "@/hooks/useConfirm";
 import { cn } from "@/lib/utils";
@@ -16,7 +16,8 @@ import { EmptyState, Field, Initials, LoadError, Notice, PageHeading, Panel, Row
 import { daysUntil, formatDate, inDays, timeAgo } from "@/pages/writing/admin/format";
 import { PLAN_INFO } from "@/lib/plans";
 import { centerPlanOf, type CenterPlanId } from "@/lib/centerPricing";
-import { addCenterStudent, centerReports, removeCenterStudent, updateCenterStudent } from "@/lib/centerStudent";
+import { centerReports, removeCenterStudent, updateCenterStudent } from "@/lib/centerStudent";
+import { InviteLinkPanel } from "@/components/staff/InviteLinkPanel";
 import { reportBand } from "@shared/bandScore";
 import { planCycle } from "@shared/planCycle";
 
@@ -34,7 +35,10 @@ interface Student {
   /** The student's account. New students use it as their document id too. */
   uid: string;
   fullName: string;
+  /** What a student made by hand signs in with. Students who joined through a link have none. */
   login: string;
+  /** Students who joined through a link: the email they signed up with. */
+  email: string;
   addedAt?: string;
 }
 
@@ -58,6 +62,7 @@ function mapStudentSnap(docs: { id: string; data: () => Record<string, unknown> 
         uid: typeof data.uid === "string" && data.uid ? data.uid : d.id,
         fullName: (data.fullName as string) ?? "",
         login: (data.login as string) ?? "",
+        email: typeof data.email === "string" ? data.email : "",
         addedAt: addedAt?.toDate?.()?.toISOString?.() ?? "",
       };
     })
@@ -92,11 +97,6 @@ export default function CenterAdminPage() {
 
   const [search, setSearch] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [newName, setNewName] = useState("");
-  const [newLogin, setNewLogin] = useState("");
-  const [newPass, setNewPass] = useState("");
-  const [adding, setAdding] = useState(false);
-  const [addError, setAddError] = useState("");
   const [editName, setEditName] = useState("");
   const [editLogin, setEditLogin] = useState("");
   const [editPass, setEditPass] = useState("");
@@ -259,53 +259,19 @@ export default function CenterAdminPage() {
 
   const limit = centerData?.studentLimit ?? 30;
   const full = students.length >= limit;
-  // A student added after the contract ended would land on the free plan, so
-  // the portal stops there instead of handing over an account that gives
-  // nothing.
+  // A student who joins after the contract ended would land on the free plan,
+  // so no link is made then: the server refuses it too, and the panel says why.
   const contractEnded = (daysUntil(centerData?.expiresAt) ?? 0) < 0;
-  const canAdd = !full && !contractEnded;
   // Every student of the center gets the plan the center bought.
   const allowance = PLAN_INFO[centerPlanOf(centerData?.plan)].monthlyAnalyses;
 
   const selectStudent = (id: string | null) => {
     setSelectedId(id);
-    setAddError("");
     setEditNotice(null);
     const s = students.find((x) => x.id === id);
     setEditName(s?.fullName ?? "");
     setEditLogin(s?.login ?? "");
     setEditPass("");
-  };
-
-  const addStudent = async () => {
-    if (!newName.trim() || !newLogin.trim() || !newPass.trim()) { setAddError("Fill in the name, login and password."); return; }
-    setAddError("");
-    if (newPass.trim().length < 6) { setAddError("The password needs at least 6 characters."); return; }
-    if (full) { setAddError(`You have used all ${limit} student places.`); return; }
-    if (contractEnded) { setAddError("Your contract has ended, so a new student would get nothing. Contact WriteReady to renew it."); return; }
-    setAdding(true);
-    try {
-      const loginKey = newLogin.trim().toLowerCase();
-      // The server makes the whole student (api/center-student.ts): the
-      // sign-in account, with its email already confirmed, the profile with
-      // the center's plan, and the center's record of them. It also checks
-      // the places left, which a check in this page alone could not enforce.
-      const made = await addCenterStudent(centerId, { fullName: newName.trim(), login: loginKey, password: newPass.trim() });
-      if (!made.ok) { setAddError(made.error); setAdding(false); return; }
-      if (!made.uid) { setAddError("Could not add the student. Try again."); setAdding(false); return; }
-      const uid = made.uid;
-
-      setNewName(""); setNewLogin(""); setNewPass("");
-      await loadStudents(centerId);
-      setSelectedId(uid);
-      setEditName(newName.trim());
-      setEditLogin(loginKey);
-      setEditNotice({ tone: "success", text: "Student added. They can sign in on writeready.uz with this login and password." });
-    } catch (e) {
-      console.error(e);
-      setAddError("Could not add the student. Try again.");
-    }
-    setAdding(false);
   };
 
   const removeStudent = async (s: Student) => {
@@ -317,18 +283,20 @@ export default function CenterAdminPage() {
   };
 
   const saveStudent = async (s: Student) => {
-    if (!editName.trim() || !editLogin.trim()) { setEditNotice({ tone: "error", text: "Name and login are required." }); return; }
+    const hasLogin = !!s.login;
+    if (!editName.trim() || (hasLogin && !editLogin.trim())) { setEditNotice({ tone: "error", text: hasLogin ? "Name and login are required." : "Enter a name." }); return; }
     setEditNotice(null);
     setSavingEdit(true);
     // The server changes the login and password the student really signs in
     // with (api/center-student.ts), not just the copy shown here.
     const result = await updateCenterStudent(centerId, s.id, {
       fullName: editName.trim(),
-      login: editLogin.trim(),
+      // A student who joined through a link has no login or password to change.
+      login: hasLogin ? editLogin.trim() : "",
       ...(editPass.trim() ? { password: editPass.trim() } : {}),
     });
     if (result.ok) {
-      const login = result.login ?? editLogin.trim().toLowerCase();
+      const login = hasLogin ? result.login ?? editLogin.trim().toLowerCase() : "";
       setStudents((prev) => prev.map((x) => (x.id === s.id ? { ...x, fullName: editName.trim(), login } : x)));
       setEditLogin(login);
       setEditPass("");
@@ -376,14 +344,14 @@ export default function CenterAdminPage() {
 
   const filteredStudents = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return students.filter((s) => !q || s.fullName.toLowerCase().includes(q) || s.login.toLowerCase().includes(q));
+    return students.filter((s) => !q || s.fullName.toLowerCase().includes(q) || s.login.toLowerCase().includes(q) || s.email.toLowerCase().includes(q));
   }, [students, search]);
 
   if (!isLoggedIn) {
     return (
       <StaffLogin
         title="Learning center sign-in"
-        description="Add your students and follow their results."
+        description="Invite your students and follow their results."
         loginLabel="Username"
         onSubmit={login}
       />
@@ -410,7 +378,7 @@ export default function CenterAdminPage() {
       <PageHeading
         title={centerName || "Overview"}
         description={new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}
-        actions={<Button onClick={() => { setSection("students"); selectStudent("new"); }} disabled={!canAdd}><UserPlus aria-hidden="true" /> Add student</Button>}
+        actions={<Button onClick={() => { setSection("students"); selectStudent("invite"); }}><Link2 aria-hidden="true" /> Invite students</Button>}
       />
       <StatStrip
         items={[
@@ -448,10 +416,10 @@ export default function CenterAdminPage() {
     <ListPane
       title="Students"
       count={students.length}
-      action={<Button size="sm" onClick={() => selectStudent("new")} disabled={!canAdd} title={full ? "All places are used" : contractEnded ? "Your contract has ended" : undefined}><Plus aria-hidden="true" /> Add</Button>}
+      action={<Button size="sm" variant={selectedId === "invite" ? "outline" : "default"} onClick={() => selectStudent("invite")} title={full ? "All places are used" : contractEnded ? "Your contract has ended" : undefined}><Link2 aria-hidden="true" /> Invite</Button>}
       toolbar={
         <>
-          <SearchField value={search} onChange={setSearch} placeholder="Search by name or login…" label="Search students" inputRef={searchRef} />
+          <SearchField value={search} onChange={setSearch} placeholder="Search by name, login or email…" label="Search students" inputRef={searchRef} />
           <p className={cn("text-xs tabular-nums", full ? "text-red-600 dark:text-red-400" : "text-[var(--text-secondary)]")}>
             {students.length} of {limit} places used
           </p>
@@ -464,7 +432,7 @@ export default function CenterAdminPage() {
         <LoadError what="your students" onRetry={() => loadStudents(centerId)} />
       ) : filteredStudents.length === 0 ? (
         <EmptyState icon={Users} title={students.length ? "No students match" : "No students yet"}>
-          {students.length ? "Try another name or login." : "Add your students so they can use WriteReady."}
+          {students.length ? "Try another name or login." : "Invite your students so they can use WriteReady."}
         </EmptyState>
       ) : (
         <RowList label="Students">
@@ -473,7 +441,9 @@ export default function CenterAdminPage() {
               <Initials name={s.fullName} size={32} />
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-medium text-[var(--text-primary)]">{s.fullName}</p>
-                <p className="truncate text-xs text-[var(--text-secondary)]"><span className="font-mono">{s.login || "No login"}</span>{s.addedAt && ` · added ${formatDate(s.addedAt)}`}</p>
+                <p className="truncate text-xs text-[var(--text-secondary)]">
+                  {s.login ? <><span className="font-mono">{s.login}</span>{s.addedAt && ` · added ${formatDate(s.addedAt)}`}</> : s.addedAt ? `joined ${timeAgo(s.addedAt)}` : "joined"}
+                </p>
               </div>
             </ListRow>
           ))}
@@ -483,31 +453,19 @@ export default function CenterAdminPage() {
   );
 
   let studentDetail;
-  if (selectedId === "new") {
+  if (selectedId === "invite") {
     studentDetail = (
-      <DetailView
-        footer={
-          <>
-            <Button variant="ghost" onClick={() => selectStudent(null)}>Cancel</Button>
-            <Button onClick={addStudent} loading={adding} disabled={!canAdd}>{adding ? "Adding…" : "Add student"}</Button>
-          </>
-        }
-      >
-        <DetailHeader title="Add a student" meta="The student signs in on writeready.uz with this login and password." />
-        <div className="mt-6 grid gap-5 sm:grid-cols-2">
-          <Field label="Full name" htmlFor="ns-name" className="sm:col-span-2">
-            <Input name="ns-name" id="ns-name" autoComplete="off" placeholder="Ali Valiyev…" value={newName} onChange={(e) => setNewName(e.target.value)} />
-          </Field>
-          <Field label="Login" htmlFor="ns-login" hint="Letters and numbers, no spaces.">
-            <Input name="ns-login" id="ns-login" autoComplete="off" placeholder="ali_valiyev…" value={newLogin} onChange={(e) => setNewLogin(e.target.value)} />
-          </Field>
-          <Field label="Password" htmlFor="ns-pass" hint="At least 6 characters.">
-            <PasswordInput name="ns-pass" id="ns-pass" autoComplete="new-password" value={newPass} onChange={(e) => setNewPass(e.target.value)} />
-          </Field>
-        </div>
-        {full && <Notice tone="warning" className="mt-5">All {limit} places are used. Contact WriteReady to raise your limit.</Notice>}
-        {contractEnded && <Notice tone="error" className="mt-5">Your contract has ended, so your students are on the free plan and no new student can be added. Contact WriteReady to renew it.</Notice>}
-        {addError && <Notice tone="error" className="mt-5">{addError}</Notice>}
+      <DetailView>
+        <DetailHeader
+          title="Invite students"
+          meta={<>Share one link with your class. Everyone who opens it and signs in joins {centerName || "your center"} and takes one place.</>}
+        />
+        <InviteLinkPanel
+          centerId={centerId}
+          centerName={centerName || "your center"}
+          confirm={confirm}
+          onJoined={() => loadStudents(centerId)}
+        />
       </DetailView>
     );
   } else if (selected) {
@@ -525,7 +483,13 @@ export default function CenterAdminPage() {
         <DetailHeader
           leading={<Initials name={selected.fullName} size={44} />}
           title={selected.fullName}
-          meta={<>Login <span className="font-mono">{selected.login}</span>{selected.addedAt && `, added ${formatDate(selected.addedAt)}`}</>}
+          meta={
+            selected.login ? (
+              <>Login <span className="font-mono">{selected.login}</span>{selected.addedAt && `, added ${formatDate(selected.addedAt)}`}</>
+            ) : (
+              <>{selected.email || "Joined with a link"}{selected.addedAt && `, joined ${formatDate(selected.addedAt)}`}</>
+            )
+          }
         />
         {editNotice && <Notice tone={editNotice.tone} className="mt-5">{editNotice.text}</Notice>}
         <DetailSection title="Details">
@@ -533,12 +497,20 @@ export default function CenterAdminPage() {
             <Field label="Full name" htmlFor="es-name" className="sm:col-span-2">
               <Input name="es-name" autoComplete="off" id="es-name" value={editName} onChange={(e) => setEditName(e.target.value)} />
             </Field>
-            <Field label="Login" htmlFor="es-login">
-              <Input name="es-login" id="es-login" autoComplete="off" value={editLogin} onChange={(e) => setEditLogin(e.target.value)} />
-            </Field>
-            <Field label="New password" htmlFor="es-pass" optional hint="Leave empty to keep the current one.">
-              <PasswordInput name="es-pass" id="es-pass" autoComplete="new-password" value={editPass} onChange={(e) => setEditPass(e.target.value)} />
-            </Field>
+            {selected.login ? (
+              <>
+                <Field label="Login" htmlFor="es-login">
+                  <Input name="es-login" id="es-login" autoComplete="off" value={editLogin} onChange={(e) => setEditLogin(e.target.value)} />
+                </Field>
+                <Field label="New password" htmlFor="es-pass" optional hint="Leave empty to keep the current one.">
+                  <PasswordInput name="es-pass" id="es-pass" autoComplete="new-password" value={editPass} onChange={(e) => setEditPass(e.target.value)} />
+                </Field>
+              </>
+            ) : (
+              <p className="text-sm text-[var(--text-secondary)] sm:col-span-2">
+                This student signs in with their own email{selected.email && <> (<span className="font-mono">{selected.email}</span>)</>}, so there is no login or password for you to manage.
+              </p>
+            )}
           </div>
         </DetailSection>
         <DetailSection title="Remove student" description="Frees up a place. The student loses the access your center gives them.">
@@ -552,9 +524,9 @@ export default function CenterAdminPage() {
         icon={Users}
         title="Select a student"
         className="py-24"
-        action={canAdd && <Button variant="outline" onClick={() => selectStudent("new")}><Plus aria-hidden="true" /> Add student</Button>}
+        action={<Button variant="outline" onClick={() => selectStudent("invite")}><Link2 aria-hidden="true" /> Invite students</Button>}
       >
-        Choose a student on the left to change their name, login or password.
+        Choose a student on the left to change their name, or invite more students with a link.
       </EmptyState>
     );
   }
@@ -604,7 +576,7 @@ export default function CenterAdminPage() {
       <DetailHeader
         leading={<Initials name={picked.student.fullName} size={44} />}
         title={picked.student.fullName}
-        meta={<>Login <span className="font-mono">{picked.student.login}</span></>}
+        meta={picked.student.login ? <>Login <span className="font-mono">{picked.student.login}</span></> : picked.student.email || undefined}
       />
       <div className="mt-6">
         <StatStrip

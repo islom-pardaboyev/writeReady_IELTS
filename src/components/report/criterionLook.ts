@@ -9,3 +9,9 @@ export const CRITERION_LOOK: Record<string, { icon: LucideIcon; well: string }> 
   lexicalResource: { icon: BookOpen, well: 'bg-field-mint text-field-ink' },
   grammaticalRangeAccuracy: { icon: SpellCheck2, well: 'bg-field-lilac text-field-ink' },
 };
+
+// The report's own band colours (DESIGN.md: gold marks the high bands here).
+// Shared by the result sheet and the loader that stands in for it.
+export function bandBar(band: number) {
+  return band >= 7 ? 'bg-amber-400' : band >= 6 ? 'bg-[var(--ink-blue)]' : 'bg-rose-500';
+}

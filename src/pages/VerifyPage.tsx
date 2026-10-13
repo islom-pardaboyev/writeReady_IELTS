@@ -1,6 +1,6 @@
 import { useEffect, useId, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
-import { AlertTriangle, BadgeCheck, CircleSlash, SearchX } from 'lucide-react';
+import { AlertTriangle, BookOpen, Check, CircleSlash, Info, Link2, PenLine, SearchX, Target, type LucideIcon } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/input';
 import { LogoLoader } from '@/components/ui/LogoLoader';
@@ -96,8 +96,8 @@ export function VerifyPage() {
   }, [code, attempt]);
 
   return (
-    <div className="flex min-h-dvh flex-col bg-[var(--bg-base)] text-[var(--text-primary)]">
-      <header className="mx-auto flex w-full max-w-[1160px] items-center gap-2 px-5 py-5 sm:px-6">
+    <div className="flex min-h-dvh flex-col bg-[var(--bg-tint)] text-[var(--text-primary)]">
+      <header className="mx-auto flex w-full max-w-[640px] items-center gap-2 px-4 py-5 sm:px-6">
         <Link to="/" className="flex items-center gap-2 no-underline text-[var(--text-primary)]">
           <img src={Logo} width={36} height={36} className="size-9" alt="" />
           <span className="text-lg font-bold">
@@ -106,7 +106,7 @@ export function VerifyPage() {
         </Link>
       </header>
 
-      <main className="mx-auto w-full max-w-[600px] flex-1 px-4 pb-16 pt-4 sm:px-6 sm:pt-8">
+      <main className="mx-auto w-full max-w-[640px] flex-1 px-4 pb-16 pt-2 sm:px-6 sm:pt-4">
         {state.status === 'loading' && (
           <div className="flex flex-col items-center gap-3 py-24 text-[var(--text-secondary)]">
             <LogoLoader size={48} />
@@ -145,78 +145,109 @@ export function VerifyPage() {
         )}
       </main>
 
-      <footer className="mx-auto w-full max-w-[600px] border-t border-[var(--border-color)] px-4 py-6 text-xs leading-relaxed text-[var(--text-secondary)] sm:px-6">
+      <footer className="mx-auto w-full max-w-[640px] border-t border-[var(--border-color)] px-4 py-6 text-xs leading-relaxed text-[var(--text-secondary)] sm:px-6">
         {IELTS_DISCLAIMER}
       </footer>
     </div>
   );
 }
 
+/** Each criterion's tile: Ink Wash for the task criterion, then amber, mint and lilac. */
+const TILES: Record<Criterion, { Icon: LucideIcon; tone: string }> = {
+  taskAchievement: { Icon: Target, tone: 'bg-[var(--accent)] text-[var(--accent-foreground)]' },
+  coherenceCohesion: { Icon: Link2, tone: 'bg-field-amber text-field-ink' },
+  lexicalResource: { Icon: BookOpen, tone: 'bg-field-mint text-field-ink' },
+  grammaticalRangeAccuracy: { Icon: PenLine, tone: 'bg-field-lilac text-field-ink' },
+};
+
+const shortDate = (iso: string) =>
+  new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+
 function Verified({ state }: { state: Extract<State, { status: 'valid' }> }) {
-  const lead = state.kind === 'full' && state.writing ? state.writing.band : state.tasks[0]?.scores.overall ?? 0;
-  const what = state.kind === 'full' ? 'Full Writing test, Task 1 and Task 2' : `Writing ${state.tasks[0]?.taskType ?? ''}`;
+  const full = state.kind === 'full' && state.writing;
+  const lead = full ? state.writing!.band : state.tasks[0]?.scores.overall ?? 0;
+  const [whole, tenth] = lead.toFixed(1).split('.');
+  const marked = state.tasks.map((t) => shortDate(t.markedAt)).filter((d, i, all) => all.indexOf(d) === i).join(' and ');
 
   return (
     <article>
-      <p className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-3 py-1 text-sm font-semibold text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300">
-        <BadgeCheck className="w-4 h-4" aria-hidden /> Verified by WriteReady
-      </p>
-      <h1 className="mt-4 text-balance text-[clamp(1.75rem,6vw,2.5rem)] font-extrabold leading-tight tracking-[-0.02em]">{state.name}</h1>
-      <p className="mt-1.5 text-[0.9375rem] text-[var(--text-secondary)]">{what}</p>
-
-      <section
-        aria-label="Band scores"
-        className="mt-6 rounded-2xl border border-[var(--border-color)] bg-[var(--bg-card)] p-5 shadow-[var(--shadow-sm)] sm:p-7"
-      >
-        <p className="text-sm text-[var(--text-secondary)]">{state.kind === 'full' ? 'Writing band score' : 'Overall band score'}</p>
-        <p className="mt-1 flex flex-wrap items-baseline gap-x-4 gap-y-1">
-          <span className="font-mono text-[4.5rem] font-medium leading-none tracking-[-0.04em] tabular-nums text-[var(--ink-blue)]">
+      <div className="overflow-hidden rounded-[28px] border border-[var(--border-color)] bg-[var(--bg-card)] shadow-[0_24px_60px_-24px_rgba(79,70,229,0.3),0_2px_6px_rgba(15,23,42,0.05)]">
+        <div className="bg-brand-600 px-5 pb-16 pt-6 text-center text-white sm:px-10">
+          <p className="flex items-center justify-between gap-3 text-[13px] text-white/85">
+            <span>{full ? 'Full Writing test' : state.tasks[0]?.taskType} · Score card</span>
+            <span className="font-mono tabular-nums">{formatCode(state.code)}</span>
+          </p>
+          <h1 className="mt-5 text-balance font-display text-[clamp(1.75rem,7vw,2.5rem)] font-extrabold leading-[1.05] tracking-[-0.03em]">
+            {state.name}
+          </h1>
+          <p className="mt-1.5 text-white/80">
+            {full ? 'Task 1 and Task 2 · ' : ''}Marked {state.tasks.map((t) => longDate(t.markedAt)).filter((d, i, all) => all.indexOf(d) === i).join(' and ')}
+          </p>
+          <p className="mt-6 text-white/85">{full ? 'Writing band score' : 'Overall band score'}</p>
+          <p className="font-mono text-[6.5rem] font-medium leading-none tracking-[-0.05em] tabular-nums sm:text-[7.75rem]">
             {/* A monospaced point is as wide as a digit, which at this size
                 reads as "7 . 0"; pull the digits in around it. */}
-            {lead.toFixed(1).split('.')[0]}
+            {whole}
             <span className="-mx-[0.16em]">.</span>
-            {lead.toFixed(1).split('.')[1]}
+            {tenth}
+          </p>
+          <p className="mt-3 inline-block rounded-full bg-white/15 px-4 py-1.5 font-semibold">{bandLabel(lead)}</p>
+        </div>
+
+        <div className="px-4 pb-6 text-center sm:px-10 sm:pb-8">
+          <span className="relative -mt-10 mx-auto grid size-[76px] place-items-center rounded-full border-[6px] border-[var(--bg-card)] bg-field-mint text-field-ink">
+            <Check size={34} strokeWidth={2.6} aria-hidden="true" />
           </span>
-          <span className="text-lg font-semibold">{bandLabel(lead)}</span>
-        </p>
+          <p className="mt-2.5 font-display text-base font-extrabold text-emerald-800 dark:text-emerald-300">Verified by WriteReady</p>
+          <p className="mt-0.5 text-xs text-[var(--text-secondary)]">Scores confirmed from WriteReady&rsquo;s own records</p>
 
-        {state.kind === 'full' && state.writing ? (
-          <>
-            {state.tasks.map((t) => <TaskTable key={t.taskType} task={t} heading />)}
-            <p className="mt-5 border-t border-[var(--border-color)] pt-4 text-sm leading-relaxed text-[var(--text-secondary)]">
-              Task 2 counts twice as much as Task 1:{' '}
-              <span className="font-mono tabular-nums whitespace-nowrap text-[var(--text-primary)]">
-                ({state.tasks[0].scores.overall.toFixed(1)} + 2 × {state.tasks[1].scores.overall.toFixed(1)}) ÷ 3 = {state.writing.weighted.toFixed(2)}
-              </span>
-              , rounded to the nearest half band.
-            </p>
-          </>
-        ) : (
-          state.tasks[0] && <TaskTable task={state.tasks[0]} />
-        )}
-      </section>
+          <section aria-label="Band scores" className="mt-6 text-left">
+            {full ? (
+              <>
+                {state.tasks.map((t, i) => <TaskTiles key={t.taskType} task={t} heading first={i === 0} />)}
+                <p className="mt-5 border-t border-dashed border-[var(--border-color)] pt-4 text-xs leading-relaxed text-[var(--text-secondary)]">
+                  Task 2 counts twice as much as Task 1:{' '}
+                  <span className="whitespace-nowrap font-mono tabular-nums text-[var(--text-primary)]">
+                    ({state.tasks[0].scores.overall.toFixed(1)} + 2 × {state.tasks[1].scores.overall.toFixed(1)}) ÷ 3 = {state.writing!.weighted.toFixed(2)}
+                  </span>
+                  , rounded to the nearest half band.
+                </p>
+              </>
+            ) : (
+              state.tasks[0] && <TaskTiles task={state.tasks[0]} />
+            )}
+          </section>
 
-      <dl className="mt-6 grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm">
-        <dt className="text-[var(--text-secondary)]">Code</dt>
-        <dd className="font-mono tabular-nums">{formatCode(state.code)}</dd>
-        <dt className="text-[var(--text-secondary)]">Marked</dt>
-        <dd>{state.tasks.map((t) => longDate(t.markedAt)).filter((d, i, all) => all.indexOf(d) === i).join(' and ')}</dd>
-        <dt className="text-[var(--text-secondary)]">Card issued</dt>
-        <dd>{longDate(state.issuedAt)}</dd>
-      </dl>
+          <dl className="mt-6 flex flex-col gap-1 border-t border-dashed border-[var(--border-color)] pt-4 text-left text-[13px] text-[var(--text-secondary)] sm:flex-row sm:justify-between sm:gap-3">
+            <div className="flex gap-1.5"><dt>Code</dt><dd className="font-mono font-semibold tabular-nums text-[var(--text-primary)]">{formatCode(state.code)}</dd></div>
+            <div className="flex gap-1.5"><dt>Marked</dt><dd className="font-semibold text-[var(--text-primary)]">{marked}</dd></div>
+            <div className="flex gap-1.5"><dt>Issued</dt><dd className="font-semibold text-[var(--text-primary)]">{shortDate(state.issuedAt)}</dd></div>
+          </dl>
+        </div>
+      </div>
 
-      <p className="mt-6 max-w-[62ch] text-sm leading-relaxed text-[var(--text-secondary)]">
-        WriteReady gave these bands to writing submitted on its site. They are an AI estimate of IELTS Writing, not
-        an official IELTS result. WriteReady confirms the scores, not the identity of the person named: the name
-        was entered by the account holder.
-      </p>
+      <div className="mt-4 flex gap-3.5 rounded-[22px] border border-[var(--border-color)] bg-[var(--bg-card)] p-5">
+        <span className="grid size-10 shrink-0 place-items-center rounded-full bg-field-amber text-field-ink">
+          <Info size={20} aria-hidden="true" />
+        </span>
+        <div>
+          <h2 className="font-display text-[1.0625rem] font-extrabold tracking-[-0.01em]">What this confirms</h2>
+          <p className="mt-1 text-[13px] leading-relaxed text-[var(--text-secondary)]">
+            WriteReady gave these bands to writing submitted on its site. They are an AI estimate of IELTS Writing, not
+            an official IELTS result. WriteReady confirms the scores, not the identity of the person named: the name
+            was entered by the account holder.
+          </p>
+        </div>
+      </div>
 
-      <div className="mt-8 rounded-2xl border border-[var(--border-color)] bg-[var(--bg-card)] p-5 sm:p-6">
-        <p className="font-semibold">Want to know your own band?</p>
-        <p className="mt-1 text-sm text-[var(--text-secondary)]">
-          Write an IELTS essay and get your estimated band in minutes. One check a week is free.
-        </p>
-        <Link to="/" className="mt-4 inline-block">
+      <div className="mt-3 flex flex-col items-start justify-between gap-4 rounded-[22px] bg-field-lilac p-5 text-field-ink sm:flex-row sm:items-center sm:px-6">
+        <div>
+          <h2 className="font-display text-xl font-extrabold tracking-[-0.02em]">Want to know your own band?</h2>
+          <p className="mt-0.5 text-sm text-field-ink/80">
+            Write an IELTS essay and get your estimated band in minutes. One check a week is free.
+          </p>
+        </div>
+        <Link to="/" className="shrink-0">
           <Button>Check your writing</Button>
         </Link>
       </div>
@@ -224,31 +255,35 @@ function Verified({ state }: { state: Extract<State, { status: 'valid' }> }) {
   );
 }
 
-function TaskTable({ task, heading = false }: { task: VerifiedTask; heading?: boolean }) {
+function TaskTiles({ task, heading = false, first = false }: { task: VerifiedTask; heading?: boolean; first?: boolean }) {
   return (
-    <div className={heading ? 'mt-6' : 'mt-5'}>
+    <div className={heading && !first ? 'mt-6' : ''}>
       {heading && (
-        <p className="mb-2 flex items-baseline justify-between text-sm font-semibold">
-          <span>{task.taskType}</span>
-          <span className="font-mono tabular-nums">{task.scores.overall.toFixed(1)}</span>
+        <p className="mb-2 flex items-baseline justify-between">
+          <span className="font-display text-lg font-extrabold tracking-[-0.02em]">{task.taskType}</span>
+          <span className="font-mono text-xl font-semibold tabular-nums">{task.scores.overall.toFixed(1)}</span>
         </p>
       )}
-      <table className="w-full border-collapse text-sm">
-        <caption className="sr-only">{task.taskType} criteria</caption>
-        <tbody>
-          {CRITERIA.map((k) => (
-            <tr key={k} className="border-t border-[var(--border-color)]">
-              <td className="w-12 py-2.5 pr-2 font-mono text-xs text-[var(--text-secondary)]">
-                {k === 'taskAchievement' && task.taskType === 'Task 2' ? 'TR' : CODES[k]}
-              </td>
-              <th scope="row" className="py-2.5 pr-3 text-left font-medium">
-                {k === 'taskAchievement' && task.taskType === 'Task 2' ? 'Task Response' : LABELS[k]}
-              </th>
-              <td className="py-2.5 text-right font-mono tabular-nums">{task.scores[k].toFixed(1)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <ul className={['grid grid-cols-2 gap-2.5', heading ? 'sm:grid-cols-4 sm:gap-2' : ''].join(' ')} aria-label={`${task.taskType} criteria`}>
+        {CRITERIA.map((k) => {
+          const { Icon, tone } = TILES[k];
+          const task2 = k === 'taskAchievement' && task.taskType === 'Task 2';
+          return (
+            <li key={k} className={['rounded-[18px]', heading ? 'p-3' : 'px-[18px] py-4', tone].join(' ')}>
+              <p className="flex items-center justify-between text-xs opacity-80">
+                <span className="font-mono">{task2 ? 'TR' : CODES[k]}</span>
+                <Icon size={heading ? 16 : 18} aria-hidden="true" />
+              </p>
+              <p className={['mt-1 font-mono font-semibold leading-tight tabular-nums', heading ? 'text-2xl' : 'text-[2rem]'].join(' ')}>
+                {task.scores[k].toFixed(1)}
+              </p>
+              <p className={['mt-0.5 leading-snug opacity-85', heading ? 'text-xs' : 'text-[13px]'].join(' ')}>
+                {task2 ? 'Task Response' : LABELS[k]}
+              </p>
+            </li>
+          );
+        })}
+      </ul>
     </div>
   );
 }

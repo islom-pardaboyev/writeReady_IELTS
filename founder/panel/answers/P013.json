@@ -1,0 +1,13 @@
+{
+  "id": "P013",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "habit",
+  "reason": "I already paste my essays into ChatGPT and get a band for free, so paying every month for the same thing is hard to justify. The free weekly report I would try, but I would not pay.",
+  "objection": "I am scared of being charged every month and then not being able to get my money back if I do not like it or forget to cancel.",
+  "would_change_my_mind": "Pay only once for a single report or a short pass with no automatic renewal, plus a clear refund if the band score feels wrong.",
+  "price_too_cheap": 5000,
+  "price_cheap": 12000,
+  "price_expensive": 25000,
+  "price_too_expensive": 40000
+}

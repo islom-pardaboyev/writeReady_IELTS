@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { useNavigate, useSearchParams, Link, Navigate } from 'react-router';
 import { ArrowLeft } from 'lucide-react';
 import Logo from '/logo.svg';
@@ -15,6 +15,7 @@ import { AuthNotice } from '../components/auth/AuthNotice';
 import { EmailCodeSignIn } from '../components/auth/EmailCodeSignIn';
 import { PasswordRequirements } from '../components/auth/PasswordRequirements';
 import { unmetPasswordRules } from '../lib/passwordRules';
+import { peekInvite, tokenFromPath } from '../lib/centerInvite';
 
 type Mode = 'login' | 'signup' | 'student';
 
@@ -65,6 +66,18 @@ export function AuthPage() {
   const [pending, setPending] = useState<{ email: string; password: string; isNew: boolean } | null>(null);
   const { signIn, signInWithGoogle, user, loading: authLoading, refreshProfile } = useAuth();
   const navigate = useNavigate();
+  // Sent here from a learning center's invite link: say which center, so the
+  // student does not lose track of why they are making an account.
+  const joinToken = tokenFromPath(next);
+  const [joinCenterName, setJoinCenterName] = useState('');
+  useEffect(() => {
+    if (!joinToken) return;
+    let live = true;
+    void peekInvite(joinToken).then((r) => {
+      if (live && r.ok && r.state !== 'unknown') setJoinCenterName(r.center.name);
+    });
+    return () => { live = false; };
+  }, [joinToken]);
   // While auth state is loading, show nothing (avoids a flash of the form before the redirect)
   if (authLoading) return null;
   // Already logged in — redirect immediately without rendering the form
@@ -191,6 +204,10 @@ export function AuthPage() {
         : 'Your email was never confirmed. This is needed once.'
       : useCode
       ? 'We will email you a 6-digit code. No password needed.'
+      : joinCenterName
+      ? mode === 'login'
+        ? `Sign in, then you come back to finish joining ${joinCenterName}.`
+        : `You're joining ${joinCenterName}. Its plan is added when you finish.`
       : mode === 'login'
       ? 'Sign in to pick up where you left off.'
       : 'Get one free band report every week.';

@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback, useMemo, useRef, type ReactNode } fro
 import { useParams, Link, useNavigate } from 'react-router';
 import {
   ArrowLeft, Download, ChevronLeft, ChevronRight, Loader2, Lock, AlertTriangle,
-  Target, FileText, PenLine, BookOpen, SpellCheck2, SearchCheck, Brain,
+  PenLine, BookOpen, SpellCheck2, Brain,
   Repeat2, Check, RotateCcw, CheckCircle2, XCircle, ChevronDown, ChevronUp, Sparkles, Award, Info,
 } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
@@ -13,6 +13,7 @@ import { mayStartFeedback } from '../lib/feedbackIntent';
 import type { ReportData } from '../lib/reportEncoding';
 import { getFeedbackReportHistory } from '../firebase/firestore';
 import { forgetProgressCache } from '../lib/progressCache';
+import { ReportStreamReader, emptyProgress, type ReportProgress } from '../lib/reportStream';
 import { db } from '../firebase/config';
 import { loadTask1Chart, useTask1Chart } from '../lib/task1Chart';
 import type { EnhancedFeedbackResult, GrammarPoint, ReadabilityTip, SentenceAnalysis } from '../types';
@@ -26,6 +27,7 @@ import { LogoLoader } from '@/components/ui/LogoLoader';
 import { FeedbackRating } from '@/components/ui/FeedbackRating';
 import { ScoreCardDialog } from '@/components/ui/ScoreCardDialog';
 import { FixChecklist, ResultSheet } from '@/components/report/ResultSheet';
+import { ReportLoader } from '@/components/report/ReportLoader';
 import { CRITERION_LOOK } from '@/components/report/criterionLook';
 import { SampleConsentCard } from '@/components/feedback/SampleConsentCard';
 
@@ -467,30 +469,6 @@ function withStoredMeta(result: EnhancedFeedbackResult, stored: EnhancedFeedback
 
 
 
-// Ordered stages shown while the report streams in. The report JSON arrives in
-// this exact order, so we detect which section has appeared to show REAL
-// progress (not a fake timer).
-const ANALYSIS_STAGES = [
-  { key: 'read', label: 'Reading your essay', icon: FileText },
-  { key: 'overview', label: 'Marking the four criteria', icon: Target },
-  { key: 'improve', label: 'Finding what to work on', icon: SearchCheck },
-  { key: 'sample', label: 'Writing a sample answer', icon: PenLine },
-  { key: 'vocab', label: 'Choosing better words', icon: BookOpen },
-  { key: 'grammar', label: 'Preparing grammar points', icon: SpellCheck2 },
-  { key: 'exercises', label: 'Preparing practice exercises', icon: Brain },
-] as const;
-const LAST_STAGE = ANALYSIS_STAGES.length - 1;
-
-// Map the streamed-so-far JSON text to the furthest stage reached.
-function stageFromRaw(raw: string): number {
-  if (raw.includes('"grammar"')) return 5;
-  if (raw.includes('"vocabulary"')) return 4;
-  if (raw.includes('"sampleResponse"')) return 3;
-  if (raw.includes('"priorityFixes"') || raw.includes('"feedback"')) return 2;
-  if (raw.includes('"scores"') || raw.includes('"bandRationale"')) return 1;
-  return 0;
-}
-
 export function FeedbackPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
@@ -503,7 +481,9 @@ export function FeedbackPage() {
   const [hasBothTasks, setHasBothTasks] = useState(false);
 
   const [loadings, setLoadings] = useState<Record<string, boolean>>({});
-  const [analysisStage, setAnalysisStage] = useState<Record<string, number>>({});
+  // What the report loader shows per task: the step, the percent, and the bands
+  // and fixes as soon as they are written (src/lib/reportStream.ts).
+  const [analysis, setAnalysis] = useState<Record<string, ReportProgress>>({});
   const [feedbacks, setFeedbacks] = useState<Record<string, EnhancedFeedbackResult>>({});
   const [feedbackErrors, setFeedbackErrors] = useState<Record<string, string>>({});
   const [activeTab, setActiveTab] = useState<Tab>('essay');
@@ -730,7 +710,7 @@ export function FeedbackPage() {
       });
     }
     setLoadings((p) => ({ ...p, [taskKey]: true }));
-    setAnalysisStage((p) => ({ ...p, [taskKey]: 0 }));
+    setAnalysis((p) => ({ ...p, [taskKey]: emptyProgress() }));
     setFeedbackErrors((p) => { const n = { ...p }; delete n[taskKey]; return n; });
 
     try {
@@ -781,6 +761,9 @@ export function FeedbackPage() {
         return;
       }
 
+      // The free weekly report is the bands only: its loader has two steps, not seven.
+      if (limitedReport === true) setAnalysis((p) => ({ ...p, [taskKey]: emptyProgress(true) }));
+
       // Step 2: feedback — token check + Claude stream
       const res = await fetch('/api/feedback', {
         method: 'POST',
@@ -807,24 +790,23 @@ export function FeedbackPage() {
       const reader = res.body?.getReader();
       const decoder = new TextDecoder();
       let raw = '';
-      let lastStage = 0;
+      // The same call the report makes below about which kind it is, taken as
+      // soon as the reply starts, so the loader shows the right number of steps.
+      const tierEarly = res.headers.get('X-Report-Tier');
+      const progress = new ReportStreamReader({ scoreOnly: tierEarly ? tierEarly === 'limited' : limitedReport === true });
       if (reader) {
         while (true) {
           const { done, value } = await reader.read();
           if (done) break;
           raw += decoder.decode(value, { stream: true });
-          const st = stageFromRaw(raw);
-          if (st > lastStage) {
-            lastStage = st;
-            setAnalysisStage((p) => ({ ...p, [taskKey]: st }));
-          }
+          // The bands and the fixes show the moment they are written (ReportLoader).
+          const seen = progress.update(raw);
+          if (seen) setAnalysis((p) => ({ ...p, [taskKey]: seen }));
         }
         raw += decoder.decode(); // flush
       } else {
         raw = await res.text();
       }
-      // Stream finished — final "preparing interactive exercises" beat.
-      setAnalysisStage((p) => ({ ...p, [taskKey]: LAST_STAGE }));
 
       // pre-check decides which prompt runs, so it is the authority on whether
       // this report is the free score-only one. The model is never asked to
@@ -1290,65 +1272,17 @@ export function FeedbackPage() {
             />
           )}
 
-          {/* ── Loading (staged progress) ── */}
-          {loading && (() => {
-            const stage = analysisStage[selectedTask] ?? 0;
-            const pct = Math.round((stage / LAST_STAGE) * 100);
-            return (
-              <div className="rounded-2xl border border-[var(--border-color)] p-6 sm:p-8 bg-[var(--bg-card)] shadow-sm">
-                <div className="flex items-center gap-3.5 mb-6">
-                  <LogoLoader size={48} label="Analysing your essay" className="shrink-0" />
-                  <div className="min-w-0">
-                    <p className="font-bold text-[var(--text-primary)] text-lg leading-tight">Analysing your essay…</p>
-                    <p className="text-sm text-[var(--text-secondary)]">{ANALYSIS_STAGES[stage].label} · {pct}%</p>
-                  </div>
-                </div>
-
-                {/* progress bar */}
-                <div className="h-1.5 w-full rounded-full bg-[var(--bg-subtle)] overflow-hidden mb-6">
-                  <div
-                    className="h-full bg-[var(--ink-blue)] rounded-full transition-[width] duration-700 ease-out"
-                    style={{ width: `${Math.max(pct, 6)}%` }}
-                  />
-                </div>
-
-                {/* stage checklist */}
-                <ul className="space-y-2.5">
-                  {ANALYSIS_STAGES.map((s, i) => {
-                    const done = i < stage;
-                    const active = i === stage;
-                    return (
-                      <li
-                        key={s.key}
-                        className={`flex items-center gap-3 transition-opacity duration-300 ${active ? 'opacity-100' : done ? 'opacity-80' : 'opacity-40'}`}
-                      >
-                        <span
-                          className={`flex items-center justify-center w-7 h-7 rounded-full text-sm shrink-0 transition-colors ${
-                            done
-                              ? 'bg-green-100 text-green-600'
-                              : active
-                                ? 'bg-[var(--ink-blue)]/10'
-                                : 'bg-[var(--bg-subtle)]'
-                          }`}
-                        >
-                          {done ? (
-                            <CheckCircle2 className="w-4 h-4" />
-                          ) : active ? (
-                            <Loader2 className="w-3.5 h-3.5 text-[var(--ink-blue)] animate-spin" />
-                          ) : (
-                            <s.icon aria-hidden className="w-3.5 h-3.5 text-[var(--text-secondary)]" />
-                          )}
-                        </span>
-                        <span className={`text-sm ${active ? 'font-semibold text-[var(--text-primary)]' : 'text-[var(--text-secondary)]'}`}>
-                          {s.label}
-                        </span>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </div>
-            );
-          })()}
+          {/* ── Loading: the report fills in where it will stand, as the AI writes it ── */}
+          {loading && (
+            <ReportLoader
+              progress={analysis[selectedTask] ?? emptyProgress()}
+              criteria={CATEGORY_META.map((cat) => ({
+                key: cat.key,
+                name: cat.key === 'taskAchievement' ? (selectedTask === 'task1' ? 'Task Achievement' : 'Task Response') : CAT_LABELS[cat.key],
+              }))}
+              fixesStorageKey={`writeready.fixes.${id ?? 'report'}.${selectedTask}`}
+            />
+          )}
 
           {/* ── Error ── */}
           {feedbackError && (() => {

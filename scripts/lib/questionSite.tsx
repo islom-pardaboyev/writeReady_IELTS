@@ -11,6 +11,9 @@ import { QuestionsShell } from '../../src/components/questions/QuestionsShell';
 import { QuestionView } from '../../src/components/questions/QuestionView';
 import { QuestionList } from '../../src/components/questions/QuestionList';
 import {
+  LEVEL_TEST_DESCRIPTION, LEVEL_TEST_MINUTES as TEST_MINUTES, LEVEL_TEST_PATH, LEVEL_TEST_QUESTIONS as TEST_LENGTH, LEVEL_TEST_TITLE,
+} from '../../src/lib/levelTestMeta';
+import {
   EMBEDDED_DATA_ID, SITE_URL, excerptOf, fmtBand, pageDescription, pageTitle, questionDataPath, questionPath, taskLabel, titleCase,
   type PublicSample, type PublicVocab, type QuestionImage, type QuestionIndexData, type QuestionPageData, type QuestionSummary, type QuestionTask,
 } from '../../src/lib/questionData';
@@ -362,6 +365,64 @@ export function renderSite(template: string, site: BuiltSite): OutFile[] {
   files.push({ path: 'questions/index.html', content: indexHtml });
   files.push({ path: 'question-data/index.json', content: JSON.stringify(site.index) });
   return files;
+}
+
+/**
+ * dist/level-test/index.html: the level test with its own title, description,
+ * canonical and structured data in the HTML, so a search for "level check"
+ * can show it without running any script. The text inside #root is what a
+ * crawler (and a slow phone) reads first; React replaces it with the page.
+ */
+export function levelTestFile(template: string): OutFile {
+  const url = `${SITE_URL}${LEVEL_TEST_PATH}`;
+  const org = { '@type': 'Organization', name: 'WriteReady IELTS', url: SITE_URL, logo: { '@type': 'ImageObject', url: `${SITE_URL}/logo.png` } };
+  const content = (
+    <div className="mx-auto w-full max-w-[560px] px-4 pb-16 pt-6 sm:pt-10">
+      <h1 className="text-balance font-display text-2xl font-extrabold leading-[1.15] tracking-[-0.025em]">English level check</h1>
+      <p className="mt-2 text-base leading-relaxed text-[var(--text-secondary)]">
+        A free English level test with {TEST_LENGTH} multiple-choice questions, about {TEST_MINUTES} minutes. The questions start easy and get
+        harder. At the end you see your level, from A1 to C2, on the CEFR scale. You do not need an account.
+      </p>
+      <p lang="uz" className="mt-2 text-sm leading-relaxed text-[var(--text-secondary)]">
+        Ingliz tili darajangizni bepul aniqlang: {TEST_LENGTH} ta savol, taxminan {TEST_MINUTES} daqiqa.
+      </p>
+      <p className="mt-5">
+        <a href={LEVEL_TEST_PATH} className="font-semibold text-[var(--ink-blue)]">Start the level check</a>
+      </p>
+    </div>
+  );
+  const html = pageHtml(template, {
+    title: `${LEVEL_TEST_TITLE} | WriteReady IELTS`,
+    description: LEVEL_TEST_DESCRIPTION,
+    path: LEVEL_TEST_PATH,
+    type: 'website',
+    image: DEFAULT_OG,
+    jsonLd: [
+      {
+        '@context': 'https://schema.org',
+        '@type': 'WebApplication',
+        name: 'English level check',
+        url,
+        description: LEVEL_TEST_DESCRIPTION,
+        applicationCategory: 'EducationalApplication',
+        operatingSystem: 'Any',
+        isAccessibleForFree: true,
+        offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+        inLanguage: 'en',
+        publisher: org,
+      },
+      {
+        '@context': 'https://schema.org',
+        '@type': 'BreadcrumbList',
+        itemListElement: [
+          { '@type': 'ListItem', position: 1, name: 'WriteReady IELTS', item: SITE_URL },
+          { '@type': 'ListItem', position: 2, name: 'English level check', item: url },
+        ],
+      },
+    ],
+    embedded: { path: LEVEL_TEST_PATH, kind: 'page', data: null },
+  }, render(LEVEL_TEST_PATH, content));
+  return { path: 'level-test/index.html', content: html };
 }
 
 /**

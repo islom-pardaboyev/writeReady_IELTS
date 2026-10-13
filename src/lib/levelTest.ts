@@ -1,0 +1,83 @@
+import { LEVEL_SCALE, QUESTIONS, type LevelQuestion, type LevelStep } from './levelTestQuestions';
+
+/**
+ * The level test's rules, with no screen in them (scripts/test-level-test.ts
+ * runs them offline). The questions and the score bands are in
+ * src/lib/levelTestQuestions.ts, which the owner writes.
+ *
+ * A student answers all of the questions; each correct answer is one point;
+ * the level is the highest one whose `min` the score reaches.
+ */
+
+export const TEST_LENGTH = QUESTIONS.length;
+
+export { LEVEL_TEST_MINUTES as TEST_MINUTES } from './levelTestMeta';
+
+/** An answer per question: the chosen option's index, or null while it is unanswered. */
+export type Answers = (number | null)[];
+
+export function emptyAnswers(): Answers {
+  return QUESTIONS.map(() => null);
+}
+
+/** How many answers are right. Unanswered and wrong both score nothing. */
+export function scoreOf(answers: Answers, questions: LevelQuestion[] = QUESTIONS): number {
+  return questions.reduce((n, q, i) => n + (answers[i] === q.answer ? 1 : 0), 0);
+}
+
+/** Index in LEVEL_SCALE of the level a score reaches. */
+export function levelIndexOf(score: number, scale: LevelStep[] = LEVEL_SCALE): number {
+  let found = 0;
+  scale.forEach((step, i) => {
+    if (score >= step.min) found = i;
+  });
+  return found;
+}
+
+export function levelOf(score: number, scale: LevelStep[] = LEVEL_SCALE): LevelStep {
+  return scale[levelIndexOf(score, scale)];
+}
+
+/** Index in LEVEL_SCALE of the level a question belongs to. */
+export function questionLevelIndex(question: LevelQuestion, scale: LevelStep[] = LEVEL_SCALE): number {
+  return Math.max(0, scale.findIndex((s) => s.code === question.level));
+}
+
+/** 754 seconds as "12:34". */
+export function clockOf(seconds: number): string {
+  const s = Math.max(0, Math.floor(seconds));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+
+// ── a test in progress, kept in this tab ─────────────────────────────────
+// A reload or a slip of the thumb should not cost twenty minutes. It lives in
+// sessionStorage, so it ends with the tab, and is dropped once the result is shown.
+const KEY = 'wr_level_test';
+
+export interface Progress {
+  answers: Answers;
+  index: number;
+  /** Seconds spent on the questions so far; the clock pauses while the test is closed. */
+  seconds: number;
+}
+
+export function loadProgress(): Progress | null {
+  try {
+    const raw = JSON.parse(sessionStorage.getItem(KEY) ?? 'null') as Partial<Progress> | null;
+    if (!raw || !Array.isArray(raw.answers) || raw.answers.length !== TEST_LENGTH) return null;
+    const answers = raw.answers.map((a) => (typeof a === 'number' && a >= 0 && a <= 3 ? a : null));
+    const index = Number.isInteger(raw.index) ? Math.min(Math.max(raw.index as number, 0), TEST_LENGTH - 1) : 0;
+    const seconds = typeof raw.seconds === 'number' && raw.seconds >= 0 && raw.seconds < 24 * 3600 ? Math.floor(raw.seconds) : 0;
+    return { answers, index, seconds };
+  } catch {
+    return null;
+  }
+}
+
+export function saveProgress(p: Progress): void {
+  try { sessionStorage.setItem(KEY, JSON.stringify(p)); } catch { /* storage blocked: the test still works */ }
+}
+
+export function clearProgress(): void {
+  try { sessionStorage.removeItem(KEY); } catch { /* nothing to clear */ }
+}

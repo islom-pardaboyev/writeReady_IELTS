@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Info, TrendingUp } from 'lucide-react';
 import { Meter } from '../profile/parts';
-import { CRITERION_LOOK } from './criterionLook';
+import { CRITERION_LOOK, bandBar } from './criterionLook';
 
 // The top of the feedback report (DESIGN.md, "Feedback report"): the overall
 // band on an indigo field beside the four criteria, with what the next band
@@ -12,11 +12,6 @@ export interface SheetCriterion {
   key: string;
   name: string;
   band: number;
-}
-
-// The report's own band colours (DESIGN.md: gold marks the high bands here).
-function bandBar(band: number) {
-  return band >= 7 ? 'bg-amber-400' : band >= 6 ? 'bg-[var(--ink-blue)]' : 'bg-rose-500';
 }
 
 export function ResultSheet({

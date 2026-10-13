@@ -1,0 +1,222 @@
+[
+ {
+  "id": "P001",
+  "name": "Seth",
+  "age": 26,
+  "segment": "School or university student, family-funded",
+  "income": 2000,
+  "behaviour": "Teacher-loyal",
+  "behaviour_how": "Only really trusts a human teacher's mark, and uses AI as a draft.",
+  "objection": "My teacher or center already marks my essays",
+  "habit": "you spend most of your free time on Telegram and Instagram"
+ },
+ {
+  "id": "P002",
+  "name": "Fatima",
+  "age": 18,
+  "segment": "Applicant on a funded path (scholarship, visa, abroad) already paying for classes",
+  "income": 12000,
+  "behaviour": "Center-led",
+  "behaviour_how": "Studies at a learning center and does what the class teacher recommends.",
+  "objection": "My teacher or center already marks my essays",
+  "habit": "you spend most of your free time on Telegram and Instagram"
+ },
+ {
+  "id": "P003",
+  "name": "Sara",
+  "age": 29,
+  "segment": "Applicant on a funded path (scholarship, visa, abroad) already paying for classes",
+  "income": 15000,
+  "behaviour": "Free-first",
+  "behaviour_how": "Uses free Telegram bots and free checkers, rarely pays for an app.",
+  "objection": "I worry about being charged every month and not getting a refund",
+  "habit": "you spend most of your free time on Telegram and Instagram"
+ },
+ {
+  "id": "P004",
+  "name": "Noah",
+  "age": 20,
+  "segment": "Young working adult paying for it themselves",
+  "income": 6000,
+  "behaviour": "Already uses a general AI chat",
+  "behaviour_how": "Pastes essays into ChatGPT or a similar assistant and asks for a band.",
+  "objection": "Free checkers and Telegram bots already give me a band score",
+  "habit": "you practise Writing mostly at night after school, university or work"
+ },
+ {
+  "id": "P005",
+  "name": "Emil",
+  "age": 26,
+  "segment": "Young working adult paying for it themselves",
+  "income": 4000,
+  "behaviour": "Wants proof first",
+  "behaviour_how": "Needs to see that the score matches a real exam result before paying.",
+  "objection": "My teacher or center already marks my essays",
+  "habit": "you spend most of your free time on Telegram and Instagram"
+ },
+ {
+  "id": "P006",
+  "name": "Hana",
+  "age": 30,
+  "segment": "School or university student, family-funded",
+  "income": 4000,
+  "behaviour": "Price comparer",
+  "behaviour_how": "Asks friends and Telegram groups what is cheapest and compares plans.",
+  "objection": "I'd rather pay a person to read my essay than a machine",
+  "habit": "you ask classmates in a group chat which tools they use"
+ },
+ {
+  "id": "P007",
+  "name": "Rafael",
+  "age": 16,
+  "segment": "Young working adult paying for it themselves",
+  "income": 5000,
+  "behaviour": "Already uses a general AI chat",
+  "behaviour_how": "Pastes essays into ChatGPT or a similar assistant and asks for a band.",
+  "objection": "My teacher or center already marks my essays",
+  "habit": "you ask classmates in a group chat which tools they use"
+ },
+ {
+  "id": "P008",
+  "name": "Maeve",
+  "age": 19,
+  "segment": "School or university student, family-funded",
+  "income": 2000,
+  "behaviour": "Free-first",
+  "behaviour_how": "Uses free Telegram bots and free checkers, rarely pays for an app.",
+  "objection": "One free report a week is too little to see if it works",
+  "habit": "you have already tried pasting an essay into a free AI chat"
+ },
+ {
+  "id": "P009",
+  "name": "Ezra",
+  "age": 20,
+  "segment": "School or university student, family-funded",
+  "income": 2000,
+  "behaviour": "Deadline panic",
+  "behaviour_how": "Has an exam date in a few weeks and will pay for anything that helps.",
+  "objection": "I'd rather pay a person to read my essay than a machine",
+  "habit": "you pay online with Payme or Click, but are careful about subscriptions"
+ },
+ {
+  "id": "P010",
+  "name": "Gabriel",
+  "age": 18,
+  "segment": "Young working adult paying for it themselves",
+  "income": 7000,
+  "behaviour": "Free-first",
+  "behaviour_how": "Uses free Telegram bots and free checkers, rarely pays for an app.",
+  "objection": "Free checkers and Telegram bots already give me a band score",
+  "habit": "you have already tried pasting an essay into a free AI chat"
+ },
+ {
+  "id": "P011",
+  "name": "Diego",
+  "age": 21,
+  "segment": "School or university student, family-funded",
+  "income": 3000,
+  "behaviour": "Teacher-loyal",
+  "behaviour_how": "Only really trusts a human teacher's mark, and uses AI as a draft.",
+  "objection": "I worry about being charged every month and not getting a refund",
+  "habit": "you ask classmates in a group chat which tools they use"
+ },
+ {
+  "id": "P012",
+  "name": "Jade",
+  "age": 20,
+  "segment": "Applicant on a funded path (scholarship, visa, abroad) already paying for classes",
+  "income": 14000,
+  "behaviour": "Center-led",
+  "behaviour_how": "Studies at a learning center and does what the class teacher recommends.",
+  "objection": "I don't believe an AI band score is the same as what the real examiner will give",
+  "habit": "you pay online with Payme or Click, but are careful about subscriptions"
+ },
+ {
+  "id": "P013",
+  "name": "Felix",
+  "age": 28,
+  "segment": "School or university student, family-funded",
+  "income": 2000,
+  "behaviour": "Already uses a general AI chat",
+  "behaviour_how": "Pastes essays into ChatGPT or a similar assistant and asks for a band.",
+  "objection": "I worry about being charged every month and not getting a refund",
+  "habit": "you spend most of your free time on Telegram and Instagram"
+ },
+ {
+  "id": "P014",
+  "name": "Anya",
+  "age": 30,
+  "segment": "Young working adult paying for it themselves",
+  "income": 5000,
+  "behaviour": "Deadline panic",
+  "behaviour_how": "Has an exam date in a few weeks and will pay for anything that helps.",
+  "objection": "I worry about being charged every month and not getting a refund",
+  "habit": "you spend most of your free time on Telegram and Instagram"
+ },
+ {
+  "id": "P015",
+  "name": "Arjun",
+  "age": 25,
+  "segment": "Young working adult paying for it themselves",
+  "income": 5000,
+  "behaviour": "Price comparer",
+  "behaviour_how": "Asks friends and Telegram groups what is cheapest and compares plans.",
+  "objection": "5 reports a month is not enough, I want to write a lot",
+  "habit": "you ask classmates in a group chat which tools they use"
+ },
+ {
+  "id": "P016",
+  "name": "Idris",
+  "age": 22,
+  "segment": "School or university student, family-funded",
+  "income": 2000,
+  "behaviour": "Center-led",
+  "behaviour_how": "Studies at a learning center and does what the class teacher recommends.",
+  "objection": "I don't believe an AI band score is the same as what the real examiner will give",
+  "habit": "you ask classmates in a group chat which tools they use"
+ },
+ {
+  "id": "P017",
+  "name": "Min",
+  "age": 27,
+  "segment": "Young working adult paying for it themselves",
+  "income": 8000,
+  "behaviour": "Free-first",
+  "behaviour_how": "Uses free Telegram bots and free checkers, rarely pays for an app.",
+  "objection": "My teacher or center already marks my essays",
+  "habit": "you ask classmates in a group chat which tools they use"
+ },
+ {
+  "id": "P018",
+  "name": "Elena",
+  "age": 20,
+  "segment": "School or university student, family-funded",
+  "income": 2000,
+  "behaviour": "Deadline panic",
+  "behaviour_how": "Has an exam date in a few weeks and will pay for anything that helps.",
+  "objection": "I don't believe an AI band score is the same as what the real examiner will give",
+  "habit": "you pay online with Payme or Click, but are careful about subscriptions"
+ },
+ {
+  "id": "P019",
+  "name": "Jonah",
+  "age": 26,
+  "segment": "School or university student, family-funded",
+  "income": 4000,
+  "behaviour": "Wants proof first",
+  "behaviour_how": "Needs to see that the score matches a real exam result before paying.",
+  "objection": "One free report a week is too little to see if it works",
+  "habit": "you spend most of your free time on Telegram and Instagram"
+ },
+ {
+  "id": "P020",
+  "name": "Eli",
+  "age": 19,
+  "segment": "School or university student, family-funded",
+  "income": 2000,
+  "behaviour": "Center-led",
+  "behaviour_how": "Studies at a learning center and does what the class teacher recommends.",
+  "objection": "I worry about being charged every month and not getting a refund",
+  "habit": "you pay online with Payme or Click, but are careful about subscriptions"
+ }
+]

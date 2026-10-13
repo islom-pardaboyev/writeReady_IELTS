@@ -842,6 +842,17 @@ html.dark [data-exam-look] .exam-answer {
   }
 }
 
+/* ── Feedback report: parts arriving while it is still being written ────────
+   The band, the four criteria and the fixes rise in the moment the AI has
+   written them (src/components/report/ReportLoader.tsx). Nothing under
+   reduced motion: they are simply there. */
+@media (prefers-reduced-motion: no-preference) {
+  .fp-reveal {
+    --rise: 10px;
+    animation: rise-in 0.45s cubic-bezier(0.215, 0.61, 0.355, 1) backwards;
+  }
+}
+
 /* ── Pricing: the study month (src/components/pricing/StudyMonth.tsx) ───────
    A marked day inks its dot with a small overshoot, the capacity marker and
    fill glide to the plan that covers the month, and the plan sheet swaps with

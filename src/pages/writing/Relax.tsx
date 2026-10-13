@@ -10,7 +10,7 @@ import { loadEssayPdf } from "@/lib/pdfLoad";
 import { recordFinishedEssays } from "@/lib/activity";
 import { useSingleRun } from "@/hooks/useSingleRun";
 import { BusyLabel } from "@/components/ui/BusyLabel";
-import { NavLink, useNavigate, useSearchParams } from "react-router";
+import { useNavigate, useSearchParams } from "react-router";
 import { doc, getDoc } from "firebase/firestore";
 import { auth, db } from "@/firebase/firebase";
 import { Button } from "@/components/ui/Button";
@@ -26,6 +26,8 @@ import {
   FlaskConical,
 } from "lucide-react";
 import { ModeBrand } from "@/components/writing/ModeBrand";
+import { ModeMenu } from "@/components/writing/ModeMenu";
+import { MIN_WORDS } from "@/lib/wordCount";
 import { useHumanCheck } from "@/hooks/useHumanCheck";
 import { useUnsavedWork } from "@/hooks/useUnsavedWork";
 import { useSplitPane } from "@/hooks/useSplitPane";
@@ -318,80 +320,60 @@ function Relax() {
   /* ── Step 1: select ── */
   if (step === "select") {
     return (
-      <div
-        className="flex flex-col min-h-screen bg-slate-50 dark:bg-neutral-950 font-sans"
-      >
-        <div className="sticky top-0 z-30 border-b border-slate-200 bg-white text-slate-900 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-100">
+      <div className="flex min-h-dvh flex-col bg-slate-100 font-sans text-slate-900 dark:bg-neutral-950 dark:text-neutral-100">
+        <div className="sticky top-0 z-30 border-b border-slate-200 bg-white dark:border-neutral-800 dark:bg-neutral-900">
           <div className="flex items-center justify-between gap-4 px-5 py-2.5">
             <ModeBrand label="Relax Mode" confirmLeave={confirmLeave} />
-            <nav className="flex items-center gap-1">
-              <NavLink onClick={confirmLeave}
-                to="/"
-                className="px-3 py-1.5 text-xs text-black/60 dark:text-neutral-400 hover:text-black dark:hover:text-white border border-black/20 dark:border-neutral-700 hover:border-black/40 dark:hover:border-neutral-600 rounded-md transition-colors"
-              >
-                Home
-              </NavLink>
-              <NavLink onClick={confirmLeave}
-                to="/writing/mock"
-                className="px-3 py-1.5 text-xs text-black/60 dark:text-neutral-400 hover:text-black dark:hover:text-white border border-black/20 dark:border-neutral-700 hover:border-black/40 dark:hover:border-neutral-600 rounded-md transition-colors"
-              >
-                Mock
-              </NavLink>
-              <NavLink onClick={confirmLeave}
-                to="/writing/practice"
-                className="px-3 py-1.5 text-xs text-black/60 dark:text-neutral-400 hover:text-black dark:hover:text-white border border-black/20 dark:border-neutral-700 hover:border-black/40 dark:hover:border-neutral-600 rounded-md transition-colors"
-              >
-                Practice
-              </NavLink>
-              <NavLink onClick={confirmLeave}
-                to="/writing/quick"
-                className="px-3 py-1.5 text-xs text-black/60 dark:text-neutral-400 hover:text-black dark:hover:text-white border border-black/20 dark:border-neutral-700 hover:border-black/40 dark:hover:border-neutral-600 rounded-md transition-colors"
-              >
-                Quick Write
-              </NavLink>
-            </nav>
+            <ModeMenu current="relax" confirmLeave={confirmLeave} />
           </div>
         </div>
 
-        <div className="flex items-center justify-center flex-1 px-4">
-          <div className="w-full max-w-lg space-y-10">
-            <div className="space-y-2 text-center">
-              <p className="text-xs font-semibold tracking-widest text-slate-400 dark:text-neutral-400 uppercase">
-                No time pressure
-              </p>
-              <h1 className="text-3xl font-bold text-slate-900 dark:text-neutral-100">
-                Choose your task
-              </h1>
-              <p className="text-sm text-slate-500 dark:text-neutral-400">
-                Write at your own pace with a custom prompt.
-              </p>
-            </div>
+        {/* The same sheet as the Mock Exam start screen (MockStartScreen), with Relax's own rules. */}
+        <main className="flex flex-1 justify-center p-4 sm:py-8">
+          <div className="h-fit w-full max-w-[720px] rounded border border-slate-300 bg-white px-6 py-8 sm:px-10 sm:py-9 dark:border-neutral-700 dark:bg-neutral-900">
+            <h1 className="text-2xl font-bold">Choose your task</h1>
+            <p className="mt-1.5 text-[15px] text-slate-600 dark:text-neutral-400">
+              No time pressure. Read this first, then pick a task.
+            </p>
 
-            <div className="grid gap-4 sm:grid-cols-2">
-              {([1, 2] as const).map((task) => (
-                <button
-                  key={task}
-                  onClick={() => handleSelectTask(task)}
-                  className="group p-7 text-left bg-white dark:bg-neutral-900 border-2 border-slate-200 dark:border-neutral-800 rounded-xl hover:border-brand-blue-500 dark:hover:border-brand-blue-400 hover:shadow-md transition-[border-color,box-shadow]"
-                >
-                  <div className="flex items-center justify-between mb-3">
-                    <span className="inline-flex items-center justify-center w-8 h-8 rounded-full bg-slate-100 dark:bg-neutral-800 group-hover:bg-brand-blue-600 text-slate-600 dark:text-neutral-300 group-hover:text-white text-sm font-bold transition-colors">
-                      {task}
-                    </span>
+            <ul className="mt-5 list-disc space-y-1.5 pl-5 text-[15px] leading-relaxed text-slate-600 dark:text-neutral-400">
+              <li>There is no time limit. The stopwatch counts up so you can see how long you take, and it never stops you.</li>
+              <li>You bring the question: type or paste it, and for Task 1 add a chart or diagram if you have one.</li>
+              <li>Task 1 needs at least {MIN_WORDS[1]} words and Task 2 at least {MIN_WORDS[2]}.</li>
+              <li>Your draft is kept as you write, so a reload does not lose it.</li>
+              <li>When you finish, save a PDF and choose whether to get AI feedback.</li>
+            </ul>
+
+            {([1, 2] as const).map((task) => (
+              <section
+                key={task}
+                aria-labelledby={`relax-task-${task}`}
+                className="mt-7 border-t border-slate-300 pt-5 dark:border-neutral-700"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+                  <div>
+                    <h2 id={`relax-task-${task}`} className="text-[15px] font-bold">
+                      Task {task}
+                    </h2>
+                    <p className="mt-0.5 text-sm text-slate-600 dark:text-neutral-400">
+                      {task === 1
+                        ? "Describe a visual: chart, map or diagram."
+                        : "Write an academic essay on a given topic."}{" "}
+                      At least {MIN_WORDS[task]} words.
+                    </p>
                   </div>
-                  <p className="text-base font-semibold text-slate-800 dark:text-neutral-200">
-                    Task {task}
-                  </p>
-                  <p className="mt-1 text-sm text-slate-500 dark:text-neutral-400">
-                    {task === 1
-                      ? "Describe a visual: chart, map or diagram"
-                      : "Write an academic essay on a given topic"}
-                  </p>
-                </button>
-              ))}
-            </div>
+                  <button
+                    type="button"
+                    onClick={() => handleSelectTask(task)}
+                    className="inline-flex h-11 min-w-36 shrink-0 items-center justify-center rounded-md bg-brand-blue-600 px-7 text-sm font-bold text-white transition-colors hover:bg-brand-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue-500 focus-visible:ring-offset-2"
+                  >
+                    Write Task {task}
+                  </button>
+                </div>
+              </section>
+            ))}
           </div>
-        </div>
+        </main>
       </div>
     );
   }
@@ -573,32 +555,7 @@ function Relax() {
             >
               Start over
             </button>
-            <nav className="hidden sm:flex items-center gap-1">
-              <NavLink onClick={confirmLeave}
-                to="/"
-                className="px-3 py-1.5 text-xs text-black/60 dark:text-neutral-400 hover:text-black dark:hover:text-white border border-black/20 dark:border-neutral-700 hover:border-black/40 dark:hover:border-neutral-600 rounded-md transition-colors"
-              >
-                Home
-              </NavLink>
-              <NavLink onClick={confirmLeave}
-                to="/writing/mock"
-                className="px-3 py-1.5 text-xs text-black/60 dark:text-neutral-400 hover:text-black dark:hover:text-white border border-black/20 dark:border-neutral-700 hover:border-black/40 dark:hover:border-neutral-600 rounded-md transition-colors"
-              >
-                Mock
-              </NavLink>
-              <NavLink onClick={confirmLeave}
-                to="/writing/practice"
-                className="px-3 py-1.5 text-xs text-black/60 dark:text-neutral-400 hover:text-black dark:hover:text-white border border-black/20 dark:border-neutral-700 hover:border-black/40 dark:hover:border-neutral-600 rounded-md transition-colors"
-              >
-                Practice
-              </NavLink>
-              <NavLink onClick={confirmLeave}
-                to="/writing/quick"
-                className="px-3 py-1.5 text-xs text-black/60 dark:text-neutral-400 hover:text-black dark:hover:text-white border border-black/20 dark:border-neutral-700 hover:border-black/40 dark:hover:border-neutral-600 rounded-md transition-colors"
-              >
-                Quick Write
-              </NavLink>
-            </nav>
+            <ModeMenu current="relax" confirmLeave={confirmLeave} />
             <button
               onClick={handleDownloadPDF}
               disabled={finishing}
@@ -638,22 +595,22 @@ function Relax() {
       >
         <div className="w-full overflow-y-auto bg-white dark:bg-neutral-900 border-b border-slate-200 dark:border-neutral-800 md:w-[calc(var(--split)*100%)] md:border-b-0 md:border-r max-h-[42vh] md:max-h-none">
           <div className="p-6 w-full">
-            {activeTask === 2 && <WritingTask2Preview task2={task2Prompt} />}
+            {activeTask === 2 && <WritingTask2Preview paper task2={task2Prompt} />}
             {activeTask === 1 && imageUrl && (
               <WritingTask1Preview
+                paper
                 zoomable
                 task1={{ image: imageUrl, report: prompt }}
               />
             )}
             {activeTask === 1 && !imageUrl && prompt && (
-              <div className="p-5 border border-slate-200 dark:border-neutral-800 rounded-xl bg-slate-50 dark:bg-neutral-950">
-                <p className="text-sm text-slate-700 dark:text-neutral-300 leading-relaxed">
-                  {prompt}
-                </p>
-              </div>
+              <p className="text-[15px] font-bold leading-relaxed text-gray-900 dark:text-neutral-100">
+                {prompt}
+              </p>
             )}
             {activeTask && (
               <PlanNotes
+                paper
                 task={activeTask}
                 lines={plan}
                 onChange={(index, text) =>

@@ -48,6 +48,7 @@ import { HumanCheckDialogs } from "@/components/writing/HumanCheckDialogs";
 import { hasAccess } from "@/lib/reportAccess";
 import { allowFeedbackStart } from "@/lib/feedbackIntent";
 import { ModeBrand } from "@/components/writing/ModeBrand";
+import { ModeMenu } from "@/components/writing/ModeMenu";
 import { PromptSource } from "@/components/writing/PromptSource";
 import { useWritingTrace } from "@/lib/writingTrace";
 import { useFullscreen } from "@/hooks/useFullscreen";
@@ -419,6 +420,8 @@ function Mock() {
             )}
             <WritingSettingsButton className={iconButton} examLookSetting />
             <FullscreenButton className={`${iconButton} max-sm:hidden`} />
+            {/* Hidden while the clock runs: a started exam is not left from here. */}
+            {ended && <ModeMenu current="mock" tone="slate" confirmLeave={confirmLeave} />}
           </div>
         </div>
       </div>
