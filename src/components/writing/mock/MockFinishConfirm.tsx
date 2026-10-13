@@ -25,7 +25,7 @@ export function MockFinishConfirm({
       <div className="w-full max-w-sm rounded-2xl bg-white p-7 shadow-2xl dark:bg-neutral-900">
         <ModalTitle className="text-lg font-semibold text-slate-900 dark:text-neutral-100">Finish the exam?</ModalTitle>
         <ModalDescription className="mt-2 text-sm leading-6 text-slate-500 dark:text-neutral-400">
-          You still have {timerText(timeLeft).replace(" left", "")}. After finishing you cannot go back to your
+          You still have {timerText(timeLeft)} on the clock. After finishing you cannot go back to your
           answers.
         </ModalDescription>
 
