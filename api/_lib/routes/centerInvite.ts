@@ -293,7 +293,7 @@ async function peek(db: Db, deps: Deps, req: VercelRequest, body: Record<string,
   };
   // Someone already in the center is told so, whatever state the link is in.
   if (me?.alreadyHere) return { state: 'member' as const, ...base };
-  if (!verdict.ok) return { state: verdict.block, ...base };
+  if (verdict.ok === false) return { state: verdict.block, ...base };
 
   // Opened in time: the browser keeps this proof for 15 more minutes, so
   // waiting for the emailed code at minute 9 does not lose the place.
@@ -336,7 +336,7 @@ async function join(db: Db, deps: Deps, req: VercelRequest, body: Record<string,
     if (member.alreadyHere) return { alreadyHere: true, centerName, plan: centerPlanFacts(c), accessUntil: centerEndsAt(c), keptOwnPlan: false };
 
     const verdict = linkVerdict({ invite, center: c, used: countSnap.data().count, now: Date.now(), claimIssuedAt: claimAt });
-    if (!verdict.ok) {
+    if (verdict.ok === false) {
       const message = verdict.block === 'full' ? `${centerName} has no free places left.`
         : verdict.block === 'contract' ? `${centerName}'s contract has ended.`
         : MESSAGES[verdict.block];
