@@ -160,6 +160,7 @@ function AdminPanel() {
               bonusAnalyses: typeof data.bonusAnalyses === "number" ? data.bonusAnalyses : 0,
               customAnalyses: typeof data.customAnalyses === "number" ? data.customAnalyses : undefined,
               centerStudent: typeof data.centerId === "string" && data.centerId.length > 0,
+              centerId: typeof data.centerId === "string" && data.centerId.length > 0 ? data.centerId : undefined,
               freeUsage: data.freeUsage ?? undefined,
               founder: data.founder === true,
             };

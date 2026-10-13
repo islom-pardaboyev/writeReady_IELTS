@@ -2,6 +2,7 @@ import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import { initFirebase, getUid } from '../shared.js';
 import { sweepStaleCharges } from '../charges.js';
+import { poolRefundWrites } from '../centerPool.js';
 
 /**
  * Records that a signed-in person is on the site, so the admin panel can show
@@ -44,8 +45,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     await db.runTransaction(async (tx) => {
       const snap = await tx.get(ref);
       if (!snap.exists) throw Object.assign(new Error('no profile'), { code: 5 });
-      const { fields, refunded } = sweepStaleCharges(snap.data()!);
+      const { fields, refunded, poolRefunds } = sweepStaleCharges(snap.data()!);
+      // A learning center's pool takes its reports back too (../centerPool.ts).
+      // Read before the first write, as Firestore requires.
+      const poolWrites = await poolRefundWrites(tx, db, poolRefunds);
       if (refunded) console.warn(`seen: gave ${uid} back ${refunded} report credit(s) for reports that never finished`);
+      for (const w of poolWrites) tx.set(w.ref, w.fields, { merge: true });
       // merge, not update(): update() would replace the whole pendingCharges
       // map instead of deleting the given entries. The profile exists (read
       // above, in this transaction), so nothing is created.

@@ -15,8 +15,8 @@ import { ListDetail, ListPane, RowList, ListRow, DetailView, DetailHeader, Detai
 import { EmptyState, Field, Initials, LoadError, Notice, PageHeading, Panel, RowSkeletons, SearchField, StatStrip } from "@/components/staff/parts";
 import { daysUntil, formatDate, inDays, timeAgo } from "@/pages/writing/admin/format";
 import { PLAN_INFO } from "@/lib/plans";
-import { centerPlanOf, type CenterPlanId } from "@/lib/centerPricing";
-import { centerReports, removeCenterStudent, updateCenterStudent } from "@/lib/centerStudent";
+import { CENTER_PLAN_IDS, centerPlanOf, poolCapOf, seatPlansOf, seatTotal, type CenterPlanId, type SeatPlans } from "@/lib/centerPricing";
+import { centerReports, removeCenterStudent, setCenterStudentTier, updateCenterStudent } from "@/lib/centerStudent";
 import { InviteLinkPanel } from "@/components/staff/InviteLinkPanel";
 import { reportBand } from "@shared/bandScore";
 import { planCycle } from "@shared/planCycle";
@@ -26,8 +26,12 @@ interface CenterData {
   name: string;
   studentLimit: number;
   expiresAt: string;
-  /** The plan WriteReady sold this center; every student of it gets that plan. */
+  /** The plan most of the center's places are on; students whose record has none sit on it. */
   plan: CenterPlanId;
+  /** Places WriteReady sold this center on each plan. */
+  seatPlans: SeatPlans;
+  /** Reports the center's students wrote this plan month, between them. */
+  poolUsed: number;
 }
 
 interface Student {
@@ -40,6 +44,8 @@ interface Student {
   /** Students who joined through a link: the email they signed up with. */
   email: string;
   addedAt?: string;
+  /** The plan this student is on, or '' for a record from before plans per student. */
+  plan: string;
 }
 
 interface StudentAnalytics {
@@ -64,6 +70,7 @@ function mapStudentSnap(docs: { id: string; data: () => Record<string, unknown> 
         login: (data.login as string) ?? "",
         email: typeof data.email === "string" ? data.email : "",
         addedAt: addedAt?.toDate?.()?.toISOString?.() ?? "",
+        plan: typeof data.plan === "string" ? data.plan : "",
       };
     })
     .sort((a, b) => a.fullName.localeCompare(b.fullName));
@@ -101,6 +108,7 @@ export default function CenterAdminPage() {
   const [editLogin, setEditLogin] = useState("");
   const [editPass, setEditPass] = useState("");
   const [savingEdit, setSavingEdit] = useState(false);
+  const [moving, setMoving] = useState(false);
   const [editNotice, setEditNotice] = useState<{ tone: "success" | "error"; text: string } | null>(null);
 
   const [analytics, setAnalytics] = useState<StudentAnalytics[]>([]);
@@ -149,12 +157,16 @@ export default function CenterAdminPage() {
       const snap = await getDoc(doc(db, "learningCenters", id));
       if (snap.exists()) {
         const d = snap.data();
+        const seatPlans = seatPlansOf({ seatPlans: d.seatPlans, plan: d.plan, studentLimit: d.studentLimit });
+        const pool = d.pool as { cycleKey?: string; used?: number } | undefined;
         setCenterData({
           id: snap.id,
           name: d.name ?? "",
-          studentLimit: d.studentLimit ?? 30,
+          studentLimit: seatTotal(seatPlans),
           expiresAt: d.expiresAt ?? "",
           plan: centerPlanOf(d.plan),
+          seatPlans,
+          poolUsed: pool && pool.cycleKey === planCycle(d.expiresAt).key && typeof pool.used === "number" ? pool.used : 0,
         });
       }
     } catch (e) { console.error(e); }
@@ -262,8 +274,26 @@ export default function CenterAdminPage() {
   // A student who joins after the contract ended would land on the free plan,
   // so no link is made then: the server refuses it too, and the panel says why.
   const contractEnded = (daysUntil(centerData?.expiresAt) ?? 0) < 0;
-  // Every student of the center gets the plan the center bought.
-  const allowance = PLAN_INFO[centerPlanOf(centerData?.plan)].monthlyAnalyses;
+  // Each student is on one of the plans the center bought.
+  const planOf = (s: Pick<Student, "plan">): CenterPlanId => centerPlanOf(s.plan || centerData?.plan);
+  const allowanceOf = (s: Pick<Student, "plan">) => PLAN_INFO[planOf(s)].monthlyAnalyses;
+  const usedByPlan: SeatPlans = { basic: 0, standard: 0, premium: 0 };
+  students.forEach((s) => { usedByPlan[planOf(s)]++; });
+  const boughtPlans = CENTER_PLAN_IDS.filter((id) => (centerData?.seatPlans[id] ?? 0) > 0);
+
+  const moveStudent = async (s: Student, tier: CenterPlanId) => {
+    if (tier === planOf(s)) return;
+    setMoving(true);
+    setEditNotice(null);
+    const result = await setCenterStudentTier(centerId, s.id, tier);
+    if (result.ok) {
+      setStudents((prev) => prev.map((x) => (x.id === s.id ? { ...x, plan: tier } : x)));
+      setEditNotice({ tone: "success", text: `${s.fullName} is on the ${PLAN_INFO[tier].label} plan now.` });
+    } else {
+      setEditNotice({ tone: "error", text: result.error });
+    }
+    setMoving(false);
+  };
 
   const selectStudent = (id: string | null) => {
     setSelectedId(id);
@@ -387,9 +417,20 @@ export default function CenterAdminPage() {
           { label: "AI reports today", value: reportsFailed ? "…" : reportsToday ?? "…", hint: reportsFailed ? "Could not load. Reload the page to retry." : undefined, onClick: () => setSection("analytics") },
           { label: "Contract ends", value: <span className="text-xl">{formatDate(centerData?.expiresAt) ?? "Not set"}</span> },
           {
-            label: "Student plan",
-            value: <span className="text-xl">{PLAN_INFO[centerPlanOf(centerData?.plan)].label}</span>,
-            hint: `${PLAN_INFO[centerPlanOf(centerData?.plan)].monthlyAnalyses} AI checks a month each`,
+            label: boughtPlans.length > 1 ? "Plans" : "Student plan",
+            value: (
+              <span className="text-xl">
+                {boughtPlans.length > 1 ? boughtPlans.map((id) => PLAN_INFO[id].label).join(" · ") : PLAN_INFO[centerPlanOf(centerData?.plan)].label}
+              </span>
+            ),
+            hint: boughtPlans.length > 1
+              ? boughtPlans.map((id) => `${usedByPlan[id]} of ${centerData?.seatPlans[id]} ${PLAN_INFO[id].label}`).join(" · ")
+              : `${PLAN_INFO[centerPlanOf(centerData?.plan)].monthlyAnalyses} AI checks a month each`,
+          },
+          {
+            label: "Reports this month",
+            value: `${centerData?.poolUsed ?? 0} of ${centerData ? poolCapOf(centerData.seatPlans) : 0}`,
+            hint: "Your students write them between them",
           },
         ]}
       />
@@ -399,7 +440,7 @@ export default function CenterAdminPage() {
           <p className="text-sm text-[var(--text-secondary)]">
             {status.days === null ? "WriteReady has not set an end date for your contract yet." :
               status.days < 0 ? `Your contract ended ${formatDate(centerData?.expiresAt)}. Students keep access only while it is active.` :
-              `Your students have the ${PLAN_INFO[centerPlanOf(centerData?.plan)].label} plan until ${formatDate(centerData?.expiresAt)} (${inDays(status.days)}).`}
+              `Your students have their plans until ${formatDate(centerData?.expiresAt)} (${inDays(status.days)}).`}
           </p>
         </div>
         {status.variant !== "success" && status.days !== null && (
@@ -442,6 +483,7 @@ export default function CenterAdminPage() {
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-medium text-[var(--text-primary)]">{s.fullName}</p>
                 <p className="truncate text-xs text-[var(--text-secondary)]">
+                  {boughtPlans.length > 1 && <span className="mr-1.5 rounded bg-[var(--bg-subtle)] px-1.5 py-0.5 font-medium text-[var(--text-primary)]">{PLAN_INFO[planOf(s)].label}</span>}
                   {s.login ? <><span className="font-mono">{s.login}</span>{s.addedAt && ` · added ${formatDate(s.addedAt)}`}</> : s.addedAt ? `joined ${timeAgo(s.addedAt)}` : "joined"}
                 </p>
               </div>
@@ -513,6 +555,29 @@ export default function CenterAdminPage() {
             )}
           </div>
         </DetailSection>
+        {boughtPlans.length > 1 && (
+          <DetailSection title="Plan" description="Which of your plans this student is on. A move needs a free place on that plan.">
+            <div className="flex flex-wrap items-center gap-3">
+              <label htmlFor="es-plan" className="sr-only">Plan of {selected.fullName}</label>
+              <select
+                id="es-plan"
+                value={planOf(selected)}
+                disabled={moving}
+                onChange={(e) => void moveStudent(selected, e.target.value as CenterPlanId)}
+                className="h-10 rounded-md border border-[var(--border-color)] bg-[var(--bg-card)] px-3 text-sm text-[var(--text-primary)]"
+              >
+                {boughtPlans.map((id) => {
+                  const free = (centerData?.seatPlans[id] ?? 0) - usedByPlan[id];
+                  return (
+                    <option key={id} value={id} disabled={id !== planOf(selected) && free <= 0}>
+                      {PLAN_INFO[id].label} · {PLAN_INFO[id].monthlyAnalyses} reports a month · {id === planOf(selected) ? "current" : `${free} free`}
+                    </option>
+                  );
+                })}
+              </select>
+            </div>
+          </DetailSection>
+        )}
         <DetailSection title="Remove student" description="Frees up a place. The student loses the access your center gives them.">
           <Button variant="dangerOutline" onClick={() => removeStudent(selected)}><Trash2 aria-hidden="true" /> Remove student</Button>
         </DetailSection>
@@ -557,7 +622,7 @@ export default function CenterAdminPage() {
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-medium text-[var(--text-primary)]">{a.student.fullName}</p>
                 <p className="truncate text-xs tabular-nums text-[var(--text-secondary)]">
-                  <span className={cn(a.monthlyCount >= allowance && "font-medium text-red-600 dark:text-red-400")}>{a.monthlyCount} of {allowance} this month</span>
+                  <span className={cn(a.monthlyCount >= allowanceOf(a.student) && "font-medium text-red-600 dark:text-red-400")}>{a.monthlyCount} of {allowanceOf(a.student)} this month</span>
                   {" · "}{a.lastActive ? `active ${timeAgo(a.lastActive)}` : "not active yet"}
                 </p>
               </div>
@@ -587,15 +652,15 @@ export default function CenterAdminPage() {
           ]}
         />
       </div>
-      <DetailSection title="This month" description={`Students get ${allowance} AI reports a month on the ${PLAN_INFO[centerPlanOf(centerData?.plan)].label} plan.`}>
+      <DetailSection title="This month" description={picked ? `${picked.student.fullName} gets ${allowanceOf(picked.student)} AI reports a month on the ${PLAN_INFO[planOf(picked.student)].label} plan.` : undefined}>
         <div className="flex items-center gap-4">
           <div className="h-2 flex-1 overflow-hidden rounded-full bg-[var(--bg-subtle)]">
             <div
-              className={cn("h-full rounded-full", picked.monthlyCount >= allowance ? "bg-red-500" : picked.monthlyCount >= 8 ? "bg-amber-500" : "bg-[var(--ink-blue)]")}
-              style={{ width: `${Math.min(100, (picked.monthlyCount / allowance) * 100)}%` }}
+              className={cn("h-full rounded-full", picked.monthlyCount >= allowanceOf(picked.student) ? "bg-red-500" : picked.monthlyCount >= 8 ? "bg-amber-500" : "bg-[var(--ink-blue)]")}
+              style={{ width: `${Math.min(100, (picked.monthlyCount / allowanceOf(picked.student)) * 100)}%` }}
             />
           </div>
-          <span className="shrink-0 font-mono text-sm tabular-nums text-[var(--text-primary)]">{picked.monthlyCount} of {allowance} used</span>
+          <span className="shrink-0 font-mono text-sm tabular-nums text-[var(--text-primary)]">{picked.monthlyCount} of {allowanceOf(picked.student)} used</span>
         </div>
       </DetailSection>
     </DetailView>

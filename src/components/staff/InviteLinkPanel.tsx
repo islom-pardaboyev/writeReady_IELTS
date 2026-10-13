@@ -9,8 +9,10 @@ import { Initials, LoadError, Notice, Panel, RowSkeletons } from "@/components/s
 import { cn } from "@/lib/utils";
 import { timeAgo } from "@/pages/writing/admin/format";
 import {
-  createInvite, inviteLink, inviteStatus, terminateInvite, type InviteStatus,
+  createInvite, inviteLink, inviteStatus, setJoinTier, terminateInvite, type InviteStatus,
 } from "@/lib/centerInvite";
+import { PLAN_INFO } from "@/lib/plans";
+import { CENTER_PLAN_IDS } from "@/lib/centerPricing";
 
 /**
  * A learning center's invite link, in the center portal and the admin panel.
@@ -146,7 +148,11 @@ export function InviteLinkPanel({ centerId, centerName, confirm, onJoined }: Pro
   if (loading && !status) return <div className="mt-6 rounded-3xl border border-[var(--border-color)] bg-[var(--bg-card)]"><RowSkeletons rows={3} /></div>;
   if (failed && !status) return <LoadError what="the invite link" onRetry={() => { setLoading(true); void load(); }} className="mt-6" />;
 
-  const blockedNotice = status?.contractEnded ? (
+  const blockedNotice = status?.paymentPending ? (
+    <Notice tone="warning" className="mt-1">
+      WriteReady has not confirmed your payment yet, so links are switched off. They start working as soon as it is confirmed.
+    </Notice>
+  ) : status?.contractEnded ? (
     <Notice tone="error" className="mt-1">
       Your contract has ended, so a new student would get nothing and links are switched off. Contact WriteReady to renew it.
     </Notice>
@@ -155,7 +161,39 @@ export function InviteLinkPanel({ centerId, centerName, confirm, onJoined }: Pro
       All <span className="font-mono">{status?.placesLimit}</span> places are used. Remove a student or contact WriteReady to raise your limit.
     </Notice>
   ) : null;
-  const canMake = !status?.contractEnded && placesLeft > 0;
+  const canMake = !status?.contractEnded && !status?.paymentPending && placesLeft > 0;
+
+  // Which plan the next students get, when the center bought more than one.
+  const boughtTiers = status ? CENTER_PLAN_IDS.filter((id) => status.seatPlans[id] > 0) : [];
+  const chooseTier = async (tier: string) => {
+    setError("");
+    const r = await setJoinTier(centerId, tier);
+    if (r.ok) apply(r); else setError(r.error);
+  };
+  const tierPicker = status && boughtTiers.length > 1 ? (
+    <Panel className="mt-6" title="Plan for new students" description="Students who join with the link are given this plan while it has free places.">
+      <div className="flex flex-wrap items-center gap-3">
+        <label htmlFor="join-tier" className="sr-only">Plan for new students</label>
+        <select
+          id="join-tier"
+          value={status.joinTier ?? ""}
+          onChange={(e) => void chooseTier(e.target.value)}
+          className="h-10 rounded-md border border-[var(--border-color)] bg-[var(--bg-card)] px-3 text-sm text-[var(--text-primary)]"
+        >
+          {boughtTiers.map((id) => {
+            const free = status.seatPlans[id] - status.usedByTier[id];
+            return (
+              <option key={id} value={id} disabled={free <= 0}>
+                {PLAN_INFO[id].label} · {free} free of {status.seatPlans[id]}
+              </option>
+            );
+          })}
+          {status.joinTier === null && <option value="">All places are used</option>}
+        </select>
+        <span className="text-xs text-[var(--text-secondary)]">You can move a student to another plan later, in the Students list.</span>
+      </div>
+    </Panel>
+  ) : null;
 
   const makeButton = (label: string) => (
     <Button onClick={make} loading={busy === "create"} disabled={!canMake || busy !== null}>
@@ -322,6 +360,7 @@ export function InviteLinkPanel({ centerId, centerName, confirm, onJoined }: Pro
       {failed && status && (
         <Notice tone="warning" className="mt-5">Could not refresh the link just now. It keeps trying.</Notice>
       )}
+      {tierPicker}
       {panel}
 
       {invite && (

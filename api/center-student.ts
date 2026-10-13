@@ -2,7 +2,9 @@ import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import { getAuth } from 'firebase-admin/auth';
 import { initFirebase, readStaffToken, isAdminToken, isCenterToken } from './_lib/shared.js';
-import { centerPlan, centerEndsAt, studentExpiry } from './_lib/centerPlan.js';
+import {
+  CENTER_PLANS, centerPlan, centerEndsAt, moveVerdict, pickJoinTier, studentExpiry, studentTier, tierUsage,
+} from './_lib/centerPlan.js';
 
 /**
  * Creates, changes or removes a learning-center student. Used by the center
@@ -27,6 +29,7 @@ import { centerPlan, centerEndsAt, studentExpiry } from './_lib/centerPlan.js';
  *   POST { action: 'create', centerId, fullName, login, password }   admin only: centers invite students with a link now (api/_lib/routes/centerInvite.ts)
  *   POST { action: 'update', centerId, studentId, fullName, login?, password? }
  *   POST { action: 'remove', centerId, studentId }
+ *   POST { action: 'setTier', centerId, studentId, tier }   move a student to another block of places the center bought
  *   POST { action: 'reports', centerId }   the scores of the center's students, for its portal
  *
  * Callers: the admin, or the center that owns the student, signed in through
@@ -75,7 +78,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return res.status(500).json({ error: 'The server could not start. Try again in a minute.' });
   }
 
-  const { action, centerId, studentId, fullName, login, password } = (req.body ?? {}) as Record<string, unknown>;
+  const { action, centerId, studentId, fullName, login, password, tier } = (req.body ?? {}) as Record<string, unknown>;
   if (typeof centerId !== 'string' || !centerId || centerId.includes('/')) {
     return res.status(400).json({ error: 'centerId is required.' });
   }
@@ -167,6 +170,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         if (!center.exists) throw new AddError(404, 'Center not found.');
         const c = center.data()!;
         const endsAt = centerEndsAt(c);
+        // The tier asked for, else the block with the most free places.
+        const existing = await tx.get(studentsRef);
+        const asked = typeof tier === 'string' && CENTER_PLANS.includes(tier) ? tier : null;
+        const studentPlan = asked ?? pickJoinTier(c, tierUsage(existing.docs.map((d) => d.data()), c)) ?? centerPlan(c);
         // The plan and end date the center holds: api/pre-check.ts reads the
         // quota from this profile. Admin -> Centers copies a changed plan or
         // date onto every student (applyPlanToStudents).
@@ -174,7 +181,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           email: `${newLogin}@${STUDENT_EMAIL_DOMAIN}`,
           studentLogin: newLogin,
           fullName: name,
-          plan: centerPlan(c),
+          plan: studentPlan,
           expiresAt: studentExpiry(c),
           subscriptionExpiresAt: endsAt || null,
           centerId,
@@ -187,6 +194,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           fullName: name,
           login: newLogin,
           uid,
+          plan: studentPlan,
           addedAt: FieldValue.serverTimestamp(),
         });
         // Every add writes the center's record, so two adds for one center
@@ -208,10 +216,20 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return res.status(400).json({ error: 'centerId and studentId are required.' });
   }
 
-  const studentRef = db.collection('learningCenters').doc(centerId).collection('students').doc(studentId);
-  const studentSnap = await studentRef.get();
-  if (!studentSnap.exists) return res.status(404).json({ error: 'Student not found.' });
-  const student = studentSnap.data()!;
+  const studentsCol = db.collection('learningCenters').doc(centerId).collection('students');
+  let studentRef = studentsCol.doc(studentId);
+  let studentSnap = await studentRef.get();
+  if (!studentSnap.exists) {
+    // The admin panel knows a student by their account id, and records from
+    // before students were keyed by it carry that id in a field instead.
+    const byUid = await studentsCol.where('uid', '==', studentId).limit(1).get();
+    if (!byUid.empty) { studentRef = byUid.docs[0].ref; studentSnap = byUid.docs[0]; }
+  }
+  // The admin may also move an account that names this center but has no
+  // record in its list (setTier makes the record); everything else needs one.
+  const orphanMove = !studentSnap.exists && action === 'setTier' && role === 'admin';
+  if (!studentSnap.exists && !orphanMove) return res.status(404).json({ error: 'Student not found.' });
+  const student = studentSnap.exists ? studentSnap.data()! : {};
   // New students use their uid as the document id; older ones carry it in a field.
   const uid = typeof student.uid === 'string' && student.uid ? student.uid : studentId;
   const userRef = db.collection('users').doc(uid);
@@ -238,6 +256,63 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
     await batch.commit();
     return res.status(200).json({ ok: true });
+  }
+
+  if (action === 'setTier') {
+    // Moves one student to another block of the places the center bought.
+    // Their profile carries the tier, so the quota api/pre-check.ts reads
+    // changes with it; the month's count of reports stays, so a move cannot
+    // be used to start a month again.
+    if (typeof tier !== 'string' || !CENTER_PLANS.includes(tier)) {
+      return res.status(400).json({ error: 'Choose Basic, Standard or Premium.' });
+    }
+    const centerRef = db.collection('learningCenters').doc(centerId);
+    const studentsRef = centerRef.collection('students');
+    const recordId = studentRef.id;
+    try {
+      await db.runTransaction(async (tx) => {
+        const [centerSnap, all, userNow] = await Promise.all([tx.get(centerRef), tx.get(studentsRef), tx.get(userRef)]);
+        if (!centerSnap.exists) throw new AddError(404, 'This center no longer exists.');
+        const c = centerSnap.data()!;
+        const profile = userNow.exists ? userNow.data()! : null;
+        // The plan is carried by the account, so it has to be this center's.
+        if (!profile || profile.centerId !== centerId) {
+          throw new AddError(409, "This student's account is not linked to this center, so its plan cannot be changed here.");
+        }
+        const others = all.docs.filter((d) => d.id !== recordId).map((d) => d.data());
+        const verdict = moveVerdict(c, others, tier as 'basic' | 'standard' | 'premium', studentSnap.exists && studentTier(student, c) === tier);
+        if (!verdict.ok) {
+          throw new AddError(409, verdict.reason === 'none'
+            ? `This center has no ${tier} places. Add some in Learning centers (or ask WriteReady) first.`
+            : `All ${verdict.bought} ${tier} places are taken. Move another student off ${tier} first, or add places.`);
+        }
+        if (studentSnap.exists) {
+          tx.update(studentRef, { plan: tier });
+        } else {
+          // An account that names this center but was never listed in it.
+          tx.set(studentRef, {
+            fullName: typeof profile.fullName === 'string' ? profile.fullName : '',
+            uid,
+            ...(typeof profile.email === 'string' ? { email: profile.email } : {}),
+            plan: tier,
+            addedAt: FieldValue.serverTimestamp(),
+          });
+        }
+        // A student's own lifetime plan is theirs; the center only counts the seat.
+        // Everything else takes the tier together with the center's contract
+        // date, so a plan the admin set by hand is brought back under it.
+        if (profile.plan !== 'forever' && profile.subscription !== 'forever') {
+          const ends = centerEndsAt(c);
+          tx.update(userRef, { plan: tier, expiresAt: studentExpiry(c), subscriptionExpiresAt: ends || null });
+        }
+        tx.update(centerRef, { studentsChangedAt: FieldValue.serverTimestamp() });
+      });
+    } catch (e) {
+      if (e instanceof AddError) return res.status(e.status).json({ error: e.message });
+      console.error('center-student: could not move the student:', e);
+      return res.status(500).json({ error: 'Could not move the student. Try again.' });
+    }
+    return res.status(200).json({ ok: true, tier });
   }
 
   if (action !== 'update') return res.status(400).json({ error: 'Unknown action.' });

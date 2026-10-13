@@ -4,7 +4,9 @@ import { getFirestore, FieldValue, Timestamp, type Firestore } from 'firebase-ad
 import {
   initFirebase, readStaffToken, isAdminToken, isCenterToken, getStudent, type StaffToken, type StudentToken,
 } from '../shared.js';
-import { centerEndsAt, contractEnded, studentLimit } from '../centerPlan.js';
+import {
+  CENTER_PLANS, centerEndsAt, centerSeatPlans, contractEnded, pickJoinTier, studentLimit, tierUsage, type SeatPlans,
+} from '../centerPlan.js';
 import {
   INVITE_MS, centerPlanFacts, cleanName, claimIssuedAt, inviteState, joinProfileFields,
   linkVerdict, makeToken, memberContext, normalizeToken, signClaim, type Block, type InviteRecord, type OwnPlan,
@@ -23,6 +25,7 @@ import {
  *     POST { action: 'create', centerId }      a new link; the previous one stops
  *     POST { action: 'status', centerId }      the current link and who joined with it
  *     POST { action: 'terminate', centerId }   stops it before its time is up
+ *     POST { action: 'joinTier', centerId, tier }   which plan new students go to ('' for automatic)
  *
  *   Anyone with the link:
  *     POST { action: 'peek', token, claim? }   what the link offers, and whether it still works.
@@ -54,6 +57,7 @@ const MESSAGES: Record<Block | 'unknown', string> = {
   contract: "This center's contract has ended.",
 };
 
+const STAFF_UNPAID = 'Your payment has not been confirmed yet, so new students cannot join. Contact WriteReady once you have paid.';
 const STAFF_CONTRACT_ENDED = 'Your contract has ended, so a new student would get nothing. Contact WriteReady to renew it.';
 
 /** The secret claims are signed with: derived from the server's own key, so no new setting is needed. */
@@ -96,7 +100,9 @@ async function staffStatus(db: Db, centerId: string, now: number) {
   if (!centerSnap.exists) throw new HttpError(404, 'center', 'Center not found.');
   const c = centerSnap.data()!;
   const studentsRef = centerRef.collection('students');
-  const used = (await studentsRef.count().get()).data().count;
+  const studentDocs = await studentsRef.get();
+  const used = studentDocs.size;
+  const usedByTier = tierUsage(studentDocs.docs.map((d) => d.data()), c);
 
   const token = typeof c.currentInvite === 'string' ? c.currentInvite : '';
   let invite: null | {
@@ -124,7 +130,12 @@ async function staffStatus(db: Db, centerId: string, now: number) {
     invite,
     placesUsed: used,
     placesLimit: studentLimit(c),
+    /** Places bought on each tier, and taken on each, for the portal's tier picker. */
+    seatPlans: centerSeatPlans(c),
+    usedByTier,
+    joinTier: pickJoinTier(c, usedByTier),
     contractEnded: contractEnded(c, new Date(now)),
+    paymentPending: c.paymentStatus === 'pending',
     /** For the countdown: the portal's clock may be a little off. */
     serverNow: now,
   };
@@ -173,6 +184,19 @@ export function createHandler(deps: Deps) {
           await terminateInvite(db, centerId, now);
           return res.status(200).json({ ok: true, ...(await staffStatus(db, centerId, Date.now())) });
         }
+        case 'joinTier': {
+          // Which block of places the next students who open the link go to.
+          const centerId = typeof body.centerId === 'string' ? body.centerId : '';
+          if (!centerId || centerId.includes('/')) throw new HttpError(400, 'center', 'centerId is required.');
+          await staffAllowed(deps, req, centerId);
+          const tier = typeof body.tier === 'string' ? body.tier : '';
+          if (tier && !CENTER_PLANS.includes(tier)) throw new HttpError(400, 'tier', 'Choose Basic, Standard or Premium.');
+          const ref = db.collection('learningCenters').doc(centerId);
+          const snap = await ref.get();
+          if (!snap.exists) throw new HttpError(404, 'center', 'Center not found.');
+          await ref.update({ joinTier: tier ? tier : FieldValue.delete() });
+          return res.status(200).json({ ok: true, ...(await staffStatus(db, centerId, Date.now())) });
+        }
         case 'peek':
           return res.status(200).json({ ok: true, ...(await peek(db, deps, req, body)) });
         case 'join':
@@ -202,9 +226,14 @@ async function createInvite(db: Db, centerId: string, staffUid: string, now: num
     if (!centerSnap.exists) throw new HttpError(404, 'center', 'Center not found.');
     const c = centerSnap.data()!;
     if (contractEnded(c, new Date(now))) throw new HttpError(409, 'contract', STAFF_CONTRACT_ENDED);
+    // Prepaid: a center added by the admin but not yet paid has no links.
+    // Centers from before this field have none, and count as paid.
+    if (c.paymentStatus === 'pending') throw new HttpError(409, 'unpaid', STAFF_UNPAID);
     const limit = studentLimit(c);
-    const used = (await tx.get(centerRef.collection('students').count())).data().count;
-    if (used >= limit) {
+    const studentDocs = await tx.get(centerRef.collection('students'));
+    const used = studentDocs.size;
+    const usedByTier = tierUsage(studentDocs.docs.map((d) => d.data()), c);
+    if (used >= limit || pickJoinTier(c, usedByTier) === null) {
       throw new HttpError(409, 'full', `You have used all ${limit} student places. Remove a student or contact WriteReady for more places.`);
     }
 
@@ -270,7 +299,9 @@ async function peek(db: Db, deps: Deps, req: VercelRequest, body: Record<string,
   const centerSnap = await centerRef.get();
   if (!centerSnap.exists) return { state: 'unknown' as const };
   const c = centerSnap.data()!;
-  const used = (await centerRef.collection('students').count().get()).data().count;
+  const studentDocs = await centerRef.collection('students').get();
+  const used = studentDocs.size;
+  const usedByTier: SeatPlans = tierUsage(studentDocs.docs.map((d) => d.data()), c);
 
   const now = Date.now();
   const secret = claimSecret();
@@ -284,10 +315,10 @@ async function peek(db: Db, deps: Deps, req: VercelRequest, body: Record<string,
     me = { email: student.email, name: student.name, alreadyHere: m.alreadyHere, otherCenterName: m.otherCenterName, own: m.own };
   }
 
-  const verdict = linkVerdict({ invite, center: c, used, now, claimIssuedAt: claimAt });
+  const verdict = linkVerdict({ invite, center: c, used, usedByTier, now, claimIssuedAt: claimAt });
   const base = {
     center: { name: typeof c.name === 'string' && c.name ? c.name : 'Your learning center' },
-    plan: centerPlanFacts(c),
+    plan: centerPlanFacts(c, pickJoinTier(c, usedByTier)),
     accessUntil: centerEndsAt(c),
     me,
   };
@@ -325,7 +356,7 @@ async function join(db: Db, deps: Deps, req: VercelRequest, body: Record<string,
     const invite = toRecord(inviteSnap.data()!);
     const centerRef = db.collection('learningCenters').doc(invite.centerId);
     const studentsRef = centerRef.collection('students');
-    const [centerSnap, userSnap, countSnap] = await Promise.all([tx.get(centerRef), tx.get(userRef), tx.get(studentsRef.count())]);
+    const [centerSnap, userSnap, studentsSnap] = await Promise.all([tx.get(centerRef), tx.get(userRef), tx.get(studentsRef)]);
     if (!centerSnap.exists) throw new HttpError(404, 'unknown', MESSAGES.unknown);
     const c = centerSnap.data()!;
     const centerName = typeof c.name === 'string' && c.name ? c.name : 'your learning center';
@@ -335,7 +366,8 @@ async function join(db: Db, deps: Deps, req: VercelRequest, body: Record<string,
     // Already in: joining twice (a double tap, a second tab) changes nothing.
     if (member.alreadyHere) return { alreadyHere: true, centerName, plan: centerPlanFacts(c), accessUntil: centerEndsAt(c), keptOwnPlan: false };
 
-    const verdict = linkVerdict({ invite, center: c, used: countSnap.data().count, now: Date.now(), claimIssuedAt: claimAt });
+    const usedByTier = tierUsage(studentsSnap.docs.map((d) => d.data()), c);
+    const verdict = linkVerdict({ invite, center: c, used: studentsSnap.size, usedByTier, now: Date.now(), claimIssuedAt: claimAt });
     if (verdict.ok === false) {
       const message = verdict.block === 'full' ? `${centerName} has no free places left.`
         : verdict.block === 'contract' ? `${centerName}'s contract has ended.`
@@ -350,8 +382,10 @@ async function join(db: Db, deps: Deps, req: VercelRequest, body: Record<string,
     }
 
     const keepOwn = member.own?.lifetime === true;
+    // The verdict above only passes while some tier has a free place.
+    const tier = pickJoinTier(c, usedByTier) ?? centerPlanFacts(c).id;
     tx.set(userRef, {
-      ...joinProfileFields(c, invite.centerId, name, keepOwn),
+      ...joinProfileFields(c, invite.centerId, name, keepOwn, tier),
       joinedCenterAt: FieldValue.serverTimestamp(),
       // A profile that was not written yet (the first sign-in is still saving it).
       ...(user ? {} : { email: student.email, createdAt: FieldValue.serverTimestamp() }),
@@ -365,6 +399,8 @@ async function join(db: Db, deps: Deps, req: VercelRequest, body: Record<string,
       addedAt: FieldValue.serverTimestamp(),
       joinedVia: 'link',
       inviteId: token,
+      // The block of places this student sits in: the center can move them (api/center-student.ts, setTier).
+      plan: tier,
     });
     // Every join writes the center's record, so two joins at once run one
     // after the other and the second counts the first (as when accounts were
@@ -375,7 +411,7 @@ async function join(db: Db, deps: Deps, req: VercelRequest, body: Record<string,
     return {
       alreadyHere: false,
       centerName,
-      plan: keepOwn && member.own ? { id: member.own.id, label: member.own.label, monthlyAnalyses: member.own.monthlyAnalyses } : centerPlanFacts(c),
+      plan: keepOwn && member.own ? { id: member.own.id, label: member.own.label, monthlyAnalyses: member.own.monthlyAnalyses } : centerPlanFacts(c, tier),
       accessUntil: keepOwn ? '' : centerEndsAt(c),
       keptOwnPlan: keepOwn,
     };

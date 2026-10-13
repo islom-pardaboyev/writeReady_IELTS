@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { addDoc, collection, deleteDoc, doc, getDocs, query, updateDoc, where, writeBatch } from "firebase/firestore";
+import { addDoc, collection, deleteDoc, doc, getDocs, query, serverTimestamp, updateDoc, where, writeBatch } from "firebase/firestore";
 import { Building2, Eye, EyeOff, Pencil, Plus, RefreshCw, Trash2, UserPlus } from "lucide-react";
 import { adminDb as db } from "@/firebase/adminConfig";
 import { useConfirm } from "@/hooks/useConfirm";
@@ -12,7 +12,8 @@ import { ListDetail, ListPane, RowList, ListRow, DetailView, DetailHeader, Detai
 import { EmptyState, Field, FilterChips, Initials, LoadError, Notice, RowSkeletons, SearchField } from "@/components/staff/parts";
 import { daysUntil, formatDate, inDays, uzs } from "./format";
 import { PLAN_INFO } from "@/lib/plans";
-import { addCenterStudent, removeCenterStudent, updateCenterStudent } from "@/lib/centerStudent";
+import { addCenterStudent, removeCenterStudent, setCenterStudentTier, updateCenterStudent } from "@/lib/centerStudent";
+import { planCycle } from "@shared/planCycle";
 import {
   CENTER_PLAN_IDS,
   DEFAULT_CENTER_PLAN,
@@ -20,9 +21,13 @@ import {
   SEAT_TIERS,
   centerPlanOf,
   monthsUntil,
+  poolCapOf,
+  quoteCenterMix,
+  seatPlansOf,
+  seatTotal,
   tierFor,
-  quoteCenter,
   type CenterPlanId,
+  type SeatPlans,
 } from "@/lib/centerPricing";
 import type { SectionProps } from "./types";
 
@@ -38,8 +43,14 @@ interface Center {
   password: string;
   expiresAt: string;
   studentCount: number;
-  /** The plan every student of this center gets. */
+  /** The plan most of this center's places are on (the one older records and the join page fall back to). */
   plan: CenterPlanId;
+  /** Places bought on each tier. A student is given one of them. */
+  seatPlans: SeatPlans;
+  /** 'pending' until the admin has seen the transfer; centers from before this field count as paid. */
+  paymentStatus: "paid" | "pending";
+  /** Reports the center's students wrote in the current plan month, from api/pre-check.ts. */
+  poolUsed: number;
   /** Months the center was billed for, kept as a record of the deal. */
   contractMonths: number;
   /** Discount agreed by hand, on top of the seat ladder. */
@@ -51,9 +62,9 @@ interface Center {
  * special case any more: they hold their center's plan and its end date, and
  * api/pre-check.ts reads those the same way it reads a paying customer's.
  */
-function studentPlanFields(c: Pick<Center, "plan" | "expiresAt">) {
+function studentPlanFields(c: Pick<Center, "expiresAt">, tier: CenterPlanId) {
   return {
-    plan: centerPlanOf(c.plan),
+    plan: tier,
     // Access runs to the end of the contract's last day, not its first minute.
     expiresAt: c.expiresAt ? `${c.expiresAt}T23:59:59` : "",
     // Kept equal to the center's own date: firestore.rules compares them.
@@ -61,7 +72,24 @@ function studentPlanFields(c: Pick<Center, "plan" | "expiresAt">) {
   };
 }
 
-interface CenterStudent { id: string; fullName: string; login: string; addedAt?: string }
+interface CenterStudent { id: string; fullName: string; login: string; addedAt?: string; tier: CenterPlanId }
+
+/** The tier most places are on; a tie goes to the cheaper one. */
+function dominantTier(s: SeatPlans): CenterPlanId {
+  let best: CenterPlanId = DEFAULT_CENTER_PLAN;
+  let most = -1;
+  for (const id of CENTER_PLAN_IDS) if (s[id] > most) { most = s[id]; best = id; }
+  return best;
+}
+
+/** How many of the given students sit on each tier. */
+function tierCounts(list: { tier: CenterPlanId }[]): SeatPlans {
+  const out = { basic: 0, standard: 0, premium: 0 };
+  for (const s of list) out[s.tier]++;
+  return out;
+}
+
+const SEAT_ORDER_LABEL = "Places on each plan";
 
 type Status = "active" | "ending" | "expired" | "pending";
 type Filter = "all" | Status;
@@ -86,6 +114,7 @@ const STATUS_BADGE: Record<Status, { label: string; variant: "success" | "warnin
 const EMPTY_CENTER: Partial<Center> = {
   name: "", contactPerson: "", phone: "", contractNumber: "", paymentAmount: 0, studentLimit: 30, login: "", password: "", expiresAt: "",
   plan: DEFAULT_CENTER_PLAN, contractMonths: 0, extraDiscountPercent: 0,
+  seatPlans: { basic: 0, standard: 0, premium: 30 }, paymentStatus: "pending", poolUsed: 0,
 };
 
 export function CentersSection({ intent, clearIntent }: SectionProps) {
@@ -110,7 +139,11 @@ export function CentersSection({ intent, clearIntent }: SectionProps) {
   const [newName, setNewName] = useState("");
   const [newLogin, setNewLogin] = useState("");
   const [newPassword, setNewPassword] = useState("");
+  const [newTier, setNewTier] = useState<CenterPlanId | "">("");
   const [adding, setAdding] = useState(false);
+  const [movingId, setMovingId] = useState<string | null>(null);
+  const [payments, setPayments] = useState<{ id: string; amount: number; months: number; at: string }[]>([]);
+  const [recording, setRecording] = useState(false);
   const [studentError, setStudentError] = useState("");
   const [editStudentId, setEditStudentId] = useState<string | null>(null);
   const [esName, setEsName] = useState("");
@@ -126,6 +159,8 @@ export function CentersSection({ intent, clearIntent }: SectionProps) {
       const rows = await Promise.all(snap.docs.map(async (d) => {
         const data = d.data();
         const studSnap = await getDocs(collection(db, "learningCenters", d.id, "students"));
+        const seatPlans = seatPlansOf({ seatPlans: data.seatPlans, plan: data.plan, studentLimit: data.studentLimit });
+        const pool = data.pool as { cycleKey?: string; used?: number } | undefined;
         return {
           id: d.id,
           name: data.name ?? "",
@@ -133,7 +168,7 @@ export function CentersSection({ intent, clearIntent }: SectionProps) {
           phone: data.phone ?? "",
           contractNumber: data.contractNumber ?? "",
           paymentAmount: data.paymentAmount ?? 0,
-          studentLimit: data.studentLimit ?? 30,
+          studentLimit: seatTotal(seatPlans),
           login: data.login ?? "",
           password: data.password ?? "",
           expiresAt: data.expiresAt ?? "",
@@ -141,6 +176,10 @@ export function CentersSection({ intent, clearIntent }: SectionProps) {
           // Centers added before plans existed keep the premium allowance
           // their students already have.
           plan: centerPlanOf(data.plan),
+          seatPlans,
+          paymentStatus: data.paymentStatus === "pending" ? "pending" : "paid",
+          // Only this plan month's count means anything; an older one is zero.
+          poolUsed: pool && pool.cycleKey === planCycle(data.expiresAt).key && typeof pool.used === "number" ? pool.used : 0,
           contractMonths: data.contractMonths ?? 0,
           extraDiscountPercent: data.extraDiscountPercent ?? 0,
         } satisfies Center;
@@ -157,13 +196,20 @@ export function CentersSection({ intent, clearIntent }: SectionProps) {
 
   useEffect(() => { load(); }, [load]);
 
-  const loadStudents = useCallback(async (centerId: string) => {
+  const loadStudents = useCallback(async (centerId: string, fallbackPlan?: string) => {
     setStudentsLoading(true);
     try {
       const snap = await getDocs(collection(db, "learningCenters", centerId, "students"));
       setStudents(snap.docs.map((d) => {
         const data = d.data();
-        return { id: d.id, fullName: data.fullName ?? "", login: data.login ?? "", addedAt: data.addedAt?.toDate?.()?.toISOString?.() ?? "" };
+        return {
+          id: d.id,
+          fullName: data.fullName ?? "",
+          login: data.login ?? "",
+          addedAt: data.addedAt?.toDate?.()?.toISOString?.() ?? "",
+          // Records from before tiers have no plan: they sit on the center's plan.
+          tier: centerPlanOf(data.plan ?? fallbackPlan),
+        };
       }).sort((a, b) => a.fullName.localeCompare(b.fullName)));
       setStudentsFailed(false);
     } catch (e) {
@@ -172,6 +218,46 @@ export function CentersSection({ intent, clearIntent }: SectionProps) {
     }
     setStudentsLoading(false);
   }, []);
+
+  const loadPayments = useCallback(async (centerId: string) => {
+    try {
+      const snap = await getDocs(collection(db, "learningCenters", centerId, "payments"));
+      setPayments(snap.docs.map((d) => {
+        const data = d.data();
+        return {
+          id: d.id,
+          amount: Number(data.amount) || 0,
+          months: Number(data.months) || 0,
+          at: data.at?.toDate?.()?.toISOString?.() ?? "",
+        };
+      }).sort((a, b) => b.at.localeCompare(a.at)));
+    } catch (e) {
+      // History is only a record; the center works without it.
+      console.error(e);
+      setPayments([]);
+    }
+  }, []);
+
+  /** Writes the transfer down as a payment and marks the center paid. */
+  const recordPayment = async (c: Center) => {
+    setRecording(true);
+    try {
+      await addDoc(collection(db, "learningCenters", c.id, "payments"), {
+        amount: c.paymentAmount,
+        months: c.contractMonths,
+        seatPlans: c.seatPlans,
+        expiresAt: c.expiresAt,
+        at: serverTimestamp(),
+      });
+      await updateDoc(doc(db, "learningCenters", c.id), { paymentStatus: "paid" });
+      setCenters((prev) => prev.map((x) => (x.id === c.id ? { ...x, paymentStatus: "paid" } : x)));
+      await loadPayments(c.id);
+    } catch (e) {
+      console.error(e);
+      setStudentError("Could not record the payment. Try again.");
+    }
+    setRecording(false);
+  };
 
   const select = (id: string | null) => {
     setSelectedId(id);
@@ -184,7 +270,11 @@ export function CentersSection({ intent, clearIntent }: SectionProps) {
     setEditStudentId(null);
     setNewName(""); setNewLogin(""); setNewPassword("");
     setStudents([]);
-    if (id && id !== "new") loadStudents(id);
+    setPayments([]);
+    if (id && id !== "new") {
+      loadStudents(id, centers.find((c) => c.id === id)?.plan);
+      loadPayments(id);
+    }
   };
 
   useEffect(() => {
@@ -199,12 +289,12 @@ export function CentersSection({ intent, clearIntent }: SectionProps) {
   // The price always covers today → the contract end date, so a renewal is
   // quoted from where it really starts.
   const quoteMonths = monthsUntil(editing?.expiresAt) ?? 0;
-  const quoteSeats = Number(editing?.studentLimit) || 1;
   const quoteExtra = Number(editing?.extraDiscountPercent) || 0;
-  const quotePlan = editing?.plan;
+  const editSeats = editing?.seatPlans ?? seatPlansOf({});
+  const editSeatTotal = seatTotal(editSeats);
   const quote = useMemo(
-    () => quoteCenter({ planId: quotePlan, seats: quoteSeats, months: quoteMonths || 1, extraPercent: quoteExtra }),
-    [quotePlan, quoteSeats, quoteMonths, quoteExtra],
+    () => quoteCenterMix({ seatPlans: { basic: editSeats.basic, standard: editSeats.standard, premium: editSeats.premium }, months: quoteMonths || 1, extraPercent: quoteExtra }),
+    [editSeats.basic, editSeats.standard, editSeats.premium, quoteMonths, quoteExtra],
   );
 
   // On a new center the payment follows the calculator until the admin types
@@ -236,18 +326,42 @@ export function CentersSection({ intent, clearIntent }: SectionProps) {
    * students. Their own profile is what the quota and the API read, so a plan
    * change only reaches them through this.
    */
-  const applyPlanToStudents = async (centerId: string, c: Pick<Center, "plan" | "expiresAt">): Promise<number> => {
-    const snap = await getDocs(query(collection(db, "users"), where("centerId", "==", centerId)));
-    const fields = studentPlanFields(c);
+  const applyPlanToStudents = async (
+    centerId: string,
+    c: Pick<Center, "expiresAt">,
+    /** The tier of a student whose record has none: the plan the center had before. */
+    legacyTier: CenterPlanId,
+  ): Promise<number> => {
+    const [users, records] = await Promise.all([
+      getDocs(query(collection(db, "users"), where("centerId", "==", centerId))),
+      getDocs(collection(db, "learningCenters", centerId, "students")),
+    ]);
+    // The tier is the student's record's, so a Premium student stays Premium
+    // when the center's own plan changes. A record with none is given one now.
+    const tierOf = new Map<string, CenterPlanId>();
+    const unset: string[] = [];
+    records.docs.forEach((r) => {
+      const uid = typeof r.data().uid === "string" && r.data().uid ? (r.data().uid as string) : r.id;
+      const own = r.data().plan;
+      tierOf.set(uid, centerPlanOf(own ?? legacyTier));
+      if (!own) unset.push(r.id);
+    });
     // A student who also holds a lifetime plan keeps it — the center's plan
     // would be a downgrade for them.
-    const targets = snap.docs.filter((d) => d.data().plan !== "forever" && d.data().subscription !== "forever");
+    const targets = users.docs.filter((d) => d.data().plan !== "forever" && d.data().subscription !== "forever");
     // Firestore takes at most 500 writes per batch.
     for (let i = 0; i < targets.length; i += 400) {
       const batch = writeBatch(db);
       // merge, not update: a profile that has since been deleted would fail
       // the whole batch and block the save.
-      targets.slice(i, i + 400).forEach((d) => batch.set(doc(db, "users", d.id), fields, { merge: true }));
+      targets.slice(i, i + 400).forEach((d) =>
+        batch.set(doc(db, "users", d.id), studentPlanFields(c, tierOf.get(d.id) ?? legacyTier), { merge: true }));
+      await batch.commit();
+    }
+    for (let i = 0; i < unset.length; i += 400) {
+      const batch = writeBatch(db);
+      unset.slice(i, i + 400).forEach((id) =>
+        batch.set(doc(db, "learningCenters", centerId, "students", id), { plan: legacyTier }, { merge: true }));
       await batch.commit();
     }
     return targets.length;
@@ -262,7 +376,22 @@ export function CentersSection({ intent, clearIntent }: SectionProps) {
     setFormError("");
     setSaving(true);
     try {
-      const plan = centerPlanOf(editing.plan);
+      const seatPlans = editing.seatPlans ?? seatPlansOf({});
+      const places = seatTotal(seatPlans);
+      if (places < 1) { setFormError("Give the center at least one place."); setSaving(false); return; }
+      const before = centers.find((c) => c.id === editing.id);
+      // A tier cannot hold fewer places than it has students on it.
+      if (before && editing.id) {
+        const recs = await getDocs(collection(db, "learningCenters", editing.id, "students"));
+        const used = tierCounts(recs.docs.map((r) => ({ tier: centerPlanOf(r.data().plan ?? before.plan) })));
+        const over = CENTER_PLAN_IDS.find((id) => used[id] > seatPlans[id]);
+        if (over) {
+          setFormError(`${PLAN_INFO[over].label} has ${used[over]} students but only ${seatPlans[over]} places. Move students to another plan first, or keep at least ${used[over]} places.`);
+          setSaving(false);
+          return;
+        }
+      }
+      const plan = dominantTier(seatPlans);
       const expiresAt = editing.expiresAt;
       const payload = {
         name: editing.name.trim(),
@@ -270,7 +399,9 @@ export function CentersSection({ intent, clearIntent }: SectionProps) {
         phone: editing.phone ?? "",
         contractNumber: editing.contractNumber ?? "",
         paymentAmount: Number(editing.paymentAmount) || 0,
-        studentLimit: Number(editing.studentLimit) || 30,
+        studentLimit: places,
+        seatPlans,
+        paymentStatus: editing.paymentStatus === "pending" ? "pending" : "paid",
         login: editing.login.trim(),
         password: editing.password,
         expiresAt,
@@ -279,7 +410,6 @@ export function CentersSection({ intent, clearIntent }: SectionProps) {
         extraDiscountPercent: Number(editing.extraDiscountPercent) || 0,
         // Status is derived from expiresAt, never stored.
       };
-      const before = centers.find((c) => c.id === editing.id);
       let id = editing.id;
       if (id) {
         await updateDoc(doc(db, "learningCenters", id), payload);
@@ -293,14 +423,14 @@ export function CentersSection({ intent, clearIntent }: SectionProps) {
       // students off the old "pro" plan.
       let moved = 0;
       if (before && (before.plan !== plan || before.expiresAt !== expiresAt || before.studentCount > 0)) {
-        moved = await applyPlanToStudents(id, { plan, expiresAt });
+        moved = await applyPlanToStudents(id, { expiresAt }, before.plan);
       }
 
       await load();
       select(id);
       if (moved > 0) {
         setStudentError("");
-        setSaveNotice(`Saved. ${moved} student${moved === 1 ? " is" : "s are"} on the ${PLAN_INFO[plan].label} plan until ${formatDate(expiresAt)}.`);
+        setSaveNotice(`Saved. ${moved} student${moved === 1 ? "" : "s"} now on their plan until ${formatDate(expiresAt)}.`);
       }
     } catch (e) {
       console.error(e);
@@ -331,7 +461,7 @@ export function CentersSection({ intent, clearIntent }: SectionProps) {
       // sign-in account, with its email already confirmed, the profile with
       // the center's plan and contract end date (the same fields as
       // studentPlanFields), and the center's record of them.
-      const made = await addCenterStudent(c.id, { fullName: newName.trim(), login: loginKey, password: newPassword.trim() });
+      const made = await addCenterStudent(c.id, { fullName: newName.trim(), login: loginKey, password: newPassword.trim(), tier: newTier || undefined });
       if (!made.ok) { setStudentError(made.error); setAdding(false); return; }
 
       setNewName(""); setNewLogin(""); setNewPassword("");
@@ -352,6 +482,16 @@ export function CentersSection({ intent, clearIntent }: SectionProps) {
     if (!result.ok) { setStudentError(result.error); return; }
     setStudents((prev) => prev.filter((x) => x.id !== s.id));
     patchCount(c.id, -1);
+  };
+
+  const moveStudent = async (c: Center, s: CenterStudent, tier: CenterPlanId) => {
+    if (tier === s.tier) return;
+    setMovingId(s.id);
+    setStudentError("");
+    const result = await setCenterStudentTier(c.id, s.id, tier);
+    if (result.ok) setStudents((prev) => prev.map((x) => (x.id === s.id ? { ...x, tier } : x)));
+    else setStudentError(result.error);
+    setMovingId(null);
   };
 
   const startEditStudent = (s: CenterStudent) => {
@@ -466,34 +606,39 @@ export function CentersSection({ intent, clearIntent }: SectionProps) {
         <DetailHeader title={isNew ? "New learning center" : `Edit ${editing.name || "center"}`} meta="The center signs in to its portal with this login and password." />
 
         <div className="mt-6">
-          <p id="c-plan-label" className="text-sm font-medium text-[var(--text-primary)]">Plan for this center's students</p>
-          <div role="radiogroup" aria-labelledby="c-plan-label" className="mt-2 grid gap-2 sm:grid-cols-3">
+          <p id="c-plan-label" className="text-sm font-medium text-[var(--text-primary)]">{SEAT_ORDER_LABEL}</p>
+          <div role="group" aria-labelledby="c-plan-label" className="mt-2 grid gap-2 sm:grid-cols-3">
             {CENTER_PLAN_IDS.map((id) => {
               const info = PLAN_INFO[id];
-              const chosen = centerPlanOf(editing.plan) === id;
+              const places = editSeats[id];
               return (
-                <button
+                <div
                   key={id}
-                  type="button"
-                  role="radio"
-                  aria-checked={chosen}
-                  onClick={() => set({ plan: id })}
                   className={cn(
-                    "rounded-lg border px-3.5 py-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]",
-                    chosen
-                      ? "border-[var(--ink-blue)] bg-[var(--accent)]"
-                      : "border-[var(--border-color)] bg-[var(--bg-card)] hover:bg-[var(--bg-subtle)]",
+                    "rounded-lg border px-3.5 py-3 transition-colors",
+                    places > 0 ? "border-[var(--ink-blue)] bg-[var(--accent)]" : "border-[var(--border-color)] bg-[var(--bg-card)]",
                   )}
                 >
-                  <span className="block text-sm font-semibold text-[var(--text-primary)]">{info.label}</span>
+                  <label htmlFor={`c-seats-${id}`} className="block text-sm font-semibold text-[var(--text-primary)]">{info.label}</label>
                   <span className="mt-0.5 block font-mono text-xs tabular-nums text-[var(--text-secondary)]">{uzs(info.monthlyPriceUZS)} a place a month</span>
                   <span className="block text-xs text-[var(--text-secondary)]">{info.monthlyAnalyses} AI checks a month each</span>
-                </button>
+                  <Input
+                    id={`c-seats-${id}`}
+                    name={`c-seats-${id}`}
+                    autoComplete="off"
+                    type="number"
+                    min={0}
+                    value={places}
+                    onChange={(e) => set({ seatPlans: { ...editSeats, [id]: Math.max(0, Math.floor(Number(e.target.value) || 0)) } })}
+                    className="mt-2 font-mono"
+                  />
+                </div>
               );
             })}
           </div>
           <p className="mt-1.5 text-xs text-[var(--text-secondary)]">
-            Every student of this center gets this plan while the contract runs, and drops to the free plan when it ends.
+            {editSeatTotal} {editSeatTotal === 1 ? "place" : "places"} in all. The center gives each student one of these
+            plans while the contract runs, and they drop to the free plan when it ends.
           </p>
         </div>
 
@@ -516,8 +661,17 @@ export function CentersSection({ intent, clearIntent }: SectionProps) {
           <Field label="Contract ends" htmlFor="c-expires" hint="Status is set from this date: ending soon within 14 days, expired after it passes.">
             <Input name="c-expires" autoComplete="off" id="c-expires" type="date" value={editing.expiresAt ?? ""} onChange={(e) => set({ expiresAt: e.target.value })} />
           </Field>
-          <Field label="Student places" htmlFor="c-limit">
-            <Input name="c-limit" autoComplete="off" id="c-limit" type="number" min={1} value={editing.studentLimit ?? 30} onChange={(e) => set({ studentLimit: Number(e.target.value) })} className="font-mono" />
+          <Field label="Payment status" htmlFor="c-paystatus" hint="A center waiting for payment cannot make invite links yet.">
+            <select
+              id="c-paystatus"
+              name="c-paystatus"
+              value={editing.paymentStatus === "pending" ? "pending" : "paid"}
+              onChange={(e) => set({ paymentStatus: e.target.value === "pending" ? "pending" : "paid" })}
+              className="h-10 w-full rounded-md border border-[var(--border-color)] bg-[var(--bg-card)] px-3 text-sm text-[var(--text-primary)]"
+            >
+              <option value="paid">Paid</option>
+              <option value="pending">Waiting for payment</option>
+            </select>
           </Field>
           <Field label="Contract number" htmlFor="c-contract" optional>
             <Input name="c-contract" autoComplete="off" id="c-contract" value={editing.contractNumber ?? ""} onChange={(e) => set({ contractNumber: e.target.value })} />
@@ -544,21 +698,22 @@ export function CentersSection({ intent, clearIntent }: SectionProps) {
             <h3 className="text-sm font-semibold text-[var(--text-primary)]">What this contract costs</h3>
             <p className="font-mono text-xs tabular-nums text-[var(--text-secondary)]">
               {SEAT_TIERS.filter((t) => t.percent > 0).map((t) => `${t.minSeats}+ −${t.percent}%`).join(" · ")}
-              {` · never under ${uzs(quote.floorPerSeatMonthUZS)} a place a month`}
+              {` · no place under its AI cost`}
             </p>
           </div>
 
           {quoteMonths === 0 ? (
             <p className="mt-3 text-sm text-[var(--text-secondary)]">
-              Set a contract end date in the future to see the price. One place on the {PLAN_INFO[centerPlanOf(editing.plan)].label} plan
-              costs <span className="font-mono tabular-nums">{uzs(PLAN_INFO[centerPlanOf(editing.plan)].monthlyPriceUZS)}</span> a month before any discount.
+              Set a contract end date in the future to see the price. Places cost from{" "}
+              <span className="font-mono tabular-nums">{uzs(PLAN_INFO.basic.monthlyPriceUZS)}</span> (Basic) to{" "}
+              <span className="font-mono tabular-nums">{uzs(PLAN_INFO.premium.monthlyPriceUZS)}</span> (Premium) a month before any discount.
             </p>
           ) : (
             <>
               <dl className="mt-3 space-y-1.5 text-sm">
                 <div className="flex items-baseline justify-between gap-4">
                   <dt className="text-[var(--text-secondary)]">
-                    {quote.seats} {quote.seats === 1 ? "place" : "places"} × {quote.months} {quote.months === 1 ? "month" : "months"} × {uzs(PLAN_INFO[quote.planId].monthlyPriceUZS)}
+                    {quote.seats} {quote.seats === 1 ? "place" : "places"} × {quote.months} {quote.months === 1 ? "month" : "months"}, at full price
                   </dt>
                   <dd className="font-mono tabular-nums text-[var(--text-secondary)]">{uzs(quote.listTotalUZS)}</dd>
                 </div>
@@ -578,7 +733,7 @@ export function CentersSection({ intent, clearIntent }: SectionProps) {
                 )}
                 {quote.raisedToFloorUZS > 0 && (
                   <div className="flex items-baseline justify-between gap-4">
-                    <dt className="text-[var(--text-secondary)]">Raised to the lowest price ({uzs(quote.floorPerSeatMonthUZS)} a place a month)</dt>
+                    <dt className="text-[var(--text-secondary)]">Raised so no place is under its AI cost</dt>
                     <dd className="font-mono tabular-nums text-[var(--text-primary)]">+{uzs(quote.raisedToFloorUZS)}</dd>
                   </div>
                 )}
@@ -590,6 +745,16 @@ export function CentersSection({ intent, clearIntent }: SectionProps) {
                   <dt className="text-[var(--text-secondary)]">One place a month</dt>
                   <dd className="font-mono tabular-nums text-[var(--text-primary)]">{uzs(quote.perSeatMonthUZS)}</dd>
                 </div>
+                {quote.lines.length > 1 && quote.lines.map((l) => (
+                  <div key={l.planId} className="flex items-baseline justify-between gap-4 pl-3 text-xs">
+                    <dt className="text-[var(--text-secondary)]">{l.seats} × {PLAN_INFO[l.planId].label}</dt>
+                    <dd className="font-mono tabular-nums text-[var(--text-secondary)]">{uzs(l.totalUZS)}</dd>
+                  </div>
+                ))}
+                <div className="flex items-baseline justify-between gap-4">
+                  <dt className="text-[var(--text-secondary)]">Reports the places include a month</dt>
+                  <dd className="font-mono tabular-nums text-[var(--text-primary)]">{quote.monthlyReports}</dd>
+                </div>
                 {quote.savingUZS > 0 && (
                   <div className="flex items-baseline justify-between gap-4">
                     <dt className="text-[var(--text-secondary)]">Saved against the full price</dt>
@@ -600,8 +765,8 @@ export function CentersSection({ intent, clearIntent }: SectionProps) {
 
               {quote.raisedToFloorUZS > 0 && (
                 <Notice tone="info" className="mt-3">
-                  Discounts stop at {uzs(quote.floorPerSeatMonthUZS)} a place a month on {PLAN_INFO[quote.planId].label}: what the AI
-                  costs when a student uses all {PLAN_INFO[quote.planId].monthlyAnalyses} reports. Below it, a student who uses them all costs more than the place brings in.
+                  Discounts stop where a place would cost less than its AI reports: a student who uses all of a plan's reports
+                  would then cost more than the place brings in.
                 </Notice>
               )}
 
@@ -610,7 +775,11 @@ export function CentersSection({ intent, clearIntent }: SectionProps) {
                   {quote.freeSeats.seats} places cost the same as {quote.seats}.{" "}
                   <button
                     type="button"
-                    onClick={() => set({ studentLimit: quote.freeSeats!.seats })}
+                    onClick={() => {
+                      // The extra places go on the cheapest plan the center already has.
+                      const cheapest = CENTER_PLAN_IDS.find((id) => editSeats[id] > 0) ?? "basic";
+                      set({ seatPlans: { ...editSeats, [cheapest]: editSeats[cheapest] + quote.freeSeats!.extra } });
+                    }}
                     className="font-semibold underline underline-offset-2 hover:no-underline"
                   >
                     Give them {quote.freeSeats.extra} more {quote.freeSeats.extra === 1 ? "place" : "places"} free
@@ -671,11 +840,35 @@ export function CentersSection({ intent, clearIntent }: SectionProps) {
         {status === "expired" && <Notice tone="error" className="mt-5">The contract has ended, so its students are on the free plan. Extend the end date and save to give them their plan back.</Notice>}
         {status === "ending" && <Notice tone="warning" className="mt-5">The contract ends {inDays(days ?? 0)}. Renew it before then to avoid interruptions.</Notice>}
 
-        <DetailSection title="Plan" description={`Each student gets ${PLAN_INFO[selected.plan].monthlyAnalyses} AI checks a month while the contract runs.`}>
+        <DetailSection title="Plan" description="Each student gets the AI checks of the plan they are on, while the contract runs.">
           <KeyValues
             items={[
-              { label: "Plan", value: <Badge variant="purple">{PLAN_INFO[selected.plan].label}</Badge> },
+              {
+                label: "Places by plan",
+                value: (
+                  <span className="inline-flex flex-wrap gap-1.5">
+                    {CENTER_PLAN_IDS.filter((id) => selected.seatPlans[id] > 0).map((id) => (
+                      <Badge key={id} variant="purple">{PLAN_INFO[id].label} × {selected.seatPlans[id]}</Badge>
+                    ))}
+                  </span>
+                ),
+              },
               { label: "Places", value: <span className="font-mono tabular-nums">{selected.studentLimit}</span> },
+              {
+                label: "Payment",
+                value: selected.paymentStatus === "paid"
+                  ? <Badge variant="success">Paid</Badge>
+                  : <Badge variant="warning">Waiting for payment</Badge>,
+              },
+              {
+                label: "Reports this month",
+                value: (
+                  <span className="font-mono tabular-nums">
+                    {selected.poolUsed} of {poolCapOf(selected.seatPlans)}
+                    <span className="ml-1.5 font-sans text-xs text-[var(--text-secondary)]">the center's students write between them</span>
+                  </span>
+                ),
+              },
               {
                 label: "Paid",
                 value: <span className="font-mono tabular-nums">{uzs(selected.paymentAmount)}</span>,
@@ -699,7 +892,7 @@ export function CentersSection({ intent, clearIntent }: SectionProps) {
                 value:
                   selected.contractMonths > 0 ? (
                     <span className="font-mono tabular-nums text-[var(--text-secondary)]">
-                      {uzs(PLAN_INFO[selected.plan].monthlyPriceUZS * selected.studentLimit * selected.contractMonths)}
+                      {uzs(CENTER_PLAN_IDS.reduce((n, id) => n + PLAN_INFO[id].monthlyPriceUZS * selected.seatPlans[id], 0) * selected.contractMonths)}
                     </span>
                   ) : (
                     "Not priced"
@@ -753,6 +946,20 @@ export function CentersSection({ intent, clearIntent }: SectionProps) {
             <Field label="Password" htmlFor="ns-pass" hint="At least 6 characters.">
               <PasswordInput name="ns-pass" id="ns-pass" autoComplete="new-password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} />
             </Field>
+            <Field label="Plan" htmlFor="ns-tier" hint="Left on automatic, the block with most free places.">
+              <select
+                id="ns-tier"
+                name="ns-tier"
+                value={newTier}
+                onChange={(e) => setNewTier(e.target.value as CenterPlanId | "")}
+                className="h-10 w-full rounded-md border border-[var(--border-color)] bg-[var(--bg-card)] px-3 text-sm text-[var(--text-primary)]"
+              >
+                <option value="">Automatic</option>
+                {CENTER_PLAN_IDS.filter((id) => selected.seatPlans[id] > 0).map((id) => (
+                  <option key={id} value={id}>{PLAN_INFO[id].label}</option>
+                ))}
+              </select>
+            </Field>
             <div className="flex items-center gap-3 sm:col-span-3">
               <Button type="submit" loading={adding} disabled={full}>
                 <UserPlus aria-hidden="true" /> {adding ? "Adding…" : "Add student"}
@@ -802,6 +1009,17 @@ export function CentersSection({ intent, clearIntent }: SectionProps) {
                           {s.addedAt && ` · added ${formatDate(s.addedAt)}`}
                         </p>
                       </div>
+                      <select
+                        aria-label={`Plan of ${s.fullName}`}
+                        value={s.tier}
+                        disabled={movingId === s.id}
+                        onChange={(e) => moveStudent(selected, s, e.target.value as CenterPlanId)}
+                        className="h-8 rounded-md border border-[var(--border-color)] bg-[var(--bg-card)] px-2 text-xs text-[var(--text-primary)]"
+                      >
+                        {CENTER_PLAN_IDS.map((id) => (
+                          <option key={id} value={id}>{PLAN_INFO[id].label}</option>
+                        ))}
+                      </select>
                       <Button size="sm" variant="ghost" onClick={() => startEditStudent(s)} aria-label={`Edit ${s.fullName}`}>
                         <Pencil aria-hidden="true" />
                       </Button>
@@ -810,6 +1028,30 @@ export function CentersSection({ intent, clearIntent }: SectionProps) {
                       </Button>
                     </div>
                   )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </DetailSection>
+
+        <DetailSection
+          title="Payments"
+          description="One line each time a transfer was confirmed. The center cannot make invite links while it waits for payment."
+        >
+          <div className="flex flex-wrap items-center gap-3">
+            <Button size="sm" variant="outline" onClick={() => recordPayment(selected)} loading={recording} disabled={selected.paymentAmount <= 0}>
+              Record payment of {uzs(selected.paymentAmount)}
+            </Button>
+            {selected.paymentAmount <= 0 && <span className="text-sm text-[var(--text-secondary)]">Set the payment amount in Edit first.</span>}
+          </div>
+          {payments.length === 0 ? (
+            <p className="mt-3 text-sm text-[var(--text-secondary)]">No payments recorded yet.</p>
+          ) : (
+            <ul className="mt-3 divide-y divide-[var(--border-color)] rounded-xl border border-[var(--border-color)]">
+              {payments.map((pay) => (
+                <li key={pay.id} className="flex items-baseline justify-between gap-4 px-4 py-2.5 text-sm">
+                  <span className="text-[var(--text-secondary)]">{pay.at ? formatDate(pay.at) : "Date unknown"}{pay.months > 0 && ` · ${pay.months} ${pay.months === 1 ? "month" : "months"}`}</span>
+                  <span className="font-mono tabular-nums text-[var(--text-primary)]">{uzs(pay.amount)}</span>
                 </li>
               ))}
             </ul>

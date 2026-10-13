@@ -14,7 +14,9 @@ import {
   CLAIM_GRACE_MS, INVITE_MS, TOKEN_LENGTH, centerPlanFacts, claimIssuedAt, cleanName, groupToken, inviteState,
   joinProfileFields, linkVerdict, makeToken, memberContext, normalizeToken, signClaim, type InviteRecord,
 } from '../api/_lib/centerInvite.js';
-import { centerEndsAt, centerPlan, contractEnded, studentExpiry, studentLimit } from '../api/_lib/centerPlan.js';
+import {
+  centerEndsAt, centerPlan, centerSeatPlans, contractEnded, freeSeats, moveVerdict, pickJoinTier, studentExpiry, studentLimit, studentTier, tierUsage,
+} from '../api/_lib/centerPlan.js';
 
 let failures = 0;
 function check(name: string, ok: boolean): void {
@@ -180,6 +182,42 @@ console.log('\ncenter');
   check('a limit written as text is read', studentLimit({ studentLimit: '12' }) === 12);
   check('a contract is not over on its last day', !contractEnded({ expiresAt: '2026-10-12' }, new Date('2026-10-12T20:00:00')));
   check('and is over the day after', contractEnded({ expiresAt: '2026-10-12' }, new Date('2026-10-13T00:00:01')));
+}
+
+// ── tiers ────────────────────────────────────────────────────────
+console.log('tiers');
+{
+  const mixed = center({ seatPlans: { basic: 2, standard: 1, premium: 0 } });
+  check('places are the sum of the blocks', studentLimit(mixed) === 3);
+  check('a center from before tiers holds all places on its plan', centerSeatPlans(center({ plan: 'basic', studentLimit: 4 })).basic === 4);
+  check('an old record sits on the center plan', studentTier({ fullName: 'A' }, center({ plan: 'standard' })) === 'standard');
+  check('a record with its own tier keeps it', studentTier({ plan: 'premium' }, center({ plan: 'standard' })) === 'premium');
+  const used = tierUsage([{ plan: 'basic' }, { plan: 'basic' }, {}], center({ plan: 'standard', seatPlans: { basic: 2, standard: 2, premium: 0 } }));
+  check('usage counts old records on the center plan', used.basic === 2 && used.standard === 1);
+  check('free places are what is left per tier', freeSeats(mixed, { basic: 2, standard: 0, premium: 0 }).basic === 0 && freeSeats(mixed, { basic: 2, standard: 0, premium: 0 }).standard === 1);
+  check('a new student goes to the block with most free places', pickJoinTier(mixed, { basic: 0, standard: 0, premium: 0 }) === 'basic');
+  check('the center can choose where new students go', pickJoinTier({ ...mixed, joinTier: 'standard' }, { basic: 0, standard: 0, premium: 0 }) === 'standard');
+  check('a full chosen block falls back to one with places', pickJoinTier({ ...mixed, joinTier: 'standard' }, { basic: 0, standard: 1, premium: 0 }) === 'basic');
+  check('no place anywhere is no tier', pickJoinTier(mixed, { basic: 2, standard: 1, premium: 0 }) === null);
+
+  const open = linkVerdict({ invite: invite(), center: mixed, used: 3, usedByTier: { basic: 2, standard: 1, premium: 0 }, now: T0 + MIN, claimIssuedAt: null });
+  check('a link is full when every block is taken, even if the count looks free', open.ok === false && open.block === 'full');
+  const full = linkVerdict({ invite: invite(), center: center({ seatPlans: { basic: 5, standard: 0, premium: 0 }, studentLimit: 5 }), used: 2, usedByTier: { basic: 5, standard: 0, premium: 0 }, now: T0 + MIN, claimIssuedAt: null });
+  check('a link is full when the blocks are taken but the count is not', full.ok === false && full.block === 'full');
+  const ok = linkVerdict({ invite: invite(), center: mixed, used: 1, usedByTier: { basic: 1, standard: 0, premium: 0 }, now: T0 + MIN, claimIssuedAt: null });
+  check('a link works while a block has a place', ok.ok === true);
+  check('joining writes the tier it was given', joinProfileFields(mixed, 'c1', 'Aziza', false, 'standard').plan === 'standard');
+  check('a lifetime plan is still kept', !('plan' in joinProfileFields(mixed, 'c1', 'Aziza', true, 'standard')));
+  // moving one student between plans (admin Users panel and the center portal)
+  const c2 = center({ seatPlans: { basic: 2, standard: 1, premium: 0 } });
+  check('a free place can be taken', moveVerdict(c2, [{ plan: 'basic' }], 'basic', false).ok === true);
+  const full2 = moveVerdict(c2, [{ plan: 'standard' }], 'standard', false);
+  check('a taken plan refuses, saying how many it has', full2.ok === false && full2.reason === 'full' && full2.bought === 1);
+  const none2 = moveVerdict(c2, [], 'premium', false);
+  check('a plan the center never bought refuses', none2.ok === false && none2.reason === 'none');
+  check('a student already on a full plan keeps it', moveVerdict(c2, [{ plan: 'standard' }], 'standard', true).ok === true);
+  check('records with no plan count on the center plan', moveVerdict(center({ plan: 'standard', studentLimit: 1 }), [{}], 'standard', false).ok === false);
+  check('the join page shows the tier given', centerPlanFacts(mixed, 'standard').id === 'standard');
 }
 
 console.log(failures === 0 ? '\nall checks passed' : `\n${failures} check(s) failed`);

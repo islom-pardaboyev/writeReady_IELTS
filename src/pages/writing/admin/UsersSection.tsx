@@ -15,6 +15,7 @@ import { Card } from "@/components/ui/Card";
 import { Input } from "@/components/ui/input";
 import { ListDetail, ListPane, RowList, ListRow, DetailView, DetailHeader, DetailSection, KeyValues } from "@/components/staff/ListDetail";
 import { EmptyState, Field, FilterChips, Initials, LoadError, Notice, RowSkeletons, SearchField, selectClass } from "@/components/staff/parts";
+import { CenterStudentPlan } from "./CenterStudentPlan";
 import { PLANS, formatDate, isExpiredPaid, isPaying, joinedToday, lastActiveLabel, planBadge, planLabel, planOf, planStatus, uzs, type PlanId } from "./format";
 import type { SectionProps, SetState, UserRow } from "./types";
 
@@ -380,7 +381,19 @@ export function UsersSection({
           </form>
         </DetailSection>
 
-        <DetailSection title="Plan" description="Paid plans run for one month from today. Learning-center students get access through their center.">
+        <DetailSection title="Plan" description={selected.centerStudent ? "A learning-center student: the plan is one of the places their center bought." : "Paid plans run for one month from today."}>
+          {selected.centerStudent ? (
+            <CenterStudentPlan
+              user={selected}
+              busy={busy}
+              onChanged={(tier) => patchUser(selected.id, { plan: tier })}
+              onLifetime={async () => {
+                if (await confirm(`Give ${selected.email} lifetime access? They stay in their center and keep their place, but the center's plan no longer limits them.`, { title: "Grant lifetime access?", confirmLabel: "Grant lifetime" })) {
+                  void changePlan(selected, "forever", countChoice);
+                }
+              }}
+            />
+          ) : (<>
           <div role="radiogroup" aria-label="Plan" className="grid grid-cols-2 gap-2 sm:grid-cols-3">
             {PLANS.map((p) => {
               const isCurrent = p.id === current && selected.plan !== "pro";
@@ -472,6 +485,7 @@ export function UsersSection({
               </p>
             </div>
           )}
+          </>)}
         </DetailSection>
 
         <DetailSection

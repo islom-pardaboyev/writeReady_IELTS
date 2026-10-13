@@ -6,6 +6,7 @@ import { nextRenewal, planCycle, usedThisCycle } from './_lib/planCycle.js';
 import { LIMITS, essayKeys, loadSavedReport, type SavedReport } from './_lib/savedReports.js';
 import { MAX_SENTENCES, countSentences, reportsPaused } from './_lib/essayGuard.js';
 import { chargeIdOf, newCharge, sweepStaleCharges, type CreditSource } from './_lib/charges.js';
+import { poolCap, poolFields, poolUsed } from './_lib/centerPool.js';
 
 // Free-plan users (no subscription) get 1 AI feedback report per calendar
 // week instead of a single lifetime bonus report.
@@ -25,7 +26,7 @@ const FREE_WEEKLY_LIMIT = 1;
  */
 export type { CreditSource };
 
-type CreditErrorCode = 'USER_NOT_FOUND' | 'LIMIT_REACHED' | 'FREE_LIMIT_REACHED' | 'FULL_ONLY' | 'PAUSED';
+type CreditErrorCode = 'USER_NOT_FOUND' | 'LIMIT_REACHED' | 'CENTER_LIMIT' | 'FREE_LIMIT_REACHED' | 'FULL_ONLY' | 'PAUSED';
 class CreditError extends Error {
   /** For LIMIT_REACHED: when the plan's allowance refills, or null when the plan ends first. */
   renewsAt: Date | null = null;
@@ -35,6 +36,12 @@ class CreditError extends Error {
 const dayMonth = (d: Date) => d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' });
 
 // FeedbackPage.tsx spots this error by its "analysis limit reached" wording.
+function centerLimitMessage(renewsAt: Date | null): string {
+  return renewsAt
+    ? `Monthly analysis limit reached. Your learning center has used all the reports it bought for this month, and they renew on ${dayMonth(renewsAt)}. Ask your center for more places.`
+    : 'Monthly analysis limit reached. Your learning center has used all the reports it bought. Ask your center to renew its contract.';
+}
+
 function limitReachedMessage(renewsAt: Date | null): string {
   return renewsAt
     ? `Monthly analysis limit reached. Your reports renew on ${dayMonth(renewsAt)}.`
@@ -70,10 +77,27 @@ async function consumeCredit(uid: string, { fullOnly = false } = {}): Promise<{ 
     const snap = await tx.get(userRef);
     if (!snap.exists) return new CreditError('USER_NOT_FOUND');
 
+    // A learning-center student's reports also count in the center's monthly
+    // pool (./_lib/centerPool.ts), so the center's document is read here, with
+    // the profile: Firestore wants every read before the first write.
+    const centerId = typeof snap.data()!.centerId === 'string' ? (snap.data()!.centerId as string) : '';
+    const centerRef = centerId ? db.collection('learningCenters').doc(centerId) : null;
+    const centerSnap = centerRef ? await tx.get(centerRef) : null;
+    // A student who holds a lifetime plan of their own is not on the center's bill.
+    const ownLifetime = snap.data()!.plan === 'forever' || snap.data()!.subscription === 'forever';
+    const center = centerSnap?.exists && !ownLifetime ? centerSnap.data()! : null;
+
     // Charges for reports that could never finish come back first, so the
     // numbers below are the ones the student really has (./_lib/charges.ts).
     const sweep = sweepStaleCharges(snap.data()!, at);
     const data = sweep.data;
+
+    // Reports the sweep gave back to the student go back to the pool too.
+    const cycleKey = planCycle(data.expiresAt).key;
+    const giveBack = center ? sweep.poolRefunds.filter((r) => r.centerId === centerId && r.cycle === cycleKey).length : 0;
+    const writePool = (taken: number) => {
+      if (center && centerRef && (taken || giveBack)) tx.set(centerRef, poolFields(center, cycleKey, taken - giveBack), { merge: true });
+    };
 
     // Takes the credit and writes down the pending charge api/feedback.ts
     // settles. Everything goes in one write, refunds from the sweep included.
@@ -81,17 +105,21 @@ async function consumeCredit(uid: string, { fullOnly = false } = {}): Promise<{ 
       const token = signToken(uid, src, at);
       const sig = token.slice(token.lastIndexOf('.') + 1);
       const swept = (sweep.fields.pendingCharges ?? {}) as Record<string, unknown>;
+      // Only a plan report counts in the pool; a bonus or free one does not.
+      const pooled = src === 'paid' && center !== null;
       tx.set(userRef, {
         ...sweep.fields,
         ...fields,
         ...seen,
-        pendingCharges: { ...swept, [chargeIdOf(sig)]: newCharge(src, data, at) },
+        pendingCharges: { ...swept, [chargeIdOf(sig)]: newCharge(src, data, at, pooled ? centerId : undefined) },
       }, { merge: true });
+      writePool(pooled ? 1 : 0);
       return { source: src, token };
     };
     // A refusal still saves what the sweep gave back.
     const refuse = (error: CreditError) => {
       if (Object.keys(sweep.fields).length) tx.set(userRef, sweep.fields, { merge: true });
+      writePool(0);
       return error;
     };
 
@@ -129,8 +157,12 @@ async function consumeCredit(uid: string, { fullOnly = false } = {}): Promise<{ 
     // The month is the plan's own, counted from its end date, so a plan given
     // on the 20th refills on the 20th, not on the 1st (./_lib/planCycle.ts).
     const used = usedThisCycle(data.usage, data.expiresAt);
-    if (used < monthlyLimit) {
-      return take('paid', { usage: { monthKey: planCycle(data.expiresAt).key, count: used + 1 } });
+    // The center's pool is the sum of what its places were priced for. A
+    // student who still has their own allowance is stopped here only when the
+    // center's students, past and present, have already written all of it.
+    const poolFull = center !== null && poolUsed(center, cycleKey) - giveBack >= poolCap(center);
+    if (used < monthlyLimit && !poolFull) {
+      return take('paid', { usage: { monthKey: cycleKey, count: used + 1 } });
     }
 
     // The month's allowance is spent. Fall back to admin-granted bonus reports
@@ -142,7 +174,7 @@ async function consumeCredit(uid: string, { fullOnly = false } = {}): Promise<{ 
     const paidBonus = typeof data.bonusAnalyses === 'number' ? data.bonusAnalyses : 0;
     if (paidBonus > 0) return take('bonus', { bonusAnalyses: paidBonus - 1 });
 
-    const limitReached = new CreditError('LIMIT_REACHED');
+    const limitReached = new CreditError(poolFull && used < monthlyLimit ? 'CENTER_LIMIT' : 'LIMIT_REACHED');
     limitReached.renewsAt = nextRenewal(data.expiresAt);
     return refuse(limitReached);
   });
@@ -222,6 +254,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     if (saved) return res.status(200).json(savedResponse(saved));
     if (e instanceof CreditError) {
       if (e.code === 'LIMIT_REACHED') return res.status(429).json({ error: limitReachedMessage(e.renewsAt) });
+      if (e.code === 'CENTER_LIMIT') return res.status(429).json({ error: centerLimitMessage(e.renewsAt) });
       if (e.code === 'FREE_LIMIT_REACHED') return res.status(429).json({ error: "You've used your free essay check for this week. Upgrade to Basic, Standard, or Premium for more reports, or come back next week." });
       if (e.code === 'USER_NOT_FOUND') return res.status(404).json({ error: 'User profile not found.' });
       if (e.code === 'PAUSED') return res.status(429).json({ error: "Several of your reports didn't finish today. You weren't charged for any of them, but new reports are paused until tomorrow. If this keeps happening, message @writeready_admin on Telegram." });
