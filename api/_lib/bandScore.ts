@@ -399,6 +399,8 @@ const REPORT_SECTIONS: Record<string, (v: unknown) => boolean> = {
   sentenceAnalysis: Array.isArray,
   // The evidence has a "vocabulary" and a "grammar" too, but they are objects.
   vocabulary: Array.isArray,
+  topicCollocations: Array.isArray,
+  ownVoice: Array.isArray,
   grammar: Array.isArray,
 };
 

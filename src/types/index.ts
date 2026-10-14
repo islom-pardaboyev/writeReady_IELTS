@@ -64,6 +64,22 @@ export interface VocabItem {
   exampleFromEssay: string;
 }
 
+/** A high-level collocation for the essay's topic. Newer reports only. */
+export interface TopicCollocation {
+  collocation: string;
+  uzbek: string;
+  english: string;
+  example: string;
+}
+
+/** A passage an examiner could read as templated, and how to make it the student's own. Newer reports only. */
+export interface OwnVoiceTip {
+  signal: string;
+  quote: string;
+  why: string;
+  makeItYours: string;
+}
+
 export interface GrammarPoint {
   point: string;
   explanation: string;
@@ -103,6 +119,10 @@ export interface EnhancedFeedbackResult {
   sampleResponse: string;
   sentenceAnalysis: SentenceAnalysis[];
   vocabulary: VocabItem[];
+  /** Newer reports only: topic-specific collocations, mostly noun collocations. */
+  topicCollocations?: TopicCollocation[];
+  /** Newer reports only: templated or generic passages and how to personalise them. Never a verdict on who wrote it. */
+  ownVoice?: OwnVoiceTip[];
   grammar: GrammarPoint[];
   limited?: boolean;
   /** The feedback_reports entry this report is saved as. Needed to verify a score card. */
@@ -141,6 +161,11 @@ export interface HumanReviewTaskPart {
   imageBase64?: string;
   /** Task 1 prompt id, for charts stored in Firestore. */
   imagePromptId?: string;
+  /**
+   * How the student's browser saw this essay written (src/lib/writingTrace.ts).
+   * A hint for the teacher, never proof: it is counted in the student's browser.
+   */
+  writing?: { pastedChars: number; chars: number; activeSeconds: number };
 }
 
 export type HumanReviewStatus = 'pending' | 'checked';

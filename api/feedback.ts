@@ -8,6 +8,7 @@ import { archiveReport, pdfHistoryLimit } from './_lib/reportArchive.js';
 import { MAX_SENTENCES, countSentences, nextRefundUsage } from './_lib/essayGuard.js';
 import { chargeIdOf, clearCharge, pendingChargeOf, poolRefundOf, refundFields, type CreditSource } from './_lib/charges.js';
 import { poolRefundWrites } from './_lib/centerPool.js';
+import { stockPhraseLine } from './_lib/stockPhrases.js';
 import {
   CRITERIA, cleanBand, extractJson, liftReportFields, normalizeScores, readJson, readLooseJson, type BandScores, type Criterion,
 } from './_lib/bandScore.js';
@@ -1026,7 +1027,7 @@ ${studentText(question)}
 </question>${chart ? `\n${chartLine(chart, fullReport)}` : ''}
 <essay words="${wordCount}">
 ${studentText(essay)}
-</essay>${lengthLine(wordCount)}${consistency ? `\n\n${consistencyLine(consistency, taskType)}` : ''}`;
+</essay>${lengthLine(wordCount)}${stockPhraseLine(essay, question)}${consistency ? `\n\n${consistencyLine(consistency, taskType)}` : ''}`;
 }
 
 function scoringMethod(): string {
@@ -1298,6 +1299,8 @@ export function reportJsonSchema(taskType: string, fullReport: boolean, extra: R
       improved: STRING,
     })),
     vocabulary: listOf(object({ word: STRING, uzbek: STRING, english: STRING, exampleFromEssay: STRING })),
+    topicCollocations: listOf(object({ collocation: STRING, uzbek: STRING, english: STRING, example: STRING })),
+    ownVoice: listOf(object({ signal: STRING, quote: STRING, why: STRING, makeItYours: STRING })),
     grammar: listOf(object({ kind: oneOf(['mistake', 'add']), point: STRING, explanation: STRING, yours: STRING, example: STRING })),
     ...extra,
   });
@@ -1404,7 +1407,42 @@ function vocabularyRule(taskType: string): string {
   const focus = taskType === 'Task 1'
     ? 'For Task 1, favour the language of describing data: trends (a sharp rise, level off, fluctuate), comparison (twice as many as, the gap narrowed), proportion (account for, the majority of) and approximation (just under, roughly a third), chosen to fit this visual.'
     : 'For Task 2, favour the language this topic needs: its key collocations (widen the gap, place a burden on), and precise verbs for cause, effect and stance (stem from, undermine, it is debatable whether).';
-  return `- vocabulary: 8 to 15 items, most useful first. Fewer real items are better than padding: stop when the useful ones run out. Each item fixes a real weakness in THIS essay: a word the student repeated, a vague or too-general word (good, bad, big, thing, people, very, a lot of), a wrong or unnatural collocation, or an idea they expressed in a long, clumsy way. Name that weaker wording in "english" as 'instead of: ...'. If the essay has fewer real weaknesses, add collocations this topic clearly needs, but never pad the list with weak or obvious words. ${focus} Prefer collocations and short phrases over single rare words: precise and natural beats rare. The level must be what a Band 7-8 writer really uses, not a thesaurus word. Never suggest memorised or overused "IELTS words" (plethora, myriad, paramount, a double-edged sword, in this day and age, nowadays as an opener, last but not least), a word the student already used correctly, or two items with the same meaning. "exampleFromEssay" must use the word correctly, in the student's own context, with the grammar the word needs (verb patterns, prepositions). Spread the examples across different sentences of the essay: never use one sentence for more than two items.`;
+  return `- vocabulary: 8 to 15 items, most useful first. Fewer real items are better than padding: stop when the useful ones run out. Each item fixes a real weakness in THIS essay: a word the student repeated, a vague or too-general word (good, bad, big, thing, people, very, a lot of), a wrong or unnatural collocation, or an idea they expressed in a long, clumsy way. Name that weaker wording in "english" as 'instead of: ...'. If the essay has fewer real weaknesses, add collocations this topic clearly needs, but never pad the list with weak or obvious words. ${focus} Prefer collocations and short phrases over single rare words: precise and natural beats rare. The level must be what a Band 7-8 writer really uses, not a thesaurus word. Never suggest memorised or overused "IELTS words" (plethora, myriad, paramount, a double-edged sword, in this day and age, nowadays as an opener, last but not least), a word the student already used correctly, or two items with the same meaning. "exampleFromEssay" must use the word correctly, in the student's own context, with the grammar the word needs (verb patterns, prepositions). Spread the examples across different sentences of the essay: never use one sentence for more than two items. Noun collocations (a growing body of evidence, a widespread concern, a marked decline, a heavy burden) earn more Lexical Resource credit than single words, so when two items would fix the same weakness, choose the noun collocation. ${uzbekRule}`;
+}
+
+/**
+ * The Uzbek translation shared by the vocabulary and topic collocation lists.
+ * A bare "translate this" produced word-for-word renderings of collocations,
+ * Cyrillic or Russian words, and the dictionary's first sense, not the one
+ * the sentence needs.
+ */
+const uzbekRule = `"uzbek" is the natural Uzbek for the whole phrase in the sense it has in the example, not each word translated one by one: give the Uzbek a fluent speaker would say for the idea ("a marked decline" is "sezilarli pasayish", not "belgilangan pasayish"). Latin script only, never Cyrillic, and no Russian or English words unless Uzbek really uses that word. Give 1 to 4 words, the best single rendering: no slashes, no brackets, no explanation (the English line explains). Never leave it empty or copy the English.`;
+
+/**
+ * Topic collocations: the phrases a Band 7-9 writer uses on THIS topic, taken
+ * from the question's field rather than from the student's mistakes, so the
+ * student leaves with language to reuse. Noun collocations lead because they
+ * carry most of the Lexical Resource credit examiners look for. Output only,
+ * like vocabulary: it never touches the scoring rules.
+ */
+function topicCollocationRule(taskType: string): string {
+  const focus = taskType === 'Task 1'
+    ? 'For Task 1, they are the phrases this visual\'s subject and data need: noun collocations for trends and figures (a steady upward trend, a sharp fluctuation, a marginal difference, the lion\'s share of) and for the thing measured, in this visual\'s own field.'
+    : 'For Task 2, they are the phrases this topic\'s field needs: noun collocations for its issues, causes and effects (a heavy financial burden, a growing sense of isolation, the widening gap between rich and poor), and verb + noun and adjective + noun collocations from the same field.';
+  return `- topicCollocations: 8 to 12 items. High-level collocations a Band 8-9 writer would use on this exact topic, whether or not the student wrote anything near them. At least two thirds are noun collocations (adjective + noun, noun + noun, noun + preposition + noun); the rest are verb + noun or adverb + adjective. ${focus} Every item must belong to this topic's field: a phrase that would fit any essay (a wide range of, play a vital role) is not topic-specific, so leave it out. Natural and exact beats rare: no memorised "IELTS phrases" (a double-edged sword, in this day and age, plethora, myriad), no phrase the student already used correctly, and no item that repeats one in "vocabulary". "english" is a short plain-English meaning. "example" is one new sentence, about 12 to 20 words, using the collocation correctly in this essay's own context and position, with the grammar it needs; it is not a copy of the student's sentence, and no two examples share a sentence pattern. ${uzbekRule}`;
+}
+
+/**
+ * "Your own voice": passages an examiner could read as templated or generic,
+ * with a way to make each one the student's own. It is deliberately NOT an AI
+ * detector. A classifier flags simple, correct English by second-language
+ * writers as machine-made and has no ground truth, so no percentage and no
+ * verdict is ever given; the section only names what is checkable in the
+ * text and what to do about it. Output only, like readability: it never
+ * touches the scoring rules.
+ */
+function ownVoiceRule(): string {
+  return `- ownVoice: 0 to 5 items, most important first; an empty array when the essay already reads as the student's own, which is a good result and must not be padded. Each item is a passage an examiner could read as templated or generic: a stock opener or closer, a sweeping claim with no example behind it, a run of sentences with the same shape and length, vocabulary much more advanced than the grammar around it, a topic sentence that could open any essay on any topic, or an example with no detail from the student's own country, school, city or experience. "signal" names that pattern in 2 to 5 plain words. "quote" is the exact words from the essay, a phrase or one sentence. "why" is one sentence on how it reads to an examiner, as in "this opener fits any essay, so it shows no planning". "makeItYours" is a concrete rewrite or idea using details this student could really use, such as a local example. Never say, hint or ask whether the essay was written by AI, a tool or another person, and never give a percentage, a score or a verdict about its origin: the student's English may simply be simple and correct, and that is not evidence. Do not repeat a point already made in readability or vocabulary.`;
 }
 
 /**
@@ -1489,6 +1527,22 @@ ${scoresSchema(taskType, true)}
       "exampleFromEssay": "<one of the student's own sentences or ideas, rewritten naturally with this word>"
     }
   ],
+  "topicCollocations": [
+    {
+      "collocation": "<a high-level collocation for THIS topic, mostly noun collocations (see the topicCollocations rule)>",
+      "uzbek": "<natural Uzbek for the whole phrase, Latin script, 1 to 4 words>",
+      "english": "<a short plain-English meaning>",
+      "example": "<one new sentence on this essay's topic that uses the collocation correctly>"
+    }
+  ],
+  "ownVoice": [
+    {
+      "signal": "<2 to 5 plain words naming the pattern (see the ownVoice rule)>",
+      "quote": "<the EXACT words from the student essay>",
+      "why": "<one sentence: how an examiner reads this passage>",
+      "makeItYours": "<a concrete rewrite or idea with a detail from the student's own life or country>"
+    }
+  ],
   "grammar": [
     {
       "kind": "<mistake | add (see the grammar rule)>",
@@ -1504,6 +1558,8 @@ STRICT RULES:
 - The reply is one valid JSON object and nothing else. Close every object and array you open, in order: "evidence" and the objects inside it close before "bandRationale" begins. Never put a comma before a closing bracket.
 - sentenceAnalysis: cover EVERY sentence in the essay, in order
 ${vocabularyRule(taskType)}
+${topicCollocationRule(taskType)}
+${ownVoiceRule()}
 ${grammarRule(taskType)}
 ${readabilityRule(taskType)}
 - Keep every feedback/strength/issue string to one concise sentence

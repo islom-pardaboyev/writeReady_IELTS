@@ -467,7 +467,9 @@ export default function CenterAdminPage() {
   // What the Overview and Analytics pages say, worked out by the rules in
   // src/lib/centerInsights.ts (checked offline by scripts/test-center-insights.ts).
   const facts = useMemo(() => analytics.map((a) => a.facts), [analytics]);
-  const attention = useMemo(() => attentionList(facts, allowance, new Date()), [facts, allowance]);
+  // Each student is on their own plan, so each has their own monthly allowance.
+  const allowanceById = useMemo(() => new Map(analytics.map((a) => [a.facts.id, allowanceOf(a.student)])), [analytics, centerData?.plan]); // eslint-disable-line react-hooks/exhaustive-deps
+  const attention = useMemo(() => attentionList(facts, (f) => allowanceById.get(f.id) ?? 0, new Date()), [facts, allowanceById]);
   const summary = useMemo(() => classSummary(facts), [facts]);
   const trend = useMemo(() => classTrend(facts, new Date()), [facts]);
   // Students who have been quiet, or never started, are the first places to free.
@@ -852,7 +854,7 @@ export default function CenterAdminPage() {
     </ListPane>
   );
 
-  const pickedFlags = picked ? attentionFor(picked.facts, allowance, new Date()) : [];
+  const pickedFlags = picked ? attentionFor(picked.facts, allowanceOf(picked.student), new Date()) : [];
   const pickedProgress = picked ? progressOf(picked.facts.points) : null;
   // The chart shows the last twelve reports; older ones are still in the average.
   const pickedPoints = picked ? picked.facts.points.slice(-12) : [];

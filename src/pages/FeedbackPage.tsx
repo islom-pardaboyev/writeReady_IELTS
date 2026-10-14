@@ -1407,7 +1407,7 @@ export function FeedbackPage() {
                     const count =
                       tab.id === 'essay' ? (feedback.sentenceAnalysis ?? []).filter((s) => s.type !== 'ok').length
                       : tab.id === 'readability' ? feedback.readability?.tips?.length ?? 0
-                      : tab.id === 'vocabulary' ? feedback.vocabulary?.length ?? 0
+                      : tab.id === 'vocabulary' ? (feedback.vocabulary?.length ?? 0) + (feedback.topicCollocations?.length ?? 0)
                       : tab.id === 'grammar' ? feedback.grammar?.length ?? 0
                       : 0;
                     return (
@@ -1477,6 +1477,31 @@ export function FeedbackPage() {
                       </li>
                     ))}
                   </ol>
+                  {(feedback.ownVoice ?? []).length > 0 && (
+                    <div className="mt-10">
+                      <h3 className="m-0 font-display text-lg font-extrabold text-[var(--text-primary)]">Make it sound like you</h3>
+                      <p className="m-0 mt-1 max-w-prose text-sm leading-relaxed text-[var(--text-secondary)]">
+                        Examiners reward ideas that are specific and personal. These passages could open any essay, so they earn less than they could.
+                      </p>
+                      <ol className="mt-4 flex flex-col gap-3 list-none p-0">
+                        {(feedback.ownVoice ?? []).map((tip, i) => (
+                          <li key={i} className="rounded-[22px] border border-[var(--border-color)] bg-[var(--bg-card)] px-5 py-5 sm:px-6">
+                            <p className="m-0 font-semibold text-[var(--text-primary)]">{tip.signal}</p>
+                            {tip.quote && (
+                              <blockquote className="mt-3 mb-0 rounded-[10px] bg-[var(--bg-subtle)] px-3.5 py-2.5 text-base leading-relaxed text-[var(--text-secondary)]">
+                                <span className="mb-1 block text-xs font-semibold text-[var(--text-secondary)]">Your version</span>
+                                &ldquo;{tip.quote}&rdquo;
+                              </blockquote>
+                            )}
+                            {tip.why && <p className="m-0 mt-2.5 text-sm leading-relaxed text-[var(--text-secondary)]">{tip.why}</p>}
+                            <div className="mt-2.5">
+                              <CorrectionSheet label="More personal" icon={BookOpen}>{tip.makeItYours}</CorrectionSheet>
+                            </div>
+                          </li>
+                        ))}
+                      </ol>
+                    </div>
+                  )}
                 </section>
               )}
 
@@ -1601,6 +1626,27 @@ export function FeedbackPage() {
                       </button>
                     ))}
                   </div>
+                  {(feedback.topicCollocations ?? []).length > 0 && (
+                    <section aria-labelledby="fp-topic-collocations" className="mt-10">
+                      <h3 id="fp-topic-collocations" className="m-0 flex items-center gap-2 font-display text-lg font-extrabold text-[var(--text-primary)]">
+                        <Sparkles className="w-[18px] h-[18px] text-[var(--ink-blue)]" aria-hidden /> Topic collocations
+                        <span className="rounded-full bg-[var(--bg-subtle)] px-2 py-0.5 font-mono text-xs font-medium tabular-nums text-[var(--text-secondary)]">{(feedback.topicCollocations ?? []).length}</span>
+                      </h3>
+                      <p className="m-0 mt-1 mb-4 text-sm text-[var(--text-secondary)]">
+                        High-level collocations for your topic, mostly noun collocations. Examiners reward them as precise, natural vocabulary.
+                      </p>
+                      <ul className="m-0 grid list-none grid-cols-1 gap-3 p-0 sm:grid-cols-2">
+                        {(feedback.topicCollocations ?? []).map((c, i) => (
+                          <li key={i} className="rounded-[18px] border border-[var(--border-color)] bg-[var(--bg-card)] px-4 py-3.5">
+                            <p className="m-0 font-display text-base font-extrabold leading-snug text-[var(--text-primary)]">{c.collocation}</p>
+                            <p className="m-0 mt-0.5 text-sm font-semibold text-[var(--ink-blue)]">{c.uzbek}</p>
+                            <p className="m-0 mt-1 text-xs leading-snug text-[var(--text-secondary)]">{c.english}</p>
+                            <p className="m-0 mt-2 rounded-[10px] bg-[var(--bg-subtle)] px-2.5 py-2 text-xs leading-snug text-[var(--text-primary)]">&ldquo;{c.example}&rdquo;</p>
+                          </li>
+                        ))}
+                      </ul>
+                    </section>
+                  )}
                 </div>
               ))}
 

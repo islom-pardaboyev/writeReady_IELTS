@@ -105,9 +105,10 @@ export function attentionFor(s: StudentFacts, allowance: number, now: Date): Att
 }
 
 /** Every student with at least one flag, the most urgent first, then by name. */
-export function attentionList(students: StudentFacts[], allowance: number, now: Date): AttentionItem[] {
+/** `allowance` is one number for everyone, or looks it up per student (each can be on a different plan). */
+export function attentionList(students: StudentFacts[], allowance: number | ((s: StudentFacts) => number), now: Date): AttentionItem[] {
   return students
-    .map((s) => ({ id: s.id, name: s.name, flags: attentionFor(s, allowance, now) }))
+    .map((s) => ({ id: s.id, name: s.name, flags: attentionFor(s, typeof allowance === 'function' ? allowance(s) : allowance, now) }))
     .filter((i) => i.flags.length > 0)
     .sort((a, b) => ORDER[a.flags[0].kind] - ORDER[b.flags[0].kind] || a.name.localeCompare(b.name));
 }
