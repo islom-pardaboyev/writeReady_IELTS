@@ -3,7 +3,15 @@ import { useAuth } from './useAuth';
 import { createHumanReview, InsufficientBalanceError } from '../firebase/teachers';
 import { getHumanCheckPrice, getHumanCheckPlatformFee } from './useFeatureFlag';
 import { notifyTeacher } from '../lib/notifyTeacher';
+import { traceFor } from '../lib/writingTrace';
 import type { HumanReview, HumanReviewTaskPart, Teacher } from '../types';
+
+/** The part with how this browser saw its essay written, when it did. */
+const withTrace = (part?: HumanReviewTaskPart): HumanReviewTaskPart | undefined => {
+  if (!part) return part;
+  const writing = traceFor(part.essayText);
+  return writing ? { ...part, writing } : part;
+};
 
 interface HumanCheckParts {
   task1?: HumanReviewTaskPart;
@@ -70,8 +78,8 @@ export function useHumanCheck(mode: HumanReview['mode']) {
         teacherId: teacher.id,
         teacherName: teacher.name,
         mode,
-        task1: pendingParts.task1,
-        task2: pendingParts.task2,
+        task1: withTrace(pendingParts.task1),
+        task2: withTrace(pendingParts.task2),
       }, price, platformFee);
 
       // Not awaited: the teachers' group is told in the background.

@@ -92,7 +92,7 @@ const FEATURES: Record<CoveringPlan, string[]> = {
   basic: [
     "5 AI analyses / month",
     "Full band-score & sentence-level feedback",
-    "Vocabulary & grammar practice",
+    "Vocabulary, topic collocations & grammar practice",
     "Sample essay + PDF export",
     "Download your last 3 reports as PDFs from the dashboard",
   ],

@@ -1,4 +1,4 @@
-import type { CategoryFeedback, EnhancedFeedbackCategories, EnhancedFeedbackResult, GrammarPoint } from "@/types";
+import type { CategoryFeedback, EnhancedFeedbackCategories, EnhancedFeedbackResult, GrammarPoint, OwnVoiceTip, TopicCollocation } from "@/types";
 import { CRITERIA, liftReportFields, normalizeScores } from "@shared/bandScore";
 
 // The model's report JSON turned into what the feedback page and its PDF
@@ -58,6 +58,21 @@ export function toFeedbackResult(parsed: unknown, limited: boolean, taskType: 'T
     })
     .filter((g) => g.point);
 
+  // Newer reports only. Kept only when they have what the page shows, so a
+  // report without them (older, or score-only) simply has none.
+  const topicCollocations = list<Record<string, unknown>>(p.topicCollocations)
+    .filter((c) => c && typeof c === 'object')
+    .map((c): TopicCollocation => ({
+      collocation: text(c.collocation).trim(), uzbek: text(c.uzbek).trim(), english: text(c.english).trim(), example: text(c.example).trim(),
+    }))
+    .filter((c) => c.collocation && c.uzbek);
+  const ownVoice = list<Record<string, unknown>>(p.ownVoice)
+    .filter((t) => t && typeof t === 'object')
+    .map((t): OwnVoiceTip => ({
+      signal: text(t.signal).trim(), quote: text(t.quote).trim(), why: text(t.why).trim(), makeItYours: text(t.makeItYours).trim(),
+    }))
+    .filter((t) => t.signal && t.makeItYours);
+
   return {
     taskType,
     topic: text(p.topic) || 'General',
@@ -70,6 +85,8 @@ export function toFeedbackResult(parsed: unknown, limited: boolean, taskType: 'T
     sampleResponse: text(p.sampleResponse),
     sentenceAnalysis: list(p.sentenceAnalysis),
     vocabulary: list(p.vocabulary),
+    ...(topicCollocations.length ? { topicCollocations } : {}),
+    ...(ownVoice.length ? { ownVoice } : {}),
     grammar,
     limited,
   };
@@ -100,5 +117,7 @@ export function withRealQuotes(result: EnhancedFeedbackResult, essay: string): E
     ...result.readability,
     tips: result.readability.tips.map((t) => (t.original && !inEssay(t.original) ? { ...t, original: '' } : t)),
   };
-  return { ...result, grammar, readability };
+  // A "your version" quote the student never wrote is hidden the same way.
+  const ownVoice = result.ownVoice?.map((t) => (t.quote && !inEssay(t.quote) ? { ...t, quote: '' } : t));
+  return { ...result, grammar, readability, ...(ownVoice ? { ownVoice } : {}) };
 }

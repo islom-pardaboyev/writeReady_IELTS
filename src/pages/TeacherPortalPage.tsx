@@ -22,6 +22,23 @@ const MODE_LABEL: Record<HumanReview["mode"], string> = { mock: "Mock exam", pra
 
 const tasksOf = (r: HumanReview) => [r.task1 && "Task 1", r.task2 && "Task 2"].filter(Boolean).join(" and ");
 
+const PASTED_SHARE = 0.5;
+/** About 40 words a minute: a fast typist, sustained. */
+const FASTEST_CHARS_PER_SECOND = 4;
+
+/**
+ * What the student's browser counted while they wrote this essay, in plain
+ * words and never as a verdict: it is a hint, and a browser can be wrong.
+ */
+const writingNote = (w: HumanReviewTaskPart["writing"]) => {
+  if (!w || !w.chars) return null;
+  const pct = Math.round((w.pastedChars / w.chars) * 100);
+  const time = w.activeSeconds < 60 ? "under 1 minute" : `${Math.round(w.activeSeconds / 60)} min`;
+  const typed = w.chars - w.pastedChars;
+  const odd = w.pastedChars / w.chars >= PASTED_SHARE || typed > Math.max(w.activeSeconds, 1) * FASTEST_CHARS_PER_SECOND;
+  return { text: `${time} of writing, ${pct}% pasted in`, odd };
+};
+
 const monthKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
 const monthLabel = (key: string) => {
   const [y, m] = key.split("-").map(Number);
@@ -289,6 +306,15 @@ export default function TeacherPortalPage() {
         meta={`${MODE_LABEL[selected.mode] ?? selected.mode}, ${tasksOf(selected)}`}
       />
       {notice && <Notice tone={notice.tone} className="mt-5">{notice.text}</Notice>}
+
+      {([["Task 1", selected.task1], ["Task 2", selected.task2]] as const).map(([label, part]) => {
+        const note = writingNote(part?.writing);
+        return note ? (
+          <p key={label} className={`mt-3 mb-0 text-xs ${note.odd ? "text-amber-700 dark:text-amber-400" : "text-[var(--text-secondary)]"}`}>
+            {label}: {note.text}.{note.odd ? " Much of this essay may have been pasted in; the student's browser counted this, so treat it as a hint." : ""}
+          </p>
+        ) : null;
+      })}
 
       <DetailSection title="1. Download the essay" description="A Word file with the question and the student's essay, ready for your comments.">
         <Button onClick={() => handleDownload(selected)} loading={busy === "download"} disabled={busy !== null}>

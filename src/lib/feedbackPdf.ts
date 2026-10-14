@@ -393,6 +393,8 @@ export async function downloadFeedbackPdf({
     .filter((c) => c.strengths.length > 0 || c.issues.length > 0);
   const sentences = (feedback.sentenceAnalysis ?? []).filter((s) => nonEmpty(s?.sentence));
   const vocab = (feedback.vocabulary ?? []).filter((v) => nonEmpty(v?.word));
+  const ownVoice = (feedback.ownVoice ?? []).filter((t) => nonEmpty(t?.signal) && nonEmpty(t?.makeItYours));
+  const topicColl = (feedback.topicCollocations ?? []).filter((c) => nonEmpty(c?.collocation));
   const grammar = (feedback.grammar ?? []).filter((g) => nonEmpty(g?.point));
   const sample = nonEmpty(feedback.sampleResponse) ? feedback.sampleResponse : null;
   const words = essay.trim() ? countWords(essay) : (feedback.wordCount ?? 0);
@@ -401,10 +403,12 @@ export async function downloadFeedbackPdf({
   if (fixes.length) planned.push("What to fix first");
   if (gapText) planned.push("Reaching the next band");
   if (readability.length) planned.push("Improve readability");
+  if (ownVoice.length) planned.push("Make it sound like you");
   if (criteria.length) planned.push("Feedback by criterion");
   planned.push("Your essay");
   if (sentences.length) planned.push("Sentence by sentence");
   if (vocab.length) planned.push("Vocabulary to learn");
+  if (topicColl.length) planned.push("Topic collocations");
   if (grammar.length) planned.push("Grammar to practise");
   if (sample) planned.push("Model answer");
 
@@ -570,6 +574,41 @@ export async function downloadFeedbackPdf({
         blocks: [
           { kind: "draw", h: 3.4, draw: (top) => eyebrow("EASIER TO READ", cx + 3, top + 2.6, MET) },
           text(tip.clearer, 10, "normal", [6, 95, 70], cx + 3, cw - 6, { before: 1.2 }),
+        ],
+      });
+      card(blocks, { pad: 4, border: true, edge: BRAND, after: 3.5 });
+    });
+  }
+
+  // ── 2c. Make it sound like you ──────────────────────────────────────────
+  if (ownVoice.length) {
+    section(
+      "Make it sound like you",
+      "Examiners reward ideas that are specific and personal. These passages could open any essay, so they earn less than they could.",
+      null,
+      30,
+    );
+    const cx = X + 6;
+    const cw = W - 11;
+    ownVoice.forEach((tip) => {
+      const blocks: Block[] = [text(tip.signal, 10.5, "bold", INK, cx, cw)];
+      if (nonEmpty(tip.quote)) {
+        blocks.push(
+          { kind: "draw", h: 6, draw: (top) => eyebrow("YOUR VERSION", cx, top + 5.2) },
+          text(`"${tip.quote}"`, 9.5, "normal", BODY, cx, cw, { before: 1 }),
+        );
+      }
+      if (nonEmpty(tip.why)) blocks.push(text(tip.why, 10, "normal", BODY, cx, cw, { before: 2 }));
+      blocks.push({
+        kind: "panel",
+        fill: MINT,
+        x: cx,
+        w: cw,
+        pad: 3,
+        before: 3.5,
+        blocks: [
+          { kind: "draw", h: 3.4, draw: (top) => eyebrow("MORE PERSONAL", cx + 3, top + 2.6, MET) },
+          text(tip.makeItYours, 10, "normal", [6, 95, 70], cx + 3, cw - 6, { before: 1.2 }),
         ],
       });
       card(blocks, { pad: 4, border: true, edge: BRAND, after: 3.5 });
@@ -742,25 +781,27 @@ export async function downloadFeedbackPdf({
   }
 
   // ── 6. Vocabulary to learn ──────────────────────────────────────────────
-  if (vocab.length) {
-    section(
-      "Vocabulary to learn",
-      "Band 7+ words and phrases for this topic, with the Uzbek translation, the meaning and an example sentence to copy the pattern from.",
-      `${vocab.length} ${vocab.length === 1 ? "word" : "words"}`,
-      24,
-    );
+  const wordSection = (
+    items: { word: string; uzbek: string; english: string; example: string }[],
+    title: string,
+    about: string,
+    countLabel: string,
+    gap: number,
+  ) => {
+    if (!items.length) return;
+    section(title, about, countLabel, gap);
     const wordW = 44;
     const lx = X + wordW + 4;
     const vx = lx + 20;
     const vw = X + W - vx;
     hairline(y);
-    vocab.forEach((v) => {
+    items.forEach((v) => {
       const word = text(v.word, 11, "bold", BRAND, X, wordW, { leading: 1.35 });
       const pairs = (
         [
           ["UZBEK", v.uzbek, "normal", INK],
           ["MEANING", v.english, "normal", BODY],
-          ["EXAMPLE", nonEmpty(v.exampleFromEssay) ? `"${v.exampleFromEssay.trim()}"` : "", "italic", BODY],
+          ["EXAMPLE", nonEmpty(v.example) ? `"${v.example.trim()}"` : "", "italic", BODY],
         ] as [string, string, Style, RGB][]
       )
         .filter(([, value]) => nonEmpty(value))
@@ -790,7 +831,21 @@ export async function downloadFeedbackPdf({
       );
       hairline(y);
     });
-  }
+  };
+  wordSection(
+    vocab.map((v) => ({ ...v, example: v.exampleFromEssay })),
+    "Vocabulary to learn",
+    "Band 7+ words and phrases for this topic, with the Uzbek translation, the meaning and an example sentence to copy the pattern from.",
+    `${vocab.length} ${vocab.length === 1 ? "word" : "words"}`,
+    24,
+  );
+  wordSection(
+    topicColl.map((c) => ({ word: c.collocation, uzbek: c.uzbek, english: c.english, example: c.example })),
+    "Topic collocations",
+    "High-level collocations for this topic, mostly noun collocations. Examiners reward them as precise, natural vocabulary.",
+    `${topicColl.length} ${topicColl.length === 1 ? "phrase" : "phrases"}`,
+    24,
+  );
 
   // ── 7. Grammar to practise ──────────────────────────────────────────────
   if (grammar.length) {
