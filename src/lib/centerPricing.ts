@@ -187,3 +187,154 @@ export function quoteCenter({ planId, seats, months, extraPercent = 0 }: CenterQ
     freeSeats: pricedAs > s && floor * pricedAs * m <= best ? { seats: pricedAs, extra: pricedAs - s } : null,
   };
 }
+
+// ── a center that buys places on several tiers ───────────────────────────
+
+/** Places bought on each tier: `{ basic: 20, standard: 8, premium: 2 }`. */
+export type SeatPlans = Record<CenterPlanId, number>;
+
+export const emptySeatPlans = (): SeatPlans => ({ basic: 0, standard: 0, premium: 0 });
+
+export const seatTotal = (s: SeatPlans): number => s.basic + s.standard + s.premium;
+
+/**
+ * The places a center holds on each tier, read from its document. A center
+ * from before tiers has all its places on its one plan, so nothing needs
+ * migrating (the same reading as centerSeatPlans in api/_lib/centerPlan.ts).
+ */
+export function seatPlansOf(c: { seatPlans?: unknown; plan?: string | null; studentLimit?: number | null }): SeatPlans {
+  const out = emptySeatPlans();
+  const src = c.seatPlans && typeof c.seatPlans === 'object' ? (c.seatPlans as Record<string, unknown>) : null;
+  if (src) {
+    for (const id of CENTER_PLAN_IDS) {
+      const n = Number(src[id] ?? 0);
+      out[id] = Number.isFinite(n) && n > 0 ? Math.min(10_000, Math.floor(n)) : 0;
+    }
+    if (seatTotal(out) > 0) return out;
+  }
+  const n = Number(c.studentLimit ?? 30);
+  out[centerPlanOf(c.plan)] = Number.isFinite(n) && n > 0 ? Math.floor(n) : 30;
+  return out;
+}
+
+export interface CenterMixInput {
+  seatPlans: SeatPlans;
+  months: number;
+  /** Hand-typed discount for a negotiated deal, as a percent. */
+  extraPercent?: number;
+}
+
+export interface CenterMixLine {
+  planId: CenterPlanId;
+  seats: number;
+  /** What this block costs for the whole contract, after the discounts and the floor. */
+  totalUZS: number;
+}
+
+export interface CenterMixQuote {
+  seats: number;
+  months: number;
+  lines: CenterMixLine[];
+  listTotalUZS: number;
+  tierPercent: number;
+  extraPercent: number;
+  totalUZS: number;
+  /** What one place costs for one month on average. */
+  perSeatMonthUZS: number;
+  savingUZS: number;
+  /** What was added to bring blocks that fell under their AI cost up to it. */
+  raisedToFloorUZS: number;
+  /** The order size whose bulk discount was used: the seats bought, or a bigger tier that costs less. */
+  pricedAsSeats: number;
+  /** Set when a bigger tier costs no more, so the center can have the extra places for the same money. */
+  freeSeats: { seats: number; extra: number } | null;
+  /** Reports the whole order can write in a month: the center's pool before headroom. */
+  monthlyReports: number;
+}
+
+/**
+ * Prices a contract of places on several tiers.
+ *
+ * The bulk ladder is read on the TOTAL number of places, so 20 Basic and 5
+ * Premium together earn the 25-place discount. Each block is still held to its
+ * own floor (floorPerSeatMonthUZS): a Premium place never goes under what its
+ * 20 reports cost, however many Basic places sit beside it. As in quoteCenter,
+ * the center never pays more for fewer places: the quote is the cheapest
+ * price any bigger tier would give.
+ */
+export function quoteCenterMix({ seatPlans, months, extraPercent = 0 }: CenterMixInput): CenterMixQuote {
+  const m = clamp(months, 1, 120);
+  const extra = clamp(extraPercent, 0, MAX_EXTRA_DISCOUNT);
+  const blocks = CENTER_PLAN_IDS.map((id) => ({ id, seats: clamp(seatPlans[id] ?? 0, 0, 10_000) })).filter((b) => b.seats > 0);
+  const total = blocks.reduce((n, b) => n + b.seats, 0);
+
+  const cheapestBlock = blocks.length ? blocks.reduce((a, b) => (PLAN_INFO[a.id].monthlyPriceUZS <= PLAN_INFO[b.id].monthlyPriceUZS ? a : b)) : null;
+
+  /**
+   * One order size, as quoteCenter reads it: the center takes `orderSeats`
+   * places (the extras on its cheapest block) at that size's discount, and each
+   * block it really bought is held to its floor. `pre` is the price before the
+   * floors, which is what picks the cheapest size.
+   */
+  const priceAt = (orderSeats: number) => {
+    const percent = tierFor(orderSeats).percent;
+    const extraSeats = Math.max(0, orderSeats - total);
+    let pre = 0;
+    let sum = 0;
+    let raised = 0;
+    const lines = blocks.map((b) => {
+      const plan = PLAN_INFO[b.id];
+      const paidSeats = b.seats + (cheapestBlock?.id === b.id ? extraSeats : 0);
+      const discounted = plan.monthlyPriceUZS * paidSeats * m * (1 - percent / 100) * (1 - extra / 100);
+      const floored = floorPerSeatMonthUZS(b.id) * b.seats * m;
+      const line = Math.max(discounted, floored);
+      pre += discounted;
+      sum += line;
+      raised += Math.max(0, floored - discounted);
+      return { planId: b.id, seats: b.seats, totalUZS: line };
+    });
+    return { pre, sum, raised, percent, lines };
+  };
+
+  const list = blocks.reduce((n, b) => n + PLAN_INFO[b.id].monthlyPriceUZS * b.seats * m, 0);
+  let best = priceAt(total);
+  let pricedAs = total;
+  for (const tier of SEAT_TIERS) {
+    if (tier.minSeats <= total) continue;
+    const candidate = priceAt(tier.minSeats);
+    if (candidate.pre < best.pre) { best = candidate; pricedAs = tier.minSeats; }
+  }
+  const cheapest = cheapestBlock;
+  const extraSeats = pricedAs - total;
+  const floorOfExtras = cheapest ? floorPerSeatMonthUZS(cheapest.id) * extraSeats * m : 0;
+  const floorsNow = blocks.reduce((n, b) => n + floorPerSeatMonthUZS(b.id) * b.seats * m, 0);
+
+  const totalUZS = roundUZS(best.sum);
+  return {
+    seats: total,
+    months: m,
+    lines: best.lines.map((l) => ({ ...l, totalUZS: roundUZS(l.totalUZS) })),
+    listTotalUZS: list,
+    tierPercent: best.percent,
+    extraPercent: extra,
+    totalUZS,
+    perSeatMonthUZS: total > 0 ? Math.round(totalUZS / total / m) : 0,
+    savingUZS: Math.max(0, list - totalUZS),
+    raisedToFloorUZS: Math.round(best.raised),
+    pricedAsSeats: pricedAs,
+    freeSeats: pricedAs > total && cheapest && floorsNow + floorOfExtras <= best.sum ? { seats: pricedAs, extra: extraSeats } : null,
+    monthlyReports: blocks.reduce((n, b) => n + PLAN_INFO[b.id].monthlyAnalyses * b.seats, 0),
+  };
+}
+
+/**
+ * Room above the sum of the places' allowances in a center's monthly pool.
+ * Keep equal to POOL_HEADROOM in api/_lib/centerPool.ts, which enforces it.
+ */
+export const POOL_HEADROOM = 1.1;
+
+/** The most reports a center's students can write between them in a month. */
+export function poolCapOf(seatPlans: SeatPlans): number {
+  const base = CENTER_PLAN_IDS.reduce((n, id) => n + (seatPlans[id] ?? 0) * PLAN_INFO[id].monthlyAnalyses, 0);
+  return Math.ceil(base * POOL_HEADROOM);
+}

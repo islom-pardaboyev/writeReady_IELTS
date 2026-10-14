@@ -40,7 +40,7 @@ async function call(body: Record<string, unknown>): Promise<CenterStudentResult>
  */
 export function addCenterStudent(
   centerId: string,
-  student: { fullName: string; login: string; password: string },
+  student: { fullName: string; login: string; password: string; tier?: string },
 ): Promise<CenterStudentResult> {
   return call({ action: 'create', centerId, ...student });
 }
@@ -80,4 +80,12 @@ export async function centerReports(centerId: string): Promise<CenterReport[]> {
     scores: r.scores ?? null,
     createdAt: typeof r.createdAt === 'number' ? new Date(r.createdAt) : null,
   }));
+}
+
+/**
+ * Moves a student to another block of the places the center bought. The
+ * server refuses when that plan has no free place (api/center-student.ts).
+ */
+export function setCenterStudentTier(centerId: string, studentId: string, tier: string): Promise<CenterStudentResult> {
+  return call({ action: 'setTier', centerId, studentId, tier });
 }

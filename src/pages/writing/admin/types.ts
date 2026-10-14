@@ -47,6 +47,8 @@ export interface UserRow {
   customAnalyses?: number;
   /** A learning-center student: their plan is their center's, stamped on whenever the center is saved. */
   centerStudent?: boolean;
+  /** The center that student belongs to; set together with centerStudent. */
+  centerId?: string;
   /** The free plan's one-report-a-week allowance — see src/lib/weeklyFree.ts. */
   freeUsage?: { weekKey: string; count: number };
   /** Shown as a "Founding student" badge on their own account page. */

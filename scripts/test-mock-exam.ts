@@ -11,14 +11,15 @@ function check(name: string, ok: boolean): void {
   if (!ok) failures++;
 }
 
-console.log('the clock reads in whole minutes');
-check('a full exam is 60 minutes', timerText(EXAM_SECONDS) === '60 minutes left');
-check('one second in still reads 60', timerText(EXAM_SECONDS - 1) === '60 minutes left');
-check('exactly 59 minutes reads 59', timerText(59 * 60) === '59 minutes left');
-check('61 seconds reads 2 minutes', timerText(61) === '2 minutes left');
-check('60 seconds reads 1 minute, singular', timerText(60) === '1 minute left');
-check('the last minute counts seconds', timerText(59) === '59 seconds left');
-check('one second, singular', timerText(1) === '1 second left');
+console.log('the clock counts down in minutes and seconds');
+check('a full exam starts at 60:00', timerText(EXAM_SECONDS) === '60:00');
+check('one second in reads 59:59', timerText(EXAM_SECONDS - 1) === '59:59');
+check('exactly 59 minutes reads 59:00', timerText(59 * 60) === '59:00');
+check('61 seconds reads 01:01', timerText(61) === '01:01');
+check('60 seconds reads 01:00', timerText(60) === '01:00');
+check('the last minute counts seconds', timerText(59) === '00:59');
+check('one second reads 00:01', timerText(1) === '00:01');
+check('every second changes the reading', timerText(600) !== timerText(599));
 check('zero is time up', timerText(0) === 'Time is up');
 check('below zero is time up', timerText(-5) === 'Time is up');
 

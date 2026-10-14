@@ -1,6 +1,8 @@
 import { createHmac, randomInt, timingSafeEqual } from 'node:crypto';
 import { PLAN_LIMITS, resolvePaidStatus } from './shared.js';
-import { type CenterData, centerEndsAt, centerPlan, contractEnded, studentExpiry, studentLimit } from './centerPlan.js';
+import {
+  type CenterData, type SeatPlans, centerEndsAt, centerPlan, contractEnded, pickJoinTier, studentExpiry, studentLimit,
+} from './centerPlan.js';
 
 /**
  * The rules of a learning center's invite link, with no database in them so
@@ -93,9 +95,9 @@ export interface PlanFacts {
   monthlyAnalyses: number;
 }
 
-/** The plan a center's students get, as the join page shows it. */
-export function centerPlanFacts(c: CenterData): PlanFacts {
-  const id = centerPlan(c);
+/** The plan a center's students get, as the join page shows it. `tier` is the one a student was given, when the center sells several. */
+export function centerPlanFacts(c: CenterData, tier?: string | null): PlanFacts {
+  const id = tier ?? centerPlan(c);
   return { id, label: PLAN_LABEL[id] ?? id, monthlyAnalyses: PLAN_LIMITS[id] ?? 0 };
 }
 
@@ -157,6 +159,8 @@ export function linkVerdict(a: {
   center: CenterData;
   /** Places taken now: the center's student records. */
   used: number;
+  /** Places taken on each tier. When given, a link only works while some tier has a free place. */
+  usedByTier?: SeatPlans;
   now: number;
   /** When this browser's claim was issued, from claimIssuedAt(); null when it has none. */
   claimIssuedAt: number | null;
@@ -177,6 +181,7 @@ export function linkVerdict(a: {
 
   if (contractEnded(center, new Date(now))) return { ok: false, block: 'contract' };
   if (used >= studentLimit(center)) return { ok: false, block: 'full' };
+  if (a.usedByTier && pickJoinTier(center, a.usedByTier) === null) return { ok: false, block: 'full' };
   return { ok: true, secondsLeft, grace };
 }
 
@@ -196,12 +201,12 @@ export function cleanName(raw: unknown): string | null {
  * applyPlanToStudents in src/pages/writing/admin/CentersSection.tsx), so only
  * the center's name goes on it.
  */
-export function joinProfileFields(center: CenterData, centerId: string, name: string, keepOwnPlan: boolean) {
+export function joinProfileFields(center: CenterData, centerId: string, name: string, keepOwnPlan: boolean, tier?: string | null) {
   const ends = centerEndsAt(center);
   return {
     fullName: name,
     centerId,
     centerName: typeof center.name === 'string' && center.name ? center.name : 'Center',
-    ...(keepOwnPlan ? {} : { plan: centerPlan(center), expiresAt: studentExpiry(center), subscriptionExpiresAt: ends || null }),
+    ...(keepOwnPlan ? {} : { plan: tier ?? centerPlan(center), expiresAt: studentExpiry(center), subscriptionExpiresAt: ends || null }),
   };
 }

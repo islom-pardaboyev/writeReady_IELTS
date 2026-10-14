@@ -2,6 +2,7 @@ import { createHash } from 'crypto';
 import { FieldValue } from 'firebase-admin/firestore';
 import { currentWeekKey } from './shared.js';
 import { planCycle, usedThisCycle } from './planCycle.js';
+import type { PoolRefund } from './centerPool.js';
 
 /**
  * A student never pays for a report they did not get.
@@ -41,12 +42,14 @@ export interface PendingCharge {
   cycle?: string;
   /** The week a 'free' credit came from (currentWeekKey). */
   week?: string;
+  /** The learning center whose monthly pool this 'paid' credit was counted in (./centerPool.ts). */
+  pool?: string;
 }
 
 type UserData = Record<string, unknown>;
 
-export function newCharge(source: CreditSource, data: UserData, at: number): PendingCharge {
-  if (source === 'paid') return { source, at, cycle: planCycle(data.expiresAt).key };
+export function newCharge(source: CreditSource, data: UserData, at: number, poolCenterId?: string): PendingCharge {
+  if (source === 'paid') return { source, at, cycle: planCycle(data.expiresAt).key, ...(poolCenterId ? { pool: poolCenterId } : {}) };
   if (source === 'free') return { source, at, week: currentWeekKey() };
   return { source, at };
 }
@@ -60,7 +63,13 @@ export function readCharge(value: unknown): PendingCharge | null {
     at: c.at,
     ...(typeof c.cycle === 'string' ? { cycle: c.cycle } : {}),
     ...(typeof c.week === 'string' ? { week: c.week } : {}),
+    ...(typeof c.pool === 'string' && c.pool ? { pool: c.pool } : {}),
   };
+}
+
+/** The pool a refunded charge counted in, or null when it counted in none (or has no plan month to match). */
+export function poolRefundOf(charge: PendingCharge | null): PoolRefund | null {
+  return charge && charge.source === 'paid' && charge.pool && charge.cycle ? { centerId: charge.pool, cycle: charge.cycle } : null;
 }
 
 export const pendingChargeOf = (data: UserData, chargeId: string): PendingCharge | null =>
@@ -100,12 +109,15 @@ export const clearCharge = (chargeId: string) => ({ [chargeId]: FieldValue.delet
  * numbers), and how many were given back. `fields` is empty when there is
  * nothing to do.
  */
-export function sweepStaleCharges(data: UserData, now = Date.now()): { fields: UserData; data: UserData; refunded: number } {
+export function sweepStaleCharges(
+  data: UserData, now = Date.now(),
+): { fields: UserData; data: UserData; refunded: number; poolRefunds: PoolRefund[] } {
   const pending = (data.pendingCharges && typeof data.pendingCharges === 'object' ? data.pendingCharges : {}) as Record<string, unknown>;
   let after: UserData = data;
   const refunds: UserData = {};
   const cleared: Record<string, unknown> = {};
   const left: Record<string, unknown> = {};
+  const poolRefunds: PoolRefund[] = [];
   let refunded = 0;
   for (const [id, value] of Object.entries(pending)) {
     const charge = readCharge(value);
@@ -119,7 +131,12 @@ export function sweepStaleCharges(data: UserData, now = Date.now()): { fields: U
     Object.assign(refunds, back);
     after = { ...after, ...back };
     if (Object.keys(back).length) refunded++;
+    // A charge the center's pool also counted gives its report back there.
+    // It is given back even when the student's own month moved on, because
+    // the pool compares the month itself.
+    const fromPool = poolRefundOf(charge);
+    if (fromPool) poolRefunds.push(fromPool);
   }
-  if (!Object.keys(cleared).length) return { fields: {}, data, refunded: 0 };
-  return { fields: { ...refunds, pendingCharges: cleared }, data: { ...after, pendingCharges: left }, refunded };
+  if (!Object.keys(cleared).length) return { fields: {}, data, refunded: 0, poolRefunds: [] };
+  return { fields: { ...refunds, pendingCharges: cleared }, data: { ...after, pendingCharges: left }, refunded, poolRefunds };
 }

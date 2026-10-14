@@ -6,7 +6,8 @@ import Anthropic from '@anthropic-ai/sdk';
 import { initFirebase, currentDayKey, getUid, resolvePaidStatus } from './_lib/shared.js';
 import { archiveReport, pdfHistoryLimit } from './_lib/reportArchive.js';
 import { MAX_SENTENCES, countSentences, nextRefundUsage } from './_lib/essayGuard.js';
-import { chargeIdOf, clearCharge, pendingChargeOf, refundFields, type CreditSource } from './_lib/charges.js';
+import { chargeIdOf, clearCharge, pendingChargeOf, poolRefundOf, refundFields, type CreditSource } from './_lib/charges.js';
+import { poolRefundWrites } from './_lib/centerPool.js';
 import {
   CRITERIA, cleanBand, extractJson, liftReportFields, normalizeScores, readJson, readLooseJson, type BandScores, type Criterion,
 } from './_lib/bandScore.js';
@@ -154,6 +155,10 @@ async function refundCredit(
       const data = snap.data()!;
       const charge = pendingChargeOf(data, chargeId);
       if (!charge && mustBePending) return;
+      // A report a learning center's pool counted goes back there too, so a
+      // failed report never uses up the center's month (api/_lib/centerPool.ts).
+      const fromPool = poolRefundOf(charge);
+      const poolWrites = fromPool ? await poolRefundWrites(tx, db, [fromPool]) : [];
       // The token says exactly which allowance was charged, so put it back there.
       const fields = {
         ...refundFields(data, source, charge),
@@ -161,6 +166,7 @@ async function refundCredit(
         ...(aiRan ? { aiRefunds: nextRefundUsage(data.aiRefunds, currentDayKey()) } : {}),
       };
       if (Object.keys(fields).length) tx.set(userRef, fields, { merge: true });
+      for (const w of poolWrites) tx.set(w.ref, w.fields, { merge: true });
     });
   } catch (e) {
     console.error(`feedback: could not refund ${uid} now; the sweep will:`, e);

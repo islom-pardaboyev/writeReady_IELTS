@@ -33,6 +33,13 @@ export interface InviteStatus {
   invite: InviteInfo | null;
   placesUsed: number;
   placesLimit: number;
+  /** Places bought on each plan, and taken on each. */
+  seatPlans: { basic: number; standard: number; premium: number };
+  usedByTier: { basic: number; standard: number; premium: number };
+  /** The plan the next student to join is given, or null when every place is taken. */
+  joinTier: 'basic' | 'standard' | 'premium' | null;
+  /** The admin has not confirmed the center's payment yet, so links are off. */
+  paymentPending: boolean;
   contractEnded: boolean;
   /** The server's clock when it answered, for a countdown that does not trust the browser's. */
   serverNow: number;
@@ -127,6 +134,9 @@ export const inviteStatus = (centerId: string) => staff<InviteStatus>({ action: 
 
 /** Makes a link that works for 10 minutes. The one before it stops. */
 export const createInvite = (centerId: string) => staff<InviteStatus>({ action: 'create', centerId });
+
+/** Chooses the plan new students go to ('' goes back to automatic). */
+export const setJoinTier = (centerId: string, tier: string) => staff<InviteStatus>({ action: 'joinTier', centerId, tier });
 
 /** Stops the current link before its time is up. */
 export const terminateInvite = (centerId: string) => staff<InviteStatus>({ action: 'terminate', centerId });

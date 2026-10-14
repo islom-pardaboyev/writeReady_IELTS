@@ -33,7 +33,8 @@ AI feedback explained in Uzbek as well as English, combined with an optional hum
 - Stack: Vite + React SPA, Tailwind v4, Firebase Auth + Firestore, Vercel serverless functions in `api/`.
 - Plans: Free (1 AI analysis per week), Basic (19,000 UZS), Standard (29,000 UZS), Premium (39,000 UZS), Lifetime. Students also hold a UZS balance used for Human Check.
 - Human Check has a configurable price and platform fee; teachers earn the difference.
-- Learning centers have a student limit, contract expiry, and payment status.
+- Learning centers buy places per plan, and give each student one of them. A center holds a block of Basic, Standard and/or Premium places (`learningCenters/{id}.seatPlans`; older centers have all places on one plan). The student's profile carries that plan, so the monthly quota is the ordinary one. The center also has a contract expiry and a payment status (`paid` or `pending`; a center waiting for payment cannot make invite links). Payment is a bank transfer confirmed by the admin by hand, recorded in `learningCenters/{id}/payments`.
+- Money guards for centers: the price is the sum of the plan blocks, with the bulk ladder read on the total places and each block never under its AI cost (`src/lib/centerPricing.ts`); and a center-wide monthly pool of reports (the sum of its places' allowances, plus 10%) counts every report its students write, so removing a student and inviting another cannot create unpriced AI cost (`api/_lib/centerPool.ts`, enforced in `api/pre-check.ts`). The 1,500 UZS cost per report is still an estimate, not a measured figure.
 - Maintenance mode closes the student site for everyone but the admin, with a planned reopening countdown. The staff portals (`/admin`, `/teacher-portal`, `/center-admin`) stay open so teachers and centers keep working (confirmed 2026-09-18).
 
 ## Brand Commitments

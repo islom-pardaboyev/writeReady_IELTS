@@ -5,7 +5,9 @@
  *
  *   npx tsx --tsconfig tsconfig.scripts.json scripts/test-center-pricing.ts
  */
-import { CENTER_PLAN_IDS, SEAT_TIERS, floorPerSeatMonthUZS, quoteCenter, tierFor } from '../src/lib/centerPricing.js';
+import {
+  CENTER_PLAN_IDS, SEAT_TIERS, floorPerSeatMonthUZS, quoteCenter, quoteCenterMix, seatPlansOf, tierFor,
+} from '../src/lib/centerPricing.js';
 import { PLAN_INFO } from '../src/lib/plans.js';
 
 let failures = 0;
@@ -84,6 +86,49 @@ console.log('\nEvery quote');
   check('quotes above the floor are priced as before', changedAbove === 0, `${changedAbove} changed`);
   check('a quote that was not raised is the old price', mathOff === 0, `${mathOff} off`);
   check('a center never pays more for fewer places', paysMoreForLess === 0, `${paysMoreForLess} times`);
+}
+
+console.log('\nA mix of tiers');
+{
+  const none = { basic: 0, standard: 0, premium: 0 };
+  // One tier in a mix is priced exactly as the single-plan calculator does.
+  let differs = 0;
+  for (const planId of CENTER_PLAN_IDS) {
+    for (const seats of [1, 9, 10, 24, 25, 49, 50, 99, 100, 250]) {
+      for (const months of [1, 6, 12]) {
+        for (const extra of [0, 15, 50]) {
+          const one = quoteCenter({ planId, seats, months, extraPercent: extra });
+          const mix = quoteCenterMix({ seatPlans: { ...none, [planId]: seats }, months, extraPercent: extra });
+          if (one.totalUZS !== mix.totalUZS || one.pricedAsSeats !== mix.pricedAsSeats) differs++;
+        }
+      }
+    }
+  }
+  check('one tier alone costs what quoteCenter says', differs === 0, `${differs} differ`);
+
+  const mix = quoteCenterMix({ seatPlans: { basic: 20, standard: 8, premium: 2 }, months: 6 });
+  check('the ladder reads the total places (30 places earn 20% off)', mix.tierPercent === 20 && mix.seats === 30);
+  check('every block stays at or above its own floor', mix.lines.every((l) => l.totalUZS >= floorPerSeatMonthUZS(l.planId) * l.seats * 6));
+  const sum = mix.lines.reduce((n, l) => n + l.totalUZS, 0);
+  check('the blocks add up to the total (to the nearest thousand each)', Math.abs(sum - mix.totalUZS) <= 2_000);
+  check('monthly reports are what the places include', mix.monthlyReports === 20 * 5 + 8 * 12 + 2 * 20);
+
+  // Premium beside a big discount must not be pulled under the Premium floor.
+  const heavy = quoteCenterMix({ seatPlans: { basic: 0, standard: 0, premium: 100 }, months: 1, extraPercent: 50 });
+  check('a huge discount still leaves Premium at its floor', heavy.perSeatMonthUZS === floorPerSeatMonthUZS('premium'));
+
+  let moreCostsLess = 0;
+  for (const extraBasic of [0, 1, 5, 20, 80]) {
+    const base = quoteCenterMix({ seatPlans: { basic: 10, standard: 5, premium: 1 }, months: 12 });
+    const more = quoteCenterMix({ seatPlans: { basic: 10 + extraBasic, standard: 5, premium: 1 }, months: 12 });
+    if (more.totalUZS < base.totalUZS) moreCostsLess++;
+  }
+  check('adding places never makes the order cheaper', moreCostsLess === 0);
+
+  const legacy = seatPlansOf({ plan: 'premium', studentLimit: 40 });
+  check('a center from before tiers has all its places on its plan', legacy.premium === 40 && legacy.basic === 0 && legacy.standard === 0);
+  check('seatPlans win when present', seatPlansOf({ plan: 'basic', studentLimit: 99, seatPlans: { standard: 7, junk: 3 } }).standard === 7);
+  check('an empty seatPlans falls back to the old fields', seatPlansOf({ plan: 'standard', studentLimit: 12, seatPlans: { basic: 0 } }).standard === 12);
 }
 
 console.log(failures ? `\n${failures} check(s) FAILED.` : '\nAll checks passed.');

@@ -16,17 +16,15 @@ export type PartSeconds = Record<1 | 2, number>;
 
 export type TimerAlert = "none" | "ten" | "five" | "up";
 
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"} left`;
+const pad = (n: number) => n.toString().padStart(2, "0");
 
 /**
- * The clock as the real test shows it: whole minutes, rounded up, so a student
- * is never told they have less time than they do. Only the last minute counts
- * seconds.
+ * The clock as a countdown in minutes and seconds, changing every second, so a
+ * student can see it is running. Always MM:SS (60:00 at the start).
  */
 export function timerText(timeLeft: number): string {
   if (timeLeft <= 0) return "Time is up";
-  if (timeLeft < 60) return plural(Math.ceil(timeLeft), "second");
-  return plural(Math.ceil(timeLeft / 60), "minute");
+  return `${pad(Math.floor(timeLeft / 60))}:${pad(timeLeft % 60)}`;
 }
 
 /** The real test warns at 10 minutes and again at 5. */
