@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { collection, doc, getDoc, getDocs, query, where } from "firebase/firestore";
 import { onAuthStateChanged, signInWithCustomToken, signOut as fbSignOut } from "firebase/auth";
-import { ChartColumn, LayoutDashboard, Link2, RefreshCw, Trash2, Users } from "lucide-react";
+import { ChartColumn, CircleCheck, LayoutDashboard, Link2, RefreshCw, Trash2, Users } from "lucide-react";
 import { adminDb as db, adminAuth, endSessionWithoutRole, staffSessionOf } from "@/firebase/adminConfig";
 import { useConfirm } from "@/hooks/useConfirm";
 import { cn } from "@/lib/utils";
@@ -18,6 +18,11 @@ import { PLAN_INFO } from "@/lib/plans";
 import { centerPlanOf, type CenterPlanId } from "@/lib/centerPricing";
 import { centerReports, removeCenterStudent, updateCenterStudent } from "@/lib/centerStudent";
 import { InviteLinkPanel } from "@/components/staff/InviteLinkPanel";
+import { TrendChart } from "@/components/staff/TrendChart";
+import {
+  ATTENTION_LABEL, INACTIVE_DAYS, attentionFor, attentionList, classSummary, classTrend, contractAlert, progressOf, seatAlert, signed,
+  type AttentionKind, type StudentFacts,
+} from "@/lib/centerInsights";
 import { reportBand } from "@shared/bandScore";
 import { planCycle } from "@shared/planCycle";
 
@@ -44,11 +49,22 @@ interface Student {
 
 interface StudentAnalytics {
   student: Student;
+  /** What the attention and progress rules read (src/lib/centerInsights.ts). */
+  facts: StudentFacts;
   avgBand: number | null;
   reportCount: number;
   lastActive: string | null;
   monthlyCount: number;
 }
+
+const ATTENTION_BADGE: Record<AttentionKind, "warning" | "secondary" | "danger" | "info"> = {
+  inactive: "warning",
+  never: "secondary",
+  dropped: "danger",
+  quota: "info",
+};
+
+const shortDate = (d: Date) => d.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 
 type Section = "overview" | "students" | "analytics";
 
@@ -78,6 +94,34 @@ function contractStatus(expiresAt?: string) {
   return { label: "Active", variant: "success" as const, days: d };
 }
 
+/** The "Is it working?" panel: the class average by month, and how many students improved. */
+function ClassProgress({ summary, trend }: { summary: ReturnType<typeof classSummary>; trend: ReturnType<typeof classTrend> }) {
+  const points = trend.map((m) => ({ label: m.label, value: m.average }));
+  const spoken = trend.filter((m) => m.average !== null).map((m) => `${m.label} ${m.average!.toFixed(1)}`).join(", ");
+  return (
+    <div>
+      <StatStrip
+        items={[
+          { label: "Average band", value: summary.averageBand !== null ? summary.averageBand.toFixed(1) : "None", hint: `${summary.withReports} ${summary.withReports === 1 ? "student has" : "students have"} reports` },
+          {
+            label: "Improved",
+            value: summary.measurable > 0 ? `${summary.improved} of ${summary.measurable}` : "None yet",
+            hint: summary.measurable > 0 ? "latest band above their first" : "needs two reports per student",
+          },
+          {
+            label: "Average change",
+            value: summary.averageChange !== null ? signed(summary.averageChange) : "None yet",
+            hint: summary.averageChange !== null ? "first report to latest" : undefined,
+          },
+        ]}
+      />
+      <div className="mt-5">
+        <TrendChart points={points} summary={`Average band by month: ${spoken}.`} />
+      </div>
+    </div>
+  );
+}
+
 export default function CenterAdminPage() {
   const { confirm, dialog } = useConfirm();
   const searchRef = useRef<HTMLInputElement>(null);
@@ -93,7 +137,9 @@ export default function CenterAdminPage() {
   const [studentsLoading, setStudentsLoading] = useState(false);
   const [studentsFailed, setStudentsFailed] = useState(false);
   const [reportsToday, setReportsToday] = useState<number | null>(null);
-  const [reportsFailed, setReportsFailed] = useState(false);
+  // Said after a student is removed, so the owner sees the place is free and can invite someone.
+  const [removedNote, setRemovedNote] = useState<{ tone: "success" | "error"; text: string } | null>(null);
+  const [bulkRemoving, setBulkRemoving] = useState(false);
 
   const [search, setSearch] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -106,6 +152,8 @@ export default function CenterAdminPage() {
   const [analytics, setAnalytics] = useState<StudentAnalytics[]>([]);
   const [analyticsLoading, setAnalyticsLoading] = useState(false);
   const [analyticsFailed, setAnalyticsFailed] = useState(false);
+  /** The first read has finished, whether or not it worked: before that the Overview shows placeholders. */
+  const [analyticsLoaded, setAnalyticsLoaded] = useState(false);
   const [analyticsId, setAnalyticsId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -173,23 +221,6 @@ export default function CenterAdminPage() {
     setStudentsLoading(false);
   }, []);
 
-  const loadReportsToday = useCallback(async (id: string) => {
-    try {
-      const todayStart = new Date();
-      todayStart.setHours(0, 0, 0, 0);
-      const reports = await centerReports(id);
-      let count = 0;
-      reports.forEach((data) => {
-        if (data.createdAt && data.createdAt >= todayStart) count++;
-      });
-      setReportsToday(count);
-      setReportsFailed(false);
-    } catch (e) {
-      console.error(e);
-      setReportsFailed(true);
-    }
-  }, []);
-
   useEffect(() => {
     if (isLoggedIn && centerId) {
       loadCenterData(centerId);
@@ -197,12 +228,11 @@ export default function CenterAdminPage() {
     }
   }, [isLoggedIn, centerId, loadCenterData, loadStudents]);
 
-  useEffect(() => {
-    if (students.length > 0 && centerId) loadReportsToday(centerId);
-    else setReportsToday(0);
-  }, [students, centerId, loadReportsToday]);
-
+  // One read of everything the Overview and Analytics pages show: each
+  // student's reports (for bands and trends), when they were last on the site,
+  // and how many reports they used this month.
   const loadAnalytics = useCallback(async () => {
+    if (!centerId) return;
     setAnalyticsLoading(true);
     try {
       const studSnap = await getDocs(collection(db, "learningCenters", centerId, "students"));
@@ -221,22 +251,44 @@ export default function CenterAdminPage() {
       // (api/_lib/planCycle.ts). Each profile carries the contract's end date.
       const cycleStart = new Map(profiles.docs.map((d) => [d.id, planCycle(d.data().expiresAt).start]));
 
+      const todayStart = new Date();
+      todayStart.setHours(0, 0, 0, 0);
+      let today = 0;
+      for (const r of reports) if (r.createdAt && r.createdAt >= todayStart) today++;
+
       const result: StudentAnalytics[] = studs.map((s) => {
         const mine = reports.filter((data) => data.uid === s.uid);
-        let totalBand = 0; let bandCount = 0; let lastTs: Date | null = seenAt.get(s.uid) ?? null; let monthlyCount = 0;
+        let lastTs: Date | null = seenAt.get(s.uid) ?? null;
+        let monthlyCount = 0;
         const since = cycleStart.get(s.uid) ?? planCycle(null).start;
+        const points: StudentFacts["points"] = [];
+        let totalBand = 0;
         mine.forEach((data) => {
           // Each report's official overall band, the number the student saw.
           const band = reportBand(data.scores);
-          if (band !== null) { totalBand += band; bandCount++; }
           const ts = data.createdAt;
+          if (band !== null) {
+            totalBand += band;
+            if (ts) points.push({ at: ts, band });
+          }
           if (ts) {
             if (!lastTs || ts > lastTs) lastTs = ts;
             if (ts >= since) monthlyCount++;
           }
         });
+        points.sort((a, b) => a.at.getTime() - b.at.getTime());
+        const bandCount = mine.filter((r) => reportBand(r.scores) !== null).length;
+        const joined = s.addedAt ? new Date(s.addedAt) : null;
         return {
           student: s,
+          facts: {
+            id: s.id,
+            name: s.fullName,
+            joinedAt: joined && !Number.isNaN(joined.getTime()) ? joined : null,
+            lastActive: lastTs,
+            points,
+            monthlyCount,
+          },
           avgBand: bandCount > 0 ? Math.round((totalBand / bandCount) * 10) / 10 : null,
           reportCount: mine.length,
           lastActive: lastTs ? (lastTs as Date).toISOString() : null,
@@ -245,17 +297,19 @@ export default function CenterAdminPage() {
       });
       result.sort((a, b) => (b.avgBand ?? 0) - (a.avgBand ?? 0));
       setAnalytics(result);
+      setReportsToday(today);
       setAnalyticsFailed(false);
     } catch (e) {
       console.error(e);
       setAnalyticsFailed(true);
     }
     setAnalyticsLoading(false);
+    setAnalyticsLoaded(true);
   }, [centerId]);
 
   useEffect(() => {
-    if (isLoggedIn && section === "analytics" && centerId) loadAnalytics();
-  }, [isLoggedIn, section, centerId, loadAnalytics]);
+    if (isLoggedIn && centerId) loadAnalytics();
+  }, [isLoggedIn, centerId, loadAnalytics]);
 
   const limit = centerData?.studentLimit ?? 30;
   const full = students.length >= limit;
@@ -268,6 +322,7 @@ export default function CenterAdminPage() {
   const selectStudent = (id: string | null) => {
     setSelectedId(id);
     setEditNotice(null);
+    setRemovedNote(null);
     const s = students.find((x) => x.id === id);
     setEditName(s?.fullName ?? "");
     setEditLogin(s?.login ?? "");
@@ -279,7 +334,39 @@ export default function CenterAdminPage() {
     const result = await removeCenterStudent(centerId, s.id);
     if (!result.ok) { setEditNotice({ tone: "error", text: result.error }); return; }
     setStudents((prev) => prev.filter((x) => x.id !== s.id));
+    setAnalyticsId((cur) => (cur === s.id ? null : cur));
     selectStudent(null);
+    setRemovedNote({ tone: "success", text: `${s.fullName} was removed. One place is free again.` });
+    void loadAnalytics();
+  };
+
+  // Removes several students one after another and says exactly how it went.
+  const removeMany = async (list: { id: string; name: string }[]) => {
+    const shown = list.slice(0, 5).map((x) => x.name).join(", ");
+    const more = list.length > 5 ? ` and ${list.length - 5} more` : "";
+    const message = `${shown}${more} will lose the access your center gives them, and ${list.length === 1 ? "their place becomes" : "their places become"} free. They can join again with a new invite link.`;
+    if (!(await confirm(message, { title: `Remove ${list.length} ${list.length === 1 ? "student" : "students"}?`, destructive: true, confirmLabel: "Remove" }))) return;
+    setBulkRemoving(true);
+    const done: string[] = [];
+    let failure = "";
+    for (const x of list) {
+      const r = await removeCenterStudent(centerId, x.id);
+      if (r.ok) done.push(x.id);
+      else { failure = r.error; break; }
+    }
+    setBulkRemoving(false);
+    if (done.length) {
+      setStudents((prev) => prev.filter((x) => !done.includes(x.id)));
+      setAnalyticsId((cur) => (cur && done.includes(cur) ? null : cur));
+      setSelectedId((cur) => (cur && done.includes(cur) ? null : cur));
+    }
+    if (failure) {
+      setRemovedNote({ tone: "error", text: `${done.length} of ${list.length} removed. Stopped because: ${failure}` });
+    } else {
+      setRemovedNote({ tone: "success", text: `${done.length} ${done.length === 1 ? "student was" : "students were"} removed. ${done.length === 1 ? "One place is" : `${done.length} places are`} free again.` });
+    }
+    void loadStudents(centerId);
+    void loadAnalytics();
   };
 
   const saveStudent = async (s: Student) => {
@@ -347,6 +434,20 @@ export default function CenterAdminPage() {
     return students.filter((s) => !q || s.fullName.toLowerCase().includes(q) || s.login.toLowerCase().includes(q) || s.email.toLowerCase().includes(q));
   }, [students, search]);
 
+  // What the Overview and Analytics pages say, worked out by the rules in
+  // src/lib/centerInsights.ts (checked offline by scripts/test-center-insights.ts).
+  const facts = useMemo(() => analytics.map((a) => a.facts), [analytics]);
+  const attention = useMemo(() => attentionList(facts, allowance, new Date()), [facts, allowance]);
+  const summary = useMemo(() => classSummary(facts), [facts]);
+  const trend = useMemo(() => classTrend(facts, new Date()), [facts]);
+  // Students who have been quiet, or never started, are the first places to free.
+  const idle = attention.filter((i) => i.flags.some((f) => f.kind === "inactive" || f.kind === "never"));
+  const neverStarted = attention.filter((i) => i.flags[0].kind === "never");
+  const alerts = !centerData ? [] : [
+    contractAlert(daysUntil(centerData.expiresAt), formatDate(centerData.expiresAt) ?? ""),
+    studentsLoading && students.length === 0 ? null : seatAlert(students.length, limit, idle.length),
+  ].filter((a): a is NonNullable<typeof a> => a !== null);
+
   if (!isLoggedIn) {
     return (
       <StaffLogin
@@ -380,11 +481,39 @@ export default function CenterAdminPage() {
         description={new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}
         actions={<Button onClick={() => { setSection("students"); selectStudent("invite"); }}><Link2 aria-hidden="true" /> Invite students</Button>}
       />
+      {removedNote && (
+        <Notice tone={removedNote.tone} className="mb-4">
+          {removedNote.text}
+          {removedNote.tone === "success" && !contractEnded && (
+            <button type="button" onClick={() => { setSection("students"); selectStudent("invite"); }} className="ml-2 font-semibold underline underline-offset-2">Invite someone new</button>
+          )}
+        </Notice>
+      )}
+      {alerts.length > 0 && (
+        <div className="mb-6 flex flex-col gap-3">
+          {alerts.map((a) => (
+            <Notice key={a.id} tone={a.tone}>
+              <p className="font-semibold">{a.title}</p>
+              <p className="mt-0.5">{a.text}</p>
+              {a.id === "seats" && idle.length > 0 && (
+                <Button variant="outline" size="sm" className="mt-2" onClick={() => document.getElementById("needs-attention")?.scrollIntoView({ behavior: "smooth", block: "start" })}>
+                  See who to remove
+                </Button>
+              )}
+            </Notice>
+          ))}
+        </div>
+      )}
       <StatStrip
         items={[
           { label: "Students", value: students.length, onClick: () => setSection("students") },
           { label: "Places used", value: `${students.length} of ${limit}`, hint: full ? "All places are used" : `${limit - students.length} left` },
-          { label: "AI reports today", value: reportsFailed ? "…" : reportsToday ?? "…", hint: reportsFailed ? "Could not load. Reload the page to retry." : undefined, onClick: () => setSection("analytics") },
+          {
+            label: "Need attention",
+            value: analyticsLoaded && !analyticsFailed ? attention.length : "…",
+            hint: analyticsLoaded && !analyticsFailed ? (attention.length === 0 ? "Everyone is on track" : "See the list below") : undefined,
+          },
+          { label: "AI reports today", value: analyticsFailed && analytics.length === 0 ? "…" : reportsToday ?? "…", hint: analyticsFailed && analytics.length === 0 ? "Could not load. Reload the page to retry." : undefined, onClick: () => setSection("analytics") },
           { label: "Contract ends", value: <span className="text-xl">{formatDate(centerData?.expiresAt) ?? "Not set"}</span> },
           {
             label: "Student plan",
@@ -393,6 +522,76 @@ export default function CenterAdminPage() {
           },
         ]}
       />
+      <Panel
+        title="Needs attention"
+        description={`Students who have gone quiet, never started, dropped a band, or used all their reports.`}
+        className="mt-6"
+        action={neverStarted.length > 0 ? (
+          <Button
+            variant="dangerOutline"
+            size="sm"
+            loading={bulkRemoving}
+            onClick={() => removeMany(neverStarted.map((i) => ({ id: i.id, name: i.name })))}
+            title="Frees their places. They can join again with a new link."
+          >
+            <Trash2 aria-hidden="true" /> Remove {neverStarted.length} not started
+          </Button>
+        ) : undefined}
+      >
+        <div id="needs-attention" className="scroll-mt-6">
+          {analyticsFailed && analytics.length === 0 ? (
+            <LoadError what="your students' results" onRetry={loadAnalytics} className="py-8" />
+          ) : !analyticsLoaded ? (
+            <RowSkeletons rows={3} />
+          ) : students.length === 0 ? (
+            <p className="text-sm text-[var(--text-secondary)]">Invite your students and the ones who need a nudge show up here.</p>
+          ) : attention.length === 0 ? (
+            <div className="flex items-center gap-3 rounded-xl bg-[var(--bg-subtle)] px-4 py-3 text-sm text-[var(--text-primary)]">
+              <CircleCheck size={18} className="shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+              Everyone is on track. Nobody has been inactive for {INACTIVE_DAYS} days or more.
+            </div>
+          ) : (
+            <ul className="flex flex-col divide-y divide-[var(--border-color)]">
+              {attention.map((item) => {
+                const [first, ...others] = item.flags;
+                return (
+                  <li key={item.id}>
+                    <button
+                      type="button"
+                      onClick={() => { setAnalyticsId(item.id); setSection("analytics"); }}
+                      className="flex w-full items-center gap-3 rounded-lg px-1 py-3 text-left transition-colors hover:bg-[var(--bg-subtle)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+                    >
+                      <Initials name={item.name} size={36} />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm font-medium text-[var(--text-primary)]">{item.name}</span>
+                        <span className="block truncate text-xs text-[var(--text-secondary)]">
+                          {first.detail}{others.length > 0 && ` · and ${others.length} more`}
+                        </span>
+                      </span>
+                      <Badge variant={ATTENTION_BADGE[first.kind]}>{ATTENTION_LABEL[first.kind]}</Badge>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
+      </Panel>
+
+      <Panel
+        title="Is it working?"
+        description="The average band of every report your students got, month by month."
+        className="mt-6"
+      >
+        {!analyticsLoaded ? (
+          <RowSkeletons rows={2} />
+        ) : summary.withReports === 0 ? (
+          <p className="text-sm text-[var(--text-secondary)]">Progress shows here once your students get their first AI reports.</p>
+        ) : (
+          <ClassProgress summary={summary} trend={trend} />
+        )}
+      </Panel>
+
       <Panel title="Contract" className="mt-6">
         <div className="flex flex-wrap items-center gap-3">
           <Badge variant={status.variant}>{status.label}</Badge>
@@ -402,11 +601,6 @@ export default function CenterAdminPage() {
               `Your students have the ${PLAN_INFO[centerPlanOf(centerData?.plan)].label} plan until ${formatDate(centerData?.expiresAt)} (${inDays(status.days)}).`}
           </p>
         </div>
-        {status.variant !== "success" && status.days !== null && (
-          <Notice tone={status.variant === "danger" ? "error" : "warning"} className="mt-4">
-            Contact WriteReady to renew your contract so your students keep their access.
-          </Notice>
-        )}
       </Panel>
     </div>
   );
@@ -419,6 +613,14 @@ export default function CenterAdminPage() {
       action={<Button size="sm" variant={selectedId === "invite" ? "outline" : "default"} onClick={() => selectStudent("invite")} title={full ? "All places are used" : contractEnded ? "Your contract has ended" : undefined}><Link2 aria-hidden="true" /> Invite</Button>}
       toolbar={
         <>
+          {removedNote && (
+            <Notice tone={removedNote.tone}>
+              {removedNote.text}
+              {removedNote.tone === "success" && !contractEnded && (
+                <button type="button" onClick={() => selectStudent("invite")} className="ml-2 font-semibold underline underline-offset-2">Invite someone new</button>
+              )}
+            </Notice>
+          )}
           <SearchField value={search} onChange={setSearch} placeholder="Search by name, login or email…" label="Search students" inputRef={searchRef} />
           <p className={cn("text-xs tabular-nums", full ? "text-red-600 dark:text-red-400" : "text-[var(--text-secondary)]")}>
             {students.length} of {limit} places used
@@ -561,8 +763,22 @@ export default function CenterAdminPage() {
                   {" · "}{a.lastActive ? `active ${timeAgo(a.lastActive)}` : "not active yet"}
                 </p>
               </div>
-              <span className="shrink-0 font-mono text-base font-semibold tabular-nums text-[var(--text-primary)]">
-                {a.avgBand !== null ? a.avgBand.toFixed(1) : <span className="text-sm font-normal text-[var(--text-secondary)]">None</span>}
+              <span className="flex shrink-0 flex-col items-end">
+                <span className="font-mono text-base font-semibold tabular-nums text-[var(--text-primary)]">
+                  {a.avgBand !== null ? a.avgBand.toFixed(1) : <span className="text-sm font-normal text-[var(--text-secondary)]">None</span>}
+                </span>
+                {(() => {
+                  const p = progressOf(a.facts.points);
+                  if (!p) return null;
+                  return (
+                    <span
+                      title="Latest band compared with the first report"
+                      className={cn("font-mono text-xs tabular-nums", p.change > 0 ? "text-emerald-700 dark:text-emerald-400" : p.change < 0 ? "text-red-600 dark:text-red-400" : "text-[var(--text-secondary)]")}
+                    >
+                      {signed(p.change)}
+                    </span>
+                  );
+                })()}
               </span>
             </ListRow>
           ))}
@@ -571,13 +787,32 @@ export default function CenterAdminPage() {
     </ListPane>
   );
 
+  const pickedFlags = picked ? attentionFor(picked.facts, allowance, new Date()) : [];
+  const pickedProgress = picked ? progressOf(picked.facts.points) : null;
+  // The chart shows the last twelve reports; older ones are still in the average.
+  const pickedPoints = picked ? picked.facts.points.slice(-12) : [];
+
   const analyticsDetail = picked ? (
     <DetailView>
       <DetailHeader
         leading={<Initials name={picked.student.fullName} size={44} />}
         title={picked.student.fullName}
         meta={picked.student.login ? <>Login <span className="font-mono">{picked.student.login}</span></> : picked.student.email || undefined}
+        actions={
+          <Button variant="outline" size="sm" onClick={() => { setSection("students"); selectStudent(picked.student.id); }}>
+            <Users aria-hidden="true" /> Manage student
+          </Button>
+        }
       />
+      {pickedFlags.length > 0 && (
+        <div className="mt-5 flex flex-col gap-2">
+          {pickedFlags.map((f) => (
+            <Notice key={f.kind} tone={f.kind === "dropped" || f.kind === "inactive" ? "warning" : "info"}>
+              <span className="font-semibold">{ATTENTION_LABEL[f.kind]}.</span> {f.detail}.
+            </Notice>
+          ))}
+        </div>
+      )}
       <div className="mt-6">
         <StatStrip
           items={[
@@ -587,21 +822,47 @@ export default function CenterAdminPage() {
           ]}
         />
       </div>
+      <DetailSection
+        title="Progress"
+        description={
+          pickedProgress
+            ? `From ${pickedProgress.first.toFixed(1)} to ${pickedProgress.latest.toFixed(1)} (${signed(pickedProgress.change)}) over ${pickedProgress.reports} reports.`
+            : picked.facts.points.length === 1
+              ? "One report so far. The trend shows from the second one."
+              : "No band scores yet."
+        }
+      >
+        {pickedPoints.length === 0 ? (
+          <p className="text-sm text-[var(--text-secondary)]">Bands appear here once this student gets an AI report.</p>
+        ) : (
+          <TrendChart
+            points={pickedPoints.map((p) => ({ label: shortDate(p.at), value: p.band }))}
+            summary={`${picked.student.fullName}'s bands, oldest first: ${pickedPoints.map((p) => `${p.band.toFixed(1)} on ${shortDate(p.at)}`).join(", ")}.`}
+          />
+        )}
+      </DetailSection>
       <DetailSection title="This month" description={`Students get ${allowance} AI reports a month on the ${PLAN_INFO[centerPlanOf(centerData?.plan)].label} plan.`}>
         <div className="flex items-center gap-4">
           <div className="h-2 flex-1 overflow-hidden rounded-full bg-[var(--bg-subtle)]">
             <div
-              className={cn("h-full rounded-full", picked.monthlyCount >= allowance ? "bg-red-500" : picked.monthlyCount >= 8 ? "bg-amber-500" : "bg-[var(--ink-blue)]")}
-              style={{ width: `${Math.min(100, (picked.monthlyCount / allowance) * 100)}%` }}
+              className={cn("h-full rounded-full", picked.monthlyCount >= allowance ? "bg-red-500" : picked.monthlyCount >= allowance * 0.8 ? "bg-amber-500" : "bg-[var(--ink-blue)]")}
+              style={{ width: `${Math.min(100, allowance > 0 ? (picked.monthlyCount / allowance) * 100 : 0)}%` }}
             />
           </div>
           <span className="shrink-0 font-mono text-sm tabular-nums text-[var(--text-primary)]">{picked.monthlyCount} of {allowance} used</span>
         </div>
       </DetailSection>
     </DetailView>
+  ) : summary.withReports > 0 ? (
+    <DetailView>
+      <DetailHeader title="Your whole center" meta={`${summary.students} ${summary.students === 1 ? "student" : "students"}. Choose a student on the left for their own progress.`} />
+      <div className="mt-6">
+        <ClassProgress summary={summary} trend={trend} />
+      </div>
+    </DetailView>
   ) : (
-    <EmptyState icon={ChartColumn} title="Select a student" className="py-24">
-      Choose a student on the left to see their average band, reports and this month's usage.
+    <EmptyState icon={ChartColumn} title="No results yet" className="py-24">
+      Choose a student on the left once your students have sent essays for AI feedback.
     </EmptyState>
   );
 

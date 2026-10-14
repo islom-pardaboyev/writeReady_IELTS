@@ -173,5 +173,45 @@ console.log('\nreport links');
   check('and never throws', !threw);
 }
 
+// ── The shared test account is off unless its secret is set ─────────────────
+console.log('\ntest account');
+{
+  const { testerSignIn, TESTER_FAILS_PER_HOUR } = await import('../api/_lib/emailCode.js');
+  const store = new Map<string, Record<string, unknown>>();
+  let signedIn = 0;
+  const deps = {
+    now: () => 1_000_000,
+    update: async (_c: string, key: string, fn: (cur: Record<string, unknown> | null) => { next: Record<string, unknown> | null | undefined; result: unknown }) => {
+      const { next, result } = fn(store.get(key) ?? null);
+      if (next) store.set(key, next);
+      return result;
+    },
+    auth: {
+      getUserByEmail: async () => ({ uid: 'u', disabled: false, emailVerified: true }),
+      createUser: async () => 'u',
+      claim: async () => {},
+      createCustomToken: async () => { signedIn++; return 'tok'; },
+    },
+  } as unknown as Parameters<typeof testerSignIn>[0];
+  const attempt = async (pw: unknown, ip = '1.1.1.1') => {
+    try { await testerSignIn(deps, 'tester@gmail.com', pw, ip); return 'in'; } catch (e) { return (e as { status?: number }).status ?? 'err'; }
+  };
+
+  delete process.env.TESTER_PASSWORD;
+  check('the old fixed password no longer works', (await attempt('tester!')) === 401);
+  check('with no secret set nothing signs in, not even an empty password', (await attempt('')) === 401 && signedIn === 0);
+
+  process.env.TESTER_PASSWORD = 'short';
+  check('a short secret keeps the account off', (await attempt('short')) === 401 && signedIn === 0);
+
+  process.env.TESTER_PASSWORD = 'a-long-secret-from-vercel';
+  check('the right secret signs in', (await attempt('a-long-secret-from-vercel', '2.2.2.2')) === 'in');
+  check('a wrong one does not', (await attempt('tester!', '3.3.3.3')) === 401);
+  for (let i = 0; i < TESTER_FAILS_PER_HOUR; i++) await attempt('nope', '4.4.4.4');
+  check('a network that keeps guessing is locked out, even with the right secret', (await attempt('a-long-secret-from-vercel', '4.4.4.4')) === 429);
+  check('another network is not affected', (await attempt('a-long-secret-from-vercel', '5.5.5.5')) === 'in');
+  delete process.env.TESTER_PASSWORD;
+}
+
 console.log(failures ? `\n${failures} check(s) failed` : '\nall checks passed');
 process.exit(failures ? 1 : 0);

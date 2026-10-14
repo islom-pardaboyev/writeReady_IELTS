@@ -5,10 +5,11 @@
  * site and the API treat it like any other confirmed account.
  *
  * No imports, so the site (through @shared) and the API use the same address.
- * Only the address is here: the password is checked on the server
- * (testerSignIn in api/_lib/emailCode.ts), so it never ships to the browser.
+ * Only the address is here: the password is the TESTER_PASSWORD setting in
+ * Vercel, checked on the server (testerSignIn in api/_lib/emailCode.ts), so it
+ * never ships to the browser. Without that setting the account is off.
  *
- * To remove it: delete this file, testerSignIn and TESTER_PASSWORD in
+ * To remove it: delete this file, testerSignIn in
  * api/_lib/emailCode.ts, the 'tester' action in api/_lib/routes/emailCode.ts,
  * and the isTesterEmail check in src/pages/AuthPage.tsx.
  */

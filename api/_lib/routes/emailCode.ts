@@ -11,7 +11,7 @@ import { CodeError, sendCode, testerSignIn, verifyCode, type Deps } from '../ema
  *   { action: 'verify', email, code }              returns { customToken, created } for signInWithCustomToken
  *   { action: 'verify', email, code, password }    the same, for sign-up (a new account gets this password)
  *                                                  and for confirming the email of an existing password account
- *   { action: 'tester', email, password }          for now: the shared test account (api/_lib/testerAccount.ts),
+ *   { action: 'tester', email, password }          the shared test account (api/_lib/testerAccount.ts), on only when TESTER_PASSWORD is set in Vercel,
  *                                                  signed in, and made the first time, with no code
  *
  * The rules live in api/_lib/emailCode.ts. The codes and their limits are in
@@ -150,7 +150,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return res.status(200).json({ customToken: token, created });
     }
     if (action === 'tester') {
-      const { token, created } = await testerSignIn(deps, email, password);
+      const { token, created } = await testerSignIn(deps, email, password, clientIp(req));
       return res.status(200).json({ customToken: token, created });
     }
     return res.status(400).json({ error: 'Unknown action.' });
