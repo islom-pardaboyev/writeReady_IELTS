@@ -113,7 +113,7 @@ interface QuestionRef {
   text: string;
   slug: string;
   imageAlt: string;
-  imageExt: 'jpg' | 'png' | 'pdf';
+  imageExt: 'jpg' | 'png' | 'webp' | 'pdf';
   source: 'bank' | 'custom';
 }
 

@@ -52,6 +52,26 @@ function jpeg(width: number, height: number): Buffer {
   return Buffer.concat([Buffer.from([0xff, 0xd8]), app0, dqt, sof, Buffer.from([0xff, 0xd9])]);
 }
 check('PNG size', JSON.stringify(imageSize(png(1400, 900))) === '{"width":1400,"height":900}');
+// WebP headers: lossy (VP8), lossless (VP8L) and extended (VP8X), 800x500 each.
+function webp(kind: 'VP8 ' | 'VP8L' | 'VP8X'): Buffer {
+  const b = Buffer.alloc(32);
+  b.write('RIFF', 0, 'latin1');
+  b.write('WEBP', 8, 'latin1');
+  b.write(kind, 12, 'latin1');
+  if (kind === 'VP8X') {
+    b.writeUIntLE(799, 24, 3);
+    b.writeUIntLE(499, 27, 3);
+  } else if (kind === 'VP8 ') {
+    b.writeUInt16LE(800, 26);
+    b.writeUInt16LE(500, 28);
+  } else {
+    b.writeUInt32LE((799 | (499 << 14)) >>> 0, 21);
+  }
+  return b;
+}
+for (const kind of ['VP8 ', 'VP8L', 'VP8X'] as const) {
+  check(`WebP size read from a ${kind.trim()} header`, imageSize(webp(kind))?.width === 800 && imageSize(webp(kind))?.height === 500, imageSize(webp(kind)));
+}
 check('JPEG size, past other segments', imageSize(jpeg(800, 500))?.width === 800 && imageSize(jpeg(800, 500))?.height === 500, imageSize(jpeg(800, 500)));
 check('unknown bytes give no size', imageSize(Buffer.from('hello world, not an image')) === null);
 check('PDF chart decodes as pdf', decodeChart(`data:application/pdf;base64,${Buffer.from('%PDF-1.4').toString('base64')}`)?.ext === 'pdf');

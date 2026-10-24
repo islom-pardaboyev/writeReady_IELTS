@@ -71,7 +71,7 @@ export function requestText(taskType: SampleTaskType, question: string, opts: { 
 type ChartBlock = Anthropic.ImageBlockParam | Anthropic.DocumentBlockParam;
 
 /** A stored chart (a data URL) as a block the model can read, or null. */
-export function chartBlock(dataUrl: unknown): { block: ChartBlock; ext: 'jpg' | 'png' | 'pdf' } | null {
+export function chartBlock(dataUrl: unknown): { block: ChartBlock; ext: 'jpg' | 'png' | 'webp' | 'pdf' } | null {
   if (typeof dataUrl !== 'string') return null;
   const m = /^data:([a-z]+\/[a-z0-9.+-]+);base64,([A-Za-z0-9+/]+={0,2})$/i.exec(dataUrl.trim());
   if (!m) return null;
@@ -79,9 +79,10 @@ export function chartBlock(dataUrl: unknown): { block: ChartBlock; ext: 'jpg' | 
   if (type === 'application/pdf') {
     return { block: { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: m[2] } }, ext: 'pdf' };
   }
-  if (type === 'image/jpeg' || type === 'image/jpg' || type === 'image/png') {
-    const media = type === 'image/png' ? 'image/png' : 'image/jpeg';
-    return { block: { type: 'image', source: { type: 'base64', media_type: media, data: m[2] } }, ext: media === 'image/png' ? 'png' : 'jpg' };
+  if (type === 'image/jpeg' || type === 'image/jpg' || type === 'image/png' || type === 'image/webp') {
+    const media = type === 'image/jpg' ? 'image/jpeg' : type;
+    const ext = media === 'image/png' ? 'png' : media === 'image/webp' ? 'webp' : 'jpg';
+    return { block: { type: 'image', source: { type: 'base64', media_type: media, data: m[2] } }, ext };
   }
   return null;
 }
@@ -143,8 +144,8 @@ export async function applyMeta(
   // strict mode, where every field zod infers is optional, and a hand-written
   // `title: string` then rejected an Enrichment.
   meta: Pick<Enrichment, 'title' | 'topic'> & { chartType?: string; imageAlt?: string },
-  imageExt?: 'jpg' | 'png' | 'pdf',
-): Promise<{ slug: string; imageAlt: string; imageExt: 'jpg' | 'png' | 'pdf' }> {
+  imageExt?: 'jpg' | 'png' | 'webp' | 'pdf',
+): Promise<{ slug: string; imageAlt: string; imageExt: 'jpg' | 'png' | 'webp' | 'pdf' }> {
   const store = db();
   const ref = store.collection(QUESTION_META).doc(questionId);
   const snap = await ref.get();
@@ -184,7 +185,7 @@ export async function applyMeta(
 
 /** The question's metadata, and the essay's outline and grammar notes, saved on the sample. */
 async function storeNotes(
-  sampleId: string, questionId: string, taskType: SampleTaskType, n: Enrichment, imageExt?: 'jpg' | 'png' | 'pdf',
+  sampleId: string, questionId: string, taskType: SampleTaskType, n: Enrichment, imageExt?: 'jpg' | 'png' | 'webp' | 'pdf',
 ): Promise<boolean> {
   await applyMeta(questionId, taskType, n, imageExt);
   const ref = db().collection(SAMPLES).doc(sampleId);

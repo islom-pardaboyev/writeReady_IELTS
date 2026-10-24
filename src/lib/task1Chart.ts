@@ -66,8 +66,10 @@ function loadImage(file: File | Blob): Promise<HTMLImageElement> {
   });
 }
 
-// Charts are flat-coloured line art, so JPEG on a white background keeps them
-// crisp at a fraction of the size of the PNG an admin usually uploads.
+// Charts are flat-coloured line art, so a lossy image on a white background
+// keeps them crisp at a fraction of the size of the PNG an admin usually uploads.
+// WebP is smaller than JPEG at the same quality. Safari before 17 cannot write
+// WebP and hands back a PNG, so those browsers get JPEG instead.
 function render(img: HTMLImageElement, maxDim: number, quality: number): string {
   const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
   const w = Math.max(1, Math.round(img.width * scale));
@@ -81,7 +83,8 @@ function render(img: HTMLImageElement, maxDim: number, quality: number): string 
   ctx.fillStyle = "#ffffff";
   ctx.fillRect(0, 0, w, h);
   ctx.drawImage(img, 0, 0, w, h);
-  return canvas.toDataURL("image/jpeg", quality);
+  const webp = canvas.toDataURL("image/webp", quality);
+  return webp.startsWith("data:image/webp") ? webp : canvas.toDataURL("image/jpeg", quality);
 }
 
 export interface CompressedChart {

@@ -212,7 +212,7 @@ async function loadChart(questionId: string): Promise<{ data: Buffer; type: stri
   const m = /^data:([a-z]+\/[a-z0-9.+-]+);base64,(.+)$/is.exec(raw);
   if (!m) return null;
   const type = m[1].toLowerCase();
-  const ext = type === 'application/pdf' ? 'pdf' : type === 'image/png' ? 'png' : 'jpg';
+  const ext = type === 'application/pdf' ? 'pdf' : type === 'image/png' ? 'png' : type === 'image/webp' ? 'webp' : 'jpg';
   return { data: Buffer.from(m[2], 'base64'), type, ext };
 }
 
@@ -245,11 +245,12 @@ export async function sendForReview(sampleId: string, { resend = false }: { rese
     const chart = await loadChart(s.questionId).catch(() => null);
     const caption = reviewMessages(s, { headerInCaption: true }).caption;
     if (chart) {
-      const isPdf = chart.ext === 'pdf';
+      // A PDF and a WebP chart go as files: sendPhoto is for JPEG and PNG.
+      const asFile = chart.ext === 'pdf' || chart.ext === 'webp';
       const sent = await tgUpload<{ message_id: number }>(
-        isPdf ? 'sendDocument' : 'sendPhoto',
+        asFile ? 'sendDocument' : 'sendPhoto',
         { chat_id: chatId, caption, parse_mode: 'HTML' },
-        { field: isPdf ? 'document' : 'photo', name: `chart-${s.questionId}.${chart.ext}`, type: chart.type, data: chart.data },
+        { field: asFile ? 'document' : 'photo', name: `chart-${s.questionId}.${chart.ext}`, type: chart.type, data: chart.data },
       );
       replyTo = sent.message_id;
       messageIds.push(sent.message_id);

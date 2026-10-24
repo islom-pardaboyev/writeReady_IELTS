@@ -66,10 +66,21 @@ const DEFAULT_OG = { url: `${SITE_URL}/og-image.jpg`, width: 1200, height: 630, 
 
 // ── Images ───────────────────────────────────────────────────────────────────
 
-/** Width and height of a JPEG or PNG, read from its header. Null when it cannot tell. */
+/** Width and height of a JPEG, PNG or WebP, read from its header. Null when it cannot tell. */
 export function imageSize(bytes: Buffer): { width: number; height: number } | null {
   if (bytes.length > 24 && bytes.readUInt32BE(0) === 0x89504e47) {
     return { width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20) };
+  }
+  if (bytes.length > 30 && bytes.toString('latin1', 0, 4) === 'RIFF' && bytes.toString('latin1', 8, 12) === 'WEBP') {
+    const chunk = bytes.toString('latin1', 12, 16);
+    // VP8X keeps the size as 24-bit values minus one; VP8 (lossy) and VP8L (lossless) keep it in their frame headers.
+    if (chunk === 'VP8X') return { width: bytes.readUIntLE(24, 3) + 1, height: bytes.readUIntLE(27, 3) + 1 };
+    if (chunk === 'VP8 ') return { width: bytes.readUInt16LE(26) & 0x3fff, height: bytes.readUInt16LE(28) & 0x3fff };
+    if (chunk === 'VP8L') {
+      const bits = bytes.readUInt32LE(21);
+      return { width: (bits & 0x3fff) + 1, height: ((bits >> 14) & 0x3fff) + 1 };
+    }
+    return null;
   }
   if (bytes.length > 4 && bytes[0] === 0xff && bytes[1] === 0xd8) {
     let i = 2;
@@ -88,11 +99,11 @@ export function imageSize(bytes: Buffer): { width: number; height: number } | nu
   return null;
 }
 
-export function decodeChart(dataUrl: string | null): { bytes: Buffer; ext: 'jpg' | 'png' | 'pdf' } | null {
+export function decodeChart(dataUrl: string | null): { bytes: Buffer; ext: 'jpg' | 'png' | 'webp' | 'pdf' } | null {
   const m = dataUrl ? /^data:([a-z]+\/[a-z0-9.+-]+);base64,(.+)$/is.exec(dataUrl.trim()) : null;
   if (!m) return null;
   const type = m[1].toLowerCase();
-  const ext = type === 'application/pdf' ? 'pdf' : type === 'image/png' ? 'png' : type === 'image/jpeg' || type === 'image/jpg' ? 'jpg' : null;
+  const ext = type === 'application/pdf' ? 'pdf' : type === 'image/png' ? 'png' : type === 'image/webp' ? 'webp' : type === 'image/jpeg' || type === 'image/jpg' ? 'jpg' : null;
   return ext ? { bytes: Buffer.from(m[2], 'base64'), ext } : null;
 }
 

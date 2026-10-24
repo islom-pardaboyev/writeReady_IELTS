@@ -57,15 +57,16 @@ export const SITE = 'https://www.writeready.uz';
 export const BANK_SOURCE_CREDIT = 'CDI_Report / Tushgan_Writing';
 
 /** Where the build puts a question's chart (scripts/prerender-questions.tsx). Never expires. */
-export function imageUrlFor(slug: string, ext: 'jpg' | 'png' | 'pdf' = 'jpg'): string {
+export function imageUrlFor(slug: string, ext: 'jpg' | 'png' | 'webp' | 'pdf' = 'jpg'): string {
   return `${SITE}/question-images/${slug}.${ext}`;
 }
 
 /** A data URL's file type, as the build writes it. */
-export function chartExt(dataUrl: string): 'jpg' | 'png' | 'pdf' | null {
+export function chartExt(dataUrl: string): 'jpg' | 'png' | 'webp' | 'pdf' | null {
   const type = /^data:([a-z]+\/[a-z0-9.+-]+);base64,/i.exec(dataUrl)?.[1]?.toLowerCase();
   if (type === 'image/jpeg' || type === 'image/jpg') return 'jpg';
   if (type === 'image/png') return 'png';
+  if (type === 'image/webp') return 'webp';
   if (type === 'application/pdf') return 'pdf';
   return null;
 }

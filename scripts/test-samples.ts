@@ -555,6 +555,13 @@ fake.put('score_locks', markedKey, { createdAt: Ts.fromMillis(Date.now() - 3 * 3
 const marked = await consent.submitConsent('u1', { mode: 'quickwrite', tasks: [t2(MARKED)] }, 'yes', ['task2']);
 check('an essay marked from another account first is flagged', (fake.table(model.SAMPLES).get(marked.sampleIds[0])!.review as { seenBefore?: string }).seenBefore === 'marked');
 
+// WebP charts (the chart compressor writes WebP) are accepted and named .webp.
+const questionsModule = await import('../api/_lib/samples/questions.js');
+const WEBP = 'data:image/webp;base64,UklGRg==';
+check('a WebP chart is accepted as an upload', questionsModule.readUploadedChart(WEBP, 1000) === WEBP);
+check('a GIF is still refused', questionsModule.readUploadedChart('data:image/gif;base64,R0lGOD==', 1000) === null);
+check('a WebP chart is named .webp', model.chartExt(WEBP) === 'webp' && model.imageUrlFor('line-graph', 'webp').endsWith('/question-images/line-graph.webp'));
+
 // The rebuild note follows the deploy hook setting.
 process.env.VERCEL_DEPLOY_HOOK_URL = 'https://example.test/hook';
 check('with a deploy hook, the note says the site is rebuilding', review.rebuildNote().includes('rebuilding'));

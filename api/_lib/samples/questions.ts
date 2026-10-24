@@ -40,5 +40,5 @@ export async function findCustomQuestion(taskType: SampleTaskType, question: str
 /** A chart a student uploaded, checked before it is stored: an image or a PDF as a data URL, small enough. */
 export function readUploadedChart(raw: unknown, max: number): string | null {
   if (typeof raw !== 'string' || raw.length > max) return null;
-  return /^data:(image\/jpeg|image\/png|application\/pdf);base64,[A-Za-z0-9+/]+={0,2}$/.test(raw) ? raw : null;
+  return /^data:(image\/jpeg|image\/png|image\/webp|application\/pdf);base64,[A-Za-z0-9+/]+={0,2}$/.test(raw) ? raw : null;
 }
