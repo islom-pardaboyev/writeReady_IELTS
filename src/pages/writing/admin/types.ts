@@ -7,10 +7,12 @@ export type AdminSection =
   | "blog"
   | "announcements"
   | "telegram"
+  | "samples"
   | "users"
   | "leaderboard"
   | "centers"
   | "teachers"
+  | "usage"
   | "settings";
 
 /** A request from another screen, e.g. Home asking Users to open a record. */

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { collection, getCountFromServer, getDocs, limit, orderBy, query, where } from "firebase/firestore";
 import { onAuthStateChanged, signOut as fbSignOut } from "firebase/auth";
 import {
+  Activity,
   Building2,
   FileText,
   GraduationCap,
@@ -9,6 +10,7 @@ import {
   LayoutDashboard,
   Megaphone,
   Newspaper,
+  Quote,
   Send,
   Settings,
   Trophy,
@@ -30,6 +32,8 @@ import { CentersSection } from "./admin/CentersSection";
 import { TeachersSection } from "./admin/TeachersSection";
 import { BlogSection } from "./admin/BlogSection";
 import { SettingsSection } from "./admin/SettingsSection";
+import { UsageSection } from "./admin/UsageSection";
+import { SamplesSection } from "./admin/SamplesSection";
 import type { AdminSection, Intent, PendingReview, UserRow } from "./admin/types";
 
 /**
@@ -267,6 +271,7 @@ function AdminPanel() {
         { id: "blog", label: "Blog", icon: Newspaper },
         { id: "announcements", label: "Announcements", icon: Megaphone },
         { id: "telegram", label: "Telegram bot", icon: Send },
+        { id: "samples", label: "Sample answers", icon: Quote },
       ],
     },
     {
@@ -283,7 +288,13 @@ function AdminPanel() {
         { id: "teachers", label: "Teachers", icon: GraduationCap, badge: pending.length || undefined },
       ],
     },
-    { label: "Site", items: [{ id: "settings", label: "Settings", icon: Settings }] },
+    {
+      label: "Site",
+      items: [
+        { id: "usage", label: "AI usage", icon: Activity },
+        { id: "settings", label: "Settings", icon: Settings },
+      ],
+    },
   ];
 
   const sectionIntent = intent?.section === section ? intent : null;
@@ -316,9 +327,11 @@ function AdminPanel() {
       {section === "leaderboard" && <LeaderboardSection />}
       {section === "announcements" && <AnnouncementsSection {...common} />}
       {section === "telegram" && <TelegramBotSection />}
+      {section === "samples" && <SamplesSection />}
       {section === "centers" && <CentersSection {...common} />}
       {section === "teachers" && <TeachersSection {...common} pending={pending} onCountsChange={loadPending} />}
       {section === "blog" && <BlogSection {...common} />}
+      {section === "usage" && <UsageSection />}
       {section === "settings" && <SettingsSection />}
     </StaffShell>
   );

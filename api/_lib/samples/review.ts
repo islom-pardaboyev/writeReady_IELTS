@@ -221,7 +221,13 @@ async function loadChart(questionId: string): Promise<{ data: Buffer; type: stri
  * sample whose messages went out already is left alone, so calling this again
  * for the same sample never sends anything twice.
  */
-export async function sendForReview(sampleId: string): Promise<boolean> {
+/**
+ * Sends a pending sample to the admin's chat. Once sent, a sample is not sent
+ * again, unless the admin asks for it (`resend`, from the admin panel's
+ * Samples section): then it is posted once more. Buttons on an earlier
+ * message still work, since a press only acts on a sample still pending.
+ */
+export async function sendForReview(sampleId: string, { resend = false }: { resend?: boolean } = {}): Promise<boolean> {
   const chatId = adminChatId();
   if (!chatId) {
     console.error('samples: neither ADMIN_TELEGRAM_CHAT_ID nor TELEGRAM_ADMIN_IDS is set; the sample waits until one is');
@@ -231,7 +237,7 @@ export async function sendForReview(sampleId: string): Promise<boolean> {
   const snap = await ref.get();
   if (!snap.exists) return false;
   const s = snap.data() as ReviewSample & { review?: { sentAt?: unknown } };
-  if (s.status !== 'pending' || s.review?.sentAt) return false;
+  if (s.status !== 'pending' || (s.review?.sentAt && !resend)) return false;
 
   let replyTo: number | undefined;
   const messageIds: number[] = [];
@@ -300,6 +306,30 @@ export function readPress(data: string | undefined): { action: Action; sampleId:
 type Outcome = { kind: 'done'; label: string } | { kind: 'already'; status: string } | { kind: 'missing' };
 
 /** What the student reads in the bell and on the dashboard when their essay is published. */
+/**
+ * The public question pages are built at deploy time (scripts/prerender-questions.tsx),
+ * so an approved sample only shows on the site after a rebuild. Approving asks
+ * Vercel for one through a deploy hook (VERCEL_DEPLOY_HOOK_URL, a secret: whoever
+ * has it can start builds). Without it the admin is told the page waits for the next deploy.
+ */
+export function rebuildNote(): string {
+  return (process.env.VERCEL_DEPLOY_HOOK_URL ?? '').trim()
+    ? ' · the site is rebuilding'
+    : ' · ⚠️ VERCEL_DEPLOY_HOOK_URL is not set, so it goes live with the next deploy';
+}
+
+/** Starts the rebuild. Never throws: the approval is already saved, and a failed hook is only logged. */
+export async function requestRebuild(): Promise<void> {
+  const hook = (process.env.VERCEL_DEPLOY_HOOK_URL ?? '').trim();
+  if (!hook) return;
+  try {
+    const res = await fetch(hook, { method: 'POST' });
+    if (!res.ok) console.error(`samples: the deploy hook answered ${res.status}; the approved sample waits for the next deploy`);
+  } catch (e) {
+    console.error('samples: could not call the deploy hook; the approved sample waits for the next deploy:', e);
+  }
+}
+
 export function publishedNotice(taskType: SampleTaskType, credited: boolean): string {
   const task = taskType === 'task1' ? 'Task 1' : 'Task 2';
   return credited
@@ -372,7 +402,7 @@ export async function applyPress(action: Action, sampleId: string): Promise<Outc
     return {
       kind: 'done',
       label: action === 'approve'
-        ? pay ? '✅ Published · +1 free report sent to the student' : '✅ Published'
+        ? (pay ? '✅ Published · +1 free report sent to the student' : '✅ Published') + rebuildNote()
         : '❌ Rejected',
     };
   });
@@ -441,8 +471,10 @@ export async function handleReviewPress(
     if (!(e instanceof TelegramError && e.code === 400)) console.error('samples: could not update the review message:', e);
   }
   await answer(label ?? 'Done');
-  if (outcome.kind === 'done' && press.action === 'approve' && onApproved) {
-    await onApproved(press.sampleId).catch((e) => console.error(`samples: after approving ${press.sampleId}:`, e));
+  if (outcome.kind === 'done' && press.action === 'approve') {
+    // After onApproved, so the question's page address is set before the build reads it.
+    if (onApproved) await onApproved(press.sampleId).catch((e) => console.error(`samples: after approving ${press.sampleId}:`, e));
+    await requestRebuild();
   }
   return true;
 }

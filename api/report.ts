@@ -110,8 +110,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   let uid: string | null = null;
   try { uid = await getUid(req); } catch { /* anonymous report — still worth having */ }
 
-  const forwarded = String(req.headers['x-forwarded-for'] ?? '').split(',')[0].trim();
-  const ipHash = forwarded ? createHash('sha256').update(forwarded).digest('hex').slice(0, 16) : 'unknown';
+  // x-real-ip is set by Vercel and cannot be spoofed by the caller; fall back to
+  // the first x-forwarded-for entry only if it is missing. Same rule as chat.ts
+  // and email-code, so one client gets one bucket everywhere.
+  const ip = String(req.headers['x-real-ip'] ?? req.headers['x-forwarded-for'] ?? '').split(',')[0].trim();
+  const ipHash = ip ? createHash('sha256').update(ip).digest('hex').slice(0, 16) : 'unknown';
 
   try {
     if (!(await withinDailyLimit(uid ? `uid_${uid}` : `ip_${ipHash}`))) {
