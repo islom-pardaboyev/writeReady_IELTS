@@ -5,6 +5,7 @@ import { createHmac, timingSafeEqual } from 'crypto';
 import Anthropic from '@anthropic-ai/sdk';
 import { initFirebase, currentDayKey, getUid, resolvePaidStatus } from './_lib/shared.js';
 import { archiveReport, pdfHistoryLimit } from './_lib/reportArchive.js';
+import { recordAiUsage } from './_lib/aiUsage.js';
 import { MAX_SENTENCES, countSentences, nextRefundUsage } from './_lib/essayGuard.js';
 import { chargeIdOf, clearCharge, pendingChargeOf, poolRefundOf, refundFields, type CreditSource } from './_lib/charges.js';
 import { poolRefundWrites } from './_lib/centerPool.js';
@@ -416,7 +417,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     // with made-up 6.0 scores, which then showed up in the student's progress
     // chart and on the leaderboard as if they were real.
     let stopReason: string | null = null;
-    try { stopReason = (await stream.finalMessage()).stop_reason; } catch { /* ignore */ }
+    try {
+      const final = await stream.finalMessage();
+      stopReason = final.stop_reason;
+      // Counted even when the report is refunded below: the AI still ran.
+      await recordAiUsage('report', taskType, final.usage);
+    } catch { /* ignore */ }
     const report = stopReason === 'max_tokens' ? null : readReport(raw);
     if (!report) {
       // The AI wrote it and the browser has the text, so this refund is counted.
@@ -626,6 +632,7 @@ async function runScoreTest(req: VercelRequest, res: VercelResponse) {
       message = await startMarking(anthropic, marking, null).finalMessage();
     }
 
+    await recordAiUsage('score_test', taskType, message.usage);
     const raw = message.content.map((b) => (b.type === 'text' ? b.text : '')).join('');
     const cutOff = message.stop_reason === 'max_tokens';
     const report = cutOff ? null : readReport(raw);
@@ -1407,7 +1414,7 @@ function vocabularyRule(taskType: string): string {
   const focus = taskType === 'Task 1'
     ? 'For Task 1, favour the language of describing data: trends (a sharp rise, level off, fluctuate), comparison (twice as many as, the gap narrowed), proportion (account for, the majority of) and approximation (just under, roughly a third), chosen to fit this visual.'
     : 'For Task 2, favour the language this topic needs: its key collocations (widen the gap, place a burden on), and precise verbs for cause, effect and stance (stem from, undermine, it is debatable whether).';
-  return `- vocabulary: 8 to 15 items, most useful first. Fewer real items are better than padding: stop when the useful ones run out. Each item fixes a real weakness in THIS essay: a word the student repeated, a vague or too-general word (good, bad, big, thing, people, very, a lot of), a wrong or unnatural collocation, or an idea they expressed in a long, clumsy way. Name that weaker wording in "english" as 'instead of: ...'. If the essay has fewer real weaknesses, add collocations this topic clearly needs, but never pad the list with weak or obvious words. ${focus} Prefer collocations and short phrases over single rare words: precise and natural beats rare. The level must be what a Band 7-8 writer really uses, not a thesaurus word. Never suggest memorised or overused "IELTS words" (plethora, myriad, paramount, a double-edged sword, in this day and age, nowadays as an opener, last but not least), a word the student already used correctly, or two items with the same meaning. "exampleFromEssay" must use the word correctly, in the student's own context, with the grammar the word needs (verb patterns, prepositions). Spread the examples across different sentences of the essay: never use one sentence for more than two items. Noun collocations (a growing body of evidence, a widespread concern, a marked decline, a heavy burden) earn more Lexical Resource credit than single words, so when two items would fix the same weakness, choose the noun collocation. ${uzbekRule}`;
+  return `- vocabulary: 8 to 15 items, most useful first. Fewer real items are better than padding: stop when the useful ones run out. Each item fixes a real weakness in THIS essay: a word the student repeated, a wrong or unnatural collocation, or an idea they expressed in a long, clumsy way. The vague words (good, bad, big, small, very, really, thing, a lot of, important, get, kids, nice, go up) are found by a word list and shown to the student in their own Reductive words table, so never list them here. Name that weaker wording in "english" as 'instead of: ...'. If the essay has fewer real weaknesses, add collocations this topic clearly needs, but never pad the list with weak or obvious words. ${focus} Prefer collocations and short phrases over single rare words: precise and natural beats rare. The level must be what a Band 7-8 writer really uses, not a thesaurus word. Never suggest memorised or overused "IELTS words" (plethora, myriad, paramount, a double-edged sword, in this day and age, nowadays as an opener, last but not least), a word the student already used correctly, or two items with the same meaning. "exampleFromEssay" must use the word correctly, in the student's own context, with the grammar the word needs (verb patterns, prepositions). Spread the examples across different sentences of the essay: never use one sentence for more than two items. Noun collocations (a growing body of evidence, a widespread concern, a marked decline, a heavy burden) earn more Lexical Resource credit than single words, so when two items would fix the same weakness, choose the noun collocation. ${uzbekRule}`;
 }
 
 /**

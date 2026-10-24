@@ -388,6 +388,8 @@ check('student sample: Approve and Reject only', kb(t2msg).map((b) => b.text).jo
 check('the sample remembers its messages', !!(fake.all(model.SAMPLES)[0].review as { sentAt?: unknown }).sentAt);
 calls = [];
 check('a sample is never sent twice', !(await review.sendForReview(shared.sampleIds[0])) && calls.length === 0);
+check('the admin can send a pending sample again', (await review.sendForReview(shared.sampleIds[0], { resend: true })) && calls.length > 0, calls.length);
+calls = [];
 check('no writing record is said plainly', caption.includes('No writing record'), caption);
 
 
@@ -439,7 +441,7 @@ const published = fake.table(model.SAMPLES).get(target)!;
 check('Approve publishes', published.status === 'published' && !!published.publishedAt && !!published.pageChangedAt);
 check('Approve updates the submission too', fake.table(model.SUBMISSIONS).get(target)?.status === 'published');
 const edit = calls.find((c) => c.method === 'editMessageText');
-check('the message is edited to say Published, and that the student was paid', !!edit && String(edit.body.text).endsWith('<b>✅ Published · +1 free report sent to the student</b>'), edit && String(edit.body.text).slice(-80));
+check('the message is edited to say Published, the student was paid, and the rebuild is noted', !!edit && String(edit.body.text).endsWith(`<b>✅ Published · +1 free report sent to the student${review.rebuildNote()}</b>`), edit && String(edit.body.text).slice(-80));
 check('the buttons are gone', !!edit && edit.body.reply_markup === undefined);
 calls = [];
 await webhook(press(`smp:r:${target}`));
@@ -552,6 +554,12 @@ const { Timestamp: Ts } = await import('firebase-admin/firestore');
 fake.put('score_locks', markedKey, { createdAt: Ts.fromMillis(Date.now() - 3 * 3600 * 1000) });
 const marked = await consent.submitConsent('u1', { mode: 'quickwrite', tasks: [t2(MARKED)] }, 'yes', ['task2']);
 check('an essay marked from another account first is flagged', (fake.table(model.SAMPLES).get(marked.sampleIds[0])!.review as { seenBefore?: string }).seenBefore === 'marked');
+
+// The rebuild note follows the deploy hook setting.
+process.env.VERCEL_DEPLOY_HOOK_URL = 'https://example.test/hook';
+check('with a deploy hook, the note says the site is rebuilding', review.rebuildNote().includes('rebuilding'));
+delete process.env.VERCEL_DEPLOY_HOOK_URL;
+check('without one, the note says the next deploy', review.rebuildNote().includes('next deploy'));
 
 console.log(`\n${passes} passed, ${failures} failed`);
 process.exit(failures ? 1 : 0);

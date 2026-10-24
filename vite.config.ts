@@ -148,6 +148,13 @@ export default defineConfig({
       're2js': resolve(__dirname, './src/lib/stubs/re2js.ts'),
     },
   },
+  // brag-output holds a Chrome profile (its SingletonSocket is a socket file),
+  // which the file watcher cannot watch: `vercel dev` then stops with DEV_SYSCALL_ERROR.
+  server: {
+    watch: {
+      ignored: ['**/brag-output/**'],
+    },
+  },
   build: {
     rollupOptions: {
       external: ['firebase-admin'],

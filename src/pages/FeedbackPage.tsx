@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback, useMemo, useRef, type ReactNode } fro
 import { useParams, Link, useNavigate } from 'react-router';
 import {
   ArrowLeft, Download, ChevronLeft, ChevronRight, Loader2, Lock, AlertTriangle,
-  PenLine, BookOpen, SpellCheck2, Brain,
+  PenLine, BookOpen, SpellCheck2, Brain, FileText,
   Repeat2, Check, RotateCcw, CheckCircle2, XCircle, ChevronDown, ChevronUp, Sparkles, Award, Info,
 } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
@@ -29,6 +29,7 @@ import { ScoreCardDialog } from '@/components/ui/ScoreCardDialog';
 import { FixChecklist, ResultSheet } from '@/components/report/ResultSheet';
 import { ReportLoader } from '@/components/report/ReportLoader';
 import { CRITERION_LOOK } from '@/components/report/criterionLook';
+import { WordsToUpgrade } from '@/components/report/WordsToUpgrade';
 import { SampleConsentCard } from '@/components/feedback/SampleConsentCard';
 
 type TaskKey = 'task1' | 'task2';
@@ -1153,11 +1154,15 @@ export function FeedbackPage() {
               <ArrowLeft className="w-3.5 h-3.5 transition-transform group-hover:-translate-x-0.5 motion-reduce:transition-none" aria-hidden />
               Dashboard
             </Link>
-            <div className="mt-2 flex flex-wrap items-end justify-between gap-4">
-              <div className="min-w-0">
+            {/* A white card header, as the criteria card below it: a lilac icon, the title and meta line, and the actions at the right. */}
+            <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-4 rounded-[22px] border border-[var(--border-color)] bg-[var(--bg-card)] px-5 py-5 shadow-[var(--shadow-sm)] sm:px-6">
+              <span aria-hidden className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-field-lilac text-field-ink">
+                <FileText className="size-5" />
+              </span>
+              <div className="min-w-0 flex-1">
                 <h1 className="text-2xl font-extrabold tracking-[-0.025em] text-[var(--text-primary)] sm:text-3xl">Your feedback report</h1>
                 <p className="mt-1 text-sm text-[var(--text-secondary)]">
-                  {taskName} · <span className="font-mono tabular-nums">{essayWords}</span> words · marked by AI
+                  {taskName} · <span className="font-mono tabular-nums">{essayWords}</span> words · <span className="whitespace-nowrap">marked by AI</span>
                   {feedback && (
                     // The dot travels with the link, so it never ends a line.
                     <span className="whitespace-nowrap">
@@ -1588,7 +1593,9 @@ export function FeedbackPage() {
               {/* ── VOCABULARY ── */}
               {shownTab === 'vocabulary' && (feedback.limited ? <UpgradePrompt /> :(
                 <div id="fp-panel-vocabulary" role="tabpanel" aria-labelledby="fp-tab-vocabulary" className="fp-tab-panel">
-                  <p className="m-0 mb-5 text-sm text-[var(--text-secondary)]">
+                  <WordsToUpgrade essay={essayForTask} question={(selectedTask === 'task1' ? reportData?.task1?.report : reportData?.task2?.report) ?? ''} />
+                  <h3 className="m-0 mt-10 font-display text-lg font-extrabold text-[var(--text-primary)]">Words to learn</h3>
+                  <p className="m-0 mt-1 mb-5 text-sm text-[var(--text-secondary)]">
                     Tap a card to see its Uzbek and English meaning, and the sentence from your essay it fits.
                   </p>
                   <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">

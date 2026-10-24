@@ -25,6 +25,7 @@ const ROUTES: Record<string, () => Promise<{ default: Handler }>> = {
   'report-pdf': () => import('./_lib/routes/reportPdf.js'),
   'profile-photo': () => import('./_lib/routes/profilePhoto.js'),
   samples: () => import('./_lib/routes/samples.js'),
+  'sample-review': () => import('./_lib/routes/sampleReview.js'),
   'center-invite': () => import('./_lib/routes/centerInvite.js'),
 };
 

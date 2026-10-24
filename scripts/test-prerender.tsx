@@ -126,7 +126,7 @@ check('Breadcrumb JSON-LD', ld.some((x) => x['@type'] === 'BreadcrumbList'));
 check('the organisation JSON-LD of the home page is not duplicated', !ld.some((x) => x['@type'] === 'EducationalOrganization'));
 // React separates neighbouring text with <!-- --> in server HTML.
 const text = (html: string) => html.replace(/<!-- -->/g, '');
-check('the page content is in the HTML', text(html1).includes('Energy Consumption in the USA: Band 8 sample answer') && text(html1).includes('Model answer — Band <span'));
+check('the page content is in the HTML', text(html1).includes('Energy Consumption in the USA: Band 8 sample answer') && text(html1).includes('Model answer — Band 8</h3>'));
 check('chart image tag: eager, sized, with alt', /<img src="\/question-images\/line-graph-energy-consumption\.png" alt="Line graph showing energy consumption in the USA from 1980 to 2030" width="1400" height="900" loading="eager" fetchPriority="high"/i.test(html1), html1.match(/<img src="\/question-images[^>]*>/)?.[0]);
 check('the call to action opens Quick Write with this question', html1.includes('href="/writing/quick?task=1&amp;q=q1"') && html1.includes('Write your own answer and get your band score'));
 check('the source credit is shown', html1.includes('Question source:') && html1.includes('https://t.me/CDI_Report'));
@@ -157,7 +157,8 @@ check('no samples: an empty list page still builds', renderSite(template, empty)
 // The level test page (/level-test): its own head in the HTML, so a search for "level check" can find it.
 {
   const level = levelTestFile(template);
-  const h = level.content;
+  // The level page is text, never an image, so its content is a string.
+  const h = String(level.content);
   check('level test: written to level-test/index.html', level.path === 'level-test/index.html');
   check('level test: its own title, once', count(h, /<title>/g) === 1 && h.includes('<title>English level check: free A1 to C2 test | WriteReady IELTS</title>'));
   check('level test: description with the Uzbek line, once', count(h, /name="description"/g) === 1 && h.includes('Ingliz tili darajangizni bepul aniqlang'));

@@ -252,6 +252,7 @@ Set in Vercel (Production and Preview) and in a local `.env` file, which is neve
 | `RESEND_API_KEY`, `RESEND_FROM` | Sign-in code emails |
 | `ADMIN_TELEGRAM_CHAT_ID` | Optional. Where the bot sends sample answers for approval. Not set: the first id in `TELEGRAM_ADMIN_IDS` |
 | `SAMPLES_MODEL` | Optional, default `claude-haiku-4-5`. Writes an approved sample's title and study notes |
+| `VERCEL_DEPLOY_HOOK_URL` | A Vercel deploy hook for `main`. Approving a sample calls it so the public pages are rebuilt. Secret: anyone with it can start builds |
 | `QUESTIONS_PRERENDER` | Optional. `skip` builds without reading the samples (the question pages come out empty). Leave unset |
 
 Never put a secret in a `VITE_` variable: those are built into the public JavaScript. Delete any `VITE_LOGIN`, `VITE_PASSWORD` or `VITE_IMGBB_API` from Vercel and `.env`.
