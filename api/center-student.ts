@@ -281,7 +281,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         }
         const others = all.docs.filter((d) => d.id !== recordId).map((d) => d.data());
         const verdict = moveVerdict(c, others, tier as 'basic' | 'standard' | 'premium', studentSnap.exists && studentTier(student, c) === tier);
-        if (!verdict.ok) {
+        if (verdict.ok === false) {
           throw new AddError(409, verdict.reason === 'none'
             ? `This center has no ${tier} places. Add some in Learning centers (or ask WriteReady) first.`
             : `All ${verdict.bought} ${tier} places are taken. Move another student off ${tier} first, or add places.`);
