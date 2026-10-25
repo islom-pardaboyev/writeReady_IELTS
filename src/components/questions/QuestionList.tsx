@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useDeferredValue, useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { ArrowRight, PenLine, Search, Send, Sparkles, Users } from 'lucide-react';
 import { fmtBand, questionPath, taskLabel, titleCase, type QuestionIndexData, type QuestionSummary, type QuestionTask } from '@/lib/questionData';
@@ -16,6 +16,9 @@ const TABS: { id: TaskFilter; label: string }[] = [
   { id: 'task1', label: 'Task 1' },
   { id: 'task2', label: 'Task 2' },
 ];
+
+/** Lower case and without accents, so "café" and "cafe" match the same search. */
+const fold = (text: string) => text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
 // How to get the most from a sample answer, in the order to do it.
 const STEPS = [
@@ -49,16 +52,25 @@ export function QuestionList({ data, initialTask = 'all' }: { data: QuestionInde
   const [topic, setTopic] = useState('');
   const [query, setQuery] = useState('');
 
+  // Typing always updates the box at once; the list catches up behind it, so
+  // a slow phone never drops keystrokes.
+  const deferredQuery = useDeferredValue(query);
+
+  // Each question's searchable text, built once per loaded index instead of
+  // on every keystroke. The positions match data.questions.
+  const searchable = useMemo(
+    () => data.questions.map((q) => fold(`${q.title} ${q.topic} ${q.chartType ?? ''} ${q.excerpt}`)),
+    [data.questions],
+  );
+
   const shown = useMemo(() => {
-    const words = query.toLowerCase().split(/\s+/).filter(Boolean);
-    return data.questions.filter((q) => {
+    const words = fold(deferredQuery).split(/\s+/).filter(Boolean);
+    return data.questions.filter((q, i) => {
       if (task !== 'all' && q.taskType !== task) return false;
       if (topic && q.topic !== topic) return false;
-      if (!words.length) return true;
-      const hay = `${q.title} ${q.topic} ${q.chartType ?? ''} ${q.excerpt}`.toLowerCase();
-      return words.every((w) => hay.includes(w));
+      return words.every((w) => searchable[i].includes(w));
     });
-  }, [data.questions, task, topic, query]);
+  }, [data.questions, searchable, task, topic, deferredQuery]);
 
   // A topic earns a spot in the dropdown once at least two questions share
   // it; one question per topic just means every option narrows to a single

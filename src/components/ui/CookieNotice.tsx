@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { HAS_NON_ESSENTIAL_STORAGE, readConsent, saveConsent, type ConsentChoice } from "@/lib/consent";
+import { startAnalytics } from "@/lib/analytics";
+import { app } from "@/firebase/config";
 
 /**
  * Tells a first-time visitor what the site keeps in their browser.
@@ -24,6 +26,7 @@ export function CookieNotice() {
 
   const choose = (choice: ConsentChoice) => {
     saveConsent(choice);
+    if (choice === "all") void startAnalytics(app);
     setOpen(false);
   };
 

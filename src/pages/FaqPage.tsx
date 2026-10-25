@@ -7,7 +7,7 @@ import { LEGAL, TELEGRAM_CONTACT_URL } from "@/lib/legal";
 
 export function FaqPage() {
   useEffect(() => {
-    document.title = `Questions and answers | ${LEGAL.service}`;
+    document.title = `IELTS Writing Feedback FAQ | ${LEGAL.service}`;
   }, []);
 
   return (

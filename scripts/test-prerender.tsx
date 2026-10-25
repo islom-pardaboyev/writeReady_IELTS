@@ -161,7 +161,7 @@ const embedded = html2.match(new RegExp(`<script id="${EMBEDDED_DATA_ID}" type="
 check('embedded data cannot close its script tag', !embedded.includes('</script') && embedded.includes('\\u003cscript>'));
 check('embedded data parses and matches the path', JSON.parse(embedded).path === '/questions/task2/children-and-technology' && JSON.parse(embedded).data.slug === 'children-and-technology');
 const index = file('questions/index.html');
-check('index page: title, canonical, every link', index.includes('<title>IELTS Writing Sample Answers (Band 7+) — Task 1 and Task 2 | WriteReady</title>') && index.includes('href="https://www.writeready.uz/questions"') && site.pages.every((p) => index.includes(`href="/questions/${p.taskType}/${p.slug}"`)));
+check('index page: title, canonical, every link', index.includes('<title>Band 7+ IELTS Writing Sample Answers | WriteReady IELTS</title>') && index.includes('href="https://www.writeready.uz/questions"') && site.pages.every((p) => index.includes(`href="/questions/${p.taskType}/${p.slug}"`)));
 check('pageHtml refuses a template without #root', (() => { try { pageHtml('<html><head></head><body></body></html>', { title: 't', description: 'd', path: '/x', type: 'website', image: { url: 'u', width: 1, height: 1, alt: 'a' }, jsonLd: [], embedded: {} }, ''); return false; } catch { return true; } })());
 
 const xml = sitemapXml(staticSitemap, site);

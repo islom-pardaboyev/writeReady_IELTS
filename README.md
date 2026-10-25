@@ -269,6 +269,8 @@ npm run lint    # oxlint
 **Offline tests** (no AI calls, no money):
 
 ```bash
+npx tsx scripts/test-seo.ts                           # titles, descriptions, sitemap, robots, favicons, analytics paths
+npx tsx scripts/test-links.ts                         # every internal link and navigation target leads to a route
 npx tsx scripts/test-stock-phrases.ts                 # stock-phrase lists and their wording
 npx tsx scripts/test-center-insights.ts               # center overview and attention list
 npx tsx scripts/test-lexical-scaling.ts               # Lexical Resource limits for longer essays

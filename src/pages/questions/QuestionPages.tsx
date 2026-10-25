@@ -59,7 +59,7 @@ export function QuestionsIndexPage() {
   const load = useQuestionIndex(pathname);
   const task = params.get('task');
   useHead(
-    load.state === 'ready' ? 'IELTS Writing Sample Answers (Band 7+) — Task 1 and Task 2 | WriteReady' : null,
+    load.state === 'ready' ? 'Band 7+ IELTS Writing Sample Answers | WriteReady IELTS' : null,
     'Band 7+ IELTS Writing Task 1 and Task 2 sample answers to real exam questions, with outlines, vocabulary in Uzbek and grammar notes.',
     '/questions',
   );

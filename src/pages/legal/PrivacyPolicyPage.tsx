@@ -1,6 +1,13 @@
 import { Link } from "react-router";
 import { LegalPage } from "./LegalPage";
 import { LEGAL, TELEGRAM_CONTACT_URL } from "@/lib/legal";
+import { forgetConsent } from "@/lib/consent";
+
+// Lets a visitor take back an "Accept all" from this page. The notice then asks again.
+function changeCookieChoice() {
+  forgetConsent();
+  window.location.reload();
+}
 
 const SECTIONS = [
   { id: "who-we-are", title: "Who we are" },
@@ -187,7 +194,20 @@ export function PrivacyPolicyPage() {
 
       <h2 id="storage">6. Cookies and browser storage</h2>
       <p>
-        We use no advertising or analytics cookies. What the site stores in your browser is what it needs to work:
+        We use no advertising cookies. With your permission we also use Google Analytics (Firebase Analytics). It counts
+        page views, so we can see which pages help and which confuse people. It loads only after you choose "Accept all"
+        on the cookie notice, and it never receives the full address of a page. Where an address holds a report, a join
+        link or a score code, Google sees only the page type, for example "/feedback/:id". What the site stores in your
+        browser is what it needs to work:
+      </p>
+      <p>
+        <button
+          type="button"
+          onClick={changeCookieChoice}
+          className="min-h-11 rounded-lg border border-[var(--border-color)] bg-[var(--bg-card)] px-4 text-sm font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-subtle)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+        >
+          Change my cookie choice
+        </button>
       </p>
       <ul>
         <li>

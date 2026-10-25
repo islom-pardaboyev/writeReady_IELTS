@@ -1,11 +1,23 @@
 import { useEffect } from 'react';
 import { useLocation } from 'react-router';
 import { LEVEL_TEST_TITLE } from '@/lib/levelTestMeta';
+import { HOME_DESCRIPTION, HOME_TITLE, analyticsPath, isIndexable, publicPageFor } from '@/lib/pageSeo';
+import { trackPageView } from '@/lib/analytics';
+import { SITE_URL } from '@/lib/questionData';
 
-// The title from index.html, kept for the home page because search results
-// show it. Written out rather than read from document.title: a sample-answer
-// page arrives from the build with its own title already in place.
-const HOME_TITLE = 'WriteReady IELTS — AI Writing Coach for Uzbek Students';
+function setMeta(name: string, content: string) {
+  let el = document.head.querySelector<HTMLMetaElement>(`meta[name="${name}"]`);
+  if (!el) {
+    el = document.createElement('meta');
+    el.name = name;
+    document.head.appendChild(el);
+  }
+  el.content = content;
+}
+
+function setCanonical(path: string) {
+  document.head.querySelector('link[rel="canonical"]')?.setAttribute('href', `${SITE_URL}${path}`);
+}
 
 type TitleFor = string | ((query: URLSearchParams) => string);
 
@@ -34,12 +46,25 @@ const ROUTE_TITLES: [RegExp, TitleFor][] = [
   [/^\/center-admin$/, 'Learning center portal'],
 ];
 
-/** Names the browser tab after the page, e.g. "Dashboard | WriteReady IELTS". */
+/**
+ * Names the browser tab after the page, e.g. "Dashboard | WriteReady IELTS",
+ * and keeps the description, robots, canonical address and analytics page
+ * view in step with the page. Public pages get their own description; any
+ * other address is kept out of search.
+ */
 export function RouteTitle() {
   const { pathname, search } = useLocation();
 
   useEffect(() => {
     const path = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname;
+    const page = publicPageFor(path);
+    setMeta('description', page?.description ?? HOME_DESCRIPTION);
+    setMeta('robots', isIndexable(path) ? 'index, follow, max-image-preview:large' : 'noindex, nofollow');
+    setCanonical(path);
+    if (page) {
+      document.title = page.path === '/' ? HOME_TITLE : `${page.title} | WriteReady IELTS`;
+      return;
+    }
     const match = ROUTE_TITLES.find(([pattern]) => pattern.test(path));
     if (!match) {
       document.title = HOME_TITLE;
@@ -49,6 +74,11 @@ export function RouteTitle() {
     const name = typeof titleFor === 'function' ? titleFor(new URLSearchParams(search)) : titleFor;
     document.title = `${name} | WriteReady IELTS`;
   }, [pathname, search]);
+
+  // Runs after the title is set above, so the page view carries the right name.
+  useEffect(() => {
+    trackPageView(analyticsPath(pathname), document.title);
+  }, [pathname]);
 
   return null;
 }
