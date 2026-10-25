@@ -17,6 +17,7 @@ import {
   EMBEDDED_DATA_ID, SITE_URL, excerptOf, fmtBand, pageDescription, pageTitle, questionDataPath, questionPath, taskLabel, titleCase,
   type PublicSample, type PublicVocab, type QuestionImage, type QuestionIndexData, type QuestionPageData, type QuestionSummary, type QuestionTask,
 } from '../../src/lib/questionData';
+import type { PageSeo } from '../../src/lib/pageSeo';
 
 export interface RawSample {
   id: string;
@@ -59,7 +60,7 @@ export interface OutFile {
   content: string | Buffer;
 }
 
-export const INDEX_TITLE = 'IELTS Writing Sample Answers (Band 7+) — Task 1 and Task 2 | WriteReady';
+export const INDEX_TITLE = 'Band 7+ IELTS Writing Sample Answers | WriteReady IELTS';
 export const INDEX_DESCRIPTION =
   'Band 7+ IELTS Writing Task 1 and Task 2 sample answers to real exam questions, with outlines, vocabulary in Uzbek and grammar notes.';
 const DEFAULT_OG = { url: `${SITE_URL}/og-image.jpg`, width: 1200, height: 630, alt: 'WriteReady IELTS — practice IELTS Writing with instant AI feedback.' };
@@ -446,6 +447,42 @@ export function notFoundHtml(template: string): string {
   return template
     .replace(/<meta\s+name="robots"[\s\S]*?\/?>/gi, '')
     .replace(/<\/head>/i, '    <meta name="robots" content="noindex" />\n  </head>');
+}
+
+/**
+ * dist/<path>/index.html for the other public pages (pricing, FAQ, blog, the
+ * legal pages): the page's own title, description and canonical address in the
+ * HTML, and its name and description as text inside #root, so a search engine
+ * that does not run scripts still reads what the page is about. React replaces
+ * the text when the app starts.
+ */
+export function staticPageFile(template: string, page: PageSeo): OutFile {
+  const url = `${SITE_URL}${page.path}`;
+  const content = renderToString(
+    <div className="mx-auto w-full max-w-[720px] px-4 pb-16 pt-10">
+      <h1 className="text-balance font-display text-3xl font-extrabold leading-[1.15] tracking-[-0.025em]">{page.title}</h1>
+      <p className="mt-3 text-base leading-relaxed text-[var(--text-secondary)]">{page.description}</p>
+    </div>,
+  );
+  const html = pageHtml(template, {
+    title: `${page.title} | WriteReady IELTS`,
+    description: page.description,
+    path: page.path,
+    type: 'website',
+    image: DEFAULT_OG,
+    jsonLd: [
+      {
+        '@context': 'https://schema.org',
+        '@type': 'WebPage',
+        name: page.title,
+        url,
+        description: page.description,
+        isPartOf: { '@type': 'WebSite', name: 'WriteReady IELTS', url: SITE_URL },
+      },
+    ],
+    embedded: { path: page.path, kind: 'page', data: null },
+  }, content);
+  return { path: `${page.path.slice(1)}/index.html`, content: html };
 }
 
 // ── Sitemap ──────────────────────────────────────────────────────────────────

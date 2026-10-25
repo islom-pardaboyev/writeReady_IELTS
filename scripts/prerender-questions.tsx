@@ -22,7 +22,8 @@
 import { mkdir, readFile, writeFile } from 'fs/promises';
 import { dirname, join } from 'path';
 import { Timestamp } from 'firebase-admin/firestore';
-import { buildPages, levelTestFile, notFoundHtml, renderSite, sitemapXml, type BuiltSite, type RawQuestion, type RawSample } from './lib/questionSite';
+import { buildPages, levelTestFile, notFoundHtml, renderSite, sitemapXml, staticPageFile, type BuiltSite, type RawQuestion, type RawSample } from './lib/questionSite';
+import { PUBLIC_PAGES } from '../src/lib/pageSeo';
 import type { QuestionTask } from '../src/lib/questionData';
 
 const DIST = 'dist';
@@ -126,7 +127,13 @@ async function main(): Promise<void> {
     for (const w of site.warnings) console.warn(`prerender: ${w}`);
   }
 
-  const files = [...renderSite(template, site), levelTestFile(template)];
+  // The home page is dist/index.html itself; /questions and /level-test have their own builders above.
+  const otherPages = PUBLIC_PAGES.filter((page) => !['/', '/questions', '/level-test'].includes(page.path));
+  const files = [
+    ...renderSite(template, site),
+    levelTestFile(template),
+    ...otherPages.map((page) => staticPageFile(template, page)),
+  ];
   for (const f of files) await write(f.path, f.content);
   await write('sitemap.xml', sitemapXml(staticSitemap, site));
   await write('404.html', notFoundHtml(template));

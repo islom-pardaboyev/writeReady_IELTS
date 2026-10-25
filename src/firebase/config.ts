@@ -1,7 +1,7 @@
 import { initializeApp } from 'firebase/app';
 import { getAuth } from 'firebase/auth';
 import { getFirestore } from 'firebase/firestore';
-import { analyticsAllowed } from '../lib/consent';
+import { startAnalytics } from '../lib/analytics';
 
 export const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY || 'AIzaSyBX1nra0EqXDL7xkL6fD_AcMOc09pEKY1M',
@@ -17,15 +17,7 @@ export const app = initializeApp(firebaseConfig);
 export const auth = getAuth(app);
 export const db = getFirestore(app);
 
-// Analytics is non-essential storage: src/lib/consent.ts says it must wait for
-// analyticsAllowed(), and the cookie notice and privacy policy promise no
-// tracking. It used to start for every visitor, and Google then saw the full
-// address of every page, including a report's, which carries the whole essay.
-// Loaded only then, so a visitor who never allows it never downloads it either.
-if (analyticsAllowed()) {
-  import('firebase/analytics')
-    .then(async ({ getAnalytics, isSupported }) => {
-      if (await isSupported()) getAnalytics(app);
-    })
-    .catch(() => {});
-}
+// Google Analytics (Firebase Analytics, GA4) starts only after the visitor
+// accepts it on the cookie notice. It never loads for anyone who declines, and
+// it sends page patterns, never the full address. See src/lib/analytics.ts.
+void startAnalytics(app);

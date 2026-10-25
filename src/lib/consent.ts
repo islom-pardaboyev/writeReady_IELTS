@@ -14,7 +14,8 @@
  */
 const KEY = 'cookieNotice.v1';
 
-export const HAS_NON_ESSENTIAL_STORAGE = false;
+// On: Google Analytics runs, but only after "Accept all" (src/lib/analytics.ts).
+export const HAS_NON_ESSENTIAL_STORAGE = true;
 
 export type ConsentChoice = 'essential' | 'all';
 
@@ -34,6 +35,15 @@ export function saveConsent(choice: ConsentChoice): void {
     localStorage.setItem(KEY, choice);
   } catch {
     /* nothing to remember it with — the banner reappears next time */
+  }
+}
+
+/** Forget the visitor's answer, so the notice asks again on the next visit. */
+export function forgetConsent(): void {
+  try {
+    localStorage.removeItem(KEY);
+  } catch {
+    /* nothing was stored */
   }
 }
 
