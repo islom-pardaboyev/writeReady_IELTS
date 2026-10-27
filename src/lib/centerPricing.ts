@@ -89,15 +89,6 @@ export function monthsUntil(endISO?: string | null, fromISO?: string | null): nu
   return clamp(days / AVERAGE_MONTH_DAYS, 1, 120);
 }
 
-/** The date a contract of this many months ends, as yyyy-mm-dd. */
-export function endDateAfterMonths(months: number, fromISO?: string | null): string {
-  const from = fromISO ? new Date(fromISO) : new Date();
-  const base = Number.isNaN(from.getTime()) ? new Date() : from;
-  const end = new Date(base);
-  end.setMonth(end.getMonth() + clamp(months, 1, 120));
-  return end.toISOString().slice(0, 10);
-}
-
 export interface CenterQuoteInput {
   planId?: string | null;
   seats: number;

@@ -39,3 +39,6 @@ firebase-service-account.json
 .impeccable/
 .agents/
 skills-lock.json
+
+# Video project working files (large; the finished videos are in public/)
+videos/
