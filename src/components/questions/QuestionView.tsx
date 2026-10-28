@@ -46,6 +46,8 @@ function SectionTitle({ icon: Icon, children, id }: { icon: typeof BookOpen; chi
 }
 
 const STICKY = 'lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto';
+// A pinned essay column: the heading stays fixed above a scrolling essay box.
+const STICKY_ESSAY = 'lg:sticky lg:top-20 lg:flex lg:max-h-[calc(100vh-6rem)] lg:flex-col';
 
 function Criteria({ sample, taskType }: { sample: PublicSample; taskType: QuestionPageData['taskType'] }) {
   if (!sample.criteria) return null;
@@ -367,19 +369,24 @@ export function QuestionView({ data }: { data: QuestionPageData }) {
       )}
 
       <section aria-labelledby="samples-title" className="mt-10">
-        <SectionTitle icon={BookOpen} id="samples-title">{data.samples.length > 1 ? 'Sample answers' : 'Sample answer'}</SectionTitle>
         <Tooltip.Provider delayDuration={150}>
-          <div className={hasNotes ? 'mt-4 lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start lg:gap-6' : 'mt-4'}>
-            <div className={hasNotes ? `space-y-5 ${stickEssays ? STICKY : ''}` : 'space-y-5'}>
-              {data.samples.map((s, i) => (
-                <SampleAnswer
-                  key={s.id}
-                  sample={s}
-                  taskType={data.taskType}
-                  index={i}
-                  highlight={hasNotes && s.id === notesSampleId ? { vocabulary: data.vocabulary, grammarHighlights: data.grammarHighlights } : undefined}
-                />
-              ))}
+          <div className={hasNotes ? 'lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start lg:gap-6' : ''}>
+            {/* The heading sits inside the pinned essay column, so it never slides away from the essay as the column sticks. */}
+            <div className={hasNotes && stickEssays ? STICKY_ESSAY : ''}>
+              <div className="shrink-0">
+                <SectionTitle icon={BookOpen} id="samples-title">{data.samples.length > 1 ? 'Sample answers' : 'Sample answer'}</SectionTitle>
+              </div>
+              <div className={`mt-4 space-y-5 ${hasNotes && stickEssays ? 'lg:min-h-0 lg:overflow-y-auto' : ''}`}>
+                {data.samples.map((s, i) => (
+                  <SampleAnswer
+                    key={s.id}
+                    sample={s}
+                    taskType={data.taskType}
+                    index={i}
+                    highlight={hasNotes && s.id === notesSampleId ? { vocabulary: data.vocabulary, grammarHighlights: data.grammarHighlights } : undefined}
+                  />
+                ))}
+              </div>
             </div>
             {hasNotes && (
               <div className={`mt-8 space-y-8 lg:mt-0 ${stickNotes ? STICKY : ''}`}>

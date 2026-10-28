@@ -48,6 +48,18 @@ const TABS: { id: Tab; label: string }[] = [
   { id: 'quiz', label: 'Practice' },
 ];
 
+// One plain line under the tab bar saying what the open tab is for.
+const TAB_HINT: Record<Tab, string> = {
+  essay: 'Your essay, sentence by sentence. Tap a marked sentence to see what to change.',
+  detailed: 'Why each of the four bands is what it is, and how to raise it.',
+  readability: 'How easy your essay is to read, and how to make it sound like you.',
+  sample: 'The same question answered at a higher band, to learn from.',
+  vocabulary: 'Better words for your essay, with Uzbek meanings.',
+  grammar: 'The grammar points that cost you marks, with examples.',
+  spelling: 'Spelling and punctuation slips, all in one list.',
+  quiz: 'A short practice on your own mistakes.',
+};
+
 // The four criteria, in report order. Each one's icon and field colour live in
 // ResultSheet's CRITERION_LOOK, so the result sheet and the By criterion tab
 // always show a criterion the same way.
@@ -1400,8 +1412,8 @@ export function FeedbackPage() {
               )}
 
               {/* Tab bar: the detail behind the sheet */}
-              <div className="sticky top-14 z-10 -mx-4 mt-8 mb-6 border-b border-[var(--border-color)] bg-[var(--bg-base)]/95 backdrop-blur-md sm:-mx-6">
-                <div role="tablist" aria-label="Report sections" className="mock-question-scroll flex gap-1 overflow-x-auto px-4 sm:px-6">
+              <div className="sticky top-14 z-10 -mx-4 mt-8 mb-2 bg-[var(--bg-base)]/95 py-2 backdrop-blur-md sm:-mx-6">
+                <div role="tablist" aria-label="Report sections" className="mock-question-scroll flex gap-2 overflow-x-auto px-4 sm:px-6">
                   {TABS.filter((tab) => tab.id !== 'readability' || (feedback.readability?.tips?.length ?? 0) > 0).map((tab) => {
                     const active = shownTab === tab.id;
                     // A free report buys the score. The tabs stay on screen so the
@@ -1427,27 +1439,29 @@ export function FeedbackPage() {
                         tabIndex={locked ? -1 : undefined}
                         title={locked ? 'Included in a paid plan' : undefined}
                         onClick={locked ? undefined : () => setActiveTab(tab.id)}
-                        className={`relative flex shrink-0 items-center gap-1.5 whitespace-nowrap border-0 bg-transparent px-3 pb-3 pt-3.5 text-sm font-semibold transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--ring)] ${
+                        className={`relative flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border-0 px-4 text-sm font-semibold transition-[background-color,color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] ${
                           locked
-                            ? 'cursor-not-allowed text-[var(--text-secondary)] opacity-45'
+                            ? 'cursor-not-allowed bg-[var(--bg-subtle)] text-[var(--text-secondary)] opacity-45'
                             : active
-                              ? 'cursor-pointer text-[var(--text-primary)]'
-                              : 'cursor-pointer text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                              ? 'cursor-pointer bg-[var(--ink-blue-solid)] text-white'
+                              : 'cursor-pointer bg-[var(--bg-subtle)] text-[var(--text-primary)] hover:bg-[var(--accent)]'
                         }`}
                       >
                         {tab.label}
                         {!locked && count > 0 && (
-                          <span className={`rounded-full px-1.5 font-mono text-xs font-medium tabular-nums ${active ? 'bg-[var(--accent)] text-[var(--accent-foreground)]' : 'bg-[var(--bg-subtle)] text-[var(--text-secondary)]'}`}>
+                          <span className={`rounded-full px-1.5 font-mono text-xs font-medium tabular-nums ${active ? 'bg-white/25 text-white' : 'bg-[var(--bg-card)] text-[var(--text-secondary)]'}`}>
                             {count}
                           </span>
                         )}
                         {locked && <Lock className="w-3 h-3 shrink-0" aria-label="paid plan only" />}
-                        {active && <span aria-hidden className="absolute inset-x-2 -bottom-px h-0.5 rounded-full bg-[var(--ink-blue)]" />}
                       </button>
                     );
                   })}
                 </div>
               </div>
+              {shownTab && (
+                <p className="m-0 mb-6 text-[0.9375rem] leading-relaxed text-[var(--text-secondary)]">{TAB_HINT[shownTab]}</p>
+              )}
 
               {/* ── READABILITY ── */}
               {shownTab === 'readability' && feedback.readability && (

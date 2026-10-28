@@ -138,17 +138,30 @@
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
-        "@type": "EducationalOrganization",
-        "name": "WriteReady IELTS",
-        "url": "https://www.writeready.uz",
-        "logo": "https://www.writeready.uz/logo.png",
-        "description": "AI-powered IELTS Writing coach for Uzbek students. Practice Task 1 and Task 2 with instant band score feedback in Uzbek and English.",
-        "sameAs": [],
-        "offers": {
-          "@type": "Offer",
-          "category": "Education",
-          "description": "IELTS Writing practice with AI feedback"
-        }
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "@id": "https://www.writeready.uz/#website",
+            "url": "https://www.writeready.uz/",
+            "name": "WriteReady IELTS",
+            "inLanguage": ["en", "uz"],
+            "publisher": { "@id": "https://www.writeready.uz/#organization" }
+          },
+          {
+            "@type": "EducationalOrganization",
+            "@id": "https://www.writeready.uz/#organization",
+            "name": "WriteReady IELTS",
+            "url": "https://www.writeready.uz/",
+            "logo": "https://www.writeready.uz/logo.png",
+            "description": "AI-powered IELTS Writing coach for Uzbek students. Practice Task 1 and Task 2 with instant band score feedback in Uzbek and English.",
+            "areaServed": "UZ",
+            "offers": {
+              "@type": "Offer",
+              "category": "Education",
+              "description": "IELTS Writing practice with AI feedback, free weekly report, paid monthly plans"
+            }
+          }
+        ]
       }
     </script>
   </head>

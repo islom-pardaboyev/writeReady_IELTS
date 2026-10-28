@@ -4,8 +4,6 @@
 
 WriteReady IELTS gives IELTS Writing students instant AI feedback on Task 1 and Task 2 essays, explained in **Uzbek and English**. A student writes an essay, and within a minute gets an estimated band for each official IELTS criterion, sentence-by-sentence corrections, vocabulary and topic collocations with Uzbek meanings, grammar points and a model answer. A student can also send an essay to a real teacher (**Human Check**). Learning centers enrol their own students through a center portal.
 
-![The public pricing page](docs/screenshots/pricing.png)
-
 ---
 
 ## Contents
@@ -43,23 +41,7 @@ WriteReady IELTS gives IELTS Writing students instant AI feedback on Task 1 and 
 
 ## Screens
 
-**Pricing** (public)
-
-![Pricing page with four plans](docs/screenshots/pricing.png)
-
-**Sample answers index** (public, search-friendly)
-
-![Band 7+ sample answers list](docs/screenshots/questions.png)
-
-**Sample answers on a phone**
-
-![Sample answers index at phone width](docs/screenshots/questions-mobile.png)
-
-**FAQ** (public)
-
-![FAQ page](docs/screenshots/faq.png)
-
-The signed-in screens (writing modes, the feedback report, the dashboard, the center portal) need an account and real data, so they are not in this list. Screenshots live in `docs/screenshots/`. To add one, save it there and link it with a relative path, as above.
+The public pages are `/` (home), `/pricing`, `/questions` (sample answers), `/faq` and `/level-test`. The signed-in screens (writing modes, the feedback report, the dashboard, the center portal) need an account and real data.
 
 ---
 
@@ -191,7 +173,6 @@ src/
   hooks/                React hooks (e.g. Human Check)
   lib/                  Plans, PDFs, feedback reading, writing record, centers, pricing
 scripts/                Offline tests, reference essays, build helpers, prerender
-docs/screenshots/       Screenshots used in this README
 firestore.rules         Security rules (the live copy is in the Firebase console)
 vercel.json             Routing and security headers
 ```

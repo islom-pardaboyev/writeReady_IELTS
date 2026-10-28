@@ -33,12 +33,12 @@ export function ResultSheet({
 
   return (
     <section aria-label="Your result" className="grid gap-4 lg:grid-cols-[5fr_7fr]">
-      <div className="flex flex-col rounded-[22px] bg-brand-600 p-6 text-white sm:p-7">
+      <div className="flex flex-col relative overflow-hidden rounded-[28px] bg-brand-700 p-6 text-white sm:p-8 dark:bg-brand-900">
         <p className="m-0 text-sm font-medium text-white/85">Estimated overall band</p>
         {/* The ± sits on the number itself: the band is an estimate, and it must never read as exact. */}
-        <p className="m-0 mt-2.5 flex items-baseline gap-2 font-mono tabular-nums">
-          <span className="text-[4.5rem] font-semibold leading-none tracking-[-0.05em] sm:text-[5.5rem]">{overall.toFixed(1)}</span>
-          <span className="text-2xl font-semibold leading-none text-white/70">
+        <p className="m-0 mt-3 flex items-center gap-4 tabular-nums">
+          <span className="orb-pop grid size-[8.5rem] shrink-0 place-items-center rounded-full bg-[#ffdf8a] font-display text-[4rem] font-extrabold leading-none tracking-[-0.05em] text-[#14132b] sm:size-[10rem] sm:text-[4.75rem]">{overall.toFixed(1)}</span>
+          <span className="font-mono text-2xl font-semibold leading-none text-white/75">
             ±0.5<span className="sr-only"> (plus or minus half a band)</span>
           </span>
         </p>
@@ -65,7 +65,7 @@ export function ResultSheet({
         </p>
       </div>
 
-      <div className="flex flex-col overflow-hidden rounded-[22px] border border-[var(--border-color)] bg-[var(--bg-card)]">
+      <div className="flex flex-col overflow-hidden rounded-[28px] border border-[var(--border-color)] bg-[var(--bg-card)]">
         <ul className="m-0 list-none p-0">
           {criteria.map((c) => {
             const look = CRITERION_LOOK[c.key] ?? CRITERION_LOOK.taskAchievement;
@@ -135,7 +135,7 @@ export function FixChecklist({ fixes, storageKey }: { fixes: string[]; storageKe
   const count = done.filter(Boolean).length;
 
   return (
-    <section aria-labelledby="fp-fixes" className="mt-4 overflow-hidden rounded-[22px] border border-[var(--border-color)] bg-[var(--bg-card)]">
+    <section aria-labelledby="fp-fixes" className="mt-4 overflow-hidden rounded-[28px] border border-[var(--border-color)] bg-[var(--bg-card)]">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-5 pb-3.5 pt-[1.125rem] sm:px-6">
         <h2 id="fp-fixes" className="m-0 font-display text-lg font-extrabold tracking-[-0.01em] text-[var(--text-primary)]">Fix these first</h2>
         <p className="text-sm text-[var(--text-secondary)]" aria-live="polite">
@@ -153,7 +153,7 @@ export function FixChecklist({ fixes, storageKey }: { fixes: string[]; storageKe
                 className="mt-1 size-[18px] shrink-0 cursor-pointer accent-[var(--ink-blue)]"
               />
               <span className="min-w-0">
-                {i === 0 && <span className="mb-0.5 block text-xs font-semibold text-[var(--ink-blue)]">Start here</span>}
+                {i === 0 && <span className="mb-1 inline-block rounded-full bg-[#ffdf8a] px-2.5 py-0.5 text-xs font-bold text-[#14132b]">Start here</span>}
                 <span
                   className={`block text-base leading-relaxed transition-colors duration-200 ${
                     done[i] ? 'text-[var(--text-secondary)] line-through decoration-1' : 'text-[var(--text-primary)]'

@@ -86,12 +86,12 @@ button:disabled {
   color-scheme: light;
 
   /* Brand */
-  --ink-blue: #4f46e5;
+  --ink-blue: #3b2fd0;
   /* A filled brand surface that carries white text. --ink-blue goes pale in
      dark mode so it stays readable AS TEXT on a dark page, which leaves white
      text on it at 2.98:1. Use this for anything painted brand-colour with
      white on top; use --ink-blue for brand-coloured text and borders. */
-  --ink-blue-solid: #4f46e5;
+  --ink-blue-solid: #3b2fd0;
   --ink-light: #6366f1;
   --paper: #f8f9fa;
   --slate: #1a2230;
@@ -128,7 +128,7 @@ button:disabled {
   --shadow-md: 0 4px 16px rgba(15, 23, 42, 0.1);
   --shadow-lg: 0 8px 32px rgba(15, 23, 42, 0.12);
 
-  --radius: 0.625rem;
+  --radius: 0.75rem;
   --radius-lg: 14px;
   --background: #f8f9fa;
   --foreground: #0f172a;
@@ -136,7 +136,7 @@ button:disabled {
   --card-foreground: #0f172a;
   --popover: #ffffff;
   --popover-foreground: #0f172a;
-  --primary: #4f46e5;
+  --primary: #3b2fd0;
   --primary-foreground: #ffffff;
   --secondary: #f1f5f9;
   --secondary-foreground: #0f172a;
@@ -891,3 +891,65 @@ html.dark [data-exam-look] .exam-answer {
     animation: pen-draw 900ms cubic-bezier(0.16, 1, 0.3, 1) 250ms backwards;
   }
 }
+
+/* ── Atelier: the premium layer ─────────────────────────────────────────────
+   The home hero arrives in a short sequence, the band orb pops, the two
+   notes drift in and then float. Cards lift on hover and press down on
+   click, and the home page's later sections rise as they scroll into view.
+   Transform and opacity only; under reduced motion everything is just there. */
+@keyframes orb-pop {
+  from { opacity: 0; transform: scale(0.6) rotate(-8deg); }
+}
+@keyframes chip-in {
+  from { opacity: 0; transform: translateY(28px) scale(0.96); }
+}
+@keyframes chip-bob {
+  50% { transform: translateY(-7px); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .hero-rise { animation: rise-in 0.7s cubic-bezier(0.16, 1, 0.3, 1) backwards; --rise: 26px; }
+  .orb-pop { animation: orb-pop 0.9s cubic-bezier(0.34, 1.4, 0.64, 1) 0.15s backwards; }
+  .chip-float {
+    animation: chip-in 0.8s cubic-bezier(0.16, 1, 0.3, 1) backwards, chip-bob 6s ease-in-out 1.6s infinite;
+  }
+  .lift { transition: transform 220ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 220ms; }
+  .lift:hover { transform: translateY(-6px); box-shadow: 0 24px 44px -24px rgb(20 19 43 / 0.35); }
+  button:not(:disabled):active,
+  a[class*="rounded-full"]:active { transform: scale(0.98); }
+  @supports (animation-timeline: view()) {
+    .atelier main > section:not(:first-child) > *,
+    .atelier main > section:not(:first-child) > div > * {
+      --rise: 40px;
+      animation: rise-in linear backwards;
+      animation-timeline: view();
+      animation-range: entry 0% entry 55%;
+    }
+  }
+}
+
+/* ── Scroll behaviour ───────────────────────────────────────────────────────
+   In-page links glide to their section (not under reduced motion). The bar
+   at the top of the home page fills as the page is read: it is driven by the
+   scroll position in CSS, and stays empty where scroll timelines are not
+   supported. */
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+.scroll-progress {
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+}
+@supports (animation-timeline: scroll()) {
+  .scroll-progress {
+    animation: scroll-progress linear both;
+    animation-timeline: scroll(root block);
+  }
+}
+@keyframes scroll-progress {
+  to {
+    transform: scaleX(1);
+  }
+}
+

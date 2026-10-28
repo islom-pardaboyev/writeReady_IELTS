@@ -91,7 +91,7 @@ export function SamplesSection() {
   };
 
   return (
-    <div>
+    <div className="mx-auto w-full max-w-[860px] px-4 py-8 sm:px-6 lg:px-10">
       <PageHeading
         title="Sample answers"
         description="Essays students offered as sample answers, waiting for Approve or Reject in Telegram."

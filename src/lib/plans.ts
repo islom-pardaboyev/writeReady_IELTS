@@ -32,8 +32,6 @@ export const PLAN_INFO: Record<Plan, PlanInfo> = {
   forever: { id: 'forever', label: 'Lifetime', monthlyPriceUZS: 0, monthlyAnalyses: 9999 },
 };
 
-export const PAID_PLANS: Plan[] = ['basic', 'standard', 'premium', 'custom', 'forever'];
-
 /**
  * How many of a student's newest AI reports stay downloadable as a PDF from
  * the dashboard. A new report pushes the oldest one out, and the server

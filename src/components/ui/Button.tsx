@@ -4,12 +4,12 @@ import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "@/lib/utils"
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg text-sm font-semibold ring-offset-background transition-[color,background-color,border-color,opacity,box-shadow] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink-blue)] focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-60 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl text-sm font-semibold ring-offset-background transition-[color,background-color,border-color,opacity,box-shadow,transform] active:scale-[0.98] motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink-blue)] focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-60 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
   {
     variants: {
       variant: {
-        default: "bg-[var(--ink-blue,#4F46E5)] text-white dark:text-[var(--primary-foreground)] hover:opacity-90",
-        primary: "bg-[var(--ink-blue,#4F46E5)] text-white dark:text-[var(--primary-foreground)] hover:opacity-90",
+        default: "bg-[var(--ink-blue,#3b2fd0)] text-white dark:text-[var(--primary-foreground)] hover:opacity-90 hover:shadow-[0_8px_20px_-8px_color-mix(in_srgb,var(--ink-blue)_70%,transparent)]",
+        primary: "bg-[var(--ink-blue,#3b2fd0)] text-white dark:text-[var(--primary-foreground)] hover:opacity-90 hover:shadow-[0_8px_20px_-8px_color-mix(in_srgb,var(--ink-blue)_70%,transparent)]",
         destructive: "bg-red-600 text-white hover:bg-red-700",
         dangerOutline: "border border-red-200 bg-[var(--bg-card)] text-red-600 hover:bg-red-50 dark:border-red-900/60 dark:text-red-400 dark:hover:bg-red-950/40",
         danger: "bg-[var(--coral,#ef4444)] text-white hover:opacity-90",
@@ -23,7 +23,7 @@ const buttonVariants = cva(
         default: "h-10 px-4 py-2",
         sm: "h-8 rounded-md px-3 text-xs",
         md: "px-5 py-2.5 text-sm",
-        lg: "h-11 rounded-lg px-8",
+        lg: "h-11 rounded-xl px-8",
         icon: "h-10 w-10",
       },
     },

@@ -42,3 +42,6 @@ skills-lock.json
 
 # Video project working files (large; the finished videos are in public/)
 videos/
+
+# Private business notes (plans, numbers, panel answers): never published
+founder/
