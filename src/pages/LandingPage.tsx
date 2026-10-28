@@ -116,7 +116,7 @@ export function LandingPage() {
         {/* ── Hero: a field of indigo holding the report itself ── */}
         <section aria-labelledby="hero-title" className="px-3 pt-2 sm:px-4 sm:pt-3">
           <div className="atelier-hero relative isolate overflow-hidden rounded-[32px] bg-brand-700 text-white sm:rounded-[44px] dark:bg-brand-900">
-            <div className="pointer-events-none absolute inset-x-0 top-0 -z-1 flex justify-center">
+            <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex justify-center">
               <div className="pointer-events-auto">
                 <SwingLink />
               </div>

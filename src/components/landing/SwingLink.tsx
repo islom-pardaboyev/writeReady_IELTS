@@ -165,6 +165,10 @@ export function SwingLink() {
   const onPointerDown = (e: ReactPointerEvent<HTMLAnchorElement>) => {
     const r = rope.current;
     if (!r || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    // Stops the browser from selecting the text under the drag, and from
+    // starting its own drag of the link (which would cancel the pointer).
+    e.preventDefault();
+    document.body.style.userSelect = 'none';
     r.dragging = true;
     r.moved = false;
     r.startX = e.clientX;
@@ -198,6 +202,7 @@ export function SwingLink() {
     const r = rope.current;
     if (!r || !r.dragging) return;
     r.dragging = false;
+    document.body.style.userSelect = '';
     // The ring leaves the hand with the speed the hand had: its last point is
     // set one step behind, so the physics carries it on from there.
     const end = r.now[SEGMENTS];
@@ -227,6 +232,8 @@ export function SwingLink() {
       <a
         ref={ringRef}
         href="#videos"
+        draggable={false}
+        onDragStart={(e) => e.preventDefault()}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
