@@ -169,7 +169,7 @@ const deps = {
     markCalls++;
     if (markDelayMs) await new Promise((r) => setTimeout(r, markDelayMs));
     if (markFails) throw new Error('the AI is down');
-    return { scores: scores(6), topic: 'Education', mistakes: ['Use "these" before plural nouns, not <this>.', 'Split the long second sentence.'], raw: '{"scores":{}}' };
+    return { scores: scores(6), topic: 'Education', raw: '{"scores":{}}' };
   },
   async saveToAccount(uid: string, _keys: unknown, _essay: string, marked: { scores: { overall: number } }) {
     saved.push({ uid, band: marked.scores.overall });
@@ -256,7 +256,7 @@ check('the free check is spent', typeof u101.freeCheckAt === 'number' && Date.no
 check('and the message that it is back is set for 2 weeks later', u101.remindAt === u101.freeCheckAt! + 14 * DAY);
 check('the result says when the next free check is', String(result?.text).includes('Next free check: <b>'));
 check('the result shows the band', String(result?.text).includes('Estimated band: 6.0') && String(result?.text).includes('Vocabulary: 6.0'));
-check("the mistakes are listed, with the student's text made safe", String(result?.text).includes('1. Use "these"') && String(result?.text).includes('&lt;this&gt;'));
+check('the reply is the bands alone, with no mistakes list', String(result?.text).includes('Estimated band') && !String(result?.text).includes('Fix these first'));
 const fullButton = buttonsOf(result).find((b) => b.url?.includes('/tg/'));
 const code = fullButton?.url?.split('/tg/')[1] ?? '';
 check('the full-feedback button opens the essay on the site', Boolean(fullButton) && table(bot.BOT_LINKS).get(code)?.essay === ESSAY);
@@ -395,7 +395,7 @@ check('and nothing is saved to an account that does not exist yet', !linkSaves.s
 const savesBefore = linkSaves.length;
 table(bot.BOT_LINKS).set('oldlinkcode1', { telegramId: '205', kind: 'essay', taskType: 'Task 2', question: QUESTION, essay: ESSAY, createdAt: Date.now(), expiresAt: Date.now() + DAY });
 check('a link made before checks were kept in it still opens, with nothing to save', essayOf(await bot.openLink('oldlinkcode1', 'uidA', saveFromLink))?.essay === ESSAY && linkSaves.length === savesBefore);
-table(bot.BOT_LINKS).set('expiredwith1', { telegramId: '205', kind: 'essay', taskType: 'Task 2', question: QUESTION, essay: ESSAY, result: { scores: scores(6), topic: 'x', mistakes: [], raw: '{}' }, createdAt: 0, expiresAt: Date.now() - 1 });
+table(bot.BOT_LINKS).set('expiredwith1', { telegramId: '205', kind: 'essay', taskType: 'Task 2', question: QUESTION, essay: ESSAY, result: { scores: scores(6), topic: 'x', raw: '{}' }, createdAt: 0, expiresAt: Date.now() - 1 });
 check('an expired link saves nothing', (await bot.openLink('expiredwith1', 'uidA', saveFromLink)) === null && linkSaves.length === savesBefore);
 await say(207, '/start');
 await submitEssay(207);
@@ -723,11 +723,10 @@ console.log('\nReading the AI reply (api/_lib/routes/telegram.ts)');
 const { initializeApp, getApps } = await import('firebase-admin/app');
 if (!getApps().length) initializeApp({ projectId: 'offline-test' });
 const webhook = await import('../api/_lib/routes/telegram.js');
-const reply = JSON.stringify({ topic: 'Education', bandRationale: {}, scores: { taskAchievement: 6, coherenceCohesion: 6.5, lexicalResource: 6, grammaticalRangeAccuracy: 5.5 }, topMistakes: ['First.', '', 7, 'Second.', 'Third.', 'Fourth.'] });
+const reply = JSON.stringify({ topic: 'Education', bandRationale: {}, scores: { taskAchievement: 6, coherenceCohesion: 6.5, lexicalResource: 6, grammaticalRangeAccuracy: 5.5 } });
 const read = webhook.readCheck(`Here it is:\n${reply}`);
 check('the bands are read and the overall worked out', read.scores.overall === 6 && read.scores.coherenceCohesion === 6.5);
-check('at most three mistakes, empty or odd ones dropped', JSON.stringify(read.mistakes) === JSON.stringify(['First.', 'Second.', 'Third.']));
-check('a reply without mistakes still works', webhook.readCheck(JSON.stringify({ scores: { taskAchievement: 7, coherenceCohesion: 7, lexicalResource: 7, grammaticalRangeAccuracy: 7 } })).mistakes.length === 0);
+check('a reply with only scores works', webhook.readCheck(JSON.stringify({ scores: { taskAchievement: 7, coherenceCohesion: 7, lexicalResource: 7, grammaticalRangeAccuracy: 7 } })).scores.overall === 7);
 let noScores = false;
 try { webhook.readCheck('{"topic":"x"}'); } catch { noScores = true; }
 check('a reply without real scores counts as a failed check', noScores);

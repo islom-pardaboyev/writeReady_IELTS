@@ -13,7 +13,7 @@ import { WRITING_TIPS } from './writingTips.js';
  * The student Telegram bot: the site's front door inside Telegram.
  *
  * A student sends a Task 2 question and essay and gets back the estimated
- * band, the four criterion bands and the 2-3 mistakes worth fixing first,
+ * band and the four criterion bands, and nothing else,
  * from the same marking as the site's free weekly report. A button opens the
  * essay on the site for the full report.
  *
@@ -53,7 +53,7 @@ const DAY_MS = 24 * 3600 * 1000;
 const LINK_DAYS = 7;
 /** A "Connect my account" link is opened straight away, so it lives for an hour. */
 const CONNECT_LINK_MS = 3600 * 1000;
-/** Roughly what one bot check costs in AI (a score-only report plus the mistakes), for /admin. */
+/** Roughly what one bot check costs in AI (a score-only report), for /admin. */
 const CHECK_COST_SOM = 250;
 /** A check that has shown no result for this long crashed; let the student try again. */
 const STUCK_CHECK_MS = 3 * 60 * 1000;
@@ -136,7 +136,6 @@ export interface MarkInput {
 export interface Marked {
   scores: BandScores;
   topic: string;
-  mistakes: string[];
   /** The model's JSON, as the site stores a report. */
   raw: string;
 }
@@ -146,12 +145,6 @@ export interface BotDeps {
   mark(input: MarkInput): Promise<Marked>;
   saveToAccount(uid: string, keys: EssayKeys, essay: string, marked: Marked): Promise<void>;
 }
-
-/** Asked of the AI after the essay, on top of the free report's usual scores. */
-export const MISTAKES_INSTRUCTION =
-  'For this check, add one more field after "scores": "topMistakes", an array of the 2 or 3 problems that cost this essay the most, most important first. ' +
-  "Each is one short sentence in plain English that the student can act on, quoting the student's own words where that helps. " +
-  'It is extra to the structure above, and it never changes the scores.';
 
 // ── Small helpers ────────────────────────────────────────────────────────────
 
@@ -333,7 +326,7 @@ async function welcome(user: BotUser, payload: string, isNew: boolean): Promise<
   const name = user.firstName ? `, ${esc(user.firstName)}` : '';
   await send(
     user.chatId,
-    `Hi${name}! 👋\n\nSend me an IELTS Writing Task 2 essay and I'll estimate your band in about 20 seconds, with the mistakes worth fixing first.\n\n` +
+    `Hi${name}! 👋\n\nSend me an IELTS Writing Task 2 essay and I'll estimate your band in about 20 seconds.\n\n` +
       `You get <b>1 free check every 2 weeks</b>, or every week once you connect your WriteReady account (/account). Invite friends to get more.` +
       (invited ? '\n\n🎁 A friend invited you. After your first check, you both get 1 extra free check.' : ''),
     MENU,
@@ -346,7 +339,7 @@ async function help(user: BotUser): Promise<void> {
     '<b>How it works</b>\n\n' +
       '1. Tap <i>Check my essay</i> or send /check.\n' +
       '2. Send the Task 2 question, then your essay.\n' +
-      '3. You get your estimated band and the mistakes to fix first. The button under it opens the full report on the site.\n\n' +
+      '3. You get your estimated band and a band for each criterion. The button under it opens the full report on the site.\n\n' +
       '<b>Free checks</b>: 1 every 2 weeks. Connect your WriteReady account in /account to get 1 every week, shared with the site.\n\n' +
       '/check: check an essay\n/account: your free checks and site account\n/invite: get free checks for inviting friends\n/word: your daily IELTS word\n/tips: a tip for a higher writing band\n/cancel: stop the current check\n/contact: write to the WriteReady team\n\n' +
       'Questions about the bot, your account or paying for a plan? Write to @writeready_admin.',
@@ -843,9 +836,6 @@ async function runCheck(user: BotUser, deps: BotDeps): Promise<void> {
   await ref.set({ step: 'idle', question: '', essay: '', checks: (started.checks ?? 0) + 1, linkCode: code }, { merge: true });
 
   const after = await allowance((await ref.get()).data() as BotUser);
-  const mistakes = result.mistakes.length
-    ? `\n\n<b>Fix these first</b>\n${result.mistakes.map((m, i) => `${i + 1}. ${esc(m)}`).join('\n')}`
-    : '';
   await send(
     user.chatId,
     `📊 <b>Estimated band: ${scores.overall.toFixed(1)}</b>\n\n` +
@@ -853,7 +843,6 @@ async function runCheck(user: BotUser, deps: BotDeps): Promise<void> {
       `Coherence and Cohesion: ${scores.coherenceCohesion.toFixed(1)}\n` +
       `Vocabulary: ${scores.lexicalResource.toFixed(1)}\n` +
       `Grammar: ${scores.grammaticalRangeAccuracy.toFixed(1)}` +
-      mistakes +
       '\n\n<i>A quick estimate from the same marking as writeready.uz. The full report goes through every sentence and includes a band 8 sample answer.' +
       (after.plan ? ' Getting it uses 1 report from your plan.' : '') + '</i>\n\n' +
       allowanceLine(after),
@@ -1193,7 +1182,7 @@ const ADMIN_COMMAND = { command: 'admin', description: 'Numbers for the bot and 
 
 const SHORT_DESCRIPTION = 'Check your IELTS Writing Task 2 essay: your estimated band in about 20 seconds.';
 const DESCRIPTION =
-  'Send an IELTS Writing Task 2 essay and get your estimated band, a band for each criterion and the mistakes to fix first, ' +
+  'Send an IELTS Writing Task 2 essay and get your estimated band, and a band for each criterion, ' +
   'in about 20 seconds. 1 free check every 2 weeks (every week with a WriteReady account), more for inviting friends. Full reports on writeready.uz.';
 
 type Command = { command: string; description: string };

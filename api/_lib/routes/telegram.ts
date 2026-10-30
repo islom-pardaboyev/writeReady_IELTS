@@ -3,7 +3,7 @@ import { timingSafeEqual } from 'crypto';
 import Anthropic from '@anthropic-ai/sdk';
 import { initFirebase } from '../shared.js';
 import { extractJson, normalizeScores } from '../bandScore.js';
-import { ensureWebhook, handleUpdate, MISTAKES_INSTRUCTION, type BotDeps, type Marked, type TgUpdate } from '../studentBot.js';
+import { ensureWebhook, handleUpdate, type BotDeps, type Marked, type TgUpdate } from '../studentBot.js';
 import { webhookSecret } from '../telegramApi.js';
 import { saveBotReport } from '../botSave.js';
 import { startMarking } from '../../feedback.js';
@@ -17,7 +17,7 @@ import { prepareForPage } from '../samples/generate.js';
  */
 
 /**
- * The bands, topic and mistakes in the AI's reply. Throws when there are no
+ * The bands and topic in the AI's reply. Throws when there are no
  * real scores, which the bot treats as a failed check and gives back.
  * Exported for scripts/test-student-bot.ts.
  */
@@ -26,18 +26,11 @@ export function readCheck(raw: string): Marked {
   const scores = normalizeScores(parsed?.scores);
   if (!scores) throw new Error('the reply had no scores');
   const topic = typeof parsed.topic === 'string' && parsed.topic.trim() ? parsed.topic.trim().slice(0, 80) : 'General';
-  const mistakes = Array.isArray(parsed.topMistakes)
-    ? parsed.topMistakes
-      .filter((m): m is string => typeof m === 'string' && m.trim() !== '')
-      .slice(0, 3)
-      .map((m) => m.trim().slice(0, 300))
-    : [];
-  return { scores, topic, mistakes, raw };
+  return { scores, topic, raw };
 }
 
 const deps: BotDeps = {
-  // The free weekly report's marking, exactly as the site asks for it, plus
-  // the bot's short list of mistakes after the essay.
+  // The free weekly report's marking, exactly as the site asks for it.
   async mark({ question, essay, wordCount, lock }) {
     const apiKey = process.env.ANTHROPIC_API_KEY;
     if (!apiKey) throw new Error('ANTHROPIC_API_KEY is not set');
@@ -48,8 +41,6 @@ const deps: BotDeps = {
       wordCount,
       scoreOnly: true,
       consistency: lock ? { kind: 'lock', scores: lock.scores } : null,
-      extraInstruction: MISTAKES_INSTRUCTION,
-      extraFields: { topMistakes: { type: 'array', items: { type: 'string' } } },
     }, null).finalMessage();
     if (message.stop_reason === 'max_tokens') throw new Error('the reply was cut off');
     return readCheck(message.content.map((b) => (b.type === 'text' ? b.text : '')).join(''));
