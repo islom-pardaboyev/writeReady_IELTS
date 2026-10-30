@@ -267,7 +267,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return reject(500, 'AI feedback is not set up correctly. Please contact @writeready_admin on Telegram.');
   }
 
-  const anthropic = new Anthropic({ apiKey });
+  const anthropic = new Anthropic({ apiKey, maxRetries: 4 });
   // Only the automatic weekly free report is the score-only one. An
   // admin-granted bonus is a reward, so it buys the same full report a paying
   // student gets.
@@ -610,7 +610,7 @@ async function runScoreTest(req: VercelRequest, res: VercelResponse) {
     console.error('score test: ANTHROPIC_API_KEY is not set');
     return res.status(500).json({ error: 'AI marking is not set up correctly.' });
   }
-  const anthropic = new Anthropic({ apiKey });
+  const anthropic = new Anthropic({ apiKey, maxRetries: 4 });
 
   const chart = taskType === 'Task 1' ? chartBlock(chartImage) : null;
   if (taskType === 'Task 1' && chartImage && !chart) {

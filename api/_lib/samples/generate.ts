@@ -18,7 +18,7 @@ import { loadChartDataUrl } from './questions.js';
  * checked with zod (./model.ts).
  */
 
-export const DEFAULT_MODEL = 'claude-haiku-4-5';
+export const DEFAULT_MODEL = 'claude-haiku-5-5';
 const MAX_TOKENS = 4000;
 
 export function model(): string {
@@ -95,6 +95,7 @@ export function buildRequest(
   return {
     model: model(),
     max_tokens: MAX_TOKENS,
+    thinking: { type: 'disabled' },
     system: [{ type: 'text', text: sharedInstructions() }],
     messages: [{
       role: 'user',

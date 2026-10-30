@@ -3,7 +3,7 @@ import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import Anthropic from '@anthropic-ai/sdk';
 import { initFirebase, getUid, currentDayKey, resolvePaidStatus } from './_lib/shared.js';
 
-const ALLOWED_MODEL = 'claude-haiku-4-5';
+const ALLOWED_MODEL = 'claude-haiku-5-5';
 const MAX_TOKENS = 512;
 
 // Practice checks are cheap (Haiku, 512-token answers — roughly 13 som each,
@@ -94,6 +94,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const message = await anthropic.messages.create({
       model: ALLOWED_MODEL,
       max_tokens: MAX_TOKENS,
+      thinking: { type: 'disabled' },
       messages: [{ role: 'user', content: prompt }],
     });
 

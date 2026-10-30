@@ -125,7 +125,7 @@ Never give a secret a `VITE_` prefix. Vite writes those values into the public J
 | Name | Purpose |
 | --- | --- |
 | `ADMIN_TELEGRAM_CHAT_ID` | Where new sample answers are sent for approval. Defaults to the first ID in `TELEGRAM_ADMIN_IDS` |
-| `SAMPLES_MODEL` | Model for sample titles and study notes. Default `claude-haiku-4-5` |
+| `SAMPLES_MODEL` | Model for sample titles and study notes. Default `claude-haiku-5-5` |
 | `VERCEL_DEPLOY_HOOK_URL` | Deploy hook for `main`. Approving a sample calls it to rebuild the public pages. Anyone with this URL can start builds, so keep it secret |
 | `TESTER_PASSWORD` | Password for the shared tester account. At least 12 characters. Unset, the tester account is switched off |
 | `PUBLIC_HOSTS` | Comma-separated domains the `api/not-found.ts` helper may fetch the app from. Default `writeready.uz,www.writeready.uz` |
@@ -149,7 +149,7 @@ Never give a secret a `VITE_` prefix. Vite writes those values into the public J
 6. **Same essay, same report.** A saved report is reused when the same essay is sent again. A nearly identical edit keeps the earlier bands unless the changed words clearly move a criterion (`api/_lib/savedReports.ts`).
 7. **The free weekly report** uses the same prompt and scoring. It leaves out the extra sections.
 
-Other Claude calls: the practice-sentence check (`api/check-practice.ts`) and the help chat (`api/chat.ts`) use `claude-haiku-4-5`. Sample generation uses `SAMPLES_MODEL`. The student Telegram bot marks essays with the same `startMarking` as the web app.
+Other Claude calls: the practice-sentence check (`api/check-practice.ts`) and the help chat (`api/chat.ts`) use `claude-haiku-5-5`. Sample generation uses `SAMPLES_MODEL`. The student Telegram bot marks essays with the same `startMarking` as the web app.
 
 **Calibration.** `scripts/test-essays.ts` holds reference essays with expected bands. `scripts/compare-band-scores.ts` marks them with the live prompt. This **costs money** (see [Tests and checks](#tests-and-checks)). Run it after any prompt change.
 

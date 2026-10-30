@@ -4,10 +4,10 @@ import Anthropic from '@anthropic-ai/sdk';
 import { getFirestore } from 'firebase-admin/firestore';
 import { initFirebase, currentDayKey, getUid } from './_lib/shared.js';
 
-// Claude Haiku 4.5: fast and cheap (about $0.0045 a message), and it uses the
+// Claude Haiku 5.5: fast and cheap (about $0.0045 a message), and it uses the
 // same Anthropic key and bill as the essay reports. The assistant ran on the
 // free Gemini tier before, which kept running out of quota.
-const MODEL = 'claude-haiku-4-5';
+const MODEL = 'claude-haiku-5-5';
 // Answers are meant to stay under 150 words; this leaves room for the example
 // essay or full feedback a student may ask for, and caps the cost of any one reply.
 const MAX_TOKENS = 1500;
@@ -103,10 +103,13 @@ If an AI report fails or comes back cut off, the site puts that report back on t
 
 ## Plans and prices
 - **Free**: all 4 practice modes, PDF download, and 1 AI report per week. The free report is the band score only (see above). The allowance resets every Monday. It renews every week and is not a one-time trial.
-- **Basic**: 19,000 UZS a month, 5 AI reports a month.
-- **Standard**: 29,000 UZS a month, 12 AI reports a month.
-- **Premium**: 39,000 UZS a month, 20 AI reports a month, the highest allowance.
+- **Basic**: 19,000 UZS a month, 5 AI reports a month, and the last 3 reports stay downloadable as PDFs.
+- **Standard**: 29,000 UZS a month, 12 AI reports a month, and the last 3 reports stay downloadable as PDFs.
+- **Premium**: 39,000 UZS a month, 20 AI reports a month (the highest allowance), and the last 10 reports stay downloadable as PDFs. Lifetime gets the same 10.
 Unused reports do NOT carry over to the next month. To upgrade, go to the Pricing page.
+
+## Downloading reports as PDFs
+Paid plans keep a history of PDFs on the student's Dashboard, under Recent analyses. How many of the newest reports stay downloadable depends on the plan: Basic 3, Standard 3, Premium 10 (Lifetime 10). Each new report replaces the oldest one, and the replaced PDF is deleted, so a student who wants to keep a report should download it before then. A free user cannot keep a history, but can download the band score as a PDF from the report right after it is marked.
 
 ## Bonus reports from an admin (important)
 An admin can reward students who improved the most with bonus reports. A bonus report is NOT the score-only free report: it is the **full report**, exactly what a paid plan gives, with sentence-by-sentence corrections, vocabulary, grammar, a sample answer and everything else. Bonus reports are used before the weekly free one, and the student sees them on the dashboard as bonus reports available. If a student has a bonus report, tell them their next essay gets the full analysis.
@@ -224,6 +227,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const message = await new Anthropic({ apiKey }).messages.create({
       model: MODEL,
       max_tokens: MAX_TOKENS,
+      // Haiku 5.5 thinks by default, and thinking is billed as output.
+      thinking: { type: 'disabled' },
       // The instructions are the same for every visitor, so they carry a cache
       // breakpoint: repeat reads bill at about a tenth of the price. (If the
       // text is ever shorter than the model's minimum cache size, this is

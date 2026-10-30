@@ -187,7 +187,7 @@ Human Check default price is 20,000 UZS with a 5,000 UZS platform fee (set in `c
 
 - A small team (one owner plus AI-assisted development). Features must be simple to run and check alone.
 - Uzbekistan payment reality: students pay by card transfer; no card gateway is integrated.
-- Models in use: `claude-sonnet-5` for essay reports, `claude-haiku-4-5` for help chat and sample titles (see TRD).
+- Models in use: `claude-sonnet-5` for essay reports, `claude-haiku-5-5` for help chat, practice checks and sample titles (see TRD).
 - The live database is the same Firebase project used for local development. Local tests must not write real data.
 - The four writing modes must not be restyled.
 

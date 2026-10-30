@@ -39,7 +39,7 @@ Vercel
   ├── Static site (Vite build) + pre-rendered /questions pages + sitemap
   └── api/* functions (one file = one endpoint; api/combined.ts routes several)
         │  Firebase Admin SDK (bypasses rules)
-        │  Anthropic API (claude-sonnet-5 reports; claude-haiku-4-5 chat, samples)
+        │  Anthropic API (claude-sonnet-5 reports; claude-haiku-5-5 chat, practice checks and samples)
         │  Resend (email codes), Telegram Bot API, Vercel deploy hook
         ▼
 Firestore (one Firebase project shared by production and local development)
