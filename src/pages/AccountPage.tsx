@@ -210,9 +210,6 @@ export function AccountPage() {
               </h1>
               <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2">
                 <Badge variant={planBadgeVariant(plan)}>{PLAN_INFO[plan].label}</Badge>
-                {profile.founder && (
-                  <Badge variant="outline" title="One of our very first customers. Thank you!">Founding student</Badge>
-                )}
                 {profile.centerName && <Badge variant="secondary">{profile.centerName}</Badge>}
                 <p className="min-w-0 truncate text-sm text-[var(--text-secondary)]">
                   {profile.studentLogin ? `@${profile.studentLogin}` : user.email}

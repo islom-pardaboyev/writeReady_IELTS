@@ -906,8 +906,65 @@ html.dark [data-exam-look] .exam-answer {
 @keyframes chip-bob {
   50% { transform: translateY(-7px); }
 }
+/* The "Ask AI" launcher: its colour flows through indigo, violet, blue and
+   teal without a stop, and the glow under it follows. Still under reduced motion. */
+.ai-launcher {
+  background-image: linear-gradient(110deg, #4f46e5, #7c3aed, #2563eb, #0e7490, #4f46e5);
+  background-size: 300% 100%;
+}
+@keyframes ai-flow {
+  to { background-position: 300% 0; }
+}
+@keyframes ai-glow {
+  0%, 100% { box-shadow: 0 12px 28px -10px rgb(79 70 229 / 0.75); }
+  25% { box-shadow: 0 12px 30px -8px rgb(124 58 237 / 0.75); }
+  50% { box-shadow: 0 12px 30px -8px rgb(37 99 235 / 0.75); }
+  75% { box-shadow: 0 12px 30px -8px rgb(14 116 144 / 0.75); }
+}
+@keyframes ai-twinkle {
+  0%, 100% { transform: scale(1) rotate(0); }
+  50% { transform: scale(1.18) rotate(12deg); }
+}
 @media (prefers-reduced-motion: no-preference) {
-  .hero-rise { animation: rise-in 0.7s cubic-bezier(0.16, 1, 0.3, 1) backwards; --rise: 26px; }
+  .ai-launcher { animation: ai-flow 7s linear infinite, ai-glow 7s linear infinite; }
+  .ai-launcher svg { animation: ai-twinkle 2.6s ease-in-out infinite; }
+}
+@keyframes badge-hue {
+  0%, 100% { background-color: #ffdf8a; }
+  33% { background-color: #bdeedb; }
+  66% { background-color: #dcd0ff; }
+}
+@keyframes badge-ring {
+  0% { box-shadow: 0 0 0 0 rgb(255 223 138 / 0.7); }
+  100% { box-shadow: 0 0 0 18px rgb(255 223 138 / 0); }
+}
+@keyframes badge-wiggle {
+  0%, 88%, 100% { transform: rotate(0); }
+  91% { transform: rotate(-3deg) scale(1.04); }
+  94% { transform: rotate(3deg) scale(1.04); }
+  97% { transform: rotate(-2deg); }
+}
+@keyframes badge-hue {
+  0%, 100% { background-color: #ffdf8a; }
+  33% { background-color: #bdeedb; }
+  66% { background-color: #dcd0ff; }
+}
+@keyframes badge-ring {
+  0% { box-shadow: 0 0 0 0 rgb(255 223 138 / 0.7); }
+  100% { box-shadow: 0 0 0 18px rgb(255 223 138 / 0); }
+}
+@keyframes badge-wiggle {
+  0%, 88%, 100% { transform: rotate(0); }
+  91% { transform: rotate(-3deg) scale(1.04); }
+  94% { transform: rotate(3deg) scale(1.04); }
+  97% { transform: rotate(-2deg); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .hero-rise {
+  .how-badge { animation: badge-hue 6s ease-in-out infinite, badge-wiggle 5s ease-in-out 2s infinite; }
+  .how-badge-ring { animation: badge-ring 2.2s ease-out infinite; }
+  .how-badge { animation: badge-hue 6s ease-in-out infinite, badge-wiggle 5s ease-in-out 2s infinite; }
+  .how-badge-ring { animation: badge-ring 2.2s ease-out infinite; } animation: rise-in 0.7s cubic-bezier(0.16, 1, 0.3, 1) backwards; --rise: 26px; }
   .orb-pop { animation: orb-pop 0.9s cubic-bezier(0.34, 1.4, 0.64, 1) 0.15s backwards; }
   .chip-float {
     animation: chip-in 0.8s cubic-bezier(0.16, 1, 0.3, 1) backwards, chip-bob 6s ease-in-out 1.6s infinite;

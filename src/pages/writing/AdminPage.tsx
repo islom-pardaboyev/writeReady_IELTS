@@ -166,7 +166,6 @@ function AdminPanel() {
               centerStudent: typeof data.centerId === "string" && data.centerId.length > 0,
               centerId: typeof data.centerId === "string" && data.centerId.length > 0 ? data.centerId : undefined,
               freeUsage: data.freeUsage ?? undefined,
-              founder: data.founder === true,
             };
           }),
       );

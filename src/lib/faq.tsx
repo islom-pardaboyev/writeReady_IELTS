@@ -44,18 +44,24 @@ export const GROUPS: Group[] = [
         ),
       },
       {
-        q: "Why is this better than just asking ChatGPT?",
+        q: "Why use this instead of asking ChatGPT?",
         home: true,
         plain:
-          "WriteReady marks against the official IELTS band descriptors, the way examiners are trained to, and we check it against essays with known bands so the scores stay steady. Every report has the same parts: notes on each sentence, better words with Uzbek meanings, grammar fixes and a band 8 to 9 answer. Compare two reports and you can see whether you improved.",
+          "You write on a screen set up like the computer-based test, with a timer and a word count, using real exam questions. Your essay is marked against the official IELTS band descriptors, and every report has the same parts: a note on each sentence, better words with Uzbek meanings, grammar fixes and a band 8 to 9 answer. We tested the scoring on 18 essays with known bands, and 17 landed within half a band. Your reports are saved, so after your next essay you can put the two side by side and see whether you improved. One report a week is free.",
         a: (
           <>
-            <p>ChatGPT will give you a band for anything you paste in, and it forgets last week&apos;s essay.</p>
             <p>
-              WriteReady marks against the <strong>official IELTS band descriptors</strong>, the way examiners are
-              trained to, and we check it against essays with known bands so the scores stay steady. Every report has
-              the same parts: notes on each sentence, better words with Uzbek meanings, grammar fixes and a band 8 to 9
-              answer. Compare two reports and you can see whether you improved.
+              You write on a screen set up like the computer-based test, with a timer and a word count, using real exam
+              questions.
+            </p>
+            <p>
+              Your essay is marked against the official IELTS band descriptors, and every report has the same parts: a
+              note on each sentence, better words with Uzbek meanings, grammar fixes and a band 8 to 9 answer. We tested
+              the scoring on 18 essays with known bands, and 17 landed within half a band.
+            </p>
+            <p>
+              Your reports are saved, so after your next essay you can put the two side by side and see whether you
+              improved. One report a week is free.
             </p>
           </>
         ),

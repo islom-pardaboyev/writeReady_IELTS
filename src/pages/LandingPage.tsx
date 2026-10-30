@@ -8,7 +8,7 @@ import { Header } from '@/components/layout/Header';
 import { SkipLink } from '@/components/layout/SkipLink';
 import { FaqAccordion, FaqAnswerStyles } from '@/components/ui/FaqAccordion';
 import { ExamRoomDemo } from '@/components/landing/ExamRoomDemo';
-import { SwingLink } from '@/components/landing/SwingLink';
+import { HowItWorksBadge } from '@/components/landing/HowItWorksBadge';
 import { PenUnderline } from '@/components/landing/PenUnderline';
 import { HOME_QUESTIONS } from '@/lib/faq';
 import { ChatBot } from '../components/ui/ChatBot';
@@ -61,7 +61,7 @@ const DEMO_VIDEOS = [
   {
     id: 'website',
     title: 'The website, start to finish',
-    desc: 'Pick a mode, write against a question, and read the report your essay gets.',
+    desc: 'Find your level, pick a mode, read sample answers, and see how your essay is marked.',
     src: '/WriteReady_website_video_EN.mp4',
     poster: '/video-website-poster.jpg',
   },
@@ -69,7 +69,7 @@ const DEMO_VIDEOS = [
     id: 'bot',
     title: 'Checking an essay in Telegram',
     desc: 'Send the bot your essay and it replies with a band score in the chat, without an account.',
-    src: '/WriteReady_telegram_bot_video_EN.mp4',
+    src: '/WriteReady_telegram_bot_video_EN_v2.mp4',
     poster: '/video-telegram-bot-poster.jpg',
   },
 ];
@@ -82,6 +82,31 @@ const PILL_SHAPE =
   'inline-flex h-[54px] items-center justify-center gap-2 rounded-full px-7 text-[1.0625rem] font-bold no-underline transition-[transform,box-shadow,background-color] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 motion-reduce:hover:translate-y-0';
 const TEXT_LINK = 'font-semibold text-[var(--ink-blue)] no-underline hover:underline';
 const external = { target: '_blank', rel: 'noopener noreferrer' } as const;
+
+/** One area of the site as a colour tile that links to it. */
+function AreaTile({ to, cls, kicker, title, text, external: ext }: { to: string; cls: string; kicker: string; title: string; text: string; external?: boolean }) {
+  const body = (
+    <>
+      <span className="text-[0.8125rem] font-bold opacity-75">{kicker}</span>
+      <span className="mt-2 font-display text-2xl font-extrabold leading-tight tracking-[-0.02em]">{title}</span>
+      <span className="mt-2 text-[0.9375rem] leading-relaxed opacity-85">{text}</span>
+      <span className="mt-auto inline-flex items-center gap-1 pt-5 text-sm font-bold">
+        Open
+        <ArrowRight className="size-4 transition-transform duration-150 group-hover:translate-x-0.5 motion-reduce:transition-none" aria-hidden="true" />
+      </span>
+    </>
+  );
+  const link = 'group flex h-full min-h-[200px] flex-col rounded-[28px] p-6 no-underline transition-transform duration-200 hover:-translate-y-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] focus-visible:ring-offset-2 motion-reduce:hover:translate-y-0 ' + cls;
+  return (
+    <li className={cls.split(' ').filter((c) => c.startsWith('md:')).join(' ')}>
+      {ext ? (
+        <a href={to} {...external} className={link.replace(/md:\S+/g, '')}>{body}<span className="sr-only"> (opens in a new tab)</span></a>
+      ) : (
+        <Link to={to} className={link.replace(/md:\S+/g, '')}>{body}</Link>
+      )}
+    </li>
+  );
+}
 
 /** One part of the report: a colour field holding a piece of the real thing, then what it is. */
 function ReportCard({ field, title, text, children }: { field: string; title: string; text: string; children: ReactNode }) {
@@ -113,45 +138,38 @@ export function LandingPage() {
       <Header />
 
       <main id="main-content" tabIndex={-1} className="outline-none">
-        {/* ── Hero: a field of indigo holding the report itself ── */}
+        {/* ── Hero: the Mock Exam screen, in the centre, marking a sample answer ── */}
         <section aria-labelledby="hero-title" className="px-3 pt-2 sm:px-4 sm:pt-3">
           <div className="atelier-hero relative isolate overflow-hidden rounded-[32px] bg-brand-700 text-white sm:rounded-[44px] dark:bg-brand-900">
-            <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex justify-center">
-              <div className="pointer-events-auto">
-                <SwingLink />
-              </div>
-            </div>
-            <div className="mx-auto grid max-w-[1280px] items-center gap-10 px-5 pb-14 pt-72 sm:px-8 sm:pb-20 sm:pt-72 lg:grid-cols-[1.05fr_0.95fr] lg:gap-6 lg:py-24">
-              <div className="text-center lg:text-left">
-                <h1
-                  id="hero-title"
-                  className="hero-rise font-display text-[clamp(2.375rem,5.6vw,4.75rem)] font-extrabold leading-[1.02] tracking-[-0.04em] text-balance"
-                >
-                  <span className="block">Write your IELTS essay.</span>{' '}
-                  <span className="block">
-                    Find out which sentences{' '}
-                    <span className="relative inline-block whitespace-nowrap text-[#ffdf8a]">
-                      cost you marks.
-                      <PenUnderline className="stroke-[#ffdf8a]" />
-                    </span>
-                  </span>
-                </h1>
-                <p className="hero-rise mx-auto mt-8 max-w-[46ch] text-lg leading-relaxed text-pretty text-white/85 [animation-delay:120ms] sm:text-[1.1875rem] lg:mx-0">
-                  Get an estimated band for your Task 1 or Task 2 answer, with a note on every sentence and better words in Uzbek.
-                </p>
-                <div className="hero-rise mt-9 flex flex-col items-stretch justify-center gap-3 [animation-delay:200ms] sm:flex-row sm:items-center lg:justify-start">
+            <HowItWorksBadge />
+            <div className="mx-auto max-w-[1100px] px-4 pb-12 pt-24 text-center sm:px-8 sm:pb-16 sm:pt-20 lg:pt-16">
+              <h1
+                id="hero-title"
+                className="hero-rise mx-auto max-w-[18ch] font-display text-[clamp(2.375rem,5.4vw,4.5rem)] font-extrabold leading-[1.02] tracking-[-0.04em] text-balance"
+              >
+                Train on the{' '}
+                <span className="relative inline-block whitespace-nowrap text-[#ffdf8a]">
+                  real IELTS
+                  <PenUnderline className="stroke-[#ffdf8a]" />
+                </span>{' '}
+                writing screen.
+              </h1>
+              <p className="hero-rise mx-auto mt-7 max-w-[52ch] text-lg leading-relaxed text-pretty text-white/85 [animation-delay:120ms] sm:text-[1.1875rem]">
+                The same split screen, timer and word count as test day, with real exam questions. Then get your band and a note on every sentence.
+              </p>
+                <div className="hero-rise mt-9 flex flex-col items-stretch justify-center gap-3 [animation-delay:200ms] sm:flex-row sm:items-center">
                   <Link
-                    to="/auth?mode=signup"
+                    to="/writing/mock"
                     className={`${PILL_SHAPE} bg-[#ffdf8a] text-[#14132b] hover:-translate-y-0.5 motion-reduce:hover:translate-y-0 hover:bg-[#ffe8a8] active:translate-y-0 focus-visible:ring-white focus-visible:ring-offset-brand-700`}
                   >
-                    Check my essay
+                    Start a mock exam
                     <ArrowRight className="size-[1.125rem]" aria-hidden="true" />
                   </Link>
                   <Link
-                    to="/writing/mock"
+                    to="/questions"
                     className={`${PILL_SHAPE} bg-white/15 text-white hover:bg-white/25 focus-visible:ring-white focus-visible:ring-offset-brand-700`}
                   >
-                    Try a mock exam
+                    Read sample answers
                   </Link>
                 </div>
                 <p className="hero-rise mt-5 text-sm text-white/75 [animation-delay:260ms]">Free: one band report every week.</p>
@@ -169,27 +187,31 @@ export function LandingPage() {
                     </a>
                   </p>
                 )}
-              </div>
-
-              {/* The report in three pieces: the band, one noted sentence, one better word. */}
-              <div aria-hidden="true" className="relative mx-auto h-[420px] w-full max-w-[460px] sm:h-[500px]">
-                <div className="orb-pop absolute right-0 top-0 flex size-[250px] flex-col items-center justify-center rounded-full bg-[#ffdf8a] text-[#14132b] sm:size-[320px]">
-                  <span className="font-display text-[110px] font-extrabold leading-[0.9] tracking-[-0.05em] tabular-nums sm:text-[148px]">6.5</span>
-                  <span className="text-sm font-bold">Estimated band</span>
-                </div>
-                <div className="chip-float absolute bottom-[120px] left-0 w-[250px] rounded-3xl bg-[#dcd0ff] p-5 text-[#14132b] [animation-delay:350ms] sm:bottom-[150px] sm:w-[290px]">
-                  <p className="text-xs font-bold text-[#3b2fd0]">Sentence 2 · Grammar</p>
-                  <p className="mt-1.5 text-[0.9375rem] leading-snug">
-                    <span className="text-red-600 line-through">Technology have</span> → <b>Technology has</b> changed the way we learn.
-                  </p>
-                </div>
-                <div className="chip-float absolute bottom-0 right-0 w-[250px] rounded-3xl bg-[#bdeedb] p-5 text-[#103c2e] [animation-delay:550ms] sm:w-[290px]">
-                  <p className="font-display text-xl font-extrabold leading-tight">dramatically → profoundly</p>
-                  <p className="mt-1 text-sm font-semibold">Uzbek: tubdan</p>
-                </div>
+              <div className="hero-rise mt-10 text-left [animation-delay:320ms] [&_figcaption]:text-white/75">
+                <ExamRoomDemo />
               </div>
             </div>
           </div>
+        </section>
+
+        {/* ── Everything the site does, in one place ── */}
+        <section aria-labelledby="everything-title" className={`${WRAP} pt-16 sm:pt-20`}>
+          <h2 id="everything-title" className={`${H2} max-w-[20ch]`}>One place to prepare for IELTS Writing</h2>
+          <ul className="m-0 mt-10 grid list-none gap-4 p-0 md:grid-cols-12">
+            <AreaTile to="/writing/mock" cls="md:col-span-5 bg-field-lilac text-field-ink" kicker="Four ways to practise" title="Mock Exam, Practice, Quick Write, Relax" text="The full 60 minutes on the exam screen, or one paragraph in five. The same marking in all four." />
+            <AreaTile to="/questions" cls="md:col-span-4 bg-field-amber text-field-ink" kicker="Free, no account" title="Band 7+ sample answers" text="Real exam questions with an outline, Uzbek vocabulary and grammar notes." />
+            <AreaTile to="/level-test" cls="md:col-span-3 bg-field-mint text-field-ink" kicker="A few minutes" title="Level test" text="Find your writing level before you start." />
+            <AreaTile to="/auth?mode=signup" cls="md:col-span-4 bg-brand-600 text-white" kicker="AI report" title="A band and every sentence" text="Four criterion scores, up to 15 better words and a band 8 to 9 answer." />
+            <AreaTile to="/pricing" cls="md:col-span-4 bg-[var(--bg-subtle)] text-[var(--text-primary)]" kicker="Human Check" title="A real teacher marks it" text="You see the price before you pay." />
+            <AreaTile
+              to={botShown ? TELEGRAM_BOT_URL : '/center-admin'}
+              external={botShown}
+              cls="md:col-span-4 bg-[var(--bg-subtle)] text-[var(--text-primary)]"
+              kicker={botShown ? 'Telegram bot' : 'For learning centres'}
+              title={botShown ? 'A score in the chat' : 'Places for your students'}
+              text={botShown ? 'Send an essay to the bot and get a band back, without an account.' : 'Buy places for your students and see how much each one practises.'}
+            />
+          </ul>
         </section>
 
         {/* ── What the report holds: four pieces of a sample report ── */}
@@ -256,15 +278,25 @@ export function LandingPage() {
           </p>
         </section>
 
-        {/* ── The exam screen, and an answer being marked ── */}
-        <section aria-labelledby="demo-title" className="bg-tint">
-          <div className={`${WRAP} py-20 lg:py-24`}>
-            <h2 id="demo-title" className={H2}>See an answer get marked</h2>
-            <p className={LEAD}>This is the Mock Exam screen. A sample answer is typed in, then marked the way yours will be.</p>
-            <div className="mt-10">
-              <ExamRoomDemo />
+        {/* ── How close the band is ── */}
+        <section aria-labelledby="accuracy-title" className={`${WRAP} py-20 lg:py-24`}>
+          <h2 id="accuracy-title" className={H2}>How close is the band?</h2>
+          <p className={LEAD}>We marked 18 essays whose real band was already known and compared the two.</p>
+          <dl className="m-0 mt-10 grid gap-5 sm:grid-cols-2">
+            <div className="rounded-3xl border border-[var(--border-color)] bg-[var(--bg-card)] p-6 sm:p-8">
+              <dt className="text-base font-semibold text-[var(--text-primary)]">Within half a band</dt>
+              <dd className="m-0 mt-2 font-display text-6xl font-extrabold tracking-[-0.03em] text-[var(--text-primary)]">94%</dd>
+              <dd className="m-0 mt-1 text-sm leading-relaxed text-[var(--text-secondary)]">17 of 18 essays got a band no more than 0.5 from the real one.</dd>
             </div>
-          </div>
+            <div className="rounded-3xl border border-[var(--border-color)] bg-[var(--bg-card)] p-6 sm:p-8">
+              <dt className="text-base font-semibold text-[var(--text-primary)]">The exact same band</dt>
+              <dd className="m-0 mt-2 font-display text-6xl font-extrabold tracking-[-0.03em] text-[var(--text-primary)]">56%</dd>
+              <dd className="m-0 mt-1 text-sm leading-relaxed text-[var(--text-secondary)]">10 of 18 essays got exactly the real band.</dd>
+            </div>
+          </dl>
+          <p className="mt-6 text-sm leading-relaxed text-[var(--text-secondary)]">
+            This is a small test, so treat it as a guide. The score is an estimate, not an official IELTS result.
+          </p>
         </section>
 
         {/* ── Modes ── */}

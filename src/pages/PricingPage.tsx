@@ -1,6 +1,6 @@
 import { useCallback, useRef, useEffect, useState, useId } from "react";
 import { Link } from "react-router";
-import { X, Copy, Send, Check, CircleCheck, SlidersHorizontal } from "lucide-react";
+import { X, Copy, Send, Check, CircleCheck, SlidersHorizontal, Star } from "lucide-react";
 import { Layout } from "../components/layout/Layout";
 import { AppShell } from "../components/layout/AppShell";
 import { Button } from "../components/ui/Button";
@@ -108,7 +108,7 @@ const FEATURES: Record<CoveringPlan, string[]> = {
 const TAGLINE: Record<CoveringPlan, string> = {
   free: "Start practising for free",
   basic: "Try AI feedback",
-  standard: "Most popular choice",
+  standard: "For regular practice",
   premium: "All features, maximum analyses",
 };
 
@@ -339,11 +339,19 @@ export function PricingPage() {
                     <div className={cn("px-6 pt-6 pb-5", PLAN_FIELD[id])}>
                       <div className="flex min-h-7 flex-wrap items-center justify-between gap-2">
                         <h3 className="font-display text-xl font-extrabold tracking-[-0.01em]">{PLAN_INFO[id].label}</h3>
-                        {fits && (
-                          <span className="rounded-full bg-[var(--bg-card)] px-2.5 py-0.5 text-xs font-bold text-[var(--text-primary)]">
-                            Fits your month
-                          </span>
-                        )}
+                        <span className="flex flex-wrap items-center gap-1.5">
+                          {fits && (
+                            <span className="rounded-full bg-[var(--bg-card)] px-2.5 py-0.5 text-xs font-bold text-[var(--text-primary)]">
+                              Fits your month
+                            </span>
+                          )}
+                          {id === "standard" && (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-[#ffdf8a] px-2.5 py-0.5 text-xs font-extrabold text-[#14132b]">
+                              <Star className="size-3 fill-current" aria-hidden="true" />
+                              Most popular
+                            </span>
+                          )}
+                        </span>
                       </div>
                       <p className="mt-0.5 text-sm opacity-85">{TAGLINE[id]}</p>
                       <p className="m-0 mt-5">

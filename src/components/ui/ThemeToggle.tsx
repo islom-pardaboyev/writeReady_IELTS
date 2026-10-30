@@ -1,4 +1,4 @@
-import { Sun, Moon, Monitor } from 'lucide-react';
+import { Sun, Moon, Monitor, Check } from 'lucide-react';
 import { useTheme } from '@/hooks/useTheme';
 import {
   DropdownMenu,
@@ -6,6 +6,12 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+
+const OPTIONS = [
+  { value: 'light', label: 'Light', Icon: Sun },
+  { value: 'dark', label: 'Dark', Icon: Moon },
+  { value: 'system', label: 'System', Icon: Monitor },
+] as const;
 
 export function ThemeToggle() {
   const { theme, setTheme, resolvedTheme } = useTheme();
@@ -24,31 +30,22 @@ export function ThemeToggle() {
           )}
         </button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" sideOffset={8} className="w-36 bg-[var(--bg-card)] border-[var(--border-color)]">
-        <DropdownMenuItem
-          onClick={() => setTheme('light')}
-          className={`gap-2 cursor-pointer text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] ${theme === 'light' ? 'font-semibold' : ''}`}
-        >
-          <Sun className="w-4 h-4" />
-          Light
-          {theme === 'light' && <span className="ml-auto text-[var(--ink-blue)]">✓</span>}
-        </DropdownMenuItem>
-        <DropdownMenuItem
-          onClick={() => setTheme('dark')}
-          className={`gap-2 cursor-pointer text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] ${theme === 'dark' ? 'font-semibold' : ''}`}
-        >
-          <Moon className="w-4 h-4" />
-          Dark
-          {theme === 'dark' && <span className="ml-auto text-[var(--ink-blue)]">✓</span>}
-        </DropdownMenuItem>
-        <DropdownMenuItem
-          onClick={() => setTheme('system')}
-          className={`gap-2 cursor-pointer text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] ${theme === 'system' ? 'font-semibold' : ''}`}
-        >
-          <Monitor className="w-4 h-4" />
-          System
-          {theme === 'system' && <span className="ml-auto text-[var(--ink-blue)]">✓</span>}
-        </DropdownMenuItem>
+      <DropdownMenuContent
+        align="end"
+        sideOffset={8}
+        className="w-40 rounded-xl border-[var(--border-color)] bg-[var(--bg-card)] p-1 shadow-[var(--shadow-md)]"
+      >
+        {OPTIONS.map(({ value, label, Icon }) => (
+          <DropdownMenuItem
+            key={value}
+            onClick={() => setTheme(value)}
+            className="cursor-pointer gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium text-[var(--text-secondary)] focus:bg-[var(--bg-subtle)] focus:text-[var(--text-primary)] data-[highlighted]:bg-[var(--bg-subtle)] data-[highlighted]:text-[var(--text-primary)]"
+          >
+            <Icon className="size-4" />
+            <span className={theme === value ? 'text-[var(--text-primary)]' : undefined}>{label}</span>
+            {theme === value && <Check className="ml-auto size-4 text-[var(--ink-blue)]" aria-hidden="true" />}
+          </DropdownMenuItem>
+        ))}
       </DropdownMenuContent>
     </DropdownMenu>
   );

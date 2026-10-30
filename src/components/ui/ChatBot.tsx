@@ -172,7 +172,7 @@ export function ChatBot() {
         aria-controls="ielts-assistant"
         className={cn(
           'fixed bottom-4 right-4 z-[200] inline-flex h-13 items-center justify-center gap-2 rounded-full bg-[var(--ink-blue-solid)] text-white shadow-[0_12px_28px_-10px_rgba(79,70,229,0.7)] transition-[opacity,transform] hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] focus-visible:ring-offset-2 sm:bottom-6 sm:right-6',
-          open ? 'w-13' : 'pl-4 pr-5',
+          open ? 'w-13' : 'ai-launcher pl-4 pr-5',
         )}
         aria-label={open ? 'Close IELTS assistant' : 'Open IELTS assistant'}
       >

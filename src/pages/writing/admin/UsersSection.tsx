@@ -203,21 +203,6 @@ export function UsersSection({
     setBusy(false);
   };
 
-  const toggleFounder = async (user: UserRow) => {
-    const next = !user.founder;
-    setBusy(true);
-    setNotice(null);
-    try {
-      await updateDoc(doc(db, "users", user.id), { founder: next });
-      patchUser(user.id, { founder: next });
-      setNotice({ tone: "success", text: next ? "Marked as a founding student — the badge now shows on their account page." : "Founding-student badge removed." });
-    } catch (e) {
-      console.error(e);
-      setNotice({ tone: "error", text: "Could not update the founding-student badge. Try again." });
-    }
-    setBusy(false);
-  };
-
   // Paid plans only: this month's usage is counted in the plan's own month
   // (api/_lib/planCycle.ts), not by which plan was active when it was spent,
   // so a count can outlive a plan change that keeps the same day of the month.
@@ -352,16 +337,10 @@ export function UsersSection({
           title={selected.email || "No email"}
           badges={
             <>
-              {selected.founder && <Badge variant="warning">🎉 Founding student</Badge>}
               <Badge variant={planBadge(selected)}>{planLabel(selected)}</Badge>
             </>
           }
           meta={<span className={cn(expired && "text-red-600 dark:text-red-400")}>{planStatus(selected)}</span>}
-          actions={
-            <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => toggleFounder(selected)}>
-              {selected.founder ? "Remove founding badge" : "🎉 Mark as founding student"}
-            </Button>
-          }
         />
         {notice && <Notice tone={notice.tone} className="mt-5">{notice.text}</Notice>}
 

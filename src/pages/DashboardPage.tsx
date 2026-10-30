@@ -224,7 +224,6 @@ export function DashboardPage() {
                   <h1 id="dashboard-title" className="break-words font-display text-[1.75rem] font-extrabold leading-tight tracking-[-0.03em] text-[var(--text-primary)] sm:text-[2.125rem]">
                     {user && profile ? `${greeting()}, ${firstName}` : 'Dashboard'}
                   </h1>
-                  {profile?.founder && <Badge variant="outline">Founding student</Badge>}
                 </div>
                 <p className="mt-1.5 text-[0.9375rem] text-[var(--text-secondary)]">{summary}</p>
               </div>
