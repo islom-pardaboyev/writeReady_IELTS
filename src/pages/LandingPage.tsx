@@ -10,6 +10,7 @@ import { FaqAccordion, FaqAnswerStyles } from '@/components/ui/FaqAccordion';
 import { ExamRoomDemo } from '@/components/landing/ExamRoomDemo';
 import { HowItWorksBadge } from '@/components/landing/HowItWorksBadge';
 import { PenUnderline } from '@/components/landing/PenUnderline';
+import { VideoPlayer } from '@/components/landing/VideoPlayer';
 import { HOME_QUESTIONS } from '@/lib/faq';
 import { ChatBot } from '../components/ui/ChatBot';
 
@@ -413,10 +414,7 @@ export function LandingPage() {
           <div className="mt-10 grid gap-5 md:grid-cols-2">
             {DEMO_VIDEOS.map((v) => (
               <div key={v.id} className="overflow-hidden rounded-3xl border border-[var(--border-color)] bg-[var(--bg-card)]">
-                <video controls preload="none" poster={v.poster} className="block aspect-video w-full bg-black">
-                  <source src={v.src} type="video/mp4" />
-                  Your browser can't play this video. <a href={v.src}>Download it</a> instead.
-                </video>
+                <VideoPlayer src={v.src} poster={v.poster} title={v.title} />
                 <div className="p-5 sm:p-6">
                   <h3 className="font-display text-lg font-extrabold text-[var(--text-primary)]">{v.title}</h3>
                   <p className="mt-1 text-sm leading-relaxed text-[var(--text-secondary)]">{v.desc}</p>
