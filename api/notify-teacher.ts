@@ -48,7 +48,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
 
   try { initFirebase(); } catch (e: unknown) {
-    return res.status(500).json({ error: `Firebase init failed: ${(e as Error).message}` });
+    console.error('notify-teacher: Firebase init failed:', e);
+    return res.status(500).json({ error: 'The server could not start. Please try again shortly.' });
   }
 
   let uid: string;
