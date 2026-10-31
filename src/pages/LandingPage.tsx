@@ -63,14 +63,14 @@ const DEMO_VIDEOS = [
     id: 'website',
     title: 'The website, start to finish',
     desc: 'Find your level, pick a mode, read sample answers, and see how your essay is marked.',
-    src: '/WriteReady_website_video_EN.mp4',
+    src: '/WriteReady_website_video_EN_v3.mp4',
     poster: '/video-website-poster.jpg',
   },
   {
     id: 'bot',
     title: 'Checking an essay in Telegram',
     desc: 'Send the bot your essay and it replies with a band score in the chat, without an account.',
-    src: '/WriteReady_telegram_bot_video_EN_v2.mp4',
+    src: '/WriteReady_telegram_bot_video_EN_v3.mp4',
     poster: '/video-telegram-bot-poster.jpg',
   },
 ];
