@@ -5,6 +5,7 @@ import { MaintenanceGate } from './components/layout/MaintenanceGate';
 import { ErrorBoundary } from './components/layout/ErrorBoundary';
 import { RouteTitle } from './components/layout/RouteTitle';
 import { RouteFocus } from './components/layout/RouteFocus';
+import { RouteScroll } from './components/layout/RouteScroll';
 import { RouteSeen } from './components/layout/RouteSeen';
 import { GlobalShortcuts } from './components/shortcuts/GlobalShortcuts';
 import { AnnouncementCard } from './components/ui/AnnouncementCard';
@@ -66,6 +67,7 @@ export default function App() {
         <MaintenanceGate>
           <RouteTitle />
           <RouteFocus />
+          <RouteScroll />
           <RouteSeen />
           <GlobalShortcuts />
           <AnnouncementCard />
