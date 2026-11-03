@@ -92,6 +92,24 @@ export const CUSTOM_PLAN_PRICES: { analyses: number; price: number }[] = [
 export const customPriceFor = (analyses: number): number =>
   CUSTOM_PLAN_PRICES.find((p) => p.analyses === analyses)?.price ?? 0;
 
+/**
+ * Report packs: a one-time purchase of full AI reports that never expire and
+ * need no subscription. An admin adds the bought reports to the student's
+ * `bonusAnalyses` after the card transfer (UsersSection), so they are spent
+ * the way any bonus is: before the weekly free report, and after a paid
+ * plan's month runs out (api/pre-check.ts). Priced above the monthly plans per
+ * report on purpose, so the plans stay the better deal for steady writers.
+ */
+export interface ReportPack {
+  analyses: number;
+  priceUZS: number;
+}
+
+export const REPORT_PACKS: ReportPack[] = [
+  { analyses: 5, priceUZS: 25_000 },
+  { analyses: 10, priceUZS: 45_000 },
+];
+
 /** A Customizable plan's reports a month, or null when the stored number is missing or out of range. */
 export function customAnalysesOf(data: { customAnalyses?: unknown }): number | null {
   const n = data.customAnalyses;

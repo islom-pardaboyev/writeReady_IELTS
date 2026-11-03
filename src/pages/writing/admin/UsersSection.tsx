@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { deleteField, doc, increment, updateDoc } from "firebase/firestore";
+import { addDoc, collection, deleteField, doc, increment, serverTimestamp, updateDoc } from "firebase/firestore";
 import { RefreshCw, Trash2, Users } from "lucide-react";
 import { adminDb as db } from "@/firebase/adminConfig";
 import { deleteUserAccount } from "@/firebase/firestore";
 import { useConfirm } from "@/hooks/useConfirm";
 import { formatDateTime } from "@/lib/duration";
-import { CUSTOM_PLAN_PRICES, customAnalysesOf, customPriceFor, effectivePlan, monthlyLimitOf } from "@/lib/plans";
+import { CUSTOM_PLAN_PRICES, REPORT_PACKS, customAnalysesOf, customPriceFor, effectivePlan, monthlyLimitOf, type ReportPack } from "@/lib/plans";
 import { hasFreeReportThisWeek } from "@/lib/weeklyFree";
 import { monthAfter, nextRenewal, planCycle, usedThisCycle } from "@shared/planCycle";
 import { cn } from "@/lib/utils";
@@ -66,6 +66,7 @@ export function UsersSection({
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ tone: "success" | "error"; text: string } | null>(null);
   const [amount, setAmount] = useState("");
+  const [bonusInput, setBonusInput] = useState("");
   const [usageAdjust, setUsageAdjust] = useState("");
   const [planChoice, setPlanChoice] = useState<PlanId | null>(null);
   const [countChoice, setCountChoice] = useState(DEFAULT_CUSTOM_ANALYSES);
@@ -75,6 +76,7 @@ export function UsersSection({
     setSelectedId(id);
     setNotice(null);
     setAmount("");
+    setBonusInput("");
     setUsageAdjust("");
     setPlanChoice(null);
     const u = id ? users.find((x) => x.id === id) : null;
@@ -184,6 +186,53 @@ export function UsersSection({
     } catch (e) {
       console.error(e);
       setNotice({ tone: "error", text: "Could not add to the balance. Try again." });
+    }
+    setBusy(false);
+  };
+
+  // A bought pack: the reports go to the student's bonus count, and the sale is
+  // written to pack_orders so income can be told apart from gifted bonuses.
+  const addPack = async (user: UserRow, pack: ReportPack) => {
+    if (!(await confirm(`Add ${pack.analyses} reports to ${user.email}? They paid ${uzs(pack.priceUZS)}.`, { title: "Add report pack?", confirmLabel: `Add ${pack.analyses} reports` }))) return;
+    setBusy(true);
+    setNotice(null);
+    try {
+      await updateDoc(doc(db, "users", user.id), { bonusAnalyses: increment(pack.analyses) });
+      const next = (user.bonusAnalyses ?? 0) + pack.analyses;
+      patchUser(user.id, { bonusAnalyses: next });
+      try {
+        await addDoc(collection(db, "pack_orders"), {
+          uid: user.id,
+          email: user.email ?? "",
+          analyses: pack.analyses,
+          priceUZS: pack.priceUZS,
+          createdAt: serverTimestamp(),
+        });
+        setNotice({ tone: "success", text: `Added ${pack.analyses} reports. They now have ${next} bonus reports.` });
+      } catch (e) {
+        console.error(e);
+        setNotice({ tone: "error", text: `The ${pack.analyses} reports were added (${next} bonus reports now), but the sale could not be recorded. Note it down by hand.` });
+      }
+    } catch (e) {
+      console.error(e);
+      setNotice({ tone: "error", text: "Could not add the reports. Try again." });
+    }
+    setBusy(false);
+  };
+
+  const setBonus = async (user: UserRow) => {
+    const n = Number(bonusInput);
+    if (bonusInput === "" || !Number.isInteger(n) || n < 0) return;
+    setBusy(true);
+    setNotice(null);
+    try {
+      await updateDoc(doc(db, "users", user.id), { bonusAnalyses: n });
+      patchUser(user.id, { bonusAnalyses: n });
+      setBonusInput("");
+      setNotice({ tone: "success", text: `Bonus reports set to ${n}.` });
+    } catch (e) {
+      console.error(e);
+      setNotice({ tone: "error", text: "Could not change the bonus reports. Try again." });
     }
     setBusy(false);
   };
@@ -298,6 +347,7 @@ export function UsersSection({
                 <p className="mt-0.5 truncate text-xs text-[var(--text-secondary)]">
                   {joinedToday(u) ? "Joined today" : u.createdAt ? `Joined ${formatDate(u.createdAt)}` : "Join date unknown"}
                   {(u.balanceUZS ?? 0) > 0 && <> · <span className="tabular-nums">{uzs(u.balanceUZS ?? 0)}</span></>}
+                  {(u.bonusAnalyses ?? 0) > 0 && <> · <span className="tabular-nums">{u.bonusAnalyses} bonus</span></>}
                 </p>
                 <p className="mt-0.5 truncate text-xs text-[var(--text-secondary)]">{lastActiveLabel(u)}</p>
               </div>
@@ -357,6 +407,29 @@ export function UsersSection({
             <Button type="button" variant="outline" disabled={busy || (selected.balanceUZS ?? 0) === 0} onClick={() => resetBalance(selected)}>
               Reset to 0
             </Button>
+          </form>
+        </DetailSection>
+
+        <DetailSection title="Report packs" description="After a pack's card transfer arrives, add it here. The reports never expire and are spent as bonus reports.">
+          <div className="flex flex-wrap items-center gap-2">
+            {REPORT_PACKS.map((pack) => (
+              <Button key={pack.analyses} type="button" variant="outline" disabled={busy} onClick={() => addPack(selected, pack)}>
+                Add {pack.analyses} reports · {uzs(pack.priceUZS)}
+              </Button>
+            ))}
+          </div>
+          <p className="mt-4 font-mono text-3xl font-semibold tabular-nums text-[var(--text-primary)]">
+            {selected.bonusAnalyses ?? 0}
+            <span className="ml-1.5 font-sans text-sm font-medium text-[var(--text-secondary)]">bonus reports</span>
+          </p>
+          <form
+            className="mt-3 flex flex-wrap items-end gap-2"
+            onSubmit={(e) => { e.preventDefault(); setBonus(selected); }}
+          >
+            <Field label="Set bonus reports to" htmlFor="bonus-count" className="w-full max-w-[220px]">
+              <Input name="bonus-count" autoComplete="off" id="bonus-count" type="number" inputMode="numeric" min={0} step={1} placeholder="e.g. 3…" value={bonusInput} onChange={(e) => setBonusInput(e.target.value)} className="font-mono" />
+            </Field>
+            <Button type="submit" variant="outline" disabled={busy || bonusInput === "" || !Number.isInteger(Number(bonusInput)) || Number(bonusInput) < 0}>Set</Button>
           </form>
         </DetailSection>
 

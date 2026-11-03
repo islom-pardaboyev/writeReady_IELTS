@@ -96,7 +96,8 @@ export function TermsPage() {
       <h2 id="refunds">8. Payments are not refundable</h2>
       <p>
         <strong>All payments are final.</strong> Once a plan is activated we do not refund it: not for reports you did
-        not use, not for a month you were too busy to write in, and not if you change your mind. The same goes for money
+        not use, not for a month you were too busy to write in, and not if you change your mind. The same goes for a
+        report pack (once the reports are added to your account, the ones you have not used are not refunded), for money
         you add to your account balance and for a Human Check you have asked a teacher to do: once the teacher has your
         essay, that payment is spent. Your balance is for use on this site and is not paid back in cash.
       </p>

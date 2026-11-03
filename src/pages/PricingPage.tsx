@@ -5,7 +5,7 @@ import { Layout } from "../components/layout/Layout";
 import { AppShell } from "../components/layout/AppShell";
 import { Button } from "../components/ui/Button";
 import { useAuth } from "../hooks/useAuth";
-import { CUSTOM_PLAN_PRICES, PLAN_INFO, customPriceFor } from "../lib/plans";
+import { CUSTOM_PLAN_PRICES, PLAN_INFO, REPORT_PACKS, customPriceFor } from "../lib/plans";
 import { formatSum, formatUZS } from "@/lib/money";
 import { cn } from "@/lib/utils";
 import { CapacityScale, StudyCalendar } from "../components/pricing/StudyMonth";
@@ -50,7 +50,8 @@ interface SelectedPlan {
 type PaymentTarget =
   | { kind: "plan"; plan: SelectedPlan }
   | { kind: "balance"; amount: number }
-  | { kind: "custom"; analyses: number; price: number };
+  | { kind: "custom"; analyses: number; price: number }
+  | { kind: "pack"; analyses: number; price: number };
 
 interface Receipt {
   item: string;
@@ -220,6 +221,14 @@ export function PricingPage() {
         amount: paymentTarget.amount,
         billing: "One-time payment",
         done: "We top up your balance",
+      }
+    : paymentTarget.kind === "pack"
+    ? {
+        item: `${paymentTarget.analyses} report pack`,
+        detail: `${paymentTarget.analyses} full AI reports · never expire`,
+        amount: paymentTarget.price,
+        billing: "One-time payment · no subscription",
+        done: `We add ${paymentTarget.analyses} reports to your account`,
       }
     : paymentTarget.kind === "custom"
     ? {
@@ -437,6 +446,33 @@ export function PricingPage() {
               The price per analysis is the monthly price divided by the analyses in the plan; you still pay monthly.
               Savings compare with Basic and assume you use all of the month&rsquo;s analyses.
             </p>
+          </section>
+
+          {/* Report packs */}
+          <section aria-labelledby="packs-title" className="mt-8 rounded-3xl border border-[var(--border-color)] bg-[var(--bg-card)] p-5 sm:p-7">
+            <h2 id="packs-title" className="font-display text-xl font-extrabold tracking-[-0.01em] text-[var(--text-primary)]">Just need a few reports?</h2>
+            <p className="mt-0.5 max-w-[60ch] text-sm text-[var(--text-secondary)]">
+              Buy reports once and use them whenever you like. They never expire and nothing renews. Each one is a full report, the same as on a plan.
+            </p>
+            <ul className="mt-5 grid gap-3 sm:grid-cols-2">
+              {REPORT_PACKS.map((pack) => (
+                <li key={pack.analyses} className="flex items-center justify-between gap-4 rounded-2xl border border-[var(--border-color)] p-4">
+                  <div className="min-w-0">
+                    <p className="m-0 text-base font-semibold text-[var(--text-primary)]">{pack.analyses} reports</p>
+                    <p className="m-0 mt-0.5 text-xs text-[var(--text-secondary)]">
+                      <span className="font-mono tabular-nums">{formatSum(pack.priceUZS)}</span> UZS · {formatSum(pack.priceUZS / pack.analyses)} per report
+                    </p>
+                  </div>
+                  <Button
+                    variant="outline"
+                    className="h-11 shrink-0 rounded-full px-5"
+                    onClick={() => setPaymentTarget({ kind: "pack", analyses: pack.analyses, price: pack.priceUZS })}
+                  >
+                    Buy {pack.analyses}
+                  </Button>
+                </li>
+              ))}
+            </ul>
           </section>
 
           {/* Not sure: plan the month */}
