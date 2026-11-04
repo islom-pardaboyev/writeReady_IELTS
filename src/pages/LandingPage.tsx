@@ -11,6 +11,7 @@ import { Header } from '@/components/layout/Header';
 import { SkipLink } from '@/components/layout/SkipLink';
 import { FaqAccordion, FaqAnswerStyles } from '@/components/ui/FaqAccordion';
 import { ExamRoomDemo } from '@/components/landing/ExamRoomDemo';
+import { HeroMarks } from '@/components/landing/HeroMarks';
 import { MockScreen, PracticeScreen, QuickScreen, RelaxScreen } from '@/components/landing/ModeScreens';
 import { VideoPlayer } from '@/components/landing/VideoPlayer';
 import { HOME_QUESTIONS } from '@/lib/faq';
@@ -161,13 +162,14 @@ export function LandingPage() {
     <div ref={root} className="bg-[var(--bg-card)] font-sans text-[var(--text-primary)] dark:bg-[var(--bg-base)]">
       <div aria-hidden="true" data-progress className="fixed inset-x-0 top-0 z-[60] h-[3px] origin-left scale-x-0 bg-[var(--ink-blue-solid)]" />
       <SkipLink />
-      <Header betaNotice={false} />
+      <Header onBrand />
 
       <main id="main-content" tabIndex={-1} className="outline-none">
         {/* ── Hero: centred, with the Mock Exam screen marking a sample answer ── */}
         <section aria-labelledby="hero-title">
-          <div className="bg-brand-700 text-white dark:bg-brand-900">
-            <div className="mx-auto max-w-[1100px] px-4 pb-14 pt-14 text-center sm:px-8 sm:pb-20 sm:pt-20">
+          <div className="relative isolate overflow-hidden bg-brand-700 text-white dark:bg-brand-900">
+            <HeroMarks />
+            <div className="relative mx-auto max-w-[1100px] px-4 pb-14 pt-14 text-center sm:px-8 sm:pb-20 sm:pt-20">
               <h1
                 id="hero-title"
                 data-hero

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useSyncExternalStore } from "react";
+import { useRef, useSyncExternalStore } from "react";
 import { Link, NavLink, useNavigate } from "react-router";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
@@ -93,49 +93,45 @@ const dropdownLinkClass =
  * so tablets and phones get the menu button instead.
  */
 /**
- * `betaNotice` is the scrolling yellow beta line above the bar. The home page
- * turns it off: it is the front door, and the line moved over the hero.
+ * `onBrand` is for pages that open on the brand colour (the home page, the
+ * pricing page and the blog): at the top of the page the bar has no background
+ * of its own, so it reads as part of that band, with white text and an amber
+ * button. As the page scrolls it narrows into a white pill and the colours
+ * turn to the normal ink, so it stays readable over anything.
  */
-export function Header({ betaNotice = true }: { betaNotice?: boolean } = {}) {
+export function Header({ onBrand = false }: { onBrand?: boolean } = {}) {
   const { user, profile, logOut, avatarUrl } = useAuth();
   const navigate = useNavigate();
-  const marqueeRef = useRef<MarqueeElement>(null);
+  const root = useRef<HTMLElement>(null);
   const bar = useRef<HTMLDivElement>(null);
 
   // The bar is a floating pill. As the page scrolls (the first 140px) it narrows
   // and shortens, its glass gets denser and the shadow comes in: --hp runs 0 to 1
-  // and the styles below read it. Under reduced motion it simply stays dense.
+  // on the header and everything below reads it. Under reduced motion it simply
+  // stays in its scrolled form.
   useGSAP(
     () => {
       const mm = gsap.matchMedia();
       mm.add("(prefers-reduced-motion: no-preference)", () => {
-        gsap.to(bar.current, {
-          "--hp": 1,
-          maxWidth: 1040,
-          height: 56,
-          ease: "none",
-          scrollTrigger: { start: 0, end: 140, scrub: 0.4 },
-        });
+        const scrollTrigger = { start: 0, end: 140, scrub: 0.4 };
+        gsap.to(root.current, { "--hp": 1, ease: "none", scrollTrigger });
+        // The band behind a brand-field header stays opaque until the hero has scrolled up under it.
+        gsap.to(root.current, { "--wb": 0, ease: "none", scrollTrigger: { start: 76, end: 84, scrub: true } });
+        gsap.to(bar.current, { maxWidth: 1040, height: 56, ease: "none", scrollTrigger });
       });
       mm.add("(prefers-reduced-motion: reduce)", () => {
-        gsap.set(bar.current, { "--hp": 1 });
+        gsap.set(root.current, { "--hp": 1, "--wb": 0 });
+        gsap.set(bar.current, { maxWidth: 1040, height: 56 });
       });
       return () => mm.revert();
     },
-    { scope: bar },
+    { scope: root },
   );
 
   // Re-render when the browser decides the app became installable, which it
   // does a moment after load rather than at mount.
   useSyncExternalStore(subscribe, getVersion, getVersion);
   const installable = canInstall();
-
-  // <marquee> has no CSS knob for prefers-reduced-motion; stop it in JS.
-  useEffect(() => {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      marqueeRef.current?.stop();
-    }
-  }, []);
 
   // Admin accounts should not appear as regular users in the header
   const isAdminAccount = user?.email?.endsWith("@writeready.internal") ?? false;
@@ -151,42 +147,43 @@ export function Header({ betaNotice = true }: { betaNotice?: boolean } = {}) {
 
   return (
     <>
-      {betaNotice && (
-      <div className="bg-[var(--gold)] py-1.5 text-sm font-medium text-amber-950">
-        <marquee
-          ref={marqueeRef}
-          behavior="scroll"
-          direction="left"
-          scrollamount="7"
-          onMouseEnter={() => marqueeRef.current?.stop()}
-          onMouseLeave={() => marqueeRef.current?.start()}
-          onTouchStart={() => marqueeRef.current?.stop()}
-          onTouchEnd={() => marqueeRef.current?.start()}
-        >
-          <span aria-hidden="true">🚧</span> The site is currently in beta.
-          Please report any issues to{" "}
-          <a
-            href="https://t.me/writeready_admin"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="font-semibold underline hover:no-underline"
-          >
-            our Telegram Admin
-          </a>
-          .
-        </marquee>
-      </div>
-      )}
-      <header className="pointer-events-none sticky top-0 z-30 px-2 pb-3 pt-3 sm:px-4">
+      <header
+        ref={root}
+        className={`pointer-events-none sticky top-0 z-30 px-2 pb-3 pt-3 [--hdr-card:var(--bg-card)] [--hdr-border:var(--border-color)] [--hdr-ink:var(--ink-blue)] [--hdr-t2:var(--text-secondary)] [--hdr-text:var(--text-primary)] [--hp:0] sm:px-4${onBrand ? " hdr-brand [--wb:1] [--hdr-bg:var(--color-brand-700)] dark:[--hdr-bg:var(--color-brand-900)]" : ""}`}
+        style={
+          onBrand
+            ? ({
+                // --sw: 0 to 1 over a narrow stretch, where the text and buttons change colour; --bw: the pill's glass coming in just before it.
+                "--sw": "clamp(0, calc((var(--hp) - 0.38) * 10), 1)",
+                "--bw": "clamp(0, calc((var(--hp) - 0.15) * 3), 1)",
+                background: "color-mix(in srgb, var(--hdr-bg) calc(var(--wb, 1) * 100%), transparent)",
+              } as React.CSSProperties)
+            : undefined
+        }
+      >
         <div
           ref={bar}
-          className="pointer-events-auto mx-auto flex h-[68px] max-w-[1280px] items-center justify-between gap-2 rounded-full border border-[var(--border-color)] px-4 [--hp:0] sm:px-6"
-          style={{
-            background: "color-mix(in srgb, var(--bg-card) calc(70% + 22% * var(--hp)), transparent)",
-            backdropFilter: "blur(calc(10px + 12px * var(--hp))) saturate(1.5)",
-            WebkitBackdropFilter: "blur(calc(10px + 12px * var(--hp))) saturate(1.5)",
-            boxShadow: "0 14px 34px -18px rgb(15 23 42 / calc(0.1 + 0.32 * var(--hp)))",
-          }}
+          className="pointer-events-auto mx-auto flex h-[68px] max-w-[1280px] items-center justify-between gap-2 rounded-full border border-[var(--border-color)] px-4 sm:px-6"
+          style={
+            onBrand
+              ? {
+                  "--text-primary": "color-mix(in srgb, var(--hdr-text) calc(var(--sw) * 100%), #fff)",
+                  "--text-secondary": "color-mix(in srgb, var(--hdr-t2) calc(var(--sw) * 100%), rgb(255 255 255 / 0.85))",
+                  "--border-color": "color-mix(in srgb, var(--hdr-border) calc(var(--sw) * 100%), rgb(255 255 255 / 0))",
+                  "--ink-blue": "color-mix(in srgb, var(--hdr-ink) calc(var(--sw) * 100%), #ffdf8a)",
+                  "--bg-card": "color-mix(in srgb, var(--hdr-card) calc(var(--sw) * 100%), transparent)",
+                  background: "color-mix(in srgb, var(--hdr-card) calc(var(--bw) * 94%), transparent)",
+                  backdropFilter: "blur(calc(var(--bw) * 22px))",
+                  WebkitBackdropFilter: "blur(calc(var(--bw) * 22px))",
+                  boxShadow: "0 14px 34px -18px rgb(15 23 42 / calc(0.32 * var(--bw)))",
+                } as React.CSSProperties
+              : {
+                  background: "color-mix(in srgb, var(--bg-card) calc(70% + 22% * var(--hp)), transparent)",
+                  backdropFilter: "blur(calc(10px + 12px * var(--hp))) saturate(1.5)",
+                  WebkitBackdropFilter: "blur(calc(10px + 12px * var(--hp))) saturate(1.5)",
+                  boxShadow: "0 14px 34px -18px rgb(15 23 42 / calc(0.1 + 0.32 * var(--hp)))",
+                }
+          }
         >
         <Link to="/" className="flex shrink-0 items-center gap-2 no-underline">
           <img
@@ -342,6 +339,7 @@ export function Header({ betaNotice = true }: { betaNotice?: boolean } = {}) {
               </Link>
               <Link
                 to="/auth?mode=signup"
+                data-cta
                 className="ml-1 bg-[var(--ink-blue-solid)] text-white text-sm font-bold px-4 md:px-5 py-2.5 rounded-full no-underline whitespace-nowrap hover:opacity-90 transition-opacity dark:bg-brand-600"
               >
                 Start Free

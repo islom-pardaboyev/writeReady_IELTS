@@ -941,6 +941,13 @@ html.dark [data-exam-look] .exam-answer {
   a[class*="rounded-full"]:active { transform: scale(0.98); }
 }
 
+/* The Start Free button on a header that sits on the brand field: amber at the top of the page, the
+   normal indigo once the bar has turned into the white pill (--hp is set on the header, src/components/layout/Header.tsx). */
+.hdr-brand [data-cta] {
+  background: color-mix(in srgb, var(--ink-blue-solid) calc(var(--sw) * 100%), #ffdf8a) !important;
+  color: color-mix(in srgb, #fff calc(var(--sw) * 100%), #14132b) !important;
+}
+
 /* ── Scroll behaviour ───────────────────────────────────────────────────────
    In-page links glide to their section (not under reduced motion). The home
    page's reading bar and reveals are GSAP (src/pages/LandingPage.tsx). */

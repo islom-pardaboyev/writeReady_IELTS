@@ -123,26 +123,26 @@ export function StudyCalendar({
               onClick={onClick(i)}
               onFocus={() => setFocusIndex(i)}
               className={cn(
-                "study-day group relative flex aspect-square min-h-10 flex-col items-start justify-between rounded-[10px] border p-1.5 text-left transition-colors duration-150 sm:aspect-auto sm:h-14 sm:p-2 xl:h-16",
-                "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg-card)]",
+                "study-day group relative flex aspect-square min-h-10 flex-col items-start justify-between rounded-[10px] border-0 p-1.5 text-left transition-colors duration-150 sm:aspect-auto sm:h-14 sm:p-2 xl:h-[3.75rem]",
+                "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg-tint)]",
                 on
-                  ? "border-transparent bg-[var(--accent)]"
-                  : "border-[var(--border-color)] bg-[var(--bg-card)] hover:border-[var(--border-strong)] hover:bg-[var(--bg-subtle)]",
+                  ? "bg-[var(--ink-blue-solid)]"
+                  : "bg-[var(--bg-card)] hover:bg-[var(--bg-subtle)]",
                 // Today carries the ink's ring, like a date circled on a paper calendar.
-                i === 0 && "ring-1 ring-[var(--ink-blue)]",
+                i === 0 && "ring-2 ring-[var(--ink-blue)] ring-offset-2 ring-offset-[var(--bg-tint)]",
               )}
             >
-              <span className={cn("font-mono text-xs tabular-nums sm:text-sm", on ? "text-[var(--accent-foreground)]" : "text-[var(--text-primary)]")}>
+              <span className={cn("font-mono text-xs tabular-nums sm:text-sm", on ? "text-white" : "text-[var(--text-primary)]")}>
                 {d.getDate()}
-                {firstOfMonth && <span className="ml-1 font-sans text-xs font-medium text-[var(--text-secondary)] max-sm:hidden">{monthShort.format(d)}</span>}
+                {firstOfMonth && <span className={cn("ml-1 font-sans text-xs font-medium max-sm:hidden", on ? "text-white/85" : "text-[var(--text-secondary)]")}>{monthShort.format(d)}</span>}
               </span>
               {i === 0 && (
-                <span className="text-xs font-medium leading-none text-[var(--ink-blue)] max-sm:hidden">Today</span>
+                <span className={cn("text-xs font-medium leading-none max-sm:hidden", on ? "text-white/85" : "text-[var(--ink-blue)]")}>Today</span>
               )}
               <span
                 aria-hidden="true"
                 className={cn(
-                  "study-ink absolute right-1.5 bottom-1.5 size-2.5 rounded-full bg-[var(--ink-blue)] sm:right-2 sm:bottom-2 sm:size-3",
+                  "study-ink absolute right-1.5 bottom-1.5 size-2.5 rounded-full bg-[#ffdf8a] sm:right-2 sm:bottom-2 sm:size-3",
                   on ? "scale-100 opacity-100" : "scale-0 opacity-0",
                 )}
               />
@@ -176,14 +176,14 @@ export function CapacityScale({ plan, over }: { plan: CoveringPlan | null; over:
     <div aria-hidden="true">
       {/* The track is a size container, so the marker moves in cqw: a transform
           on the dot alone, with no full-width layer to widen the page. */}
-      <div className="relative h-2 rounded-full bg-[var(--border-color)] [container-type:inline-size]">
+      <div className="relative h-2 rounded-full bg-white/25 [container-type:inline-size]">
         <div
-          className="study-fill absolute inset-0 origin-left rounded-full bg-[var(--ink-blue)]"
+          className="study-fill absolute inset-0 origin-left rounded-full bg-[#ffdf8a]"
           style={{ transform: `scaleX(${position / 100})` }}
         />
         <span
           className={cn(
-            "study-marker absolute top-1/2 left-0 size-4 rounded-full border-[3px] border-[var(--bg-card)] bg-[var(--ink-blue)] shadow-[var(--shadow-sm)]",
+            "study-marker absolute top-1/2 left-0 size-4 rounded-full border-[3px] border-brand-600 bg-[#ffdf8a] dark:border-brand-700",
             index < 0 && "opacity-0",
           )}
           style={{ transform: `translate(calc(${position}cqw - 50%), -50%)` }}
@@ -191,7 +191,7 @@ export function CapacityScale({ plan, over }: { plan: CoveringPlan | null; over:
       </div>
       <ol className="mt-2.5 grid grid-cols-4 text-center">
         {SCALE_STEPS.map((s, i) => (
-          <li key={s.plan} className={cn("min-w-0 transition-colors", i === index ? "text-[var(--text-primary)]" : "text-[var(--text-secondary)]")}>
+          <li key={s.plan} className={cn("min-w-0 transition-colors", i === index ? "text-[#ffdf8a]" : "text-white/80")}>
             <span className={cn("block truncate text-xs", i === index ? "font-semibold" : "font-medium")}>{s.label}</span>
             <span className={cn("block text-xs tabular-nums", /^\d+$/.test(s.figure) && "font-mono")}>{s.figure}</span>
           </li>

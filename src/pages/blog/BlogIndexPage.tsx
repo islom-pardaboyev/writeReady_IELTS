@@ -1,11 +1,19 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router';
+import { ArrowRight } from 'lucide-react';
 import { Layout } from '../../components/layout/Layout';
 import { getBlogPosts } from '../../firebase/blog';
 import type { BlogPost } from '../../types/blog';
-import { Card, CardContent } from '../../components/ui/Card';
-import { Badge } from '../../components/ui/badge';
 import { LogoLoader } from '../../components/ui/LogoLoader';
+
+/** The colour field of a post's cover, by category: the same fields as the home page's band strip. */
+const COVER: Record<string, string> = {
+  'Writing tips': 'bg-field-lilac text-field-ink',
+  Vocabulary: 'bg-field-mint text-field-ink',
+  'Band score': 'bg-field-amber text-field-ink',
+  Grammar: 'bg-brand-600 text-white',
+  News: 'bg-tint text-[var(--text-primary)]',
+};
 
 const CATEGORIES = ['All', 'Writing tips', 'Vocabulary', 'Band score', 'Grammar', 'News'] as const;
 
@@ -35,82 +43,97 @@ export function BlogIndexPage() {
     : posts.filter((p) => p.category === activeCategory);
 
   return (
-    <Layout>
-      <div className="max-w-6xl mx-auto px-4 py-10">
-        <h1 className="text-3xl font-bold text-[var(--text-primary)] mb-2">IELTS Blog</h1>
-        <p className="text-[var(--text-secondary)] mb-8">Tips, strategies and insights for IELTS success.</p>
-
-        {/* Category filters */}
-        <div className="flex flex-wrap gap-2 mb-8">
-          {CATEGORIES.map((cat) => (
-            <button
-              key={cat}
-              onClick={() => setActiveCategory(cat)}
-              className={`px-4 py-1.5 rounded-full text-sm font-medium border transition-colors ${
-                activeCategory === cat
-                  ? 'bg-brand-600 text-white border-brand-600'
-                  : 'bg-[var(--bg-card)] text-[var(--text-secondary)] border-[var(--border-color)] hover:border-brand-400'
-              }`}
-            >
-              {cat}
-            </button>
-          ))}
+    <Layout brandHeader>
+      {/* Header band on the brand field, with the category filters in it */}
+      <header className="bg-brand-700 text-white dark:bg-brand-900">
+        <div className="mx-auto max-w-[1280px] px-4 pb-8 pt-10 sm:px-6 sm:pt-14">
+          <h1 className="font-display text-[clamp(2.5rem,6vw,4rem)] font-extrabold leading-[1.02] tracking-[-0.04em]">IELTS Blog</h1>
+          <p className="mt-3 text-lg text-white/85">Tips, strategies and insights for IELTS success.</p>
+          <div role="group" aria-label="Categories" className="mt-8 flex flex-wrap gap-2.5">
+            {CATEGORIES.map((cat) => {
+              const on = activeCategory === cat;
+              return (
+                <button
+                  key={cat}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => setActiveCategory(cat)}
+                  className={`h-10 rounded-full px-[18px] text-[0.9375rem] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-brand-700 ${
+                    on ? 'bg-[#ffdf8a] text-[#14132b]' : 'bg-white/15 text-white hover:bg-white/25'
+                  }`}
+                >
+                  {cat}
+                </button>
+              );
+            })}
+          </div>
         </div>
+      </header>
 
+      <div className="mx-auto max-w-[1280px] px-4 pb-20 pt-12 sm:px-6 sm:pb-24 sm:pt-14">
         {loading ? (
           <div className="flex justify-center py-20">
             <LogoLoader size={56} />
           </div>
         ) : filtered.length === 0 ? (
-          <div className="text-center py-20 text-[var(--text-secondary)]">
-            <p className="text-5xl mb-4">📝</p>
-            <p className="text-lg font-medium">No posts yet</p>
-            <p className="text-sm mt-1">Check back soon for IELTS tips and guides.</p>
+          <div className="grid items-center gap-6 rounded-3xl bg-brand-700 px-6 py-12 text-white sm:px-12 sm:py-14 md:grid-cols-[minmax(0,1fr)_auto] dark:bg-brand-900">
+            <div>
+              <h2 className="font-display text-[clamp(1.75rem,3.4vw,2.25rem)] font-extrabold tracking-[-0.03em]">
+                {activeCategory === 'All' ? 'Posts are coming soon' : 'No posts in this category yet'}
+              </h2>
+              <p className="mt-2 max-w-[44ch] text-base leading-relaxed text-white/85">
+                Check back for IELTS tips and guides. Until then, read Band 7+ sample answers, open to everyone with no account.
+              </p>
+            </div>
+            <Link
+              to="/questions"
+              className="inline-flex h-[52px] items-center justify-center gap-2 rounded-xl bg-[#ffdf8a] px-6 text-base font-bold text-[#14132b] no-underline transition-colors hover:bg-[#ffe8a8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-brand-700"
+            >
+              Browse sample answers
+              <ArrowRight className="size-[1.125rem]" aria-hidden="true" />
+            </Link>
           </div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-            {filtered.map((post, index) => (
-              <Link
-                key={post.id}
-                to={`/blog/${post.slug}`}
-                className="no-underline group"
-              >
-                <Card className="overflow-hidden hover:shadow-md transition-shadow h-full">
-                  {post.featuredImage ? (
-                    <img
-                      src={post.featuredImage}
-                      alt={post.title}
-                      width={400}
-                      height={192}
-                      loading={index < 3 ? undefined : 'lazy'}
-                      className="w-full h-48 object-cover"
-                    />
-                  ) : (
-                    <div className="w-full h-48 bg-slate-100 dark:bg-neutral-900 flex items-center justify-center">
-                      <span className="text-4xl">📝</span>
-                    </div>
-                  )}
-                  <CardContent className="p-4">
-                    <Badge variant="info" className="mb-2 text-[0.7rem] uppercase tracking-wide">
-                      {post.category}
-                    </Badge>
-                    <h2 className="text-base font-bold text-[var(--text-primary)] group-hover:text-brand-600 transition-colors mb-1 line-clamp-2">
+          <ul className="m-0 grid list-none gap-x-7 gap-y-12 p-0 sm:grid-cols-2 lg:grid-cols-3">
+            {filtered.map((post, index) => {
+              const minutes = readTime(post.content);
+              return (
+                <li key={post.id}>
+                  <Link to={`/blog/${post.slug}`} className="group block rounded-[18px] no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] focus-visible:ring-offset-2">
+                    {post.featuredImage ? (
+                      <img
+                        src={post.featuredImage}
+                        alt=""
+                        width={400}
+                        height={260}
+                        loading={index < 3 ? undefined : 'lazy'}
+                        className="h-[260px] w-full rounded-[18px] object-cover transition-transform duration-300 group-hover:-translate-y-1 motion-reduce:transition-none"
+                      />
+                    ) : (
+                      // No picture: the cover is drawn, a colour field with the read time set large.
+                      <div
+                        aria-hidden="true"
+                        className={`flex h-[260px] flex-col justify-between rounded-[18px] p-7 transition-transform duration-300 group-hover:-translate-y-1 motion-reduce:transition-none ${COVER[post.category] ?? COVER.News}`}
+                      >
+                        <span className="text-sm font-bold opacity-80">{post.category}</span>
+                        <span className="font-mono text-[4.25rem] font-semibold leading-none tracking-[-0.05em] tabular-nums">
+                          {minutes}
+                          <span className="ml-1.5 font-sans text-base font-semibold tracking-normal opacity-80">min read</span>
+                        </span>
+                      </div>
+                    )}
+                    <p className="m-0 mt-5 text-sm font-semibold text-[var(--text-secondary)]">
+                      {post.category} · {minutes} min read{formatDate(post.publishedAt) ? ` · ${formatDate(post.publishedAt)}` : ''}
+                    </p>
+                    <h2 className="mt-1.5 font-display text-[1.5625rem] font-extrabold leading-[1.18] tracking-[-0.02em] text-[var(--text-primary)] line-clamp-3">
                       {post.title}
                     </h2>
-                    <p className="text-sm text-[var(--text-secondary)] line-clamp-2 mb-3">{post.excerpt}</p>
-                    <div className="flex items-center justify-between text-xs text-[var(--text-secondary)]">
-                      <span>{post.author}</span>
-                      <span className="flex items-center gap-2">
-                        <span>{formatDate(post.publishedAt)}</span>
-                        <span>·</span>
-                        <span>{readTime(post.content)} min read</span>
-                      </span>
-                    </div>
-                  </CardContent>
-                </Card>
-              </Link>
-            ))}
-          </div>
+                    <p className="mt-2 text-[0.9375rem] leading-relaxed text-[var(--text-secondary)] line-clamp-2">{post.excerpt}</p>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
         )}
       </div>
     </Layout>

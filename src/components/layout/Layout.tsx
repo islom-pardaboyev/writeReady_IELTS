@@ -7,13 +7,15 @@ import { ChatBot } from '../ui/ChatBot';
 interface LayoutProps {
   children: ReactNode;
   noHeader?: boolean;
+  /** The page opens on a brand-colour band: the header sits on it (see Header). */
+  brandHeader?: boolean;
 }
 
-export function Layout({ children, noHeader }: LayoutProps) {
+export function Layout({ children, noHeader, brandHeader }: LayoutProps) {
   return (
     <div className="flex flex-col min-h-screen bg-[var(--bg-base)] text-[var(--text-primary)]">
       <SkipLink />
-      {!noHeader && <Header />}
+      {!noHeader && <Header onBrand={brandHeader} />}
       <main id="main-content" tabIndex={-1} className="outline-none flex-1 bg-[var(--bg-base)]">{children}</main>
       <footer className="border-t border-[var(--border-color)] bg-[var(--bg-card)] px-5 py-6 text-center text-[0.8125rem] text-[var(--text-secondary)]">
         <nav aria-label="Legal" className="mb-2 flex flex-wrap items-center justify-center gap-x-4 gap-y-1">

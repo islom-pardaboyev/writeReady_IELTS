@@ -1,6 +1,6 @@
 import { useCallback, useRef, useEffect, useState, useId } from "react";
 import { Link } from "react-router";
-import { X, Copy, Send, Check, CircleCheck, SlidersHorizontal, Star } from "lucide-react";
+import { X, Copy, Send, Check, CircleCheck } from "lucide-react";
 import { Layout } from "../components/layout/Layout";
 import { AppShell } from "../components/layout/AppShell";
 import { Button } from "../components/ui/Button";
@@ -115,7 +115,7 @@ const TAGLINE: Record<CoveringPlan, string> = {
 
 const PLAN_ORDER: CoveringPlan[] = ["free", "basic", "standard", "premium"];
 
-/** The colour field at the top of each plan card. Standard wears the brand ink. */
+/** The colour field of each plan column, the same fields as the home page's band strip. Standard wears the brand ink. */
 const PLAN_FIELD: Record<CoveringPlan, string> = {
   free: "bg-tint text-[var(--text-primary)]",
   basic: "bg-field-mint text-field-ink",
@@ -130,6 +130,11 @@ function currentAllowance(plan: string, customAnalyses?: number): number | null 
   if (plan === "custom") return customAnalyses ?? null;
   if (plan === "basic" || plan === "standard" || plan === "premium") return PLAN_INFO[plan].monthlyAnalyses;
   return null;
+}
+
+/** A visitor sees the public header, sitting on the page's brand band. */
+function PublicFrame({ children }: { children: React.ReactNode }) {
+  return <Layout brandHeader>{children}</Layout>;
 }
 
 export function PricingPage() {
@@ -261,7 +266,7 @@ export function PricingPage() {
 
   // A signed-in student stays in the app, with the sidebar, like the
   // dashboard; a visitor gets the public site's header and footer.
-  const Frame = user ? AppShell : Layout;
+  const Frame = user ? AppShell : PublicFrame;
 
   const rec = recommendation;
   const allowance = currentAllowance(currentPlan, profile?.customAnalyses);
@@ -314,104 +319,234 @@ export function PricingPage() {
 
   return (
     <Frame>
-      <div className="min-h-[calc(100vh-120px)] bg-[var(--bg-base)] py-10 sm:py-14">
-        <div className="mx-auto max-w-[1280px] px-4 sm:px-6">
-          <header className="flex flex-wrap items-end justify-between gap-x-10 gap-y-3">
-            <div className="max-w-[620px]">
-              <h1 className="font-display text-[clamp(2rem,4.4vw,3rem)] font-extrabold leading-[1.06] tracking-[-0.035em] text-balance text-[var(--text-primary)]">
-                Pick the plan that fits your month
-              </h1>
-              <p className="mt-3 text-[1.0625rem] leading-relaxed text-[var(--text-secondary)]">
-                Every plan uses the same marking. A bigger plan gives you more AI analyses each month.
-              </p>
-            </div>
-            <p className="text-sm text-[var(--text-secondary)]">Paid for one month at a time, by card transfer. Nothing renews automatically; payments are final (see Terms).</p>
-          </header>
+      <div className="bg-[var(--bg-base)] pb-20 sm:pb-24">
+        {/* Header band, on the brand field like the home page */}
+        <header className="bg-brand-700 text-white dark:bg-brand-900">
+          <div className="mx-auto max-w-[900px] px-4 py-12 text-center sm:px-6 sm:py-16">
+            <h1 className="mx-auto max-w-[16ch] font-display text-[clamp(2.25rem,5.4vw,4rem)] font-extrabold leading-[1.03] tracking-[-0.04em] text-balance">
+              Pick the plan that fits your month
+            </h1>
+            <p className="mx-auto mt-5 max-w-[52ch] text-[1.0625rem] leading-relaxed text-white/85 sm:text-lg">
+              Every plan uses the same marking. A bigger plan gives you more AI analyses each month. Paid for one month at a time, by card transfer. Nothing renews automatically; payments are final (see Terms).
+            </p>
+            <p className="mt-4 text-sm text-white/85">
+              Not sure which plan fits?{" "}
+              <a href="#planner" className="font-semibold text-[#ffdf8a] underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white">
+                Plan your writing month
+              </a>
+            </p>
+          </div>
+        </header>
 
-          {/* Every plan, side by side */}
-          <section aria-labelledby="all-plans" className="mt-8 sm:mt-10">
-            <h2 id="all-plans" className="sr-only">Every plan</h2>
-            <ul className="m-0 grid list-none gap-5 p-0 md:grid-cols-2 xl:grid-cols-4">
-              {PLAN_ORDER.map((id) => {
-                const fits = touched && rec.plan === id;
-                const lead = featured === id;
-                return (
-                  <li
-                    key={id}
-                    className={cn(
-                      "flex flex-col overflow-hidden rounded-3xl border bg-[var(--bg-card)] transition-shadow duration-200",
-                      lead
-                        ? "border-transparent shadow-[var(--shadow-md)] ring-2 ring-[var(--ink-blue)]"
-                        : "border-[var(--border-color)]",
+        {/* Every plan, side by side, as four colour fields */}
+        <section aria-labelledby="all-plans">
+          <h2 id="all-plans" className="sr-only">Every plan</h2>
+          <ul className="m-0 grid list-none p-0 md:grid-cols-2 xl:grid-cols-4">
+            {PLAN_ORDER.map((id) => {
+              const fits = touched && rec.plan === id;
+              const lead = featured === id;
+              return (
+                <li key={id} className={cn("flex flex-col px-6 py-10 sm:px-9 xl:px-10 xl:py-12", PLAN_FIELD[id])}>
+                  <div className="flex min-h-6 flex-wrap items-center gap-2">
+                    {id === "standard" && (
+                      <span className="inline-flex items-center rounded-md bg-[#ffdf8a] px-2.5 py-0.5 text-xs font-extrabold text-[#14132b]">Most popular</span>
                     )}
-                  >
-                    <div className={cn("px-6 pt-6 pb-5", PLAN_FIELD[id])}>
-                      <div className="flex min-h-7 flex-wrap items-center justify-between gap-2">
-                        <h3 className="font-display text-xl font-extrabold tracking-[-0.01em]">{PLAN_INFO[id].label}</h3>
-                        <span className="flex flex-wrap items-center gap-1.5">
-                          {fits && (
-                            <span className="rounded-full bg-[var(--bg-card)] px-2.5 py-0.5 text-xs font-bold text-[var(--text-primary)]">
-                              Fits your month
-                            </span>
-                          )}
-                          {id === "standard" && (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-[#ffdf8a] px-2.5 py-0.5 text-xs font-extrabold text-[#14132b]">
-                              <Star className="size-3 fill-current" aria-hidden="true" />
-                              Most popular
-                            </span>
-                          )}
-                        </span>
-                      </div>
-                      <p className="mt-0.5 text-sm opacity-85">{TAGLINE[id]}</p>
-                      <p className="m-0 mt-5">
-                        {id === "free" ? (
-                          <span className="font-display text-[2.25rem] font-extrabold leading-none tracking-[-0.03em]">Free</span>
-                        ) : (
-                          <>
-                            <span className="font-mono text-[2.25rem] font-semibold leading-none tracking-[-0.03em] tabular-nums">
-                              {formatSum(PLAN_INFO[id].monthlyPriceUZS)}
-                            </span>
-                            <span className="ml-2 text-sm font-medium opacity-85">UZS / month</span>
-                          </>
-                        )}
-                      </p>
-                    </div>
-
-                    <div className="flex flex-1 flex-col p-6">
-                      <p className="m-0 text-xs text-[var(--text-secondary)]">{priceLine(id)}</p>
-                      <ul className="m-0 mt-4 flex list-none flex-col gap-2.5 p-0 text-sm text-[var(--text-primary)]">
-                        {FEATURES[id].map((f) => (
-                          <li key={f} className="flex items-start gap-2.5">
-                            <Check className="mt-0.5 size-4 shrink-0 text-[var(--ink-blue)]" aria-hidden="true" />
-                            {f}
-                          </li>
-                        ))}
-                      </ul>
-                      {!lifetime && (
-                        <div className="mt-auto pt-6">
-                          {planButton(id, lead ? "default" : "outline", "h-11 w-full rounded-full")}
-                        </div>
+                    {fits && (
+                      <span className="inline-flex items-center rounded-md bg-[var(--bg-card)] px-2.5 py-0.5 text-xs font-extrabold text-[var(--text-primary)]">Fits your month</span>
+                    )}
+                  </div>
+                  <h3 className="mt-2 font-display text-[1.625rem] font-extrabold tracking-[-0.02em]">{PLAN_INFO[id].label}</h3>
+                  <p className="mt-0.5 text-[0.9375rem] opacity-80">{TAGLINE[id]}</p>
+                  <p className="m-0 mt-7">
+                    {id === "free" ? (
+                      <span className="font-display text-[3.5rem] font-extrabold leading-none tracking-[-0.04em]">Free</span>
+                    ) : (
+                      <>
+                        <span className="font-mono text-[clamp(2.75rem,4.2vw,3.5rem)] font-semibold leading-none tracking-[-0.05em] tabular-nums">{formatSum(PLAN_INFO[id].monthlyPriceUZS)}</span>
+                        <span className="mt-2 block text-[0.8125rem] font-semibold opacity-80">UZS / month</span>
+                      </>
+                    )}
+                  </p>
+                  <p className="m-0 mt-3 text-sm font-semibold [&_span]:text-current">{priceLine(id)}</p>
+                  <ul className="m-0 mt-6 mb-8 flex list-none flex-col gap-2.5 p-0 text-[0.9375rem]">
+                    {FEATURES[id].map((f) => (
+                      <li key={f} className="flex items-start gap-2.5">
+                        <Check className="mt-0.5 size-4 shrink-0" strokeWidth={3} aria-hidden="true" />
+                        {f}
+                      </li>
+                    ))}
+                  </ul>
+                  {!lifetime && (
+                    <div className="mt-auto">
+                      {planButton(
+                        id,
+                        "default",
+                        cn(
+                          "h-[52px] w-full rounded-xl border-0 text-base font-bold disabled:opacity-60",
+                          lead
+                            ? "bg-[#ffdf8a] text-[#14132b] hover:bg-[#ffe8a8]"
+                            : "bg-[var(--text-primary)] text-[var(--bg-card)] hover:opacity-90",
+                        ),
                       )}
                     </div>
-                  </li>
-                );
-              })}
-            </ul>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </section>
 
-            {/* Customizable */}
-            <div className="mt-5 grid gap-5 rounded-3xl border border-[var(--border-color)] bg-[var(--bg-card)] p-6 md:grid-cols-[minmax(0,1fr)_auto_auto] md:items-center md:gap-8">
-              <div className="flex items-center gap-4">
-                <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-field-amber text-field-ink">
-                  <SlidersHorizontal className="size-6" aria-hidden="true" />
-                </span>
-                <div>
-                  <h3 className="font-display text-lg font-extrabold text-[var(--text-primary)]">Customizable</h3>
-                  <p className="mt-0.5 text-sm text-[var(--text-secondary)]">
-                    {ownCustom ? `You're on ${ownCustom} analyses a month.` : "Pick the exact number you need."}
-                  </p>
-                </div>
+        <div className="mx-auto max-w-[1280px] px-4 sm:px-6">
+          <p className="mt-5 max-w-[72ch] text-xs leading-relaxed text-[var(--text-secondary)]">
+            The price per analysis is the monthly price divided by the analyses in the plan; you still pay monthly.
+            Savings compare with Basic and assume you use all of the month&rsquo;s analyses.
+          </p>
+
+          {/* The month first: mark the days, read the plan that covers them */}
+          <section id="planner" aria-labelledby="planner-title" className="mt-16 scroll-mt-24 sm:mt-24">
+            <h2 id="planner-title" className="font-display text-[clamp(1.75rem,3.4vw,2.5rem)] font-extrabold leading-[1.08] tracking-[-0.03em] text-[var(--text-primary)]">
+              Not sure which plan fits? Plan your writing month
+            </h2>
+            <p className="mt-2 max-w-[52ch] text-[1.0625rem] leading-relaxed text-[var(--text-secondary)]">
+              Mark the days you&rsquo;ll write an essay in the next four weeks. The plan that covers them is shown beside the calendar and marked <strong className="font-semibold text-[var(--text-primary)]">Fits your month</strong> in the plans above.
+            </p>
+            <div className="mt-8 grid gap-6 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:gap-10">
+
+            {/* The study month */}
+            <section aria-labelledby="study-title" className="rounded-[20px] bg-tint p-5 sm:p-8">
+              <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                <h3 id="study-title" className="font-display text-[1.375rem] font-extrabold tracking-[-0.02em] text-[var(--text-primary)]">Your next 4 weeks</h3>
+                <p className="font-mono text-xs tabular-nums text-[var(--text-secondary)]">{spanTitle(span)}</p>
               </div>
-              <div className="flex flex-wrap items-center gap-3 text-sm">
+
+              <div role="group" aria-label="Writing patterns" className="mt-4 flex flex-wrap items-center gap-2">
+                {PRESETS.map((preset) => {
+                  const on = activePreset === preset.id;
+                  return (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      aria-pressed={on}
+                      onClick={() => mark(presetDays(span, preset.weekdays))}
+                      className={cn(
+                        "h-9 rounded-full px-4 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg-tint)]",
+                        on
+                          ? "bg-[var(--accent)] text-[var(--accent-foreground)] shadow-[inset_0_0_0_1.5px_var(--ink-blue)]"
+                          : "bg-[var(--bg-card)] text-[var(--text-secondary)] shadow-[inset_0_0_0_1px_var(--border-color)] hover:text-[var(--text-primary)]",
+                      )}
+                    >
+                      {preset.label}
+                    </button>
+                  );
+                })}
+                {selected.size > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => mark(new Set())}
+                    className="ml-auto h-8 rounded-md px-2 text-[0.8125rem] font-medium text-[var(--text-secondary)] underline-offset-4 hover:text-[var(--text-primary)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+                  >
+                    Clear
+                  </button>
+                )}
+              </div>
+
+              <div className="mt-6">
+                <StudyCalendar span={span} selected={selected} onChange={mark} />
+              </div>
+              <p className="mt-4 text-xs text-[var(--text-secondary)]">
+                Tap a day to mark it. With a mouse, drag across days to mark several at once.
+              </p>
+              {/* On phones the plan sits below the calendar, so the count and the
+                  plan it lands on stay pinned to the bottom of the screen while the
+                  calendar is in view, beside the chat button rather than under it. */}
+              <div className="sticky bottom-0 -mx-5 -mb-5 mt-1 rounded-b-[20px] bg-[linear-gradient(to_bottom,transparent,var(--bg-tint)_20px)] px-5 pt-5 pb-[30px] sm:-mx-8 sm:-mb-8 sm:px-8 lg:hidden">
+                <a
+                  href="#month-plan"
+                  className="mr-14 flex min-h-11 items-center justify-between gap-3 rounded-full border border-[var(--border-color)] bg-[var(--bg-card)] px-4 py-2 text-sm text-[var(--text-primary)] no-underline shadow-[var(--shadow-md)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+                >
+                  <span className="min-w-0 truncate">
+                    <span className="font-mono font-semibold tabular-nums">{rec.count}</span> {rec.count === 1 ? "essay" : "essays"}
+                    {rec.plan ? <>: <span className="font-semibold">{recLabel}</span></> : ": mark a day"}
+                  </span>
+                  {rec.plan && <span className="shrink-0 text-xs font-medium text-[var(--ink-blue)]">See the plan</span>}
+                </a>
+              </div>
+            </section>
+
+            {/* What covers it: the result, on the brand field */}
+            <aside id="month-plan" aria-label="The plan for your month" className="scroll-mt-24 lg:sticky lg:top-24 lg:self-start">
+              <div className="flex flex-col rounded-[20px] bg-brand-600 p-6 text-white sm:p-9 dark:bg-brand-700">
+                <p aria-live="polite" className="m-0">
+                  <span className="font-mono text-[clamp(3.75rem,7vw,5.25rem)] font-semibold leading-none tracking-[-0.05em] tabular-nums">
+                    {rec.count}
+                  </span>
+                  <span className="ml-3 text-lg font-medium text-white/85">
+                    {rec.count === 1 ? "essay" : "essays"} in 4 weeks
+                  </span>
+                </p>
+                <h3 className="mt-6 font-display text-[clamp(1.5rem,2.6vw,2.125rem)] font-extrabold leading-[1.1] tracking-[-0.03em] text-balance">{summary}</h3>
+
+                <div className="mt-7">
+                  <CapacityScale plan={rec.plan} over={rec.over} />
+                </div>
+
+                {rec.plan ? (
+                  <div key={rec.plan} className="plan-sheet-in mt-8">
+                    <p className="m-0 text-base text-white/85">
+                      {rec.plan === "free" ? TAGLINE.free : `${recLabel}: ${TAGLINE[rec.plan].charAt(0).toLowerCase()}${TAGLINE[rec.plan].slice(1)}`}
+                    </p>
+                    <p className="m-0 mt-3">
+                      {rec.plan === "free" ? (
+                        <span className="font-display text-[2.75rem] font-extrabold leading-none tracking-[-0.03em]">Free</span>
+                      ) : (
+                        <>
+                          <span className="font-mono text-[clamp(2.25rem,4vw,2.75rem)] font-semibold leading-none tracking-[-0.04em] tabular-nums">
+                            {formatSum(PLAN_INFO[rec.plan].monthlyPriceUZS)}
+                          </span>
+                          <span className="ml-2 text-sm font-medium text-white/85">UZS / month</span>
+                        </>
+                      )}
+                    </p>
+                    <p className="m-0 mt-2 text-sm text-white/85 [&_span]:text-[#ffdf8a]">{priceLine(rec.plan)}</p>
+
+                    <div className="mt-6">
+                      {lifetime ? (
+                        <p className="m-0 flex items-center gap-2 rounded-xl bg-white/15 px-3.5 py-3 text-sm">
+                          <CircleCheck className="size-4 shrink-0" aria-hidden="true" />
+                          You&rsquo;re on Lifetime: every month is covered.
+                        </p>
+                      ) : (
+                        planButton(rec.plan, "default", "h-[52px] w-full rounded-xl border-0 bg-[#ffdf8a] text-base font-bold text-[#14132b] hover:bg-[#ffe8a8] disabled:bg-white/20 disabled:text-white")
+                      )}
+                    </div>
+
+                    {rec.exact && !lifetime && ownCustom !== rec.exact.analyses && (
+                      <button
+                        type="button"
+                        onClick={() => setPaymentTarget({ kind: "custom", analyses: rec.exact!.analyses, price: rec.exact!.price })}
+                        className="mt-3 w-full rounded-md text-center text-xs text-white/80 underline-offset-4 hover:text-white hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                      >
+                        Or exactly {rec.exact.analyses} analyses for {formatUZS(rec.exact.price)} a month (Customizable)
+                      </button>
+                    )}
+                  </div>
+                ) : (
+                  <p className="m-0 mt-8 text-base text-white/85">The plan that fits appears here once you mark a day.</p>
+                )}
+              </div>
+            </aside>
+            </div>
+          </section>
+
+
+          {/* Customizable and report packs */}
+          <div className="mt-14 grid gap-12 border-t border-[var(--border-color)] pt-10 md:grid-cols-2 md:gap-16">
+            <section aria-labelledby="custom-title">
+              <h2 id="custom-title" className="font-display text-2xl font-extrabold tracking-[-0.02em] text-[var(--text-primary)]">Customizable</h2>
+              <p className="mt-1.5 max-w-[44ch] text-base text-[var(--text-secondary)]">
+                {ownCustom ? `You're on ${ownCustom} analyses a month.` : "Pick the exact number you need."}
+              </p>
+              <div className="mt-5 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
                 <label htmlFor="custom-analyses" className="text-[var(--text-primary)]">AI analyses a month</label>
                 <select
                   id="custom-analyses"
@@ -428,212 +563,57 @@ export function PricingPage() {
                   {customPerAnalysisText(customPrice, customAnalyses)} UZS per analysis
                 </span>
               </div>
-              <div className="flex flex-wrap items-center justify-between gap-4 md:justify-end">
+              <div className="mt-5 flex flex-wrap items-center justify-between gap-4 border-t border-[var(--border-color)] pt-5">
                 <p className="m-0">
                   <span className="font-mono text-2xl font-semibold tabular-nums text-[var(--text-primary)]">{formatSum(customPrice)}</span>
                   <span className="ml-1.5 text-xs text-[var(--text-secondary)]">UZS / month</span>
                 </p>
                 {!lifetime && (
                   ownCustom === customAnalyses ? (
-                    <Button variant="outline" className="h-11 rounded-full px-6" disabled>Your current plan</Button>
+                    <Button variant="outline" className="h-11 rounded-xl px-6" disabled>Your current plan</Button>
                   ) : (
-                    <Button variant="outline" className="h-11 rounded-full px-6" onClick={openCustomPayment}>Get Customizable</Button>
+                    <Button variant="outline" className="h-11 rounded-xl px-6" onClick={openCustomPayment}>Get Customizable</Button>
                   )
                 )}
               </div>
-            </div>
-            <p className="mt-4 max-w-[72ch] text-xs leading-relaxed text-[var(--text-secondary)]">
-              The price per analysis is the monthly price divided by the analyses in the plan; you still pay monthly.
-              Savings compare with Basic and assume you use all of the month&rsquo;s analyses.
-            </p>
-          </section>
+            </section>
 
-          {/* Report packs */}
-          <section aria-labelledby="packs-title" className="mt-8 rounded-3xl border border-[var(--border-color)] bg-[var(--bg-card)] p-5 sm:p-7">
-            <h2 id="packs-title" className="font-display text-xl font-extrabold tracking-[-0.01em] text-[var(--text-primary)]">Just need a few reports?</h2>
-            <p className="mt-0.5 max-w-[60ch] text-sm text-[var(--text-secondary)]">
-              Buy reports once and use them whenever you like. They never expire and nothing renews. Each one is a full report, the same as on a plan.
-            </p>
-            <ul className="mt-5 grid gap-3 sm:grid-cols-2">
-              {REPORT_PACKS.map((pack) => (
-                <li key={pack.analyses} className="flex items-center justify-between gap-4 rounded-2xl border border-[var(--border-color)] p-4">
-                  <div className="min-w-0">
-                    <p className="m-0 text-base font-semibold text-[var(--text-primary)]">{pack.analyses} reports</p>
-                    <p className="m-0 mt-0.5 text-xs text-[var(--text-secondary)]">
-                      <span className="font-mono tabular-nums">{formatSum(pack.priceUZS)}</span> UZS · {formatSum(pack.priceUZS / pack.analyses)} per report
-                    </p>
-                  </div>
-                  <Button
-                    variant="outline"
-                    className="h-11 shrink-0 rounded-full px-5"
-                    onClick={() => setPaymentTarget({ kind: "pack", analyses: pack.analyses, price: pack.priceUZS })}
-                  >
-                    Buy {pack.analyses}
-                  </Button>
-                </li>
-              ))}
-            </ul>
-          </section>
-
-          {/* Not sure: plan the month */}
-          <section aria-labelledby="planner-title" className="mt-16 sm:mt-20">
-            <h2 id="planner-title" className="font-display text-[clamp(1.5rem,3vw,2.125rem)] font-extrabold leading-[1.1] tracking-[-0.03em] text-[var(--text-primary)]">
-              Not sure? Plan your writing month
-            </h2>
-            <p className="mt-2 max-w-[60ch] text-[1.0625rem] leading-relaxed text-[var(--text-secondary)]">
-              Mark the days you&rsquo;ll write an essay in the next four weeks, and see the plan that covers them.
-            </p>
-
-            <div className="mt-6 grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(320px,380px)] lg:items-start lg:gap-6">
-              {/* The study month */}
-              <section
-                aria-labelledby="study-title"
-                className="rounded-3xl border border-[var(--border-color)] bg-[var(--bg-card)] p-4 sm:p-6"
-              >
-                <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-                  <h3 id="study-title" className="text-base font-semibold text-[var(--text-primary)]">Your next 4 weeks</h3>
-                  <p className="font-mono text-xs tabular-nums text-[var(--text-secondary)]">{spanTitle(span)}</p>
-                </div>
-
-                <div role="group" aria-label="Writing patterns" className="mt-4 flex flex-wrap items-center gap-2">
-                  {PRESETS.map((preset) => {
-                    const on = activePreset === preset.id;
-                    return (
-                      <button
-                        key={preset.id}
-                        type="button"
-                        aria-pressed={on}
-                        onClick={() => mark(presetDays(span, preset.weekdays))}
-                        className={cn(
-                          "h-8 rounded-full px-3.5 text-[0.8125rem] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg-card)]",
-                          on
-                            ? "bg-[var(--accent)] text-[var(--accent-foreground)]"
-                            : "border border-[var(--border-color)] bg-[var(--bg-card)] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]",
-                        )}
-                      >
-                        {preset.label}
-                      </button>
-                    );
-                  })}
-                  {selected.size > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => mark(new Set())}
-                      className="ml-auto h-8 rounded-md px-2 text-[0.8125rem] font-medium text-[var(--text-secondary)] underline-offset-4 hover:text-[var(--text-primary)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
-                    >
-                      Clear
-                    </button>
-                  )}
-                </div>
-
-                <div className="mt-5">
-                  <StudyCalendar span={span} selected={selected} onChange={mark} />
-                </div>
-                <p className="mt-4 text-xs text-[var(--text-secondary)]">
-                  Tap a day to mark it. With a mouse, drag across days to mark several at once.
-                </p>
-                {/* On phones the plan sits below the calendar, so the count and the
-                    plan it lands on stay pinned to the bottom of the screen while the
-                    calendar is in view, beside the chat button rather than under it. */}
-                {/* The backing runs the full width under the chat button and fades
-                    to the card, so days scrolling beneath never show beside the bar.
-                    No z-index: the site header, stacked higher, covers it on the way out. */}
-                <div className="sticky bottom-0 -mx-4 -mb-4 mt-1 rounded-b-3xl bg-[linear-gradient(to_bottom,transparent,var(--bg-card)_20px)] px-4 pt-5 pb-[30px] sm:-mx-6 sm:-mb-6 sm:px-6 lg:hidden">
-                  <a
-                    href="#month-plan"
-                    className="mr-14 flex min-h-11 items-center justify-between gap-3 rounded-full border border-[var(--border-color)] bg-[var(--bg-card)] px-4 py-2 text-sm text-[var(--text-primary)] no-underline shadow-[var(--shadow-md)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
-                  >
-                    <span className="min-w-0 truncate">
-                      <span className="font-mono font-semibold tabular-nums">{rec.count}</span> {rec.count === 1 ? "essay" : "essays"}
-                      {rec.plan ? <>: <span className="font-semibold">{recLabel}</span></> : ": mark a day"}
-                    </span>
-                    {rec.plan && <span className="shrink-0 text-xs font-medium text-[var(--ink-blue)]">See the plan</span>}
-                  </a>
-                </div>
-              </section>
-
-              {/* What covers it */}
-              <aside id="month-plan" aria-label="The plan for your month" className="scroll-mt-20 lg:sticky lg:top-6">
-                <div className="overflow-hidden rounded-3xl border border-[var(--border-color)] bg-[var(--bg-card)]">
-                  <div className="p-5 sm:p-6">
-                    <p aria-live="polite" className="m-0">
-                      <span className="font-mono text-[2.75rem] font-semibold leading-none tabular-nums tracking-[-0.02em] text-[var(--text-primary)]">
-                        {rec.count}
-                      </span>
-                      <span className="ml-2 text-sm font-medium text-[var(--text-secondary)]">
-                        {rec.count === 1 ? "essay" : "essays"} in 4 weeks
-                      </span>
-                      <span className="mt-2 block text-sm text-[var(--text-primary)]">{summary}</span>
-                    </p>
-                    <div className="mt-5">
-                      <CapacityScale plan={rec.plan} over={rec.over} />
+            <section aria-labelledby="packs-title">
+              <h2 id="packs-title" className="font-display text-2xl font-extrabold tracking-[-0.02em] text-[var(--text-primary)]">Just need a few reports?</h2>
+              <p className="mt-1.5 max-w-[48ch] text-base text-[var(--text-secondary)]">
+                Buy reports once and use them whenever you like. They never expire and nothing renews. Each one is a full report, the same as on a plan.
+              </p>
+              <ul className="m-0 mt-5 list-none p-0">
+                {REPORT_PACKS.map((pack) => (
+                  <li key={pack.analyses} className="flex items-center justify-between gap-4 border-t border-[var(--border-color)] py-4 first:mt-0">
+                    <div className="min-w-0">
+                      <p className="m-0 text-base font-bold text-[var(--text-primary)]">{pack.analyses} reports</p>
+                      <p className="m-0 mt-0.5 text-xs text-[var(--text-secondary)]">
+                        <span className="font-mono tabular-nums">{formatSum(pack.priceUZS)}</span> UZS · {formatSum(pack.priceUZS / pack.analyses)} per report
+                      </p>
                     </div>
-                  </div>
-
-                  <div className="border-t border-[var(--border-color)]">
-                    {rec.plan ? (
-                      <div key={rec.plan} className="plan-sheet-in p-5 sm:p-6">
-                        <div className="flex items-start justify-between gap-3">
-                          <div className="min-w-0">
-                            <h3 className="font-display text-xl font-extrabold tracking-[-0.02em] text-[var(--text-primary)]">{recLabel}</h3>
-                            <p className="mt-0.5 text-sm text-[var(--text-secondary)]">{TAGLINE[rec.plan]}</p>
-                          </div>
-                          <p className="shrink-0 text-right">
-                            {rec.plan === "free" ? (
-                              <span className="text-[1.75rem] font-semibold leading-none tracking-[-0.02em] text-[var(--text-primary)]">Free</span>
-                            ) : (
-                              <>
-                                <span className="font-mono text-[1.75rem] font-semibold leading-none tabular-nums text-[var(--text-primary)]">
-                                  {formatSum(PLAN_INFO[rec.plan].monthlyPriceUZS)}
-                                </span>
-                                <span className="mt-1 block text-xs text-[var(--text-secondary)]">UZS / month</span>
-                              </>
-                            )}
-                          </p>
-                        </div>
-                        <p className="mt-3 text-xs text-[var(--text-secondary)]">{priceLine(rec.plan)}</p>
-
-                        <div className="mt-5">
-                          {lifetime ? (
-                            <p className="m-0 flex items-center gap-2 rounded-2xl bg-[var(--bg-subtle)] px-3.5 py-2.5 text-sm text-[var(--text-primary)]">
-                              <CircleCheck className="size-4 shrink-0 text-[var(--ink-blue)]" aria-hidden="true" />
-                              You&rsquo;re on Lifetime: every month is covered.
-                            </p>
-                          ) : (
-                            planButton(rec.plan, "outline", "h-11 w-full rounded-full")
-                          )}
-                        </div>
-
-                        {rec.exact && !lifetime && ownCustom !== rec.exact.analyses && (
-                          <button
-                            type="button"
-                            onClick={() => setPaymentTarget({ kind: "custom", analyses: rec.exact!.analyses, price: rec.exact!.price })}
-                            className="mt-3 w-full rounded-md text-center text-xs text-[var(--text-secondary)] underline-offset-4 hover:text-[var(--text-primary)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
-                          >
-                            Or exactly {rec.exact.analyses} analyses for {formatUZS(rec.exact.price)} a month (Customizable)
-                          </button>
-                        )}
-                      </div>
-                    ) : (
-                      <div className="p-5 text-sm text-[var(--text-secondary)] sm:p-6">
-                        The plan that fits appears here once you mark a day.
-                      </div>
-                    )}
-                  </div>
-                </div>
-              </aside>
-            </div>
-          </section>
+                    <Button
+                      variant="outline"
+                      className="h-11 shrink-0 rounded-xl px-5"
+                      onClick={() => setPaymentTarget({ kind: "pack", analyses: pack.analyses, price: pack.priceUZS })}
+                    >
+                      Buy {pack.analyses}
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          </div>
 
           {/* Balance */}
           {user && (
             <section
               aria-labelledby="balance-title"
-              className="mt-12 grid gap-5 rounded-3xl border border-[var(--border-color)] bg-[var(--bg-card)] p-5 sm:p-7 md:grid-cols-[minmax(0,1fr)_minmax(0,420px)] md:items-end md:gap-10"
+              className="mt-14 grid gap-5 border-t border-[var(--border-color)] pt-10 md:grid-cols-[minmax(0,1fr)_minmax(0,420px)] md:items-end md:gap-10"
             >
               <div>
-                <h2 id="balance-title" className="font-display text-xl font-extrabold tracking-[-0.01em] text-[var(--text-primary)]">Account balance</h2>
-                <p className="mt-0.5 text-sm text-[var(--text-secondary)]">Used for pay-per-use features like Human Check.</p>
+                <h2 id="balance-title" className="font-display text-2xl font-extrabold tracking-[-0.02em] text-[var(--text-primary)]">Account balance</h2>
+                <p className="mt-1 text-sm text-[var(--text-secondary)]">Used for pay-per-use features like Human Check.</p>
                 <p className="m-0 mt-4 font-mono text-[1.875rem] font-semibold leading-none tabular-nums text-[var(--text-primary)]">
                   {formatSum(balance)}
                   <span className="ml-1.5 font-sans text-sm font-medium text-[var(--text-secondary)]">UZS</span>
