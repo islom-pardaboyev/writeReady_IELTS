@@ -1,7 +1,7 @@
 import { useDeferredValue, useMemo, useState } from 'react';
 import { Link } from 'react-router';
-import { ArrowRight, PenLine, Search, Send, Sparkles, Users } from 'lucide-react';
-import { fmtBand, questionPath, taskLabel, titleCase, type QuestionIndexData, type QuestionSummary, type QuestionTask } from '@/lib/questionData';
+import { ArrowRight, PenLine, Search, Send } from 'lucide-react';
+import { fmtBand, questionPath, titleCase, type QuestionIndexData, type QuestionSummary, type QuestionTask } from '@/lib/questionData';
 import { TELEGRAM_CHANNEL_URL } from '@/lib/links';
 
 /**
@@ -20,30 +20,60 @@ const TABS: { id: TaskFilter; label: string }[] = [
 /** Lower case and without accents, so "café" and "cafe" match the same search. */
 const fold = (text: string) => text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
-// How to get the most from a sample answer, in the order to do it.
-const STEPS = [
-  { title: 'Plan the question', text: 'Read it and decide how you would answer before you look.', chip: 'bg-field-lilac' },
-  { title: 'Study the answer', text: 'See the outline, the vocabulary in Uzbek and the grammar notes.', chip: 'bg-field-mint' },
-  { title: 'Write it yourself', text: 'Answer the same question and get your own band score.', chip: 'bg-field-amber' },
+const GROUPS: { task: QuestionTask; title: string }[] = [
+  { task: 'task1', title: 'Task 1 · Charts, tables and maps' },
+  { task: 'task2', title: 'Task 2 · Essays' },
 ];
 
-/**
- * The band of a question's best answer, in the task's own colour: lilac for
- * Task 1, the ink wash for Task 2 (the same pair the dashboard's badges use).
- */
-export function BandWell({ q, size = 'lg' }: { q: Pick<QuestionSummary, 'taskType' | 'bestBand'>; size?: 'lg' | 'sm' }) {
+/** What a card says about the question: the chart type (Task 1) or what the essay asks for (Task 2), then the topic. */
+const kindOf = (q: QuestionSummary) => [q.taskType === 'task1' ? q.chartType : q.essayType, q.topic].filter(Boolean).join(' · ');
+
+export function QuestionCard({ q }: { q: QuestionSummary }) {
+  const chart = q.taskType === 'task1' ? q.image : undefined;
   return (
-    <span
-      className={`grid shrink-0 place-items-center rounded-2xl text-center leading-none ${size === 'lg' ? 'size-14' : 'size-12'} ${
-        q.taskType === 'task1' ? 'bg-field-lilac text-field-ink' : 'bg-[var(--accent)] text-[var(--accent-foreground)]'
+    <Link
+      to={questionPath(q.taskType, q.slug)}
+      className={`group flex h-full flex-col overflow-hidden rounded-2xl border border-[var(--border-color)] bg-[var(--bg-card)] no-underline transition-[box-shadow,transform,border-color] duration-200 hover:-translate-y-0.5 hover:border-[var(--border-strong)] hover:shadow-[var(--shadow-md)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg-base)] motion-reduce:transition-none motion-reduce:hover:translate-y-0 ${
+        q.taskType === 'task2' ? 'border-t-[3px] border-t-[var(--ink-blue)]' : ''
       }`}
     >
-      <span className="sr-only">Band {fmtBand(q.bestBand)}</span>
-      <span aria-hidden>
-        <span className={`block font-mono font-semibold tabular-nums ${size === 'lg' ? 'text-xl' : 'text-lg'}`}>{fmtBand(q.bestBand)}</span>
-        <span className="mt-1 block text-[0.6875rem] font-semibold">Band</span>
+      {chart && (
+        // The chart itself: students know a question by its picture. Charts are
+        // white images, so the frame stays white in dark mode too.
+        <span className="relative block h-44 overflow-hidden border-b border-[var(--border-color)] bg-white">
+          <img
+            src={chart.src}
+            width={chart.width}
+            height={chart.height}
+            alt=""
+            loading="lazy"
+            decoding="async"
+            className="absolute inset-2.5 size-[calc(100%-1.25rem)] object-contain"
+          />
+        </span>
+      )}
+      <span className="flex flex-1 flex-col px-[1.125rem] pb-4 pt-4">
+        <span className="block text-xs font-semibold text-[var(--ink-blue)]">{kindOf(q)}</span>
+        <span className="mb-3 mt-1.5 block font-display text-lg font-bold leading-tight tracking-[-0.01em] text-[var(--text-primary)]">
+          {titleCase(q.title)}
+        </span>
+        {q.taskType === 'task2' && (
+          <span className="mb-4 line-clamp-4 font-serif text-[0.9375rem] leading-relaxed text-[var(--text-secondary)]">{q.excerpt}</span>
+        )}
+        <span className="mt-auto flex items-center gap-x-2 border-t border-[var(--border-color)] pt-3 text-sm">
+          <span className="font-mono text-[0.8125rem] font-semibold tabular-nums text-[var(--text-primary)]">Band {fmtBand(q.bestBand)}</span>
+          <span aria-hidden className="text-[var(--border-strong)]">·</span>
+          <span className="text-[0.8125rem] font-medium text-[var(--text-secondary)]">
+            {q.hasStudentSample ? 'Student answer' : 'Model answer'}
+            {q.sampleCount > 1 && <> · <span className="font-mono tabular-nums">{q.sampleCount}</span> answers</>}
+          </span>
+          <span className="ml-auto inline-flex items-center gap-1 font-semibold text-[var(--ink-blue)]">
+            Read
+            <ArrowRight className="h-4 w-4 transition-transform duration-150 group-hover:translate-x-0.5 motion-reduce:transition-none" aria-hidden />
+          </span>
+        </span>
       </span>
-    </span>
+    </Link>
   );
 }
 
@@ -59,7 +89,7 @@ export function QuestionList({ data, initialTask = 'all' }: { data: QuestionInde
   // Each question's searchable text, built once per loaded index instead of
   // on every keystroke. The positions match data.questions.
   const searchable = useMemo(
-    () => data.questions.map((q) => fold(`${q.title} ${q.topic} ${q.chartType ?? ''} ${q.excerpt}`)),
+    () => data.questions.map((q) => fold(`${q.title} ${q.topic} ${q.chartType ?? ''} ${q.essayType ?? ''} ${q.excerpt}`)),
     [data.questions],
   );
 
@@ -95,19 +125,6 @@ export function QuestionList({ data, initialTask = 'all' }: { data: QuestionInde
           an outline, vocabulary in Uzbek and grammar notes. Write your own answer to any question and get your band score.
         </p>
       </header>
-
-      {/* How to use a sample answer */}
-      <ol aria-label="How to use a sample answer" className="m-0 mt-7 grid list-none gap-x-6 gap-y-4 rounded-3xl border border-[var(--border-color)] bg-[var(--bg-card)] p-5 sm:grid-cols-3 sm:p-6">
-        {STEPS.map((s, i) => (
-          <li key={s.title} className="flex items-start gap-3">
-            <span aria-hidden className={`grid size-8 shrink-0 place-items-center rounded-full font-mono text-sm font-semibold text-field-ink ${s.chip}`}>{i + 1}</span>
-            <span>
-              <span className="block text-[0.9375rem] font-bold text-[var(--text-primary)]">{s.title}</span>
-              <span className="mt-0.5 block text-sm leading-relaxed text-[var(--text-secondary)]">{s.text}</span>
-            </span>
-          </li>
-        ))}
-      </ol>
 
       <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
         <div role="group" aria-label="Task" className="inline-flex w-full rounded-full border border-[var(--border-color)] bg-[var(--bg-card)] p-1 sm:w-auto">
@@ -158,7 +175,7 @@ export function QuestionList({ data, initialTask = 'all' }: { data: QuestionInde
         </div>
       </div>
 
-      <p className="m-0 mt-4 text-sm text-[var(--text-secondary)]" aria-live="polite">
+      <p className={`m-0 mt-4 text-sm text-[var(--text-secondary)] ${filtered ? '' : 'sr-only'}`} aria-live="polite">
         <span className="font-mono tabular-nums">{shown.length}</span> {shown.length === 1 ? 'question' : 'questions'}
       </p>
 
@@ -181,41 +198,25 @@ export function QuestionList({ data, initialTask = 'all' }: { data: QuestionInde
           )}
         </div>
       ) : (
-        <ul className="m-0 mt-4 grid list-none grid-cols-1 gap-4 p-0 md:grid-cols-2 xl:grid-cols-3">
-          {shown.map((q) => (
-            <li key={`${q.taskType}/${q.slug}`}>
-              <Link
-                to={questionPath(q.taskType, q.slug)}
-                className="group flex h-full flex-col rounded-3xl border border-[var(--border-color)] bg-[var(--bg-card)] p-5 no-underline transition-[box-shadow,transform,border-color] duration-200 hover:-translate-y-1 hover:border-[var(--border-strong)] hover:shadow-[var(--shadow-md)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg-base)] motion-reduce:transition-none motion-reduce:hover:translate-y-0"
-              >
-                <span className="flex items-start gap-4">
-                  <BandWell q={q} />
-                  <span className="min-w-0">
-                    <span className="block text-xs font-semibold text-[var(--text-secondary)]">
-                      {taskLabel(q.taskType)} · {q.taskType === 'task1' && q.chartType ? `${q.chartType} · ` : ''}{q.topic}
-                    </span>
-                    <span className="mt-1 block font-display text-lg font-extrabold leading-snug tracking-[-0.01em] text-[var(--text-primary)] group-hover:text-[var(--ink-blue)]">
-                      {titleCase(q.title)}
-                    </span>
+        <div className="mt-2">
+          {GROUPS.map(({ task: g, title }) => {
+            const inGroup = shown.filter((q) => q.taskType === g);
+            if (!inGroup.length) return null;
+            return (
+              <section key={g} aria-labelledby={`group-${g}`} className="mt-9">
+                <h2 id={`group-${g}`} className="m-0 font-display text-[1.375rem] font-bold tracking-[-0.02em] text-[var(--text-primary)]">
+                  {title}
+                  <span className="ml-3 whitespace-nowrap font-sans text-sm font-normal tracking-normal text-[var(--text-secondary)]">
+                    <span className="font-mono tabular-nums">{inGroup.length}</span> {inGroup.length === 1 ? 'question' : 'questions'}
                   </span>
-                </span>
-                <span className="mt-3 line-clamp-2 text-sm leading-relaxed text-[var(--text-secondary)]">{q.excerpt}</span>
-                <span className="mt-auto flex flex-wrap items-center justify-between gap-x-3 gap-y-1 pt-4">
-                  <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--text-secondary)]">
-                    {q.hasStudentSample
-                      ? <><Users className="h-3.5 w-3.5" aria-hidden /> Student answer</>
-                      : <><Sparkles className="h-3.5 w-3.5" aria-hidden /> Model answer</>}
-                    {q.sampleCount > 1 && <> · <span className="font-mono tabular-nums">{q.sampleCount}</span> answers</>}
-                  </span>
-                  <span className="inline-flex items-center gap-1 text-sm font-semibold text-[var(--ink-blue)]">
-                    Read the answer
-                    <ArrowRight className="h-4 w-4 transition-transform duration-150 group-hover:translate-x-0.5 motion-reduce:transition-none" aria-hidden />
-                  </span>
-                </span>
-              </Link>
-            </li>
-          ))}
-        </ul>
+                </h2>
+                <ul className="m-0 mt-4 grid list-none grid-cols-1 gap-[1.125rem] p-0 md:grid-cols-2 xl:grid-cols-3">
+                  {inGroup.map((q) => <li key={`${q.taskType}/${q.slug}`}><QuestionCard q={q} /></li>)}
+                </ul>
+              </section>
+            );
+          })}
+        </div>
       )}
 
       <section className="mt-12 rounded-[32px] bg-brand-600 px-6 py-10 text-center sm:py-12">

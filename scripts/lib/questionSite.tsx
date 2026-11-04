@@ -14,7 +14,7 @@ import {
   LEVEL_TEST_DESCRIPTION, LEVEL_TEST_MINUTES as TEST_MINUTES, LEVEL_TEST_PATH, LEVEL_TEST_QUESTIONS as TEST_LENGTH, LEVEL_TEST_TITLE,
 } from '../../src/lib/levelTestMeta';
 import {
-  EMBEDDED_DATA_ID, SITE_URL, excerptOf, fmtBand, pageDescription, pageTitle, questionDataPath, questionPath, taskLabel, titleCase,
+  EMBEDDED_DATA_ID, SITE_URL, essayTypeOf, excerptOf, fmtBand, pageDescription, pageTitle, questionDataPath, promptOf, questionPath, taskLabel, titleCase,
   type PublicSample, type PublicVocab, type QuestionImage, type QuestionIndexData, type QuestionPageData, type QuestionSummary, type QuestionTask,
 } from '../../src/lib/questionData';
 import type { PageSeo } from '../../src/lib/pageSeo';
@@ -123,7 +123,9 @@ function summaryOf(p: QuestionPageData): QuestionSummary {
     title: p.title,
     topic: p.topic,
     ...(p.chartType ? { chartType: p.chartType } : {}),
-    excerpt: excerptOf(p.questionText),
+    excerpt: promptOf(p.taskType, p.questionText),
+    ...(p.taskType === 'task2' && essayTypeOf(p.questionText) ? { essayType: essayTypeOf(p.questionText) } : {}),
+    ...(p.image?.kind === 'image' ? { image: { src: p.image.src, width: p.image.width, height: p.image.height } } : {}),
     bestBand: Math.max(...p.samples.map((s) => s.band)),
     sampleCount: p.samples.length,
     hasStudentSample: p.samples.some((s) => s.sourceType === 'student'),

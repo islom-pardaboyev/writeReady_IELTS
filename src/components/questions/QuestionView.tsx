@@ -1,13 +1,14 @@
+import { useState } from 'react';
 import { Link } from 'react-router';
 import { Tooltip } from 'radix-ui';
-import { ArrowDown, ArrowRight, BookOpen, ChevronRight, ExternalLink, FileText, ListOrdered, PenLine, Sparkles, Users } from 'lucide-react';
+import { ArrowDown, ChevronRight, ExternalLink, FileText, PenLine } from 'lucide-react';
 import { PROMPT_SOURCES } from '@/lib/promptSources';
 import {
-  fmtBand, questionPath, taskLabel, titleCase, writeItPathFor,
+  fmtBand, taskLabel, titleCase, writeItPathFor,
   type PublicSample, type PublicVocab, type QuestionPageData, type QuestionSummary,
 } from '@/lib/questionData';
 import { paragraphSegments, type EssaySegment } from '@/lib/essayHighlights';
-import { BandWell } from './QuestionList';
+import { QuestionCard } from './QuestionList';
 
 /**
  * One question's public page: the question, its chart (Task 1), the outline,
@@ -35,19 +36,6 @@ function WriteButton({ data, className = '', tone = 'ink' }: { data: QuestionPag
     </Link>
   );
 }
-
-function SectionTitle({ icon: Icon, children, id }: { icon: typeof BookOpen; children: string; id: string }) {
-  return (
-    <h2 id={id} className="m-0 flex scroll-mt-24 items-center gap-2 font-display text-xl font-extrabold tracking-[-0.02em] text-[var(--text-primary)]">
-      <Icon className="h-5 w-5 text-[var(--ink-blue)]" aria-hidden />
-      {children}
-    </h2>
-  );
-}
-
-const STICKY = 'lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto';
-// A pinned essay column: the heading stays fixed above a scrolling essay box.
-const STICKY_ESSAY = 'lg:sticky lg:top-20 lg:flex lg:max-h-[calc(100vh-6rem)] lg:flex-col';
 
 function Criteria({ sample, taskType }: { sample: PublicSample; taskType: QuestionPageData['taskType'] }) {
   if (!sample.criteria) return null;
@@ -147,15 +135,12 @@ function SampleAnswer({
   const long = sample.wordCount > 250;
   return (
     <article aria-labelledby={headingId} className="rounded-3xl border border-[var(--border-color)] bg-[var(--bg-card)] p-5 sm:p-7">
-      <header className="flex items-start gap-4">
-        <span className={`grid size-12 shrink-0 place-items-center rounded-2xl text-field-ink ${student ? 'bg-field-mint' : 'bg-field-lilac'}`}>
-          {student ? <Users className="h-6 w-6" aria-hidden /> : <Sparkles className="h-6 w-6" aria-hidden />}
-        </span>
+      <header className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
         <div className="min-w-0">
-          <h3 id={headingId} className="m-0 font-display text-lg font-extrabold tracking-[-0.01em] text-[var(--text-primary)]">
+          <h3 id={headingId} className="m-0 text-xs font-bold uppercase tracking-[0.08em] text-[var(--text-secondary)]">
             {student ? 'Student answer' : 'Model answer'} — Band {fmtBand(sample.band)}
           </h3>
-          <p className="m-0 mt-1 text-xs leading-relaxed text-[var(--text-secondary)]">
+          <p className="m-0 mt-1.5 text-xs leading-relaxed text-[var(--text-secondary)]">
             {student
               ? `Written by a WriteReady student${sample.mode && MODE_NAMES[sample.mode] ? ` in ${MODE_NAMES[sample.mode]}` : ''}, shared anonymously`
               : 'Written by WriteReady AI and reviewed by our team'}
@@ -163,23 +148,22 @@ function SampleAnswer({
             <span className="font-mono tabular-nums">{sample.wordCount}</span> words
           </p>
         </div>
+        {highlight && (
+          <p className="m-0 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[var(--text-secondary)]">
+            {highlight.vocabulary.length > 0 && (
+              <span className="inline-flex items-center gap-1.5">
+                <span aria-hidden className="h-3 w-4 rounded-[3px] bg-[var(--accent)]" /> Vocabulary
+              </span>
+            )}
+            {highlight.grammarHighlights.length > 0 && (
+              <span className="inline-flex items-center gap-1.5">
+                <span aria-hidden className="h-3 w-4 rounded-[3px] bg-emerald-500/25" /> Advanced grammar
+              </span>
+            )}
+          </p>
+        )}
       </header>
       <Criteria sample={sample} taskType={taskType} />
-      {highlight && (
-        <p className="m-0 mt-4 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-[var(--text-secondary)]">
-          {highlight.vocabulary.length > 0 && (
-            <span className="inline-flex items-center gap-1.5">
-              <span aria-hidden className="h-3 w-5 rounded-[3px] bg-[var(--accent)]" /> Vocabulary
-            </span>
-          )}
-          {highlight.grammarHighlights.length > 0 && (
-            <span className="inline-flex items-center gap-1.5">
-              <span aria-hidden className="h-3 w-5 rounded-[3px] bg-emerald-500/25" /> Advanced grammar
-            </span>
-          )}
-          <span>Tap or hover a highlighted phrase to see its note.</span>
-        </p>
-      )}
       <div className={`mt-5 max-w-[70ch] space-y-4 leading-[1.75] text-[var(--text-primary)] ${long ? 'text-[0.9375rem] sm:text-[1.0625rem]' : 'text-[1.0625rem]'}`}>
         {highlight
           ? paragraphSegments(sample.sampleAnswer, highlight.vocabulary, highlight.grammarHighlights).map((segs, i) => (
@@ -189,29 +173,91 @@ function SampleAnswer({
               <p key={i}>{p.trim()}</p>
             ))}
       </div>
+      {highlight && <p className="m-0 mt-5 text-xs text-[var(--text-secondary)]">Tap or hover a highlighted phrase to see its note.</p>}
     </article>
+  );
+}
+
+/**
+ * Vocabulary and grammar notes under the essay, in two tabs. Both panels are
+ * always in the HTML (the inactive one is only hidden), so search engines read
+ * every note and nothing depends on a click.
+ */
+function NotesTabs({ vocabulary, grammarHighlights }: { vocabulary: PublicVocab[]; grammarHighlights: string[] }) {
+  const tabs = [
+    ...(vocabulary.length > 0 ? [{ id: 'vocabulary', label: 'Vocabulary', count: vocabulary.length }] : []),
+    ...(grammarHighlights.length > 0 ? [{ id: 'grammar', label: 'Grammar', count: grammarHighlights.length }] : []),
+  ];
+  const [active, setActive] = useState(tabs[0]?.id ?? 'vocabulary');
+  if (!tabs.length) return null;
+  return (
+    <section aria-labelledby="notes-title" className="mt-8">
+      <h2 id="notes-title" className="sr-only">Notes on the answer</h2>
+      <div role="tablist" aria-label="Notes on the answer" className="inline-flex rounded-full border border-[var(--border-color)] bg-[var(--bg-card)] p-1">
+        {tabs.map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            role="tab"
+            id={`tab-${t.id}`}
+            aria-selected={active === t.id}
+            aria-controls={`panel-${t.id}`}
+            onClick={() => setActive(t.id)}
+            className={`flex h-9 cursor-pointer items-center gap-1.5 rounded-full border-0 px-4 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--ring)] ${
+              active === t.id
+                ? 'bg-[var(--accent)] text-[var(--accent-foreground)]'
+                : 'bg-transparent text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]'
+            }`}
+          >
+            {t.label} <span className="font-mono text-xs tabular-nums opacity-70">{t.count}</span>
+          </button>
+        ))}
+      </div>
+
+      {vocabulary.length > 0 && (
+        <div role="tabpanel" id="panel-vocabulary" aria-labelledby="tab-vocabulary" hidden={active !== 'vocabulary'} className="mt-4">
+          <ul className="m-0 grid list-none grid-cols-1 gap-3 p-0 sm:grid-cols-2">
+            {vocabulary.map((v) => (
+              <li key={v.word} className="rounded-2xl border border-[var(--border-color)] bg-[var(--bg-card)] px-4 py-3.5">
+                <p className="m-0 font-bold text-[var(--text-primary)]">{v.word}</p>
+                <p className="m-0 mt-1.5" lang="uz">
+                  <span className="rounded-md bg-[var(--accent)] px-2 py-0.5 text-xs font-semibold text-[var(--accent-foreground)]">{v.uz}</span>
+                </p>
+                <p className="m-0 mt-2 text-[0.8125rem] leading-snug text-[var(--text-secondary)]">{v.meaning}</p>
+                {v.example && (
+                  <details className="group mt-2 text-[0.8125rem]">
+                    <summary className="cursor-pointer list-none text-xs font-semibold text-[var(--ink-blue)] marker:hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] [&::-webkit-details-marker]:hidden">
+                      Example <span aria-hidden className="inline-block transition-transform group-open:rotate-90">›</span>
+                    </summary>
+                    <p className="m-0 mt-1 italic leading-relaxed text-[var(--text-secondary)]">{v.example}</p>
+                  </details>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {grammarHighlights.length > 0 && (
+        <div role="tabpanel" id="panel-grammar" aria-labelledby="tab-grammar" hidden={active !== 'grammar'} className="mt-4">
+          <ol className="m-0 list-none rounded-2xl border border-[var(--border-color)] bg-[var(--bg-card)] p-0">
+            {grammarHighlights.map((g, i) => (
+              <li key={i} className="grid grid-cols-[1.75rem_1fr] gap-2 border-t border-[var(--border-color)] px-4 py-3.5 text-[0.9375rem] leading-relaxed text-[var(--text-primary)] first:border-t-0">
+                <span aria-hidden className="pt-0.5 font-mono text-[0.8125rem] font-semibold tabular-nums text-[var(--ink-blue)]">{i + 1}</span>
+                <span>{g}</span>
+              </li>
+            ))}
+          </ol>
+        </div>
+      )}
+    </section>
   );
 }
 
 export function RelatedList({ items }: { items: QuestionSummary[] }) {
   return (
-    <ul className="m-0 grid list-none grid-cols-1 gap-3 p-0 sm:grid-cols-2">
-      {items.map((q) => (
-        <li key={`${q.taskType}/${q.slug}`}>
-          <Link
-            to={questionPath(q.taskType, q.slug)}
-            className="group flex h-full items-center gap-4 rounded-3xl border border-[var(--border-color)] bg-[var(--bg-card)] p-4 no-underline transition-[box-shadow,transform,border-color] duration-200 hover:-translate-y-0.5 hover:border-[var(--border-strong)] hover:shadow-[var(--shadow-md)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] motion-reduce:transition-none motion-reduce:hover:translate-y-0"
-          >
-            <BandWell q={q} size="sm" />
-            <span className="min-w-0">
-              <span className="block text-xs font-semibold text-[var(--text-secondary)]">
-                {taskLabel(q.taskType)} · {q.taskType === 'task1' && q.chartType ? q.chartType : q.topic}
-              </span>
-              <span className="mt-0.5 block font-semibold leading-snug text-[var(--text-primary)] group-hover:text-[var(--ink-blue)]">{titleCase(q.title)}</span>
-            </span>
-          </Link>
-        </li>
-      ))}
+    <ul className="m-0 grid list-none grid-cols-1 gap-[1.125rem] p-0 sm:grid-cols-2 lg:grid-cols-3">
+      {items.map((q) => <li key={`${q.taskType}/${q.slug}`}><QuestionCard q={q} /></li>)}
     </ul>
   );
 }
@@ -239,25 +285,14 @@ export function QuestionView({ data }: { data: QuestionPageData }) {
   const hasNotes = data.vocabulary.length > 0 || data.grammarHighlights.length > 0;
   // The vocabulary and grammar notes are the reviewed AI answer's own (or the student's, when there is no AI one) — scripts/lib/questionSite.tsx.
   const notesSampleId = data.samples.find((s) => s.sourceType === 'ai')?.id ?? data.samples[0]?.id;
-  // On a phone the notes are stacked below the essay (desktop shows them in the sticky sidebar beside it), so a shortcut past the essay is worth it there.
   const best = fmtBand(Math.max(...data.samples.map((s) => s.band)));
-  // How to get the most from the page, in the order to do it. Each step is a link to its part.
-  const steps = [
-    { title: 'Plan it first', text: 'Decide how you would answer before you read on.', href: data.outline.length > 0 ? '#outline-title' : '#samples-title', chip: 'bg-field-lilac' },
-    { title: 'Study the answer', text: hasNotes ? 'Tap the highlighted phrases for meanings and notes.' : `See how a Band ${best} answer is built.`, href: '#samples-title', chip: 'bg-field-mint' },
-    { title: 'Write it yourself', text: 'Answer this question and get your own band score.', href: writeItPathFor(data), chip: 'bg-field-amber' },
-  ];
-  const stepClass = 'group flex h-full items-start gap-3 rounded-2xl border border-[var(--border-color)] bg-[var(--bg-card)] p-4 no-underline transition-colors hover:border-[var(--border-strong)] hover:bg-[var(--bg-subtle)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]';
-  // From the desktop layout up, the two columns sit side by side and the
-  // shorter one stays in view while the longer one scrolls past it: one essay
-  // beside a long list of notes keeps the essay; several essays beside the
-  // notes keep the notes. Either is capped to the screen, so a column taller
-  // than the window scrolls inside itself instead of hiding its end.
-  const stickEssays = hasNotes && data.samples.length === 1;
-  const stickNotes = hasNotes && data.samples.length > 1;
-  const jumpTo = data.vocabulary.length > 0 ? { id: 'vocab-title', label: 'Jump to vocabulary' } : data.grammarHighlights.length > 0 ? { id: 'grammar-title', label: 'Jump to grammar notes' } : null;
+  const first = data.samples[0];
+  const answers = data.samples.length > 1
+    ? `${data.samples.length} answers`
+    : `${first?.sourceType === 'student' ? 'Student' : 'Model'} answer, ${first?.wordCount ?? 0} words`;
+  const metaBits = [`IELTS Writing ${task}`, kind, ...(kind !== data.topic ? [data.topic] : [])];
   return (
-    <div className={`mx-auto w-full px-4 pb-16 pt-6 sm:px-6 sm:pt-10 ${hasNotes ? 'max-w-[1120px]' : 'max-w-[860px]'}`}>
+    <div className="mx-auto w-full max-w-[1160px] px-4 pb-16 pt-6 sm:px-6 sm:pt-10">
       <nav aria-label="Breadcrumb" className="text-sm text-[var(--text-secondary)]">
         <ol className="m-0 flex list-none flex-wrap items-center gap-1 p-0">
           <li><Link to="/questions" className="text-[var(--text-secondary)] no-underline hover:text-[var(--text-primary)] hover:underline">Sample answers</Link></li>
@@ -267,160 +302,104 @@ export function QuestionView({ data }: { data: QuestionPageData }) {
       </nav>
 
       <header className="mt-4">
-        <h1 className="m-0 max-w-[24ch] font-display text-[1.75rem] font-extrabold leading-[1.1] tracking-[-0.03em] text-balance text-[var(--text-primary)] sm:text-[2.5rem]">
-          {heading}: Band {best} sample answer
+        {/* "Band 8 sample answer" stays in the heading for search, set smaller under the title. */}
+        <h1 className="m-0 max-w-[26ch] font-display text-[1.75rem] font-extrabold leading-[1.1] tracking-[-0.03em] text-balance text-[var(--text-primary)] sm:text-[2.5rem]">
+          {heading}<span className="sr-only">: </span>
+          <span className="mt-1.5 block text-base font-semibold tracking-normal text-[var(--text-secondary)] sm:text-lg">Band {best} sample answer</span>
         </h1>
-        <p className="m-0 mt-3 flex flex-wrap gap-2 text-xs font-semibold">
-          <span className={`rounded-full px-2.5 py-1 ${data.taskType === 'task1' ? 'bg-field-lilac text-field-ink' : 'bg-[var(--accent)] text-[var(--accent-foreground)]'}`}>IELTS Writing {task}</span>
-          <span className="rounded-full border border-[var(--border-color)] bg-[var(--bg-card)] px-2.5 py-1 text-[var(--text-secondary)]">{kind}</span>
-          {kind !== data.topic && (
-            <span className="rounded-full border border-[var(--border-color)] bg-[var(--bg-card)] px-2.5 py-1 text-[var(--text-secondary)]">{data.topic}</span>
-          )}
+        <p className="m-0 mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-[var(--text-secondary)]">
+          {metaBits.map((b) => <span key={b}>{b}<span aria-hidden className="ml-3 text-[var(--border-strong)]">·</span></span>)}
+          <span><span className="font-mono font-semibold tabular-nums text-[var(--text-primary)]">Band {best}</span><span aria-hidden className="ml-3 text-[var(--border-strong)]">·</span></span>
+          <span>{answers}</span>
         </p>
       </header>
 
-      <section aria-labelledby="question-title" className="mt-6 rounded-3xl border border-[var(--border-color)] bg-[var(--bg-card)] p-5 sm:p-7">
-        <h2 id="question-title" className="m-0 text-sm font-semibold text-[var(--text-secondary)]">The question</h2>
-        <div className="mt-2 max-w-[70ch] space-y-3 text-base font-medium leading-relaxed text-[var(--text-primary)] sm:text-[1.0625rem]">
-          {data.questionText.split(/\n+/).filter((p) => p.trim()).map((p, i) => <p key={i}>{p.trim()}</p>)}
-        </div>
-        {data.image && data.image.kind === 'image' && (
-          <figure className="m-0 mt-5 max-w-[760px]">
-            {/* The chart is the page's main content: it loads at once, never lazily, with its size set so nothing jumps. Tapping opens it full size. */}
-            <a href={data.image.src} target="_blank" rel="noopener" className="block overflow-hidden rounded-2xl border border-[var(--border-color)] bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]">
-              <img
-                src={data.image.src}
-                alt={data.image.alt}
-                width={data.image.width}
-                height={data.image.height}
-                loading="eager"
-                fetchPriority="high"
-                decoding="async"
-                className="block h-auto w-full"
-              />
-            </a>
-            <figcaption className="mt-2 flex items-center gap-1.5 text-xs text-[var(--text-secondary)]">
-              <ExternalLink className="h-3.5 w-3.5" aria-hidden /> Tap the chart to open it full size.
-            </figcaption>
-          </figure>
-        )}
-        {data.image && data.image.kind === 'pdf' && (
-          <a
-            href={data.image.src}
-            target="_blank"
-            rel="noopener"
-            className="mt-5 inline-flex items-center gap-2 rounded-lg border border-[var(--border-color)] bg-[var(--bg-base)] px-4 py-2.5 text-sm font-semibold text-[var(--text-primary)] no-underline hover:bg-[var(--bg-subtle)]"
-          >
-            <FileText className="h-4 w-4 text-[var(--ink-blue)]" aria-hidden /> Open the chart (PDF)
-            <span className="sr-only">: {data.image.alt}</span>
-          </a>
-        )}
-        <div className="mt-6">
-          <WriteButton data={data} className="w-full sm:w-auto" />
-          <p className="m-0 mt-2 text-xs text-[var(--text-secondary)]">Free to start. Your essay is marked against the official IELTS band descriptors.</p>
-        </div>
-        {jumpTo && (
-          <a
-            href={`#${jumpTo.id}`}
-            className="mt-4 inline-flex items-center gap-1 text-sm font-medium text-[var(--ink-blue)] no-underline hover:underline lg:hidden"
-          >
-            <ArrowDown className="h-3.5 w-3.5" aria-hidden /> {jumpTo.label}
-          </a>
-        )}
-      </section>
-
-      {/* How to use this page */}
-      <ol aria-label="How to use this page" className="m-0 mt-4 grid list-none gap-3 p-0 sm:grid-cols-3">
-        {steps.map((s, i) => {
-          const body = (
-            <>
-              <span aria-hidden className={`grid size-8 shrink-0 place-items-center rounded-full font-mono text-sm font-semibold text-field-ink ${s.chip}`}>{i + 1}</span>
-              <span className="min-w-0">
-                <span className="flex items-center gap-1 text-[0.9375rem] font-bold text-[var(--text-primary)]">
-                  {s.title}
-                  <ArrowRight className="h-3.5 w-3.5 text-[var(--text-secondary)] transition-transform duration-150 group-hover:translate-x-0.5 motion-reduce:transition-none" aria-hidden />
-                </span>
-                <span className="mt-0.5 block text-sm leading-relaxed text-[var(--text-secondary)]">{s.text}</span>
-              </span>
-            </>
-          );
-          return (
-            <li key={s.title}>
-              {s.href.startsWith('#')
-                ? <a href={s.href} className={stepClass}>{body}</a>
-                : <Link to={s.href} className={stepClass}>{body}</Link>}
-            </li>
-          );
-        })}
-      </ol>
-
-      {data.outline.length > 0 && (
-        <section aria-labelledby="outline-title" className="mt-10">
-          <SectionTitle icon={ListOrdered} id="outline-title">Outline</SectionTitle>
-          <ol className="m-0 mt-4 list-none space-y-3 rounded-3xl border border-[var(--border-color)] bg-[var(--bg-card)] p-5 text-[var(--text-primary)] sm:p-7">
-            {data.outline.map((line, i) => (
-              <li key={i} className="flex items-start gap-3 leading-relaxed">
-                <span aria-hidden className="mt-0.5 grid size-6 shrink-0 place-items-center rounded-full bg-[var(--bg-subtle)] font-mono text-xs font-semibold text-[var(--text-secondary)] dark:bg-[var(--border-color)]">{i + 1}</span>
-                <span className="max-w-[75ch]">{line}</span>
-              </li>
-            ))}
-          </ol>
-        </section>
-      )}
-
-      <section aria-labelledby="samples-title" className="mt-10">
-        <Tooltip.Provider delayDuration={150}>
-          <div className={hasNotes ? 'lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start lg:gap-6' : ''}>
-            {/* The heading sits inside the pinned essay column, so it never slides away from the essay as the column sticks. */}
-            <div className={hasNotes && stickEssays ? STICKY_ESSAY : ''}>
-              <div className="shrink-0">
-                <SectionTitle icon={BookOpen} id="samples-title">{data.samples.length > 1 ? 'Sample answers' : 'Sample answer'}</SectionTitle>
-              </div>
-              <div className={`mt-4 space-y-5 ${hasNotes && stickEssays ? 'lg:min-h-0 lg:overflow-y-auto' : ''}`}>
-                {data.samples.map((s, i) => (
-                  <SampleAnswer
-                    key={s.id}
-                    sample={s}
-                    taskType={data.taskType}
-                    index={i}
-                    highlight={hasNotes && s.id === notesSampleId ? { vocabulary: data.vocabulary, grammarHighlights: data.grammarHighlights } : undefined}
-                  />
-                ))}
-              </div>
-            </div>
-            {hasNotes && (
-              <div className={`mt-8 space-y-8 lg:mt-0 ${stickNotes ? STICKY : ''}`}>
-                {data.vocabulary.length > 0 && (
-                  <div aria-labelledby="vocab-title">
-                    <SectionTitle icon={Sparkles} id="vocab-title">Vocabulary</SectionTitle>
-                    <ul className="m-0 mt-3 list-none space-y-3 p-0">
-                      {data.vocabulary.map((v) => (
-                        <li key={v.word} className="rounded-2xl border border-[var(--border-color)] bg-[var(--bg-card)] p-4">
-                          <p className="m-0 font-bold text-[var(--text-primary)]">{v.word}</p>
-                          <p className="m-0 mt-1 text-sm text-[var(--text-secondary)]">{v.meaning}</p>
-                          <p className="m-0 mt-2 text-sm text-[var(--text-primary)]" lang="uz">
-                            <span className="mr-1.5 rounded bg-[var(--accent)] px-1.5 py-0.5 font-mono text-[0.6875rem] font-semibold text-[var(--accent-foreground)]">UZ</span>
-                            {v.uz}
-                          </p>
-                          {v.example && <p className="m-0 mt-2 text-sm italic leading-relaxed text-[var(--text-secondary)]">{v.example}</p>}
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-                {data.grammarHighlights.length > 0 && (
-                  <div aria-labelledby="grammar-title">
-                    <SectionTitle icon={FileText} id="grammar-title">Grammar highlights</SectionTitle>
-                    <ul className="m-0 mt-3 list-disc space-y-2.5 rounded-2xl border border-[var(--border-color)] bg-[var(--bg-card)] py-4 pl-9 pr-4 text-sm text-[var(--text-primary)] marker:text-emerald-600 dark:marker:text-emerald-400">
-                      {data.grammarHighlights.map((g, i) => <li key={i} className="pl-0.5 leading-relaxed">{g}</li>)}
-                    </ul>
-                  </div>
-                )}
-              </div>
-            )}
+      {/* The question stays in view beside the answer from 1024px, so a student can check the chart against the essay. */}
+      <div className="mt-7 lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:items-start lg:gap-8">
+        <section
+          aria-labelledby="question-title"
+          className="rounded-3xl border border-[var(--border-color)] bg-[var(--bg-card)] p-5 sm:p-6 lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto"
+        >
+          <h2 id="question-title" className="m-0 text-xs font-bold uppercase tracking-[0.08em] text-[var(--text-secondary)]">The question</h2>
+          <div className="mt-2 space-y-3 text-base font-medium leading-relaxed text-[var(--text-primary)] sm:text-[1.0625rem]">
+            {data.questionText.split(/\n+/).filter((p) => p.trim()).map((p, i) => <p key={i}>{p.trim()}</p>)}
           </div>
-        </Tooltip.Provider>
-      </section>
+          {data.image && data.image.kind === 'image' && (
+            <figure className="m-0 mt-4">
+              {/* The chart is the page's main content: it loads at once, never lazily, with its size set so nothing jumps. Tapping opens it full size. */}
+              <a href={data.image.src} target="_blank" rel="noopener" className="block overflow-hidden rounded-xl border border-[var(--border-color)] bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]">
+                <img
+                  src={data.image.src}
+                  alt={data.image.alt}
+                  width={data.image.width}
+                  height={data.image.height}
+                  loading="eager"
+                  fetchPriority="high"
+                  decoding="async"
+                  className="block h-auto w-full"
+                />
+              </a>
+              <figcaption className="mt-2 flex items-center gap-1.5 text-xs text-[var(--text-secondary)]">
+                <ExternalLink className="h-3.5 w-3.5" aria-hidden /> Tap the chart to open it full size.
+              </figcaption>
+            </figure>
+          )}
+          {data.image && data.image.kind === 'pdf' && (
+            <a
+              href={data.image.src}
+              target="_blank"
+              rel="noopener"
+              className="mt-4 inline-flex items-center gap-2 rounded-lg border border-[var(--border-color)] bg-[var(--bg-base)] px-4 py-2.5 text-sm font-semibold text-[var(--text-primary)] no-underline hover:bg-[var(--bg-subtle)]"
+            >
+              <FileText className="h-4 w-4 text-[var(--ink-blue)]" aria-hidden /> Open the chart (PDF)
+              <span className="sr-only">: {data.image.alt}</span>
+            </a>
+          )}
+          {data.outline.length > 0 && (
+            <div className="mt-5">
+              <h2 id="outline-title" className="m-0 text-xs font-bold uppercase tracking-[0.08em] text-[var(--text-secondary)]">How the answer is built</h2>
+              <ol className="m-0 mt-2.5 flex list-none flex-col gap-1.5 p-0">
+                {data.outline.map((line, i) => (
+                  <li key={i} className="flex items-start gap-2.5 rounded-lg bg-[var(--bg-subtle)] px-3 py-2 text-[0.8125rem] leading-snug text-[var(--text-secondary)] dark:bg-[var(--border-color)]">
+                    <span aria-hidden className="font-mono text-xs font-semibold tabular-nums text-[var(--ink-blue)]">{i + 1}</span>
+                    <span>{line}</span>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          )}
+          <div className="mt-5">
+            <WriteButton data={data} className="w-full" />
+            <p className="m-0 mt-2 text-xs text-[var(--text-secondary)]">Free to start. Your essay is marked against the official IELTS band descriptors.</p>
+          </div>
+          {hasNotes && (
+            <a
+              href="#notes-title"
+              className="mt-4 inline-flex items-center gap-1 text-sm font-medium text-[var(--ink-blue)] no-underline hover:underline lg:hidden"
+            >
+              <ArrowDown className="h-3.5 w-3.5" aria-hidden /> Jump to the notes
+            </a>
+          )}
+        </section>
+
+        <section aria-labelledby="samples-title" className="mt-6 lg:mt-0">
+          <h2 id="samples-title" className="sr-only">{data.samples.length > 1 ? 'Sample answers' : 'Sample answer'}</h2>
+          <Tooltip.Provider delayDuration={150}>
+            <div className="space-y-5">
+              {data.samples.map((s, i) => (
+                <SampleAnswer
+                  key={s.id}
+                  sample={s}
+                  taskType={data.taskType}
+                  index={i}
+                  highlight={hasNotes && s.id === notesSampleId ? { vocabulary: data.vocabulary, grammarHighlights: data.grammarHighlights } : undefined}
+                />
+              ))}
+            </div>
+          </Tooltip.Provider>
+          {hasNotes && <NotesTabs vocabulary={data.vocabulary} grammarHighlights={data.grammarHighlights} />}
+        </section>
+      </div>
 
       <section className="mt-12 rounded-[32px] bg-brand-600 px-6 py-10 text-center sm:py-12">
         <h2 className="m-0 font-display text-2xl font-extrabold tracking-[-0.02em] text-white sm:text-[1.75rem]">Can you write a Band {best} answer?</h2>

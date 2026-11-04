@@ -58,6 +58,10 @@ export interface QuestionSummary {
   chartType?: string;
   /** The question's first sentence or so, for the list. */
   excerpt: string;
+  /** Task 2: what the question asks for ("Agree or disagree"), read from its wording. */
+  essayType?: string;
+  /** Task 1: the chart, for the list card. */
+  image?: { src: string; width: number; height: number };
   bestBand: number;
   sampleCount: number;
   hasStudentSample: boolean;
@@ -143,6 +147,32 @@ export function pageDescription(d: Pick<QuestionPageData, 'taskType' | 'question
 export function excerptOf(text: string, max = 180): string {
   const clean = text.replace(/\s+/g, ' ').trim();
   return clean.length <= max ? clean : `${clean.slice(0, max - 1).replace(/\s+\S*$/, '')}…`;
+}
+
+/**
+ * The question as the list shows it: no markdown stars (a few were saved with
+ * a bold title), and for Task 1 only the description, not the standard
+ * "Summarise the information…" instruction every chart question ends with.
+ */
+export function promptOf(taskType: QuestionTask, text: string, max = 220): string {
+  let t = text.replace(/[*#_`]+/g, '').replace(/\s+/g, ' ').trim();
+  if (taskType === 'task1') t = t.split(/\s*Summari[sz]e the information/i)[0].trim() || t;
+  return excerptOf(t, max);
+}
+
+/**
+ * What a Task 2 question asks the writer to do, read from its last sentences.
+ * Undefined when none of the five common types clearly fits; the card then
+ * shows the topic alone.
+ */
+export function essayTypeOf(text: string): string | undefined {
+  const t = text.toLowerCase();
+  if (/to what extent|agree or disagree|do you agree/.test(t)) return 'Agree or disagree';
+  if (/advantages? (?:\w+ ){0,4}disadvantages?|outweigh|positive or negative|positive development|negative development/.test(t)) return 'Advantages and disadvantages';
+  if (/(?:what|which) (?:measures|solutions|steps|actions)|solve|solution/.test(t)) return 'Causes and solutions';
+  if (/\b(?:effects?|consequences?|impacts?)\b/.test(t) && /\bwhy\b|causes?/.test(t)) return 'Causes and effects';
+  if (/discuss both|both (?:views|sides)/.test(t)) return 'Discuss both views';
+  return undefined;
 }
 
 /** The Quick Write address that opens this question, chart and all. */

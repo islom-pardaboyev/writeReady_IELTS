@@ -5,6 +5,7 @@ import { VitePWA } from 'vite-plugin-pwa';
 import { existsSync } from 'fs';
 import { readFile } from 'fs/promises';
 import { resolve } from 'path';
+import { essayTypeOf, promptOf, type QuestionIndexData, type QuestionPageData } from './src/lib/questionData.ts';
 
 // Vite names every module with forward slashes, on every OS. Node's path
 // functions give '\' on Windows, so the paths below are built once from a
@@ -56,9 +57,47 @@ function sharedFilesOutsideApi(): Plugin {
   };
 }
 
+const LIVE = 'https://www.writeready.uz';
+
+/**
+ * Dev only. The live question index is rebuilt once a day, so after the list
+ * gains a field (a chart, an essay type) the live copy lacks it until the next
+ * build. While developing, the index is read from the live site and every
+ * question gets those fields from its own page data, so /questions looks as it
+ * will after the build. The charts themselves come through the proxy below.
+ */
+function liveSampleIndex(): Plugin {
+  let cached: Promise<string> | undefined;
+  const build = async () => {
+    const get = async <T>(path: string) => (await fetch(LIVE + path)).json() as Promise<T>;
+    const index = await get<QuestionIndexData>('/question-data/index.json');
+    await Promise.all(index.questions.map(async (q) => {
+      const page = await get<QuestionPageData>(`/question-data/${q.taskType}/${q.slug}.json`);
+      q.excerpt = promptOf(q.taskType, page.questionText);
+      if (q.taskType === 'task2') q.essayType = essayTypeOf(page.questionText);
+      if (page.image?.kind === 'image') q.image = { src: page.image.src, width: page.image.width, height: page.image.height };
+    }));
+    return JSON.stringify(index);
+  };
+  return {
+    name: 'writeready:live-sample-index',
+    apply: 'serve',
+    configureServer(server) {
+      server.middlewares.use('/question-data/index.json', (_req, res, next) => {
+        cached ??= build();
+        cached.then(
+          (json) => { res.setHeader('Content-Type', 'application/json'); res.end(json); },
+          () => { cached = undefined; next(); },
+        );
+      });
+    },
+  };
+}
+
 export default defineConfig({
   plugins: [
     sharedFilesOutsideApi(),
+    liveSampleIndex(),
     react(),
     tailwindcss(),
     VitePWA({
@@ -153,6 +192,13 @@ export default defineConfig({
   server: {
     watch: {
       ignored: ['**/brag-output/**'],
+    },
+    // The sample-answer data and charts are written by the production build
+    // (scripts/prerender-questions.tsx), so they do not exist while developing.
+    // Read them from the live site instead, and /questions is no longer empty.
+    proxy: {
+      '/question-data': { target: 'https://www.writeready.uz', changeOrigin: true },
+      '/question-images': { target: 'https://www.writeready.uz', changeOrigin: true },
     },
   },
   build: {

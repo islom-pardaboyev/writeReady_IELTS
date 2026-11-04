@@ -13,7 +13,7 @@ import { existsSync } from 'fs';
 import { mkdir, readFile, writeFile } from 'fs/promises';
 import { dirname, join } from 'path';
 import { buildPages, decodeChart, imageSize, levelTestFile, notFoundHtml, pageHtml, renderSite, sitemapXml, type RawQuestion, type RawSample } from './lib/questionSite';
-import { EMBEDDED_DATA_ID, pageDescription, pageTitle, titleCase } from '../src/lib/questionData';
+import { EMBEDDED_DATA_ID, essayTypeOf, pageDescription, pageTitle, promptOf, titleCase } from '../src/lib/questionData';
 
 let failures = 0;
 let passes = 0;
@@ -107,6 +107,13 @@ const samples: RawSample[] = [
 ];
 
 const site = buildPages(questions, samples, day('2026-10-06'));
+check('list prompt drops markdown stars and the Task 1 instruction', promptOf('task1', '**Divorce rates**  The bar chart shows rates.\n\nSummarize the information by selecting and reporting the main features.') === 'Divorce rates The bar chart shows rates.');
+check('list prompt keeps a Task 2 question whole', promptOf('task2', 'Why is this? What can be done?') === 'Why is this? What can be done?');
+check('essay type: agree or disagree', essayTypeOf('Some say X. To what extent do you agree or disagree?') === 'Agree or disagree');
+check('essay type: advantages and disadvantages', essayTypeOf('Do the advantages outweigh the disadvantages?') === 'Advantages and disadvantages' && essayTypeOf('Is this a positive or negative development?') === 'Advantages and disadvantages');
+check('essay type: causes and solutions / effects', essayTypeOf('Why is this happening? What measures can be taken?') === 'Causes and solutions' && essayTypeOf('Why is this? What are the effects on society?') === 'Causes and effects');
+check('essay type: unknown wording gives none', essayTypeOf('Describe your ideal city.') === undefined);
+check('index summary carries the chart and the essay type', site.index.questions.some((q) => q.taskType === 'task1' && q.image?.src.startsWith('/question-images/')) && site.index.questions.every((q) => q.taskType === 'task1' || !('image' in q)));
 check('one page per question with a published sample', site.pages.length === 6, site.pages.map((p) => p.slug));
 check('a question with no sample gets no page', !site.pages.some((p) => p.slug === 'unanswered'));
 const q2 = site.pages.find((p) => p.slug === 'children-and-technology')!;
@@ -146,7 +153,9 @@ check('Breadcrumb JSON-LD', ld.some((x) => x['@type'] === 'BreadcrumbList'));
 check('the organisation JSON-LD of the home page is not duplicated', !ld.some((x) => x['@type'] === 'EducationalOrganization'));
 // React separates neighbouring text with <!-- --> in server HTML.
 const text = (html: string) => html.replace(/<!-- -->/g, '');
-check('the page content is in the HTML', text(html1).includes('Energy Consumption in the USA: Band 8 sample answer') && text(html1).includes('Model answer — Band 8</h3>'));
+// The heading's second line is its own span; read as text it must still say "Title: Band 8 sample answer".
+const h1Text = text(html1).match(/<h1[^>]*>([\s\S]*?)<\/h1>/)?.[1].replace(/<[^>]+>/g, '');
+check('the page content is in the HTML', h1Text === 'Energy Consumption in the USA: Band 8 sample answer' && text(html1).includes('Model answer — Band 8</h3>'));
 check('chart image tag: eager, sized, with alt', /<img src="\/question-images\/line-graph-energy-consumption\.png" alt="Line graph showing energy consumption in the USA from 1980 to 2030" width="1400" height="900" loading="eager" fetchPriority="high"/i.test(html1), html1.match(/<img src="\/question-images[^>]*>/)?.[0]);
 check('the call to action opens Quick Write with this question', html1.includes('href="/writing/quick?task=1&amp;q=q1"') && html1.includes('Write your own answer and get your band score'));
 check('the source credit is shown', html1.includes('Question source:') && html1.includes('https://t.me/CDI_Report'));
