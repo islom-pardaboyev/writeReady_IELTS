@@ -1,5 +1,8 @@
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import { Link, NavLink, useNavigate } from "react-router";
+import gsap from "gsap";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
+import { useGSAP } from "@gsap/react";
 import { Download, LayoutDashboard, LogOut, Menu, Star, User, Wallet } from "lucide-react";
 import { useAuth } from "../../hooks/useAuth";
 import { canInstall, getVersion, install, subscribe } from "@/lib/pwaInstall";
@@ -15,6 +18,8 @@ import { ThemeToggle } from "@/components/ui/ThemeToggle";
 import { Button } from "../ui/Button";
 import { NotificationBell } from "../ui/NotificationBell";
 import { formatUZS } from '@/lib/money';
+
+gsap.registerPlugin(useGSAP, ScrollTrigger);
 
 export function SubscriptionBadge({
   plan,
@@ -87,10 +92,38 @@ const dropdownLinkClass =
  * toggle, sign in and the Start Free button) adds up to more than the screen,
  * so tablets and phones get the menu button instead.
  */
-export function Header() {
+/**
+ * `betaNotice` is the scrolling yellow beta line above the bar. The home page
+ * turns it off: it is the front door, and the line moved over the hero.
+ */
+export function Header({ betaNotice = true }: { betaNotice?: boolean } = {}) {
   const { user, profile, logOut, avatarUrl } = useAuth();
   const navigate = useNavigate();
   const marqueeRef = useRef<MarqueeElement>(null);
+  const bar = useRef<HTMLDivElement>(null);
+
+  // The bar is a floating pill. As the page scrolls (the first 140px) it narrows
+  // and shortens, its glass gets denser and the shadow comes in: --hp runs 0 to 1
+  // and the styles below read it. Under reduced motion it simply stays dense.
+  useGSAP(
+    () => {
+      const mm = gsap.matchMedia();
+      mm.add("(prefers-reduced-motion: no-preference)", () => {
+        gsap.to(bar.current, {
+          "--hp": 1,
+          maxWidth: 1040,
+          height: 56,
+          ease: "none",
+          scrollTrigger: { start: 0, end: 140, scrub: 0.4 },
+        });
+      });
+      mm.add("(prefers-reduced-motion: reduce)", () => {
+        gsap.set(bar.current, { "--hp": 1 });
+      });
+      return () => mm.revert();
+    },
+    { scope: bar },
+  );
 
   // Re-render when the browser decides the app became installable, which it
   // does a moment after load rather than at mount.
@@ -117,7 +150,8 @@ export function Header() {
   };
 
   return (
-    <header className="sticky top-0 z-10 bg-[var(--bg-card)]/95 backdrop-blur-[8px] border-b border-[var(--border-color)]">
+    <>
+      {betaNotice && (
       <div className="bg-[var(--gold)] py-1.5 text-sm font-medium text-amber-950">
         <marquee
           ref={marqueeRef}
@@ -142,7 +176,18 @@ export function Header() {
           .
         </marquee>
       </div>
-      <div className="max-w-[1280px] mx-auto px-4 sm:px-6 h-[68px] flex items-center justify-between gap-2">
+      )}
+      <header className="pointer-events-none sticky top-0 z-30 px-2 pb-3 pt-3 sm:px-4">
+        <div
+          ref={bar}
+          className="pointer-events-auto mx-auto flex h-[68px] max-w-[1280px] items-center justify-between gap-2 rounded-full border border-[var(--border-color)] px-4 [--hp:0] sm:px-6"
+          style={{
+            background: "color-mix(in srgb, var(--bg-card) calc(70% + 22% * var(--hp)), transparent)",
+            backdropFilter: "blur(calc(10px + 12px * var(--hp))) saturate(1.5)",
+            WebkitBackdropFilter: "blur(calc(10px + 12px * var(--hp))) saturate(1.5)",
+            boxShadow: "0 14px 34px -18px rgb(15 23 42 / calc(0.1 + 0.32 * var(--hp)))",
+          }}
+        >
         <Link to="/" className="flex shrink-0 items-center gap-2 no-underline">
           <img
             src={Logo}
@@ -354,7 +399,8 @@ export function Header() {
             </DropdownMenuContent>
           </DropdownMenu>
         </nav>
-      </div>
-    </header>
+        </div>
+      </header>
+    </>
   );
 }

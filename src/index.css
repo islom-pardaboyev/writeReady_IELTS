@@ -929,42 +929,8 @@ html.dark [data-exam-look] .exam-answer {
   .ai-launcher { animation: ai-flow 7s linear infinite, ai-glow 7s linear infinite; }
   .ai-launcher svg { animation: ai-twinkle 2.6s ease-in-out infinite; }
 }
-@keyframes badge-hue {
-  0%, 100% { background-color: #ffdf8a; }
-  33% { background-color: #bdeedb; }
-  66% { background-color: #dcd0ff; }
-}
-@keyframes badge-ring {
-  0% { box-shadow: 0 0 0 0 rgb(255 223 138 / 0.7); }
-  100% { box-shadow: 0 0 0 18px rgb(255 223 138 / 0); }
-}
-@keyframes badge-wiggle {
-  0%, 88%, 100% { transform: rotate(0); }
-  91% { transform: rotate(-3deg) scale(1.04); }
-  94% { transform: rotate(3deg) scale(1.04); }
-  97% { transform: rotate(-2deg); }
-}
-@keyframes badge-hue {
-  0%, 100% { background-color: #ffdf8a; }
-  33% { background-color: #bdeedb; }
-  66% { background-color: #dcd0ff; }
-}
-@keyframes badge-ring {
-  0% { box-shadow: 0 0 0 0 rgb(255 223 138 / 0.7); }
-  100% { box-shadow: 0 0 0 18px rgb(255 223 138 / 0); }
-}
-@keyframes badge-wiggle {
-  0%, 88%, 100% { transform: rotate(0); }
-  91% { transform: rotate(-3deg) scale(1.04); }
-  94% { transform: rotate(3deg) scale(1.04); }
-  97% { transform: rotate(-2deg); }
-}
 @media (prefers-reduced-motion: no-preference) {
-  .hero-rise {
-  .how-badge { animation: badge-hue 6s ease-in-out infinite, badge-wiggle 5s ease-in-out 2s infinite; }
-  .how-badge-ring { animation: badge-ring 2.2s ease-out infinite; }
-  .how-badge { animation: badge-hue 6s ease-in-out infinite, badge-wiggle 5s ease-in-out 2s infinite; }
-  .how-badge-ring { animation: badge-ring 2.2s ease-out infinite; } animation: rise-in 0.7s cubic-bezier(0.16, 1, 0.3, 1) backwards; --rise: 26px; }
+  .hero-rise { animation: rise-in 0.7s cubic-bezier(0.16, 1, 0.3, 1) backwards; --rise: 26px; }
   .orb-pop { animation: orb-pop 0.9s cubic-bezier(0.34, 1.4, 0.64, 1) 0.15s backwards; }
   .chip-float {
     animation: chip-in 0.8s cubic-bezier(0.16, 1, 0.3, 1) backwards, chip-bob 6s ease-in-out 1.6s infinite;
@@ -973,43 +939,16 @@ html.dark [data-exam-look] .exam-answer {
   .lift:hover { transform: translateY(-6px); box-shadow: 0 24px 44px -24px rgb(20 19 43 / 0.35); }
   button:not(:disabled):active,
   a[class*="rounded-full"]:active { transform: scale(0.98); }
-  @supports (animation-timeline: view()) {
-    .atelier main > section:not(:first-child) > *,
-    .atelier main > section:not(:first-child) > div > * {
-      --rise: 40px;
-      animation: rise-in linear backwards;
-      animation-timeline: view();
-      animation-range: entry 0% entry 55%;
-    }
-  }
 }
 
 /* ── Scroll behaviour ───────────────────────────────────────────────────────
-   In-page links glide to their section (not under reduced motion). The bar
-   at the top of the home page fills as the page is read: it is driven by the
-   scroll position in CSS, and stays empty where scroll timelines are not
-   supported. */
+   In-page links glide to their section (not under reduced motion). The home
+   page's reading bar and reveals are GSAP (src/pages/LandingPage.tsx). */
 @media (prefers-reduced-motion: no-preference) {
   html {
     scroll-behavior: smooth;
   }
 }
-.scroll-progress {
-  transform: scaleX(0);
-  transform-origin: 0 50%;
-}
-@supports (animation-timeline: scroll()) {
-  .scroll-progress {
-    animation: scroll-progress linear both;
-    animation-timeline: scroll(root block);
-  }
-}
-@keyframes scroll-progress {
-  to {
-    transform: scaleX(1);
-  }
-}
-
 
 /* Volume slider thumb for the landing-page video player. */
 .vp-volume::-webkit-slider-thumb {

@@ -328,51 +328,46 @@ function Relax() {
           </div>
         </div>
 
-        {/* The same sheet as the Mock Exam start screen (MockStartScreen), with Relax's own rules. */}
-        <main className="flex flex-1 justify-center p-4 sm:py-8">
-          <div className="h-fit w-full max-w-[720px] rounded border border-slate-300 bg-white px-6 py-8 sm:px-10 sm:py-9 dark:border-neutral-700 dark:bg-neutral-900">
-            <h1 className="text-2xl font-bold">Choose your task</h1>
-            <p className="mt-1.5 text-[15px] text-slate-600 dark:text-neutral-400">
-              No time pressure. Read this first, then pick a task.
-            </p>
+        {/* Paper on a desk: one sheet for each task, set before the writing screen. */}
+        <main className="mx-auto w-full max-w-[1040px] flex-1 px-4 py-10 sm:px-6 sm:py-14">
+          <h1 className="font-display text-4xl font-extrabold tracking-[-0.03em] sm:text-[2.75rem]">Choose your task</h1>
+          <p className="mt-2 max-w-[56ch] text-lg text-slate-600 dark:text-neutral-400">
+            No time pressure. Read this first, then pick a task.
+          </p>
 
-            <ul className="mt-5 list-disc space-y-1.5 pl-5 text-[15px] leading-relaxed text-slate-600 dark:text-neutral-400">
-              <li>There is no time limit. The stopwatch counts up so you can see how long you take, and it never stops you.</li>
-              <li>You bring the question: type or paste it, and for Task 1 add a chart or diagram if you have one.</li>
-              <li>Task 1 needs at least {MIN_WORDS[1]} words and Task 2 at least {MIN_WORDS[2]}.</li>
-              <li>Your draft is kept as you write, so a reload does not lose it.</li>
-              <li>When you finish, save a PDF and choose whether to get AI feedback.</li>
-            </ul>
-
+          <div className="mt-8 grid gap-5 md:grid-cols-2">
             {([1, 2] as const).map((task) => (
               <section
                 key={task}
                 aria-labelledby={`relax-task-${task}`}
-                className="mt-7 border-t border-slate-300 pt-5 dark:border-neutral-700"
+                className="flex flex-col rounded-md border border-slate-200 bg-white p-7 shadow-[0_1px_2px_rgb(0_0_0/0.06),0_16px_34px_-20px_rgb(20_19_43/0.3)] sm:p-8 dark:border-neutral-800 dark:bg-neutral-900 dark:shadow-none"
               >
-                <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
-                  <div>
-                    <h2 id={`relax-task-${task}`} className="text-[15px] font-bold">
-                      Task {task}
-                    </h2>
-                    <p className="mt-0.5 text-sm text-slate-600 dark:text-neutral-400">
-                      {task === 1
-                        ? "Describe a visual: chart, map or diagram."
-                        : "Write an academic essay on a given topic."}{" "}
-                      At least {MIN_WORDS[task]} words.
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => handleSelectTask(task)}
-                    className="inline-flex h-11 min-w-36 shrink-0 items-center justify-center rounded-md bg-brand-blue-600 px-7 text-sm font-bold text-white transition-colors hover:bg-brand-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue-500 focus-visible:ring-offset-2"
-                  >
-                    Write Task {task}
-                  </button>
-                </div>
+                <p className="text-sm font-semibold text-slate-500 dark:text-neutral-400">At least {MIN_WORDS[task]} words</p>
+                <h2 id={`relax-task-${task}`} className="mt-1 font-display text-3xl font-extrabold tracking-[-0.02em]">
+                  Task {task}
+                </h2>
+                <p className="mt-2 text-base text-slate-600 dark:text-neutral-400">
+                  {task === 1
+                    ? "Describe a visual: chart, map or diagram."
+                    : "Write an academic essay on a given topic."}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => handleSelectTask(task)}
+                  className="mt-8 inline-flex h-12 w-fit items-center justify-center rounded-xl bg-brand-600 px-7 text-base font-bold text-white transition-colors hover:bg-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 dark:bg-brand-400 dark:text-slate-950 dark:hover:bg-brand-300"
+                >
+                  Write Task {task}
+                </button>
               </section>
             ))}
           </div>
+
+          <ul className="mt-8 grid list-none gap-x-10 gap-y-2 p-0 text-[15px] leading-relaxed text-slate-600 md:grid-cols-2 dark:text-neutral-400">
+            <li>There is no time limit. The stopwatch counts up so you can see how long you take, and it never stops you.</li>
+            <li>You bring the question: type or paste it, and for Task 1 add a chart or diagram if you have one.</li>
+            <li>Task 1 needs at least {MIN_WORDS[1]} words and Task 2 at least {MIN_WORDS[2]}. Your draft is kept as you write, so a reload does not lose it.</li>
+            <li>When you finish, save a PDF and choose whether to get AI feedback.</li>
+          </ul>
         </main>
       </div>
     );
@@ -380,10 +375,11 @@ function Relax() {
 
   /* ── Step 2: configure ── */
   if (step === "configure" && activeTask) {
+    const field =
+      "w-full rounded-md border border-slate-300 bg-white px-4 py-3 text-base text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-brand-500 focus:ring-2 focus:ring-brand-500/30 dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-200 dark:placeholder:text-neutral-500";
+    const label = "mb-1.5 block text-sm font-bold text-slate-800 dark:text-neutral-200";
     return (
-      <div
-        className="flex flex-col min-h-screen bg-slate-50 dark:bg-neutral-950 font-sans"
-      >
+      <div className="flex min-h-screen flex-col bg-slate-100 font-sans dark:bg-neutral-950">
         <div className="sticky top-0 z-30 border-b border-slate-200 bg-white text-slate-900 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-100">
           <div className="flex items-center justify-between gap-4 px-5 py-2.5">
             <ModeBrand
@@ -400,53 +396,49 @@ function Relax() {
           </div>
         </div>
 
-        <div className="flex items-center justify-center flex-1 px-4 py-10">
-          <div className="w-full max-w-lg space-y-8">
-            <div className="space-y-1">
-              <p className="text-xs font-semibold tracking-widest text-slate-400 dark:text-neutral-400 uppercase">
-                Task {activeTask}
-              </p>
-              <h1 className="text-2xl font-bold text-slate-900 dark:text-neutral-100">
-                Set up your prompt
-              </h1>
-              <p className="text-sm text-slate-500 dark:text-neutral-400">
-                {activeTask === 1
-                  ? "Enter the question and optionally upload a chart or diagram."
-                  : "Type the essay question you'd like to respond to."}
-              </p>
-            </div>
+        <main className="mx-auto w-full max-w-[680px] flex-1 px-4 py-10 sm:py-14">
+          <div className="rounded-md border border-slate-200 bg-white p-7 shadow-[0_1px_2px_rgb(0_0_0/0.06),0_16px_34px_-20px_rgb(20_19_43/0.3)] sm:p-10 dark:border-neutral-800 dark:bg-neutral-900 dark:shadow-none">
+            <p className="text-sm font-semibold text-slate-500 dark:text-neutral-400">Task {activeTask}</p>
+            <h1 className="mt-1 font-display text-3xl font-extrabold tracking-[-0.03em] text-slate-900 dark:text-neutral-100">
+              Set up your prompt
+            </h1>
+            <p className="mt-2 text-base text-slate-600 dark:text-neutral-400">
+              {activeTask === 1
+                ? "Enter the question and optionally upload a chart or diagram."
+                : "Type the essay question you'd like to respond to."}
+            </p>
 
-            <div className="space-y-5">
+            <div className="mt-8 space-y-6">
               {activeTask === 1 ? (
                 <>
                   <div>
-                    <label className="block mb-1.5 text-xs font-semibold text-slate-700 dark:text-neutral-300 uppercase tracking-wide">
-                      Task 1 prompt
-                    </label>
-                    <textarea name="task-1-prompt" autoComplete="off"
+                    <label htmlFor="relax-task-1-prompt" className={label}>Task 1 prompt</label>
+                    <textarea
+                      id="relax-task-1-prompt"
+                      name="task-1-prompt"
+                      autoComplete="off"
                       value={prompt}
-                      aria-label="Task 1 prompt"
                       onChange={(e) => setPrompt(e.target.value)}
                       placeholder="The chart below shows… Summarise the information by selecting and reporting the main features…"
-                      className="w-full h-28 px-4 py-3 text-sm text-slate-800 dark:text-neutral-200 border border-slate-200 dark:border-neutral-800 outline-none resize-none rounded-lg focus:border-brand-blue-500 focus:ring-1 focus:ring-brand-blue-500 bg-white dark:bg-neutral-900 transition placeholder:text-slate-300 dark:placeholder:text-neutral-600"
+                      className={`${field} h-32 resize-none`}
                     />
                   </div>
 
                   <div>
-                    <label className="block mb-1.5 text-xs font-semibold text-slate-700 dark:text-neutral-300 uppercase tracking-wide">
+                    <label htmlFor="relax-chart" className={label}>
                       Chart / diagram{" "}
-                      <span className="text-slate-400 dark:text-neutral-400 normal-case font-normal">
-                        (optional)
-                      </span>
+                      <span className="font-normal text-slate-500 dark:text-neutral-400">(optional)</span>
                     </label>
                     <label
-                      className={`flex flex-col items-center justify-center gap-2 h-28 border-2 border-dashed rounded-lg cursor-pointer transition-colors ${imageLoading ? "opacity-50 pointer-events-none" : "border-slate-200 dark:border-neutral-800 hover:border-brand-blue-400 dark:hover:border-brand-blue-500 hover:bg-brand-blue-50/40 dark:hover:bg-brand-blue-950/30"}`}
+                      htmlFor="relax-chart"
+                      className={`flex h-28 cursor-pointer flex-col items-center justify-center gap-2 rounded-md border-2 border-dashed transition-colors ${imageLoading ? "pointer-events-none opacity-50" : "border-slate-300 hover:border-brand-500 hover:bg-brand-50/50 dark:border-neutral-700 dark:hover:border-brand-400 dark:hover:bg-brand-950/30"}`}
                     >
-                      <UploadIcon className="w-5 h-5 text-slate-400 dark:text-neutral-400" />
-                      <span className="text-sm text-slate-400 dark:text-neutral-400">
+                      <UploadIcon className="h-5 w-5 text-slate-500 dark:text-neutral-400" />
+                      <span className="text-sm text-slate-600 dark:text-neutral-400">
                         {imageLoading ? "Loading…" : "Click to upload an image"}
                       </span>
                       <input
+                        id="relax-chart"
                         type="file"
                         accept="image/*,application/pdf"
                         className="sr-only"
@@ -458,16 +450,16 @@ function Relax() {
                       />
                     </label>
                     {imageUrl && !imageLoading && (
-                      <div className="mt-3 overflow-hidden border border-slate-200 dark:border-neutral-800 rounded-lg">
+                      <div className="mt-3 overflow-hidden rounded-md border border-slate-200 dark:border-neutral-800">
                         {isPdf(imageUrl) ? (
                           <object
                             data={imageUrl}
                             type="application/pdf"
-                            className="w-full h-64"
+                            className="h-64 w-full"
                           >
                             <iframe
                               src={imageUrl}
-                              className="w-full h-64 border-0"
+                              className="h-64 w-full border-0"
                               title="Task 1 chart"
                             />
                           </object>
@@ -478,7 +470,7 @@ function Relax() {
                             width={1200}
                             height={800}
                             loading="lazy"
-                            className="object-cover w-full max-h-64"
+                            className="max-h-64 w-full object-cover"
                           />
                         )}
                       </div>
@@ -487,40 +479,40 @@ function Relax() {
                 </>
               ) : (
                 <div>
-                  <label className="block mb-1.5 text-xs font-semibold text-slate-700 dark:text-neutral-300 uppercase tracking-wide">
-                    Task 2 prompt
-                  </label>
-                  <textarea name="task-2-prompt" autoComplete="off"
+                  <label htmlFor="relax-task-2-prompt" className={label}>Task 2 prompt</label>
+                  <textarea
+                    id="relax-task-2-prompt"
+                    name="task-2-prompt"
+                    autoComplete="off"
                     value={task2Prompt}
-                    aria-label="Task 2 prompt"
                     onChange={(e) => setTask2Prompt(e.target.value)}
                     placeholder="Some people believe that… To what extent do you agree or disagree?"
-                    className="w-full h-36 px-4 py-3 text-sm text-slate-800 dark:text-neutral-200 bg-slate-50 dark:bg-neutral-950 border border-slate-200 dark:border-neutral-800 outline-none resize-none rounded-lg focus:border-brand-blue-500 focus:ring-1 focus:ring-brand-blue-500 focus:bg-white dark:focus:bg-neutral-900 transition placeholder:text-slate-300 dark:placeholder:text-neutral-600"
+                    className={`${field} h-40 resize-none`}
                   />
                 </div>
               )}
             </div>
 
-            <div className="flex gap-3">
+            <div className="mt-8 flex gap-3">
               <button
                 onClick={() => setStep("write")}
                 disabled={
                   (activeTask === 1 && prompt.trim() === "") ||
                   (activeTask === 2 && task2Prompt.trim() === "")
                 }
-                className="flex-1 px-5 py-2.5 text-sm font-semibold text-white bg-brand-blue-600 rounded-lg hover:bg-brand-blue-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                className="h-12 flex-1 rounded-xl bg-brand-600 px-5 text-base font-bold text-white transition-colors hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-40 dark:bg-brand-400 dark:text-slate-950 dark:hover:bg-brand-300"
               >
                 Start writing
               </button>
               <button
                 onClick={handleReset}
-                className="px-5 py-2.5 text-sm font-medium text-slate-600 dark:text-neutral-300 bg-white dark:bg-neutral-900 border border-slate-200 dark:border-neutral-800 rounded-lg hover:bg-slate-50 dark:hover:bg-neutral-800 transition-colors"
+                className="h-12 rounded-xl border border-slate-300 bg-white px-6 text-base font-semibold text-slate-700 transition-colors hover:bg-slate-50 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-200 dark:hover:bg-neutral-800"
               >
                 Back
               </button>
             </div>
           </div>
-        </div>
+        </main>
       </div>
     );
   }

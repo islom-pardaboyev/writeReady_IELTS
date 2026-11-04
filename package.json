@@ -19,6 +19,7 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.106.0",
+    "@gsap/react": "^2.1.2",
     "@radix-ui/react-avatar": "^1.2.0",
     "@radix-ui/react-dialog": "^1.1.17",
     "@radix-ui/react-dropdown-menu": "^2.1.18",
@@ -38,6 +39,7 @@
     "docx": "^9.7.1",
     "firebase": "^12.15.0",
     "firebase-admin": "^13.10.0",
+    "gsap": "^3.15.1",
     "jspdf": "^4.2.1",
     "lucide-react": "^1.21.0",
     "qrcode-generator": "^2.0.4",
