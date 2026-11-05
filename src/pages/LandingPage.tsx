@@ -508,7 +508,7 @@ export function LandingPage() {
               <div className="mt-14 grid items-stretch gap-4 md:grid-cols-2 lg:mt-16 xl:grid-cols-[minmax(0,1fr)_700px_minmax(0,1fr)]">
                 <div
                   data-card
-                  className="order-2 flex flex-col rounded-[20px] border border-white/15 bg-brand-800/70 p-5 backdrop-blur-sm xl:order-1 dark:bg-black/30"
+                  className="order-2 flex flex-col justify-center rounded-[20px] border border-white/15 bg-brand-800/70 p-5 backdrop-blur-sm xl:order-1 dark:bg-black/30"
                 >
                   <p className="m-0 mb-3 flex items-baseline justify-between text-[0.8125rem] font-semibold text-white/80">
                     Four ways to practise{" "}
@@ -516,12 +516,12 @@ export function LandingPage() {
                       All marked the same
                     </span>
                   </p>
-                  <ul className="m-0 flex flex-1 list-none flex-col gap-2 p-0">
+                  <ul className="m-0 flex list-none flex-col gap-2 p-0">
                     {MODES.map(({ title, spec, href }) => (
-                      <li key={title} className="flex flex-1">
+                      <li key={title}>
                         <Link
                           to={href}
-                          className="flex w-full items-center gap-2.5 rounded-xl bg-white/[0.07] px-3 py-2.5 text-sm font-semibold text-white no-underline transition-colors hover:bg-white/[0.13] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                          className="flex items-center gap-2.5 rounded-xl bg-white/[0.07] px-3 py-2.5 text-sm font-semibold text-white no-underline transition-colors hover:bg-white/[0.13] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
                         >
                           <span
                             aria-hidden="true"
@@ -550,7 +550,7 @@ export function LandingPage() {
                 >
                   <Link
                     to="/questions"
-                    className="flex flex-1 flex-col text-white no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                    className="flex flex-1 flex-col justify-center text-white no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
                   >
                     <p className="m-0 mb-3 flex items-baseline justify-between text-[0.8125rem] font-semibold text-white/80">
                       Sample answers{" "}
@@ -563,7 +563,7 @@ export function LandingPage() {
                     </p>
                     <div
                       aria-hidden="true"
-                      className="mt-4 flex min-h-[72px] flex-1 items-end gap-1.5"
+                      className="mt-4 flex h-[72px] items-end gap-1.5"
                     >
                       {[35, 45, 50, 62, 60, 75, 80, 100].map((h, i) => (
                         <i
