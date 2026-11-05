@@ -93,17 +93,17 @@ const SCORE_FIELDS = [
 const DEMO_VIDEOS = [
   {
     id: "website",
-    title: "The website, start to finish",
-    desc: "Find your level, pick a mode, read sample answers, and see how your essay is marked.",
-    src: "/WriteReady_website_video_EN_v3.mp4",
-    poster: "/video-website-poster.jpg",
+    title: "The website, step by step",
+    desc: "Sign up, find your level, pick a mode, write, read your AI report, add a teacher check and study sample answers.",
+    src: "/WriteReady_website_video_EN_v4.mp4",
+    poster: "/video-website-poster-v4.jpg",
   },
   {
     id: "bot",
     title: "Checking an essay in Telegram",
     desc: "Send the bot your essay and it replies with a band score in the chat, without an account.",
-    src: "/WriteReady_telegram_bot_video_EN_v3.mp4",
-    poster: "/video-telegram-bot-poster.jpg",
+    src: "/WriteReady_telegram_bot_video_EN_v4.mp4",
+    poster: "/video-telegram-bot-poster-v4.jpg",
   },
 ];
 
@@ -505,10 +505,10 @@ export function LandingPage() {
               </div>
 
               {/* Three cards: the modes, the exam screen, a sample answer */}
-              <div className="mt-14 grid items-end gap-4 md:grid-cols-2 lg:mt-16 xl:grid-cols-[minmax(0,1fr)_700px_minmax(0,1fr)]">
+              <div className="mt-14 grid items-stretch gap-4 md:grid-cols-2 lg:mt-16 xl:grid-cols-[minmax(0,1fr)_700px_minmax(0,1fr)]">
                 <div
                   data-card
-                  className="order-2 rounded-[20px] border border-white/15 bg-brand-800/70 p-5 backdrop-blur-sm xl:order-1 dark:bg-black/30"
+                  className="order-2 flex flex-col rounded-[20px] border border-white/15 bg-brand-800/70 p-5 backdrop-blur-sm xl:order-1 dark:bg-black/30"
                 >
                   <p className="m-0 mb-3 flex items-baseline justify-between text-[0.8125rem] font-semibold text-white/80">
                     Four ways to practise{" "}
@@ -516,12 +516,12 @@ export function LandingPage() {
                       All marked the same
                     </span>
                   </p>
-                  <ul className="m-0 flex list-none flex-col gap-2 p-0">
+                  <ul className="m-0 flex flex-1 list-none flex-col gap-2 p-0">
                     {MODES.map(({ title, spec, href }) => (
-                      <li key={title}>
+                      <li key={title} className="flex flex-1">
                         <Link
                           to={href}
-                          className="flex items-center gap-2.5 rounded-xl bg-white/[0.07] px-3 py-2.5 text-sm font-semibold text-white no-underline transition-colors hover:bg-white/[0.13] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                          className="flex w-full items-center gap-2.5 rounded-xl bg-white/[0.07] px-3 py-2.5 text-sm font-semibold text-white no-underline transition-colors hover:bg-white/[0.13] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
                         >
                           <span
                             aria-hidden="true"
@@ -546,11 +546,11 @@ export function LandingPage() {
 
                 <div
                   data-card
-                  className="order-3 rounded-[20px] border border-white/15 bg-brand-800/70 p-5 backdrop-blur-sm dark:bg-black/30"
+                  className="order-3 flex flex-col rounded-[20px] border border-white/15 bg-brand-800/70 p-5 backdrop-blur-sm dark:bg-black/30"
                 >
                   <Link
                     to="/questions"
-                    className="block text-white no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                    className="flex flex-1 flex-col text-white no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
                   >
                     <p className="m-0 mb-3 flex items-baseline justify-between text-[0.8125rem] font-semibold text-white/80">
                       Sample answers{" "}
@@ -563,7 +563,7 @@ export function LandingPage() {
                     </p>
                     <div
                       aria-hidden="true"
-                      className="mt-4 flex h-[72px] items-end gap-1.5"
+                      className="mt-4 flex min-h-[72px] flex-1 items-end gap-1.5"
                     >
                       {[35, 45, 50, 62, 60, 75, 80, 100].map((h, i) => (
                         <i
@@ -837,28 +837,36 @@ export function LandingPage() {
         <section
           id="videos"
           aria-labelledby="videos-title"
-          className={`${WRAP} scroll-mt-24 py-20 lg:py-24`}
+          className="scroll-mt-24 px-4 py-14 sm:px-6 lg:py-20"
         >
-          <h2 id="videos-title" className={H2}>
-            See it working
-          </h2>
-          <div className="mt-10 grid gap-5 md:grid-cols-2">
-            {DEMO_VIDEOS.map((v) => (
-              <div
-                key={v.id}
-                className="overflow-hidden rounded-3xl border border-[var(--border-color)] bg-[var(--bg-card)]"
-              >
-                <VideoPlayer src={v.src} poster={v.poster} title={v.title} />
-                <div className="p-5 sm:p-6">
-                  <h3 className="font-display text-lg font-extrabold text-[var(--text-primary)]">
-                    {v.title}
-                  </h3>
-                  <p className="mt-1 text-sm leading-relaxed text-[var(--text-secondary)]">
-                    {v.desc}
-                  </p>
+          <div className="mx-auto max-w-[1232px] rounded-3xl bg-brand-700 px-5 py-12 text-white sm:px-10 sm:py-16 dark:bg-brand-900">
+            <h2
+              id="videos-title"
+              className="font-display text-[clamp(1.75rem,3.4vw,2.625rem)] font-extrabold leading-[1.08] tracking-[-0.03em] text-balance text-white"
+            >
+              See it{" "}
+              <em className="font-accent inline-block text-[1.08em] text-[var(--lime)]">
+                working
+              </em>
+            </h2>
+            <div className="mt-10 grid gap-5 md:grid-cols-2">
+              {DEMO_VIDEOS.map((v) => (
+                <div
+                  key={v.id}
+                  className="overflow-hidden rounded-3xl border border-white/15 bg-white/10"
+                >
+                  <VideoPlayer src={v.src} poster={v.poster} title={v.title} />
+                  <div className="p-5 sm:p-6">
+                    <h3 className="font-display text-lg font-extrabold text-white">
+                      {v.title}
+                    </h3>
+                    <p className="mt-1 text-sm leading-relaxed text-white/80">
+                      {v.desc}
+                    </p>
+                  </div>
                 </div>
-              </div>
-            ))}
+              ))}
+            </div>
           </div>
         </section>
 
