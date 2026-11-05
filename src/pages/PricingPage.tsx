@@ -31,6 +31,8 @@ const perAnalysisText = (id: PlanId) => {
   const shown = (Math.round(exact / 10) * 10).toLocaleString("en-US");
   return Number.isInteger(exact / 10) ? shown : `≈ ${shown}`;
 };
+/** Analyses a month spread over about four and a third weeks, as whole essays. */
+const perWeek = (id: PlanId) => Math.max(1, Math.round(PLAN_INFO[id].monthlyAnalyses / 4.33));
 const savingVsBasic = (id: PlanId) => Math.floor((1 - perAnalysis(id) / perAnalysis("basic")) * 100);
 
 const customPerAnalysisText = (price: number, analyses: number) => {
@@ -89,17 +91,24 @@ const PLANS: SelectedPlan[] = [
 
 /** What each plan includes, word for word as the plans are sold. */
 const FEATURES: Record<CoveringPlan, string[]> = {
-  free: ["1 AI analysis a week", "All 4 writing modes", "Question bank + PDF export"],
-  basic: ["5 AI analyses a month", "Band score + sentence feedback", "Vocabulary and grammar practice", "Sample essay + PDF export"],
-  standard: ["12 AI analyses a month", "Everything in Basic"],
-  premium: ["20 AI analyses a month", "Everything in Standard", "Priority support"],
+  free: ["1 score-only report a week", "Band for each IELTS criterion", "No sentence feedback", "All 4 writing modes", "Question bank + PDF export"],
+  basic: [
+    "5 essay reports a month",
+    "Examiner-close band scores",
+    "Every sentence corrected",
+    "Feedback in Uzbek and English",
+    "Vocabulary, grammar and a model answer",
+    "Task 1 and Task 2, PDF download",
+  ],
+  standard: ["12 essay reports a month", "Everything in Basic", "Last 3 reports kept as PDF"],
+  premium: ["20 essay reports a month", "Everything in Standard", "Last 10 reports kept as PDF"],
 };
 
 const TAGLINE: Record<CoveringPlan, string> = {
   free: "Start practising for free",
   basic: "Try AI feedback",
   standard: "For regular practice",
-  premium: "Maximum analyses",
+  premium: "For daily practice",
 };
 
 const PLAN_ORDER: CoveringPlan[] = ["free", "basic", "standard", "premium"];
@@ -301,8 +310,8 @@ export function PricingPage() {
   const priceLine = (id: CoveringPlan) =>
     id === "free" ? "No card needed" : (
       <>
-        That&rsquo;s {perAnalysisText(id)} UZS per analysis
-        {id !== "basic" && <> · <span className="whitespace-nowrap font-semibold text-[var(--ink-blue)]">save up to {savingVsBasic(id)}%</span></>}
+        About {perWeek(id)} {perWeek(id) === 1 ? "essay" : "essays"} a week
+        <span className="mt-1 block text-xs font-normal opacity-80">{perAnalysisText(id)} UZS per analysis</span>
       </>
     );
 
@@ -316,7 +325,7 @@ export function PricingPage() {
               Pick the plan that fits your month
             </h1>
             <p className="mx-auto mt-5 max-w-[52ch] text-[1.0625rem] leading-relaxed text-white/85 sm:text-lg">
-              Same marking on every plan. Bigger plans give you more AI analyses. Pay monthly, nothing renews.
+              Examiner-close band scores on every plan. Bigger plans give you more AI analyses. Pay monthly, nothing renews.
             </p>
           </div>
         </header>
@@ -342,6 +351,9 @@ export function PricingPage() {
                   <div className="flex min-h-6 flex-wrap items-center gap-2">
                     {id === "standard" && (
                       <span className="inline-flex items-center rounded-full bg-[var(--lime)] px-3.5 py-1.5 text-xs font-extrabold uppercase tracking-[0.12em] text-[#14132b]">★ Most popular</span>
+                    )}
+                    {(id === "standard" || id === "premium") && (
+                      <span className="inline-flex items-center rounded-full bg-[var(--lime)] px-3 py-1 text-xs font-extrabold text-[#14132b]">Save {savingVsBasic(id)}%</span>
                     )}
                     {fits && (
                       <span className="inline-flex items-center rounded-md bg-[var(--bg-card)] px-2.5 py-0.5 text-xs font-extrabold text-[var(--text-primary)]">Fits your month</span>
@@ -390,7 +402,7 @@ export function PricingPage() {
 
         <div className="mx-auto max-w-[1280px] px-4 sm:px-6">
           <p className="mt-5 max-w-[72ch] text-xs leading-relaxed text-[var(--text-secondary)]">
-            Price per analysis is the monthly price divided by the analyses in the plan. Payments are final; see <Link to="/terms" className="font-semibold underline underline-offset-2">Terms</Link>.
+            Price per analysis is the monthly price divided by the analyses in the plan. Savings compare with Basic and assume you use the whole month. Payments are final; see <Link to="/terms" className="font-semibold underline underline-offset-2">Terms</Link>.
           </p>
 
           {/* The month first: mark the days, read the plan that covers them */}

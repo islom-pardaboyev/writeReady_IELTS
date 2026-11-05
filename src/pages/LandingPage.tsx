@@ -460,7 +460,7 @@ export function LandingPage() {
         <section aria-labelledby="accuracy-title" className="bg-tint">
           <div className={`${WRAP} grid gap-10 py-20 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-center lg:gap-16 lg:py-24`}>
             <div>
-              <h2 id="accuracy-title" className={H2}>How close is the band?</h2>
+              <h2 id="accuracy-title" className={H2}>Examiner-close band scores</h2>
               <p className={LEAD}>We marked 18 essays whose real band was already known and compared the two.</p>
               <p className="mt-4 max-w-[48ch] text-sm leading-relaxed text-[var(--text-secondary)]">
                 This is a small test, so treat it as a guide. The score is an estimate, not an official IELTS result.
