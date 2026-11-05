@@ -183,7 +183,7 @@ export function VideoPlayer({ src, poster, title }: { src: string; poster?: stri
           aria-label={ended ? `Watch again: ${title}` : `Play video: ${title}`}
           className="group/start absolute inset-0 grid place-items-center bg-gradient-to-t from-black/45 via-black/10 to-transparent focus-visible:outline-none"
         >
-          <span className="grid size-[72px] place-items-center rounded-full bg-brand-600 text-white shadow-[0_14px_32px_-10px_rgb(0_0_0/0.6)] ring-8 ring-white/25 transition-transform duration-200 group-hover/start:scale-105 group-focus-visible/start:ring-white motion-reduce:transition-none sm:size-20">
+          <span className="grid size-[72px] place-items-center rounded-full bg-[var(--lime)] text-[#14132b] shadow-[0_14px_32px_-10px_rgb(0_0_0/0.6)] ring-8 ring-[color-mix(in_srgb,var(--lime)_30%,transparent)] transition-transform duration-200 group-hover/start:scale-105 group-focus-visible/start:ring-white motion-reduce:transition-none sm:size-20">
             {ended ? <RotateCcw className="size-8" aria-hidden="true" /> : <Play className="ml-1 size-8 fill-current" aria-hidden="true" />}
           </span>
         </button>
@@ -219,11 +219,11 @@ export function VideoPlayer({ src, poster, title }: { src: string; poster?: stri
           >
             <div className="relative h-1 w-full overflow-hidden rounded-full bg-white/25 transition-[height] duration-150 group-hover/track:h-1.5 group-focus-visible/track:h-1.5">
               <div className="absolute inset-y-0 left-0 bg-white/35" style={{ width: `${bufferedPct}%` }} />
-              <div className="absolute inset-y-0 left-0 rounded-full bg-brand-500" style={{ width: `${progress}%` }} />
+              <div className="absolute inset-y-0 left-0 rounded-full bg-[var(--lime)]" style={{ width: `${progress}%` }} />
             </div>
             <span
               aria-hidden="true"
-              className={`absolute top-1/2 size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white shadow-[0_0_0_4px_var(--color-brand-500)] transition-transform duration-150 ${scrubbing ? 'scale-100' : 'scale-0 group-hover/track:scale-100 group-focus-visible/track:scale-100'}`}
+              className={`absolute top-1/2 size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[var(--lime)] shadow-[0_0_0_4px_rgb(255_255_255/0.35)] transition-transform duration-150 ${scrubbing ? 'scale-100' : 'scale-0 group-hover/track:scale-100 group-focus-visible/track:scale-100'}`}
               style={{ left: `${progress}%` }}
             />
             {hover && (

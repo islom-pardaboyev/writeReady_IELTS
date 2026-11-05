@@ -320,7 +320,7 @@ async function welcome(user: BotUser, payload: string, isNew: boolean): Promise<
   // A short demo up front, so a student sees the bot at work before reading
   // about it. Best-effort: a hiccup fetching the video must never cost the
   // student the welcome message and menu that follow.
-  await sendVideo(user.chatId, `${SITE}/WriteReady_telegram_ad_20s.mp4`).catch((e) =>
+  await sendVideo(user.chatId, `${SITE}/WriteReady_telegram_bot_video_EN_v4.mp4`).catch((e) =>
     console.error('bot: could not send the welcome video:', e),
   );
   const name = user.firstName ? `, ${esc(user.firstName)}` : '';
