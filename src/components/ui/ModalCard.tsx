@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import * as DialogPrimitive from "@radix-ui/react-dialog";
+import { Dialog as DialogPrimitive } from "radix-ui";
 
 interface ModalCardProps {
   open: boolean;

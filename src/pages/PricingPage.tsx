@@ -89,28 +89,17 @@ const PLANS: SelectedPlan[] = [
 
 /** What each plan includes, word for word as the plans are sold. */
 const FEATURES: Record<CoveringPlan, string[]> = {
-  free: ["1 AI analysis per week (one essay)", "All 4 writing modes", "Question bank + PDF export"],
-  basic: [
-    "5 AI analyses / month",
-    "Full band-score & sentence-level feedback",
-    "Vocabulary, topic collocations & grammar practice",
-    "Sample essay + PDF export",
-    "Download your last 3 reports as PDFs from the dashboard",
-  ],
-  standard: ["12 AI analyses / month", "Everything in Basic"],
-  premium: [
-    "20 AI analyses / month (highest)",
-    "Everything in Basic & Standard",
-    "Download your last 10 reports as PDFs (other plans keep 3)",
-    "Priority support",
-  ],
+  free: ["1 AI analysis a week", "All 4 writing modes", "Question bank + PDF export"],
+  basic: ["5 AI analyses a month", "Band score + sentence feedback", "Vocabulary and grammar practice", "Sample essay + PDF export"],
+  standard: ["12 AI analyses a month", "Everything in Basic"],
+  premium: ["20 AI analyses a month", "Everything in Standard", "Priority support"],
 };
 
 const TAGLINE: Record<CoveringPlan, string> = {
   free: "Start practising for free",
   basic: "Try AI feedback",
   standard: "For regular practice",
-  premium: "All features, maximum analyses",
+  premium: "Maximum analyses",
 };
 
 const PLAN_ORDER: CoveringPlan[] = ["free", "basic", "standard", "premium"];
@@ -327,13 +316,7 @@ export function PricingPage() {
               Pick the plan that fits your month
             </h1>
             <p className="mx-auto mt-5 max-w-[52ch] text-[1.0625rem] leading-relaxed text-white/85 sm:text-lg">
-              Every plan uses the same marking. A bigger plan gives you more AI analyses each month. Paid for one month at a time, by card transfer. Nothing renews automatically; payments are final (see Terms).
-            </p>
-            <p className="mt-4 text-sm text-white/85">
-              Not sure which plan fits?{" "}
-              <a href="#planner" className="font-semibold text-[#ffdf8a] underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white">
-                Plan your writing month
-              </a>
+              Same marking on every plan. Bigger plans give you more AI analyses. Pay monthly, nothing renews.
             </p>
           </div>
         </header>
@@ -346,10 +329,19 @@ export function PricingPage() {
               const fits = touched && rec.plan === id;
               const lead = featured === id;
               return (
-                <li key={id} className={cn("flex flex-col px-6 py-10 sm:px-9 xl:px-10 xl:py-12", PLAN_FIELD[id])}>
+                <li
+                  key={id}
+                  className={cn(
+                    "flex flex-col px-6 py-10 sm:px-9 xl:px-10 xl:py-12",
+                    PLAN_FIELD[id],
+                    // The plan most students pick: raised, ringed in lime, with a slow glow
+                    id === "standard" &&
+                      "relative z-10 rounded-3xl ring-4 ring-[var(--lime)] shadow-[0_28px_80px_rgb(8_4_70/0.55)] motion-safe:animate-[standard-glow_3.2s_ease-in-out_infinite] max-xl:rounded-none max-xl:ring-inset xl:-mb-7 xl:-mt-7 xl:pb-[4.5rem] xl:pt-[4.5rem]",
+                  )}
+                >
                   <div className="flex min-h-6 flex-wrap items-center gap-2">
                     {id === "standard" && (
-                      <span className="inline-flex items-center rounded-md bg-[#ffdf8a] px-2.5 py-0.5 text-xs font-extrabold text-[#14132b]">Most popular</span>
+                      <span className="inline-flex items-center rounded-full bg-[var(--lime)] px-3.5 py-1.5 text-xs font-extrabold uppercase tracking-[0.12em] text-[#14132b]">★ Most popular</span>
                     )}
                     {fits && (
                       <span className="inline-flex items-center rounded-md bg-[var(--bg-card)] px-2.5 py-0.5 text-xs font-extrabold text-[var(--text-primary)]">Fits your month</span>
@@ -384,7 +376,7 @@ export function PricingPage() {
                         cn(
                           "h-[52px] w-full rounded-xl border-0 text-base font-bold disabled:opacity-60",
                           lead
-                            ? "bg-[#ffdf8a] text-[#14132b] hover:bg-[#ffe8a8]"
+                            ? "bg-[var(--lime)] text-[#14132b] hover:bg-[var(--lime-hover)]"
                             : "bg-[var(--text-primary)] text-[var(--bg-card)] hover:opacity-90",
                         ),
                       )}
@@ -398,8 +390,7 @@ export function PricingPage() {
 
         <div className="mx-auto max-w-[1280px] px-4 sm:px-6">
           <p className="mt-5 max-w-[72ch] text-xs leading-relaxed text-[var(--text-secondary)]">
-            The price per analysis is the monthly price divided by the analyses in the plan; you still pay monthly.
-            Savings compare with Basic and assume you use all of the month&rsquo;s analyses.
+            Price per analysis is the monthly price divided by the analyses in the plan. Payments are final; see <Link to="/terms" className="font-semibold underline underline-offset-2">Terms</Link>.
           </p>
 
           {/* The month first: mark the days, read the plan that covers them */}
@@ -507,7 +498,7 @@ export function PricingPage() {
                         </>
                       )}
                     </p>
-                    <p className="m-0 mt-2 text-sm text-white/85 [&_span]:text-[#ffdf8a]">{priceLine(rec.plan)}</p>
+                    <p className="m-0 mt-2 text-sm text-white/85 [&_span]:text-[var(--lime)]">{priceLine(rec.plan)}</p>
 
                     <div className="mt-6">
                       {lifetime ? (
@@ -516,7 +507,7 @@ export function PricingPage() {
                           You&rsquo;re on Lifetime: every month is covered.
                         </p>
                       ) : (
-                        planButton(rec.plan, "default", "h-[52px] w-full rounded-xl border-0 bg-[#ffdf8a] text-base font-bold text-[#14132b] hover:bg-[#ffe8a8] disabled:bg-white/20 disabled:text-white")
+                        planButton(rec.plan, "default", "h-[52px] w-full rounded-xl border-0 bg-[var(--lime)] text-base font-bold text-[#14132b] hover:bg-[var(--lime-hover)] disabled:bg-white/20 disabled:text-white")
                       )}
                     </div>
 

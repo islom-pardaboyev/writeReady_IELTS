@@ -32,8 +32,8 @@ const source = {
 };
 const DAY = 24 * 60 * 60 * 1000;
 const age = (ms: number) => {
-  const saved = JSON.parse(store.get('writeready.prompts.v1')!);
-  store.set('writeready.prompts.v1', JSON.stringify({ ...saved, savedAt: Date.now() - ms }));
+  const saved = JSON.parse(store.get('writeready.prompts.v2')!);
+  store.set('writeready.prompts.v2', JSON.stringify({ ...saved, savedAt: Date.now() - ms }));
 };
 
 console.log('\nPrompt cache');
@@ -71,16 +71,16 @@ try { await loadPromptsFrom(source); } catch { threw = true; }
 check('with nothing saved and no connection, the error reaches the page', threw);
 fetchFails = false;
 
-store.set('writeready.prompts.v1', '{not json');
+store.set('writeready.prompts.v2', '{not json');
 await loadPromptsFrom(source);
-check('a damaged saved copy is ignored and replaced', downloads === 6 && JSON.parse(store.get('writeready.prompts.v1')!).version === '300');
+check('a damaged saved copy is ignored and replaced', downloads === 6 && JSON.parse(store.get('writeready.prompts.v2')!).version === '300');
 
 storageBroken = true;
 const noStorage = await loadPromptsFrom(source);
 check('with storage blocked (private window), the page still gets its prompts', noStorage.task2.length === 1 && downloads === 7);
 storageBroken = false;
 
-const saved = JSON.parse(store.get('writeready.prompts.v1')!);
+const saved = JSON.parse(store.get('writeready.prompts.v2')!);
 check('only the id and the question are kept', Object.keys(saved.task1[0]).sort().join(',') === 'id,report');
 
 console.log(failures ? `\n${failures} check(s) failed.` : '\nAll checks passed.');

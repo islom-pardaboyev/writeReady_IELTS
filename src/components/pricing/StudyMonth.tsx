@@ -142,7 +142,7 @@ export function StudyCalendar({
               <span
                 aria-hidden="true"
                 className={cn(
-                  "study-ink absolute right-1.5 bottom-1.5 size-2.5 rounded-full bg-[#ffdf8a] sm:right-2 sm:bottom-2 sm:size-3",
+                  "study-ink absolute right-1.5 bottom-1.5 size-2.5 rounded-full bg-[var(--lime)] sm:right-2 sm:bottom-2 sm:size-3",
                   on ? "scale-100 opacity-100" : "scale-0 opacity-0",
                 )}
               />
@@ -178,12 +178,12 @@ export function CapacityScale({ plan, over }: { plan: CoveringPlan | null; over:
           on the dot alone, with no full-width layer to widen the page. */}
       <div className="relative h-2 rounded-full bg-white/25 [container-type:inline-size]">
         <div
-          className="study-fill absolute inset-0 origin-left rounded-full bg-[#ffdf8a]"
+          className="study-fill absolute inset-0 origin-left rounded-full bg-[var(--lime)]"
           style={{ transform: `scaleX(${position / 100})` }}
         />
         <span
           className={cn(
-            "study-marker absolute top-1/2 left-0 size-4 rounded-full border-[3px] border-brand-600 bg-[#ffdf8a] dark:border-brand-700",
+            "study-marker absolute top-1/2 left-0 size-4 rounded-full border-[3px] border-brand-600 bg-[var(--lime)] dark:border-brand-700",
             index < 0 && "opacity-0",
           )}
           style={{ transform: `translate(calc(${position}cqw - 50%), -50%)` }}
@@ -191,7 +191,7 @@ export function CapacityScale({ plan, over }: { plan: CoveringPlan | null; over:
       </div>
       <ol className="mt-2.5 grid grid-cols-4 text-center">
         {SCALE_STEPS.map((s, i) => (
-          <li key={s.plan} className={cn("min-w-0 transition-colors", i === index ? "text-[#ffdf8a]" : "text-white/80")}>
+          <li key={s.plan} className={cn("min-w-0 transition-colors", i === index ? "text-[var(--lime)]" : "text-white/80")}>
             <span className={cn("block truncate text-xs", i === index ? "font-semibold" : "font-medium")}>{s.label}</span>
             <span className={cn("block text-xs tabular-nums", /^\d+$/.test(s.figure) && "font-mono")}>{s.figure}</span>
           </li>

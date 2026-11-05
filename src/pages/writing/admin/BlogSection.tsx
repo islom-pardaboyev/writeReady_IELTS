@@ -1,6 +1,7 @@
+import { markdownToHtml } from "@/lib/markdownToHtml";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { addDoc, collection, getDocs } from "firebase/firestore";
-import { ExternalLink, Newspaper, Plus, Sparkles, Trash2 } from "lucide-react";
+import { Eye, ExternalLink, ImagePlus, Newspaper, Plus, Sparkles, Trash2 } from "lucide-react";
 import { adminDb as db } from "@/firebase/adminConfig";
 import { countComments, deleteBlogPost, getBlogPostById, getBlogPosts, saveBlogPost, updateBlogPost } from "@/firebase/blog";
 import type { BlogPost } from "@/types/blog";
@@ -13,6 +14,8 @@ import { RichEditor } from "@/components/ui/RichEditor";
 import { ListDetail, ListPane, RowList, ListRow, DetailView, DetailHeader, DetailSection } from "@/components/staff/ListDetail";
 import { EmptyState, Field, FilterChips, Notice, RowSkeletons, SearchField, selectClass } from "@/components/staff/parts";
 import { formatDate } from "./format";
+import { BlogPreview } from "./BlogPreview";
+import { coverIdOf, formatBytes, makeCover, removeCover, uploadCover, type Cover } from "@/lib/blogImage";
 import type { SectionProps } from "./types";
 
 interface PostRow {
@@ -59,6 +62,12 @@ export function BlogSection({ intent, clearIntent }: SectionProps) {
   const [saving, setSaving] = useState(false);
   const [aiTopic, setAiTopic] = useState("");
   const [aiLoading, setAiLoading] = useState(false);
+  const [previewOpen, setPreviewOpen] = useState(false);
+  // The picture just chosen: shrunk, waiting to be kept when the post is saved.
+  const [coverInfo, setCoverInfo] = useState<Cover | null>(null);
+  const [coverBusy, setCoverBusy] = useState(false);
+  const [coverProblem, setCoverProblem] = useState<string | null>(null);
+  const closePreview = useCallback(() => setPreviewOpen(false), []);
   const [notice, setNotice] = useState<{ tone: "success" | "error"; text: string } | null>(null);
   const [loadError, setLoadError] = useState(false);
   // Students can no longer write the post's commentCount (firestore.rules), so
@@ -143,17 +152,32 @@ export function BlogSection({ intent, clearIntent }: SectionProps) {
         body: JSON.stringify({
           messages: [{
             role: "user",
-            content: `Write a 600-800 word blog post body for IELTS learners about: ${aiTopic}. Focus keyword: ${editor.seo?.focusKeyword || aiTopic}. Write in markdown with clear headings (##), short paragraphs. Topic: ${editor.title || aiTopic}`,
+            content: `Write a 600-800 word blog post body for IELTS learners about: ${aiTopic}. Focus keyword: ${editor.seo?.focusKeyword || aiTopic}. Write in Markdown: start straight with the first paragraph (no title line, no preface, no closing note to me), use ## headings, short paragraphs, bullet lists where they help and **bold** for key phrases. Topic: ${editor.title || aiTopic}`,
           }],
         }),
       });
       const json = (await res.json()) as { reply?: string };
-      set({ content: json.reply ?? "" });
+      // The draft comes back as Markdown; the editor and the post page use HTML.
+      set({ content: markdownToHtml(json.reply ?? "") });
     } catch (e) {
       console.error(e);
       setNotice({ tone: "error", text: "The AI draft failed. Try again." });
     }
     setAiLoading(false);
+  };
+
+  const chooseCover = async (file: File | undefined) => {
+    if (!file) return;
+    setCoverProblem(null);
+    setCoverBusy(true);
+    try {
+      const cover = await makeCover(file);
+      setCoverInfo(cover);
+      set({ featuredImage: cover.dataUrl });
+    } catch (e) {
+      setCoverProblem(e instanceof Error ? e.message : "That picture could not be used.");
+    }
+    setCoverBusy(false);
   };
 
   const save = async () => {
@@ -169,13 +193,21 @@ export function BlogSection({ intent, clearIntent }: SectionProps) {
     }
     setSaving(true);
     setNotice(null);
+    let uploadedId: string | null = null;
     try {
+      // A cover chosen from the computer is kept on the server now, and the post gets its address.
+      let cover = editor.featuredImage ?? "";
+      if (cover.startsWith("data:image/")) {
+        const kept = await uploadCover(cover);
+        uploadedId = kept.id;
+        cover = kept.url;
+      }
       const postData: Omit<BlogPost, "id"> = {
         title: editor.title ?? "",
         slug: editor.slug ?? "",
         excerpt: editor.excerpt ?? "",
         content: editor.content ?? "",
-        featuredImage: editor.featuredImage ?? "",
+        featuredImage: cover,
         category: editor.category ?? "Writing tips",
         tags: editor.tags ?? [],
         seo: editor.seo ?? { metaTitle: "", metaDescription: "", focusKeyword: "" },
@@ -210,6 +242,10 @@ export function BlogSection({ intent, clearIntent }: SectionProps) {
           }),
         ));
       }
+      // A cover the post no longer uses (replaced or removed) is deleted.
+      const oldCover = coverIdOf(original ? (JSON.parse(original) as Partial<BlogPost>).featuredImage : "");
+      if (oldCover && oldCover !== coverIdOf(cover)) await removeCover(oldCover);
+      setCoverInfo(null);
       await load();
       const saved = { ...postData, id };
       setEditor(saved);
@@ -218,7 +254,9 @@ export function BlogSection({ intent, clearIntent }: SectionProps) {
       setNotice({ tone: "success", text: wasPublished && !wasAlreadyPublished ? "Published. Students were notified." : "Post saved." });
     } catch (e) {
       console.error(e);
-      setNotice({ tone: "error", text: "Could not save the post. Try again." });
+      // The picture was kept but the post was not: do not leave it behind.
+      if (uploadedId) await removeCover(uploadedId);
+      setNotice({ tone: "error", text: e instanceof Error && /picture|sign in/i.test(e.message) ? e.message : "Could not save the post. Try again." });
     }
     setSaving(false);
   };
@@ -226,6 +264,11 @@ export function BlogSection({ intent, clearIntent }: SectionProps) {
   const remove = async (id: string, title: string) => {
     if (!(await confirm(`Delete "${title || "this post"}"? It disappears from the blog. This cannot be undone.`, { title: "Delete post?", destructive: true, confirmLabel: "Delete post" }))) return;
     await deleteBlogPost(id, db);
+    // Its stored cover goes too (the one on the saved post, or the one now in the editor).
+    if (editor?.id === id) {
+      const saved = original ? (JSON.parse(original) as Partial<BlogPost>).featuredImage : "";
+      for (const cover of new Set([coverIdOf(saved), coverIdOf(editor.featuredImage)])) if (cover) await removeCover(cover);
+    }
     setEditor(null);
     setOriginal("");
     setSelectedId(null);
@@ -294,6 +337,7 @@ export function BlogSection({ intent, clearIntent }: SectionProps) {
     const originalStatus = original ? (JSON.parse(original) as Partial<BlogPost>).status : undefined;
     const willPublish = editor.status === "published" && (isNew || originalStatus !== "published");
     detail = (
+      <>
       <DetailView
         footer={
           <>
@@ -313,7 +357,9 @@ export function BlogSection({ intent, clearIntent }: SectionProps) {
             `${editor.viewCount ?? 0} views, ${editor.likeCount ?? 0} likes, ${commentTotal ?? editor.commentCount ?? 0} comments`
           }
           actions={
-            !isNew && (
+            <>
+              <Button variant="outline" size="sm" onClick={() => setPreviewOpen(true)}><Eye aria-hidden="true" /> Preview</Button>
+              {!isNew && (
               <>
                 {editor.status === "published" && editor.slug && (
                   <Button variant="outline" size="sm" asChild>
@@ -322,7 +368,8 @@ export function BlogSection({ intent, clearIntent }: SectionProps) {
                 )}
                 <Button variant="dangerOutline" size="sm" onClick={() => remove(editor.id!, editor.title ?? "")}><Trash2 aria-hidden="true" /> Delete</Button>
               </>
-            )
+              )}
+            </>
           }
         />
         {notice && <Notice tone={notice.tone} className="mt-5">{notice.text}</Notice>}
@@ -368,8 +415,40 @@ export function BlogSection({ intent, clearIntent }: SectionProps) {
             <Field label="Author" htmlFor="b-author">
               <Input name="b-author" autoComplete="off" id="b-author" value={editor.author ?? "WriteReady Team"} onChange={(e) => set({ author: e.target.value })} />
             </Field>
-            <Field label="Cover image URL" htmlFor="b-image" optional className="sm:col-span-2" hint="Only use a picture you own or that is licensed for reuse. The address is loaded straight from that site, so its owner sees the traffic. Unsplash, Pexels and Wikimedia Commons are safe sources.">
-              <Input name="b-image" autoComplete="off" id="b-image" type="url" placeholder="https://example.com…" value={editor.featuredImage ?? ""} onChange={(e) => set({ featuredImage: e.target.value })} />
+            <Field label="Cover image" htmlFor="b-image-file" optional className="sm:col-span-2" hint="Choose a JPG, PNG or WebP from your computer. It is shrunk and turned into WebP here before it is saved, and it is kept on WriteReady, not on another site. Only use a picture you own or that is licensed for reuse; Unsplash, Pexels and Wikimedia Commons are safe sources.">
+              <div className="flex flex-wrap items-start gap-4">
+                {editor.featuredImage ? (
+                  <img src={editor.featuredImage} alt="" className="h-24 w-40 shrink-0 rounded-lg border border-[var(--border-color)] object-cover" />
+                ) : (
+                  <div aria-hidden="true" className="grid h-24 w-40 shrink-0 place-items-center rounded-lg border border-dashed border-[var(--border-strong)] text-[var(--text-secondary)]"><ImagePlus className="size-6" /></div>
+                )}
+                <div className="min-w-0 flex-1 space-y-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button variant="outline" size="sm" loading={coverBusy} asChild={false} onClick={() => document.getElementById("b-image-file")?.click()}>
+                      <ImagePlus aria-hidden="true" /> {coverBusy ? "Shrinking…" : editor.featuredImage ? "Choose another" : "Upload image"}
+                    </Button>
+                    {editor.featuredImage && (
+                      <Button variant="ghost" size="sm" onClick={() => { set({ featuredImage: "" }); setCoverInfo(null); setCoverProblem(null); }}>Remove</Button>
+                    )}
+                    <input
+                      id="b-image-file"
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      className="sr-only"
+                      onChange={(e) => { void chooseCover(e.target.files?.[0]); e.target.value = ""; }}
+                    />
+                  </div>
+                  {coverInfo && (
+                    <p className="m-0 text-sm text-[var(--text-secondary)]">
+                      Ready: {formatBytes(coverInfo.before)} → <strong className="font-semibold text-[var(--text-primary)]">{formatBytes(coverInfo.after)}</strong> ({coverInfo.width}×{coverInfo.height}, WebP). It is kept when you save.
+                    </p>
+                  )}
+                  {coverProblem && <p role="alert" className="m-0 text-sm text-red-600 dark:text-red-400">{coverProblem}</p>}
+                  {!editor.featuredImage?.startsWith("data:") && (
+                    <Input name="b-image" autoComplete="off" id="b-image" type="url" aria-label="Or paste a picture address" placeholder="Or paste a picture address: https://example.com…" value={editor.featuredImage ?? ""} onChange={(e) => set({ featuredImage: e.target.value })} />
+                  )}
+                </div>
+              </div>
             </Field>
             <Field label="Call-to-action text" htmlFor="b-cta" optional>
               <Input name="b-cta" autoComplete="off" id="b-cta" value={editor.ctaText ?? ""} onChange={(e) => set({ ctaText: e.target.value })} />
@@ -394,6 +473,22 @@ export function BlogSection({ intent, clearIntent }: SectionProps) {
           </div>
         </DetailSection>
       </DetailView>
+      {previewOpen && (
+        <BlogPreview
+          post={{
+            title: editor.title ?? "",
+            content: editor.content ?? "",
+            category: editor.category ?? "Writing tips",
+            author: editor.author ?? "WriteReady Team",
+            publishedAt: editor.publishedAt ?? null,
+            featuredImage: editor.featuredImage ?? "",
+            ctaText: editor.ctaText,
+            ctaLink: editor.ctaLink,
+          }}
+          onClose={closePreview}
+        />
+      )}
+      </>
     );
   } else {
     detail = notice ? (

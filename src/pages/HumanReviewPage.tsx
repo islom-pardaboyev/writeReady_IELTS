@@ -6,7 +6,7 @@ import { Button } from "../components/ui/Button";
 import { useAuth } from "../hooks/useAuth";
 import { getHumanReview } from "../firebase/teachers";
 import { base64ToBlob, downloadBlob } from "../lib/reviewDocx";
-import { LogoLoader } from "@/components/ui/LogoLoader";
+import { Skeleton } from "@/components/ui/Skeleton";
 import type { HumanReview } from "../types";
 import { ArrowLeft, Clock, Download, GraduationCap } from "lucide-react";
 
@@ -40,8 +40,11 @@ export function HumanReviewPage() {
   if (review === undefined) {
     return (
       <AppShell>
-        <div className="flex items-center justify-center min-h-[60vh]">
-          <LogoLoader />
+        <div role="status" aria-label="Loading the review" className="mx-auto w-full max-w-[560px] px-4 py-10">
+          <Skeleton className="h-4 w-28" />
+          <Skeleton className="mt-6 h-40 w-full rounded-3xl" />
+          <Skeleton className="mt-4 h-4 w-full" />
+          <Skeleton className="mt-2 h-4 w-4/5" />
         </div>
       </AppShell>
     );

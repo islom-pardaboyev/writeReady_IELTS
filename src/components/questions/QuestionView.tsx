@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { Tooltip } from 'radix-ui';
 import { ArrowDown, ChevronRight, ExternalLink, FileText, PenLine } from 'lucide-react';
@@ -119,20 +119,67 @@ function EssayParagraph({ segments }: { segments: EssaySegment[] }) {
   );
 }
 
+/** "Body 1: makes products seem desirable" -> its label and what the paragraph does. */
+function splitOutline(line: string): { label: string; note: string } {
+  const m = /^([^:]{2,30}):\s*(.+)$/.exec(line.trim());
+  return m ? { label: m[1].trim(), note: m[2].trim() } : { label: '', note: line.trim() };
+}
+
+/**
+ * What each paragraph of a Task 2 essay is for. When the outline has one line
+ * per paragraph, its lines are the labels and notes. Otherwise only the
+ * paragraphs that are plainly the first and the last are named, so a label is
+ * never guessed for a paragraph the outline does not describe.
+ */
+function paragraphRoles(count: number, outline: string[] | undefined) {
+  const mapped = !!outline && outline.length === count && outline.every((l) => splitOutline(l).label);
+  const roles = Array.from({ length: count }, (_, i) => {
+    if (mapped) return splitOutline(outline![i]);
+    return { label: i === 0 ? 'Introduction' : i === count - 1 && count > 2 ? 'Conclusion' : 'Body', note: '' };
+  });
+  return { mapped, roles };
+}
+
 function SampleAnswer({
-  sample, taskType, index, highlight,
+  sample, taskType, index, highlight, outline, onActiveStep,
 }: {
   sample: PublicSample;
   taskType: QuestionPageData['taskType'];
   index: number;
   /** This sample's own vocabulary and grammar notes, marked inline when given. */
   highlight?: { vocabulary: PublicVocab[]; grammarHighlights: string[] };
+  /** Task 2: the outline of the answer these notes belong to, to label each paragraph with. */
+  outline?: string[];
+  /** Task 2: told which outline step is in view, so the question card can follow the reader. */
+  onActiveStep?: (step: number) => void;
 }) {
   const student = sample.sourceType === 'student';
   const headingId = `sample-${index}`;
   // A long essay in full size reads as a wall of text on a phone; a touch
   // smaller keeps more of it on screen without feeling cramped on desktop.
   const long = sample.wordCount > 250;
+
+  // Task 2 essays are shown paragraph by paragraph, each with its role in the essay.
+  const essay = taskType === 'task2';
+  const [plain, setPlain] = useState(false);
+  const paragraphs = sample.sampleAnswer.split(/\n+/).map((x) => x.trim()).filter(Boolean);
+  const { mapped, roles } = paragraphRoles(paragraphs.length, outline);
+  const listRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!essay || !mapped || plain || !onActiveStep || !listRef.current) return;
+    const rows = Array.from(listRef.current.querySelectorAll<HTMLElement>('[data-para]'));
+    const seen = new Set<number>();
+    const io = new IntersectionObserver((entries) => {
+      for (const e of entries) {
+        const i = Number((e.target as HTMLElement).dataset.para);
+        if (e.isIntersecting) seen.add(i); else seen.delete(i);
+      }
+      if (seen.size) onActiveStep(Math.min(...seen));
+    }, { rootMargin: '-25% 0px -55% 0px' });
+    rows.forEach((r) => io.observe(r));
+    return () => io.disconnect();
+  }, [essay, mapped, plain, onActiveStep]);
+  const segments = highlight ? paragraphSegments(sample.sampleAnswer, highlight.vocabulary, highlight.grammarHighlights) : null;
   return (
     <article aria-labelledby={headingId} className="rounded-3xl border border-[var(--border-color)] bg-[var(--bg-card)] p-5 sm:p-7">
       <header className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
@@ -148,7 +195,24 @@ function SampleAnswer({
             <span className="font-mono tabular-nums">{sample.wordCount}</span> words
           </p>
         </div>
-        {highlight && (
+        {essay && paragraphs.length > 1 && (
+          <div role="group" aria-label="Essay view" className="inline-flex rounded-full border border-[var(--border-color)] bg-[var(--bg-base)] p-0.5">
+            {[{ id: false, label: 'Annotated' }, { id: true, label: 'Plain' }].map((v) => (
+              <button
+                key={v.label}
+                type="button"
+                aria-pressed={plain === v.id}
+                onClick={() => setPlain(v.id)}
+                className={`h-8 cursor-pointer rounded-full border-0 px-3.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] ${
+                  plain === v.id ? 'bg-[var(--accent)] text-[var(--accent-foreground)]' : 'bg-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                {v.label}
+              </button>
+            ))}
+          </div>
+        )}
+        {highlight && !plain && (
           <p className="m-0 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[var(--text-secondary)]">
             {highlight.vocabulary.length > 0 && (
               <span className="inline-flex items-center gap-1.5">
@@ -164,16 +228,31 @@ function SampleAnswer({
         )}
       </header>
       <Criteria sample={sample} taskType={taskType} />
-      <div className={`mt-5 max-w-[70ch] space-y-4 leading-[1.75] text-[var(--text-primary)] ${long ? 'text-[0.9375rem] sm:text-[1.0625rem]' : 'text-[1.0625rem]'}`}>
-        {highlight
-          ? paragraphSegments(sample.sampleAnswer, highlight.vocabulary, highlight.grammarHighlights).map((segs, i) => (
-              <EssayParagraph key={i} segments={segs} />
-            ))
-          : sample.sampleAnswer.split(/\n+/).filter((p) => p.trim()).map((p, i) => (
-              <p key={i}>{p.trim()}</p>
-            ))}
-      </div>
-      {highlight && <p className="m-0 mt-5 text-xs text-[var(--text-secondary)]">Tap or hover a highlighted phrase to see its note.</p>}
+      {essay && paragraphs.length > 1 && !plain ? (
+        <div ref={listRef} className={`mt-4 leading-[1.75] text-[var(--text-primary)] ${long ? 'text-[0.9375rem] sm:text-[1.0625rem]' : 'text-[1.0625rem]'}`}>
+          {paragraphs.map((text, i) => (
+            <div
+              key={i}
+              id={mapped && onActiveStep ? `para-${i}` : undefined}
+              data-para={i}
+              className="scroll-mt-24 border-t border-[var(--border-color)] py-5 first:border-t-0"
+            >
+              <p className="m-0 mb-2 text-xs font-bold uppercase tracking-[0.08em] text-[var(--ink-blue)]">
+                <span className="font-mono tabular-nums">{i + 1}</span> · {roles[i].label}
+                {roles[i].note && <span className="ml-2 hidden font-sans text-[0.8125rem] font-normal normal-case tracking-normal text-[var(--text-secondary)] md:inline">{roles[i].note}</span>}
+              </p>
+              {segments ? <EssayParagraph segments={segments[i] ?? [{ type: 'text', text }]} /> : <p>{text}</p>}
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className={`mt-5 max-w-[70ch] space-y-4 leading-[1.75] text-[var(--text-primary)] ${long ? 'text-[0.9375rem] sm:text-[1.0625rem]' : 'text-[1.0625rem]'}`}>
+          {highlight && !plain && segments
+            ? segments.map((segs, i) => <EssayParagraph key={i} segments={segs} />)
+            : paragraphs.map((p, i) => <p key={i}>{p}</p>)}
+        </div>
+      )}
+      {highlight && !plain && <p className="m-0 mt-5 text-xs text-[var(--text-secondary)]">Tap or hover a highlighted phrase to see its note.</p>}
     </article>
   );
 }
@@ -290,6 +369,8 @@ export function QuestionView({ data }: { data: QuestionPageData }) {
   const answers = data.samples.length > 1
     ? `${data.samples.length} answers`
     : `${first?.sourceType === 'student' ? 'Student' : 'Model'} answer, ${first?.wordCount ?? 0} words`;
+  const [activeStep, setActiveStep] = useState(-1);
+  const stepsMapped = data.taskType === 'task2' && data.samples.some((s) => s.id === notesSampleId && paragraphRoles(s.sampleAnswer.split(/\n+/).filter((x) => x.trim()).length, data.outline).mapped);
   const metaBits = [`IELTS Writing ${task}`, kind, ...(kind !== data.topic ? [data.topic] : [])];
   return (
     <div className="mx-auto w-full max-w-[1160px] px-4 pb-16 pt-6 sm:px-6 sm:pt-10">
@@ -358,13 +439,30 @@ export function QuestionView({ data }: { data: QuestionPageData }) {
           {data.outline.length > 0 && (
             <div className="mt-5">
               <h2 id="outline-title" className="m-0 text-xs font-bold uppercase tracking-[0.08em] text-[var(--text-secondary)]">How the answer is built</h2>
-              <ol className="m-0 mt-2.5 flex list-none flex-col gap-1.5 p-0">
-                {data.outline.map((line, i) => (
-                  <li key={i} className="flex items-start gap-2.5 rounded-lg bg-[var(--bg-subtle)] px-3 py-2 text-[0.8125rem] leading-snug text-[var(--text-secondary)] dark:bg-[var(--border-color)]">
-                    <span aria-hidden className="font-mono text-xs font-semibold tabular-nums text-[var(--ink-blue)]">{i + 1}</span>
-                    <span>{line}</span>
-                  </li>
-                ))}
+              <ol className="m-0 mt-2.5 flex list-none flex-col gap-0.5 p-0">
+                {data.outline.map((line, i) => {
+                  const { label, note } = splitOutline(line);
+                  const on = stepsMapped && activeStep === i;
+                  const body = (
+                    <>
+                      <span aria-hidden className={`mt-px flex size-6 shrink-0 items-center justify-center rounded-full font-mono text-xs font-semibold tabular-nums ${on ? 'bg-[var(--ink-blue-solid)] text-white' : 'bg-[var(--accent)] text-[var(--accent-foreground)]'}`}>{i + 1}</span>
+                      <span>
+                        {label && <b className="block text-[0.8125rem] font-bold text-[var(--text-primary)]">{label}</b>}
+                        {note}
+                      </span>
+                    </>
+                  );
+                  const cls = `flex items-start gap-2.5 rounded-xl px-3 py-2.5 text-[0.8125rem] leading-snug text-[var(--text-secondary)] transition-colors ${on ? 'bg-[var(--bg-subtle)] dark:bg-[var(--border-color)]' : ''}`;
+                  return (
+                    <li key={i}>
+                      {stepsMapped && data.taskType === 'task2' ? (
+                        <a href={`#para-${i}`} aria-current={on ? 'step' : undefined} className={`${cls} no-underline hover:bg-[var(--bg-subtle)]`}>{body}</a>
+                      ) : (
+                        <div className={cls}>{body}</div>
+                      )}
+                    </li>
+                  );
+                })}
               </ol>
             </div>
           )}
@@ -393,6 +491,8 @@ export function QuestionView({ data }: { data: QuestionPageData }) {
                   taskType={data.taskType}
                   index={i}
                   highlight={hasNotes && s.id === notesSampleId ? { vocabulary: data.vocabulary, grammarHighlights: data.grammarHighlights } : undefined}
+                  outline={s.id === notesSampleId ? data.outline : undefined}
+                  onActiveStep={s.id === notesSampleId ? setActiveStep : undefined}
                 />
               ))}
             </div>

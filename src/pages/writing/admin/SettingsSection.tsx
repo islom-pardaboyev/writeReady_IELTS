@@ -10,6 +10,7 @@ import {
 } from "@/hooks/useFeatureFlag";
 import { MaintenanceControl } from "@/components/admin/MaintenanceControl";
 import { ScoreTestControl } from "@/components/admin/ScoreTestControl";
+import { SiteStatsControl } from "@/components/admin/SiteStatsControl";
 import { adminDb as db } from "@/firebase/adminConfig";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/input";
@@ -97,6 +98,8 @@ export function SettingsSection() {
         <MaintenanceControl />
 
         <ScoreTestControl />
+
+        <SiteStatsControl />
 
         <section className="rounded-xl border border-[var(--border-color)] bg-[var(--bg-card)]">
           <header className="flex flex-wrap items-start justify-between gap-4 px-5 pt-4 pb-4">

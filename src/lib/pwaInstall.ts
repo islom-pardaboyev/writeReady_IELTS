@@ -72,7 +72,9 @@ function snooze(): void {
 }
 
 let deferred: BeforeInstallPromptEvent | null = null;
-let installed = isStandalone();
+// Not in a browser (the build's Node render of the sample pages): nothing to install.
+const inBrowser = typeof window !== "undefined";
+let installed = inBrowser ? isStandalone() : true;
 let stepsOpen = false;
 let bannerDismissed = false;
 
@@ -96,14 +98,14 @@ export function getVersion(): number {
   return version;
 }
 
-window.addEventListener("beforeinstallprompt", (e) => {
+if (inBrowser) window.addEventListener("beforeinstallprompt", (e) => {
   // Holds back Chrome's own mini-infobar so only one offer is on screen.
   e.preventDefault();
   deferred = e as BeforeInstallPromptEvent;
   emit();
 });
 
-window.addEventListener("appinstalled", () => {
+if (inBrowser) window.addEventListener("appinstalled", () => {
   deferred = null;
   installed = true;
   stepsOpen = false;

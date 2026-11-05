@@ -91,6 +91,9 @@ button:disabled {
      dark mode so it stays readable AS TEXT on a dark page, which leaves white
      text on it at 2.98:1. Use this for anything painted brand-colour with
      white on top; use --ink-blue for brand-coloured text and borders. */
+  /* The one strong accent: a highlighter lime, used sparingly on the brand bands (buttons, one word, numbers). */
+  --lime: #c8f528;
+  --lime-hover: #d6f75e;
   --ink-blue-solid: #3b2fd0;
   --ink-light: #6366f1;
   --paper: #f8f9fa;
@@ -944,7 +947,7 @@ html.dark [data-exam-look] .exam-answer {
 /* The Start Free button on a header that sits on the brand field: amber at the top of the page, the
    normal indigo once the bar has turned into the white pill (--hp is set on the header, src/components/layout/Header.tsx). */
 .hdr-brand [data-cta] {
-  background: color-mix(in srgb, var(--ink-blue-solid) calc(var(--sw) * 100%), #ffdf8a) !important;
+  background: color-mix(in srgb, var(--ink-blue-solid) calc(var(--sw) * 100%), var(--lime)) !important;
   color: color-mix(in srgb, #fff calc(var(--sw) * 100%), #14132b) !important;
 }
 
@@ -971,4 +974,18 @@ html.dark [data-exam-look] .exam-answer {
   border: 0;
   border-radius: 9999px;
   background: #fff;
+}
+
+/* The serif italic of an accent word in a headline (home page hero). */
+.font-accent {
+  font-family: 'Instrument Serif', Georgia, serif;
+  font-style: italic;
+  font-weight: 400;
+  letter-spacing: -0.01em;
+}
+
+/* The Standard plan's slow lime glow on the pricing page */
+@keyframes standard-glow {
+  0%, 100% { box-shadow: 0 0 0 4px rgb(200 245 40), 0 28px 80px rgb(8 4 70 / 0.55), 0 0 40px rgb(200 245 40 / 0.18); }
+  50% { box-shadow: 0 0 0 4px rgb(200 245 40), 0 28px 80px rgb(8 4 70 / 0.55), 0 0 90px rgb(200 245 40 / 0.42); }
 }

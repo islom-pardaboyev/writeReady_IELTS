@@ -5,7 +5,7 @@ import type { VercelRequest, VercelResponse } from '@vercel/node';
  * most 12 functions and the site already had 12 before the Telegram bot, so
  * these share one. vercel.json rewrites each address here with ?route=, so
  * the addresses themselves (/api/seen, /api/telegram, /api/bot-link,
- * /api/bot-daily, /api/bot-broadcast, /api/email-code, /api/report-pdf, /api/profile-photo, /api/samples,
+ * /api/bot-daily, /api/bot-broadcast, /api/email-code, /api/report-pdf, /api/profile-photo, /api/blog-image, /api/site-stats, /api/samples,
  * /api/center-invite) stay the same for the
  * browser, Telegram and the cron jobs.
  *
@@ -24,6 +24,8 @@ const ROUTES: Record<string, () => Promise<{ default: Handler }>> = {
   'email-code': () => import('./_lib/routes/emailCode.js'),
   'report-pdf': () => import('./_lib/routes/reportPdf.js'),
   'profile-photo': () => import('./_lib/routes/profilePhoto.js'),
+  'blog-image': () => import('./_lib/routes/blogImage.js'),
+  'site-stats': () => import('./_lib/routes/siteStats.js'),
   samples: () => import('./_lib/routes/samples.js'),
   'sample-review': () => import('./_lib/routes/sampleReview.js'),
   'center-invite': () => import('./_lib/routes/centerInvite.js'),

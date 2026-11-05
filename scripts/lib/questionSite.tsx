@@ -7,6 +7,7 @@
 import type { ReactNode } from 'react';
 import { renderToString } from 'react-dom/server';
 import { StaticRouter } from 'react-router';
+import { AuthContext, type AuthContextValue } from '../../src/contexts/authContextDef';
 import { QuestionsShell } from '../../src/components/questions/QuestionsShell';
 import { QuestionView } from '../../src/components/questions/QuestionView';
 import { QuestionList } from '../../src/components/questions/QuestionList';
@@ -294,8 +295,20 @@ export function pageHtml(template: string, head: Head, appHtml: string): string 
   return `${html.slice(0, start)}<div id="root">${appHtml}</div>${html.slice(rootEnd + '</div>'.length)}`;
 }
 
+// The page as a visitor who is not signed in sees it: the shared header needs an account context.
+const noop = async () => {};
+const visitor: AuthContextValue = {
+  user: null, profile: null, loading: false,
+  signIn: async () => 'signed-in', signInWithGoogle: noop, logOut: noop, refreshProfile: noop,
+  updateDisplayName: noop, changePassword: noop, avatarUrl: null, photoChanged: () => {},
+};
+
 const render = (path: string, node: ReactNode) =>
-  renderToString(<StaticRouter location={path}><QuestionsShell>{node}</QuestionsShell></StaticRouter>);
+  renderToString(
+    <AuthContext.Provider value={visitor}>
+      <StaticRouter location={path}><QuestionsShell>{node}</QuestionsShell></StaticRouter>
+    </AuthContext.Provider>,
+  );
 
 function articleLd(p: QuestionPageData, title: string, description: string, imageUrl: string) {
   const url = `${SITE_URL}${questionPath(p.taskType, p.slug)}`;

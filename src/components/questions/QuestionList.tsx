@@ -25,17 +25,26 @@ const GROUPS: { task: QuestionTask; title: string }[] = [
   { task: 'task2', title: 'Task 2 · Essays' },
 ];
 
+/** What each Task 2 essay type asks the writer to do, shown under its heading. */
+const ESSAY_TYPES: { type: string; hint: string }[] = [
+  { type: 'Agree or disagree', hint: 'Pick a side and defend it. The question ends “To what extent do you agree or disagree?”' },
+  { type: 'Advantages and disadvantages', hint: 'Weigh both sides, then give your judgement.' },
+  { type: 'Causes and effects', hint: 'Explain why it happens and what follows.' },
+  { type: 'Causes and solutions', hint: 'Explain why it happens and what can be done.' },
+  { type: 'Discuss both views', hint: 'Present both opinions, then give your own.' },
+];
+const OTHER_TYPE = 'Other questions';
+const typeOf = (q: QuestionSummary) => q.essayType ?? OTHER_TYPE;
+
 /** What a card says about the question: the chart type (Task 1) or what the essay asks for (Task 2), then the topic. */
 const kindOf = (q: QuestionSummary) => [q.taskType === 'task1' ? q.chartType : q.essayType, q.topic].filter(Boolean).join(' · ');
 
-export function QuestionCard({ q }: { q: QuestionSummary }) {
+export function QuestionCard({ q, grouped = false }: { q: QuestionSummary; /** Shown under its essay-type heading, so the card leaves the type out. */ grouped?: boolean }) {
   const chart = q.taskType === 'task1' ? q.image : undefined;
   return (
     <Link
       to={questionPath(q.taskType, q.slug)}
-      className={`group flex h-full flex-col overflow-hidden rounded-2xl border border-[var(--border-color)] bg-[var(--bg-card)] no-underline transition-[box-shadow,transform,border-color] duration-200 hover:-translate-y-0.5 hover:border-[var(--border-strong)] hover:shadow-[var(--shadow-md)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg-base)] motion-reduce:transition-none motion-reduce:hover:translate-y-0 ${
-        q.taskType === 'task2' ? 'border-t-[3px] border-t-[var(--ink-blue)]' : ''
-      }`}
+      className="group flex h-full flex-col overflow-hidden rounded-2xl border border-[var(--border-color)] bg-[var(--bg-card)] no-underline transition-[box-shadow,transform,border-color] duration-200 hover:-translate-y-0.5 hover:border-[var(--border-strong)] hover:shadow-[var(--shadow-md)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg-base)] motion-reduce:transition-none motion-reduce:hover:translate-y-0"
     >
       {chart && (
         // The chart itself: students know a question by its picture. Charts are
@@ -53,16 +62,25 @@ export function QuestionCard({ q }: { q: QuestionSummary }) {
         </span>
       )}
       <span className="flex flex-1 flex-col px-[1.125rem] pb-4 pt-4">
-        <span className="block text-xs font-semibold text-[var(--ink-blue)]">{kindOf(q)}</span>
+        <span className="flex items-center justify-between gap-3">
+          <span className="block text-xs font-semibold text-[var(--ink-blue)]">{q.taskType === 'task2' && grouped ? q.topic : kindOf(q)}</span>
+          {q.taskType === 'task2' && (
+            <span className="shrink-0 rounded-full bg-[var(--bg-subtle)] px-2.5 py-0.5 font-mono text-xs font-semibold tabular-nums text-[var(--ink-blue)]">Band {fmtBand(q.bestBand)}</span>
+          )}
+        </span>
         <span className="mb-3 mt-1.5 block font-display text-lg font-bold leading-tight tracking-[-0.01em] text-[var(--text-primary)]">
           {titleCase(q.title)}
         </span>
         {q.taskType === 'task2' && (
-          <span className="mb-4 line-clamp-4 font-serif text-[0.9375rem] leading-relaxed text-[var(--text-secondary)]">{q.excerpt}</span>
+          <span className="mb-4 block rounded-xl bg-[var(--bg-subtle)] px-4 py-3 text-sm leading-6 text-[var(--text-secondary)]">{q.excerpt}</span>
         )}
         <span className="mt-auto flex items-center gap-x-2 border-t border-[var(--border-color)] pt-3 text-sm">
-          <span className="font-mono text-[0.8125rem] font-semibold tabular-nums text-[var(--text-primary)]">Band {fmtBand(q.bestBand)}</span>
-          <span aria-hidden className="text-[var(--border-strong)]">·</span>
+          {q.taskType === 'task1' && (
+            <>
+              <span className="font-mono text-[0.8125rem] font-semibold tabular-nums text-[var(--text-primary)]">Band {fmtBand(q.bestBand)}</span>
+              <span aria-hidden className="text-[var(--border-strong)]">·</span>
+            </>
+          )}
           <span className="text-[0.8125rem] font-medium text-[var(--text-secondary)]">
             {q.hasStudentSample ? 'Student answer' : 'Model answer'}
             {q.sampleCount > 1 && <> · <span className="font-mono tabular-nums">{q.sampleCount}</span> answers</>}
@@ -80,6 +98,7 @@ export function QuestionCard({ q }: { q: QuestionSummary }) {
 export function QuestionList({ data, initialTask = 'all' }: { data: QuestionIndexData; initialTask?: TaskFilter }) {
   const [task, setTask] = useState<TaskFilter>(initialTask);
   const [topic, setTopic] = useState('');
+  const [essay, setEssay] = useState('');
   const [query, setQuery] = useState('');
 
   // Typing always updates the box at once; the list catches up behind it, so
@@ -98,9 +117,10 @@ export function QuestionList({ data, initialTask = 'all' }: { data: QuestionInde
     return data.questions.filter((q, i) => {
       if (task !== 'all' && q.taskType !== task) return false;
       if (topic && q.topic !== topic) return false;
+      if (essay && (q.taskType !== 'task2' || typeOf(q) !== essay)) return false;
       return words.every((w) => searchable[i].includes(w));
     });
-  }, [data.questions, searchable, task, topic, deferredQuery]);
+  }, [data.questions, searchable, task, topic, essay, deferredQuery]);
 
   // A topic earns a spot in the dropdown once at least two questions share
   // it; one question per topic just means every option narrows to a single
@@ -112,7 +132,14 @@ export function QuestionList({ data, initialTask = 'all' }: { data: QuestionInde
   );
   const showTopicFilter = data.questions.length >= 30 && topics.length > 0;
   const count = (t: TaskFilter) => (t === 'all' ? data.questions.length : data.questions.filter((q) => q.taskType === t).length);
-  const filtered = task !== 'all' || topic !== '' || query.trim() !== '';
+  const filtered = task !== 'all' || topic !== '' || essay !== '' || query.trim() !== '';
+  // The Task 2 essay types that have at least one question, in teaching order, with their counts.
+  const essayTypes = useMemo(() => {
+    const t2 = data.questions.filter((q) => q.taskType === 'task2');
+    return [...ESSAY_TYPES.map((e) => e.type), OTHER_TYPE]
+      .map((type) => ({ type, count: t2.filter((q) => typeOf(q) === type).length }))
+      .filter((e) => e.count > 0);
+  }, [data.questions]);
 
   return (
     <div className="mx-auto w-full max-w-[1160px] px-4 pb-16 pt-8 sm:px-6 sm:pt-12">
@@ -133,7 +160,7 @@ export function QuestionList({ data, initialTask = 'all' }: { data: QuestionInde
               key={t.id}
               type="button"
               aria-pressed={task === t.id}
-              onClick={() => { setTask(t.id); setTopic(''); }}
+              onClick={() => { setTask(t.id); setTopic(''); setEssay(''); }}
               className={`flex h-9 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-full border-0 px-4 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--ring)] sm:flex-none ${
                 task === t.id
                   ? 'bg-[var(--accent)] text-[var(--accent-foreground)]'
@@ -175,6 +202,26 @@ export function QuestionList({ data, initialTask = 'all' }: { data: QuestionInde
         </div>
       </div>
 
+      {task === 'task2' && essayTypes.length > 1 && (
+        <div role="group" aria-label="Essay type" className="mt-4 flex flex-wrap gap-2">
+          {[{ type: '', count: count('task2') }, ...essayTypes].map((e) => (
+            <button
+              key={e.type || 'all'}
+              type="button"
+              aria-pressed={essay === e.type}
+              onClick={() => setEssay(e.type)}
+              className={`inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full border px-4 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] ${
+                essay === e.type
+                  ? 'border-[var(--ink-blue-solid)] bg-[var(--ink-blue-solid)] text-white'
+                  : 'border-[var(--border-color)] bg-[var(--bg-card)] text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]'
+              }`}
+            >
+              {e.type || 'All types'} <span className="font-mono text-xs tabular-nums opacity-70">{e.count}</span>
+            </button>
+          ))}
+        </div>
+      )}
+
       <p className={`m-0 mt-4 text-sm text-[var(--text-secondary)] ${filtered ? '' : 'sr-only'}`} aria-live="polite">
         <span className="font-mono tabular-nums">{shown.length}</span> {shown.length === 1 ? 'question' : 'questions'}
       </p>
@@ -190,7 +237,7 @@ export function QuestionList({ data, initialTask = 'all' }: { data: QuestionInde
           {filtered && (
             <button
               type="button"
-              onClick={() => { setTask('all'); setTopic(''); setQuery(''); }}
+              onClick={() => { setTask('all'); setTopic(''); setEssay(''); setQuery(''); }}
               className="mt-5 inline-flex h-10 cursor-pointer items-center rounded-full border border-[var(--border-strong)] bg-[var(--bg-card)] px-5 text-sm font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-subtle)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
             >
               Show every question
@@ -210,9 +257,28 @@ export function QuestionList({ data, initialTask = 'all' }: { data: QuestionInde
                     <span className="font-mono tabular-nums">{inGroup.length}</span> {inGroup.length === 1 ? 'question' : 'questions'}
                   </span>
                 </h2>
-                <ul className="m-0 mt-4 grid list-none grid-cols-1 gap-[1.125rem] p-0 md:grid-cols-2 xl:grid-cols-3">
-                  {inGroup.map((q) => <li key={`${q.taskType}/${q.slug}`}><QuestionCard q={q} /></li>)}
-                </ul>
+                {g === 'task1' ? (
+                  <ul className="m-0 mt-4 grid list-none grid-cols-1 gap-[1.125rem] p-0 md:grid-cols-2 xl:grid-cols-3">
+                    {inGroup.map((q) => <li key={`${q.taskType}/${q.slug}`}><QuestionCard q={q} /></li>)}
+                  </ul>
+                ) : (
+                  [...ESSAY_TYPES.map((e) => e.type), OTHER_TYPE].map((type) => {
+                    const ofType = inGroup.filter((q) => typeOf(q) === type);
+                    if (!ofType.length) return null;
+                    const hint = ESSAY_TYPES.find((e) => e.type === type)?.hint;
+                    return (
+                      <div key={type} className="mt-6">
+                        <h3 className="m-0 flex flex-wrap items-baseline gap-x-3 font-display text-lg font-extrabold tracking-[-0.02em] text-[var(--text-primary)]">
+                          {type}
+                          {hint && <span className="font-sans text-sm font-normal tracking-normal text-[var(--text-secondary)]">{hint}</span>}
+                        </h3>
+                        <ul className="m-0 mt-3 grid list-none grid-cols-1 gap-[1.125rem] p-0 md:grid-cols-2 xl:grid-cols-3">
+                          {ofType.map((q) => <li key={`${q.taskType}/${q.slug}`}><QuestionCard q={q} grouped /></li>)}
+                        </ul>
+                      </div>
+                    );
+                  })
+                )}
               </section>
             );
           })}

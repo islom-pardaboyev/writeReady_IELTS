@@ -51,10 +51,12 @@ import { useWritingTrace } from "@/lib/writingTrace";
 interface Task1 {
   id: string;
   report: string;
+  createdAt?: number;
 }
 interface Task2 {
   id?: string;
   report: string;
+  createdAt?: number;
 }
 
 /**
@@ -124,8 +126,8 @@ function Quick() {
   );
   // Counts "New question" presses: each one starts the clock again from 0:00.
   const [questionRun, setQuestionRun] = useState(0);
-  const task1BagRef = useRef(new ShuffleBag<Task1>());
-  const task2BagRef = useRef(new ShuffleBag<Task2>());
+  const task1BagRef = useRef(new ShuffleBag<Task1>((t) => t.createdAt));
+  const task2BagRef = useRef(new ShuffleBag<Task2>((t) => t.createdAt));
   // Charts live in their own Firestore documents, so only the one on screen is
   // fetched — the shuffle bag holds prompts, not pictures.
   const { src: task1Chart, status: chartStatus, retry: retryChart } = useTask1ChartState(db, task1);

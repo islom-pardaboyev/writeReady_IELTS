@@ -1,4 +1,5 @@
 {
+  "$schema": "https://openapi.vercel.sh/vercel.json",
   "trailingSlash": false,
   "rewrites": [
     { "source": "/api/seen", "destination": "/api/combined?route=seen" },
@@ -9,6 +10,8 @@
     { "source": "/api/email-code", "destination": "/api/combined?route=email-code" },
     { "source": "/api/report-pdf", "destination": "/api/combined?route=report-pdf" },
     { "source": "/api/profile-photo", "destination": "/api/combined?route=profile-photo" },
+    { "source": "/api/blog-image", "destination": "/api/combined?route=blog-image" },
+    { "source": "/api/site-stats", "destination": "/api/combined?route=site-stats" },
     { "source": "/api/samples", "destination": "/api/combined?route=samples" },
     { "source": "/api/sample-review", "destination": "/api/combined?route=sample-review" },
     { "source": "/api/center-invite", "destination": "/api/combined?route=center-invite" },

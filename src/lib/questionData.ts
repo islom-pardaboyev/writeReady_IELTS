@@ -154,7 +154,7 @@ export function excerptOf(text: string, max = 180): string {
  * a bold title), and for Task 1 only the description, not the standard
  * "Summarise the information…" instruction every chart question ends with.
  */
-export function promptOf(taskType: QuestionTask, text: string, max = 220): string {
+export function promptOf(taskType: QuestionTask, text: string, max = taskType === 'task2' ? 360 : 220): string {
   let t = text.replace(/[*#_`]+/g, '').replace(/\s+/g, ' ').trim();
   if (taskType === 'task1') t = t.split(/\s*Summari[sz]e the information/i)[0].trim() || t;
   return excerptOf(t, max);

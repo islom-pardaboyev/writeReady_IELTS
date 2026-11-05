@@ -6,43 +6,10 @@ import { CommentSection } from '../../components/blog/CommentSection';
 import { useAuth } from '../../hooks/useAuth';
 import type { BlogPost } from '../../types/blog';
 import { Button } from '../../components/ui/Button';
-import { Badge } from '../../components/ui/badge';
-import { Card, CardContent } from '../../components/ui/Card';
-import { LogoLoader } from '../../components/ui/LogoLoader';
-import { sanitizeHtml } from '../../lib/sanitizeHtml';
-
-function renderMarkdown(content: string) {
-  const blocks = content.split(/\n\n+/);
-  return blocks.map((block, i) => {
-    const trimmed = block.trim();
-    if (trimmed.startsWith('### ')) {
-      return <h4 key={i} className="text-lg font-bold mt-6 mb-2 text-[var(--text-primary)]">{trimmed.slice(4)}</h4>;
-    }
-    if (trimmed.startsWith('## ')) {
-      return <h3 key={i} className="text-xl font-bold mt-8 mb-3 text-[var(--text-primary)]">{trimmed.slice(3)}</h3>;
-    }
-    if (trimmed.startsWith('# ')) {
-      return <h2 key={i} className="text-2xl font-bold mt-8 mb-3 text-[var(--text-primary)]">{trimmed.slice(2)}</h2>;
-    }
-    if (trimmed.startsWith('- ') || trimmed.startsWith('* ')) {
-      const items = trimmed.split('\n').filter((l) => l.startsWith('- ') || l.startsWith('* '));
-      return (
-        <ul key={i} className="list-disc pl-5 my-3 space-y-1">
-          {items.map((item, j) => (
-            <li key={j} className="text-[var(--text-primary)] leading-7">{item.slice(2)}</li>
-          ))}
-        </ul>
-      );
-    }
-    if (!trimmed) return null;
-    return <p key={i} className="text-[var(--text-primary)] leading-7 my-3">{trimmed}</p>;
-  });
-}
-
-function formatDate(d: Date | null): string {
-  if (!d) return '';
-  return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
-}
+import { ArticleBody } from '../../components/blog/ArticleBody';
+import { articleOutline } from '../../lib/articleOutline';
+import { ArticleRail } from '../../components/blog/ArticleRail';
+import { Skeleton } from '../../components/ui/Skeleton';
 
 export function BlogPostPage() {
   const { slug } = useParams<{ slug: string }>();
@@ -53,10 +20,7 @@ export function BlogPostPage() {
   const [liked, setLiked] = useState(false);
   const [likeCount, setLikeCount] = useState(0);
   const [likeLoading, setLikeLoading] = useState(false);
-  // A post is stored as HTML. It is cleaned before it goes on the page, so a
-  // script or handler that got into a stored post never runs for a reader.
-  const safeContent = useMemo(() => (post ? sanitizeHtml(post.content) : ''), [post]);
-
+  const outline = useMemo(() => (post ? articleOutline(post.content) : []), [post]);
   useEffect(() => {
     if (!slug) return;
     // Guards against a stale response overwriting the page: if the user
@@ -113,8 +77,16 @@ export function BlogPostPage() {
   if (loading) {
     return (
       <Layout>
-        <div className="flex justify-center py-20">
-          <LogoLoader size={56} />
+        <div role="status" aria-label="Loading the article" className="mx-auto max-w-[680px] px-4 py-10">
+          <Skeleton className="h-4 w-40" />
+          <Skeleton className="mt-6 h-6 w-28 rounded-full" />
+          <Skeleton className="mt-4 h-9 w-full" />
+          <Skeleton className="mt-3 h-9 w-3/4" />
+          <Skeleton className="mt-5 h-4 w-52" />
+          <Skeleton className="mt-8 h-64 w-full rounded-xl" />
+          <div className="mt-8 space-y-3">
+            {['w-full', 'w-[96%]', 'w-full', 'w-[90%]', 'w-3/5'].map((w, i) => <Skeleton key={i} className={`h-4 ${w}`} />)}
+          </div>
         </div>
       </Layout>
     );
@@ -131,69 +103,11 @@ export function BlogPostPage() {
     );
   }
 
-  // Support both HTML (new posts) and legacy markdown
-  const isHtml = post.content.trimStart().startsWith('<');
-  // Only ever given `safeContent`: the one place stored HTML is inserted as HTML.
-  const renderContent = (safeHtml: string) => (
-    <div
-      // The same .article rules as the editor (src/index.css), in both themes.
-      className="article"
-      dangerouslySetInnerHTML={{ __html: safeHtml }}
-    />
-  );
-
-  const paragraphs = isHtml ? [] : post.content.split(/\n\n+/).filter((b) => b.trim());
-  const ctaIndex = Math.floor((isHtml ? 1 : paragraphs.length) * 0.4);
-  const beforeCTA = isHtml ? safeContent : paragraphs.slice(0, ctaIndex).join('\n\n');
-  const afterCTA = isHtml ? '' : paragraphs.slice(ctaIndex).join('\n\n');
-
   return (
     <Layout>
-      <div className="max-w-[680px] mx-auto px-4 py-10">
-        {/* Breadcrumb */}
-        <div className="text-sm text-[var(--text-secondary)] mb-6">
-          <Link to="/blog" className="hover:text-brand-600 no-underline">Blog</Link>
-          <span className="mx-2">›</span>
-          <span>{post.category}</span>
-        </div>
-
-        {/* Header */}
-        <Badge variant="info" className="mb-3 text-[0.7rem] uppercase tracking-wide">{post.category}</Badge>
-        <h1 className="text-3xl font-bold text-[var(--text-primary)] mb-3 leading-tight">{post.title}</h1>
-        <p className="text-[var(--text-secondary)] text-sm mb-6">
-          By {post.author} · {formatDate(post.publishedAt)}
-        </p>
-
-        {post.featuredImage && (
-          <img
-            src={post.featuredImage}
-            alt={post.title}
-            width={680}
-            height={320}
-            className="w-full rounded-xl mb-8 object-cover max-h-80"
-          />
-        )}
-
-        {/* Content before CTA */}
-        {isHtml ? renderContent(beforeCTA) : <div className="article">{renderMarkdown(beforeCTA)}</div>}
-
-        {/* CTA block */}
-        <Card className="my-8 p-6 text-center bg-brand-50 dark:bg-brand-900/20 border-brand-200 dark:border-brand-800">
-          <CardContent className="p-0">
-            <p className="font-semibold text-[var(--text-primary)] mb-3">
-              {post.ctaText || 'Want feedback like this on your own essay? Try WriteReady free.'}
-            </p>
-            <Link
-              to={post.ctaLink || '/auth?mode=signup'}
-              className="inline-block bg-brand-600 text-white font-semibold px-6 py-2.5 rounded-lg no-underline hover:bg-brand-700 transition-colors"
-            >
-              Get Started Free
-            </Link>
-          </CardContent>
-        </Card>
-
-        {/* Content after CTA */}
-        {afterCTA && <div className="article">{renderMarkdown(afterCTA)}</div>}
+      <div className="mx-auto grid max-w-[1080px] grid-cols-1 gap-x-14 px-4 py-10 xl:grid-cols-[minmax(0,680px)_280px] xl:justify-center">
+        <div className="mx-auto w-full max-w-[680px] min-w-0">
+        <ArticleBody post={post} />
 
         {/* Like button */}
         <div className="flex items-center gap-3 mt-10 pt-6 border-t border-[var(--border-color)]">
@@ -249,6 +163,8 @@ export function BlogPostPage() {
             </div>
           </div>
         )}
+        </div>
+        <ArticleRail outline={outline} />
       </div>
     </Layout>
   );

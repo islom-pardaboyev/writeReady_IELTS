@@ -1,12 +1,11 @@
-import { useRef, useSyncExternalStore } from "react";
+import { lazy, Suspense, useRef, useSyncExternalStore } from "react";
 import { Link, NavLink, useNavigate } from "react-router";
-import gsap from "gsap";
-import { ScrollTrigger } from "gsap/ScrollTrigger";
-import { useGSAP } from "@gsap/react";
+import { gsap, useGSAP } from "@/lib/gsapSetup";
 import { Download, LayoutDashboard, LogOut, Menu, Star, User, Wallet } from "lucide-react";
 import { useAuth } from "../../hooks/useAuth";
 import { canInstall, getVersion, install, subscribe } from "@/lib/pwaInstall";
-import Logo from "/logo.svg";
+// A file in public/: a plain address, so the build's Node render of the sample pages can load this header too.
+const Logo = "/logo.svg";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -16,10 +15,10 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
 import { Button } from "../ui/Button";
-import { NotificationBell } from "../ui/NotificationBell";
+// Loaded only for a signed-in student: it reads the database, which the build's Node render of the sample pages must not load.
+const NotificationBell = lazy(() => import("../ui/NotificationBell").then((m) => ({ default: m.NotificationBell })));
 import { formatUZS } from '@/lib/money';
 
-gsap.registerPlugin(useGSAP, ScrollTrigger);
 
 export function SubscriptionBadge({
   plan,
@@ -73,9 +72,8 @@ export function SubscriptionBadge({
 const navLinkClass =
   "text-[var(--text-primary)] text-[0.9375rem] font-semibold px-3.5 py-2 rounded-full no-underline hover:bg-[var(--bg-subtle)] transition-colors aria-[current=page]:bg-[var(--accent)] aria-[current=page]:text-[var(--accent-foreground)]";
 
-// The site's main links, in order. The sample-answer pages draw their own
-// copy of this header (src/components/questions/QuestionsShell.tsx, which the
-// build renders to static HTML); keep the two lists in step.
+// The site's main links, in order. This is the one header of the whole site,
+// including the sample-answer pages (src/components/questions/QuestionsShell.tsx).
 const NAV_LINKS: [to: string, label: string][] = [
   ["/writing/mock", "Writing"],
   ["/level-test", "Level test"],
@@ -149,7 +147,8 @@ export function Header({ onBrand = false }: { onBrand?: boolean } = {}) {
     <>
       <header
         ref={root}
-        className={`pointer-events-none sticky top-0 z-30 px-2 pb-3 pt-3 [--hdr-card:var(--bg-card)] [--hdr-border:var(--border-color)] [--hdr-ink:var(--ink-blue)] [--hdr-t2:var(--text-secondary)] [--hdr-text:var(--text-primary)] [--hp:0] sm:px-4${onBrand ? " hdr-brand [--wb:1] [--hdr-bg:var(--color-brand-700)] dark:[--hdr-bg:var(--color-brand-900)]" : ""}`}
+        data-site-header
+        className={`pointer-events-none sticky top-0 z-30 px-2 pb-3 pt-3 [--hdr-card:var(--bg-card)] [--hdr-border:var(--border-color)] [--hdr-ink:var(--ink-blue)] [--hdr-accent-fg:var(--accent-foreground)] [--hdr-accent:var(--accent)] [--hdr-subtle:var(--bg-subtle)] [--hdr-t2:var(--text-secondary)] [--hdr-text:var(--text-primary)] [--hp:0] sm:px-4${onBrand ? " hdr-brand [--wb:1] [--hdr-bg:var(--color-brand-700)] dark:[--hdr-bg:var(--color-brand-900)]" : ""}`}
         style={
           onBrand
             ? ({
@@ -163,15 +162,19 @@ export function Header({ onBrand = false }: { onBrand?: boolean } = {}) {
       >
         <div
           ref={bar}
-          className="pointer-events-auto mx-auto flex h-[68px] max-w-[1280px] items-center justify-between gap-2 rounded-full border border-[var(--border-color)] px-4 sm:px-6"
+          className="pointer-events-auto mx-auto grid h-[68px] max-w-[1280px] grid-cols-[1fr_auto] items-center gap-2 rounded-full lg:grid-cols-[1fr_auto_1fr] border border-[var(--border-color)] px-4 sm:px-6"
           style={
             onBrand
               ? {
                   "--text-primary": "color-mix(in srgb, var(--hdr-text) calc(var(--sw) * 100%), #fff)",
                   "--text-secondary": "color-mix(in srgb, var(--hdr-t2) calc(var(--sw) * 100%), rgb(255 255 255 / 0.85))",
                   "--border-color": "color-mix(in srgb, var(--hdr-border) calc(var(--sw) * 100%), rgb(255 255 255 / 0))",
-                  "--ink-blue": "color-mix(in srgb, var(--hdr-ink) calc(var(--sw) * 100%), #ffdf8a)",
+                  "--ink-blue": "color-mix(in srgb, var(--hdr-ink) calc(var(--sw) * 100%), var(--lime))",
                   "--bg-card": "color-mix(in srgb, var(--hdr-card) calc(var(--sw) * 100%), transparent)",
+                  // The account button, the current page's pill and link hovers use these two pairs.
+                  "--bg-subtle": "color-mix(in srgb, var(--hdr-subtle) calc(var(--sw) * 100%), rgb(255 255 255 / 0.16))",
+                  "--accent": "color-mix(in srgb, var(--hdr-accent) calc(var(--sw) * 100%), rgb(255 255 255 / 0.2))",
+                  "--accent-foreground": "color-mix(in srgb, var(--hdr-accent-fg) calc(var(--sw) * 100%), #fff)",
                   background: "color-mix(in srgb, var(--hdr-card) calc(var(--bw) * 94%), transparent)",
                   backdropFilter: "blur(calc(var(--bw) * 22px))",
                   WebkitBackdropFilter: "blur(calc(var(--bw) * 22px))",
@@ -201,17 +204,18 @@ export function Header({ onBrand = false }: { onBrand?: boolean } = {}) {
           </span>
         </Link>
 
-        <nav className="flex shrink-0 items-center gap-1">
-          <div className="hidden items-center gap-1 lg:flex">
-            {NAV_LINKS.map(([to, label]) => (
-              <NavLink key={to} to={to} className={navLinkClass}>
-                {label}
-              </NavLink>
-            ))}
-          </div>
+        {/* Logo at the left, the links in the middle, the account and sign-in at the right. */}
+        <nav aria-label="Main" className="hidden items-center gap-1 lg:flex">
+          {NAV_LINKS.map(([to, label]) => (
+            <NavLink key={to} to={to} className={navLinkClass}>
+              {label}
+            </NavLink>
+          ))}
+        </nav>
 
+        <div className="flex shrink-0 items-center justify-self-end gap-1">
           <ThemeToggle />
-          <NotificationBell />
+          {user && <Suspense fallback={null}><NotificationBell /></Suspense>}
 
           {user && !isAdminAccount ? (
             <DropdownMenu>
@@ -396,7 +400,7 @@ export function Header({ onBrand = false }: { onBrand?: boolean } = {}) {
               )}
             </DropdownMenuContent>
           </DropdownMenu>
-        </nav>
+        </div>
         </div>
       </header>
     </>

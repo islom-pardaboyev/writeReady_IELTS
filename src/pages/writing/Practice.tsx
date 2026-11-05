@@ -50,9 +50,11 @@ import { emptyPlans, hasPlan, readPlans, type Plans } from "@/lib/planNotes";
 interface Task1 {
   id: string;
   report: string;
+  createdAt?: number;
 }
 interface Task2 {
   report: string;
+  createdAt?: number;
 }
 
 function hasAccess(data: Record<string, unknown>): boolean {
@@ -104,8 +106,8 @@ function Practice() {
   const confirmLeave = useUnsavedWork(
     (userText1.trim().length > 0 || userText2.trim().length > 0) && !checkingAccess,
   );
-  const task1BagRef = useRef(new ShuffleBag<Task1>());
-  const task2BagRef = useRef(new ShuffleBag<Task2>());
+  const task1BagRef = useRef(new ShuffleBag<Task1>((t) => t.createdAt));
+  const task2BagRef = useRef(new ShuffleBag<Task2>((t) => t.createdAt));
   // Charts live in their own Firestore documents, so only the one on screen is
   // fetched — the shuffle bag holds prompts, not pictures.
   const { src: task1Chart, status: chartStatus, retry: retryChart } = useTask1ChartState(db, task1);

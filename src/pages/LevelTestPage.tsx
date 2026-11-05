@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
-import { Clock, Gauge, Info, X } from 'lucide-react';
+import { Clock, Info, X } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import { Layout } from '@/components/layout/Layout';
 import { AppShell } from '@/components/layout/AppShell';
@@ -24,8 +24,18 @@ import {
  */
 
 const BIG = 'h-12 w-full rounded-full text-base font-bold';
-const SHEET_SHADOW = 'shadow-[0_8px_24px_rgba(20,19,43,0.22)] dark:shadow-[0_8px_24px_rgba(0,0,0,0.45)]';
 const RUNGS = LEVEL_SCALE.map((s) => s.code);
+
+/** A rough guide from each level to IELTS Writing, shown on the result. Worded as "around", never as a score. */
+const IELTS_GUIDE: Record<string, string> = {
+  A1: 'IELTS Writing starts at around level B1. Keep building your English, then try a mock exam.',
+  A2: 'IELTS Writing starts at around level B1. Keep building your English, then try a mock exam.',
+  B1: 'Most B1 writers score around 4.0 to 5.0 on IELTS Writing.',
+  'B1+': 'Most writers at this level score around 5.0 on IELTS Writing.',
+  B2: 'Most B2 writers score around 5.5 to 6.5 on IELTS Writing.',
+  C1: 'Most C1 writers score around 7.0 to 8.0 on IELTS Writing.',
+  C2: 'Most C2 writers score around 8.5 to 9.0 on IELTS Writing.',
+};
 
 type View = 'start' | 'question' | 'result';
 
@@ -34,6 +44,14 @@ function Card({ children }: { children: ReactNode }) {
     <div className="overflow-hidden rounded-3xl border border-[var(--border-color)] bg-[var(--bg-card)] shadow-[var(--shadow-sm)]">
       {children}
     </div>
+  );
+}
+
+function Key({ children }: { children: ReactNode }) {
+  return (
+    <kbd className="mx-0.5 inline-block min-w-5 rounded border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-1.5 py-px text-center font-mono text-[0.6875rem] font-semibold text-[var(--text-primary)]">
+      {children}
+    </kbd>
   );
 }
 
@@ -166,6 +184,31 @@ export function LevelTestPage() {
       setView('result');
     }
   };
+  // Keyboard: 1-4 or A-D picks an answer, Enter or the right arrow goes on, the left arrow goes back.
+  useEffect(() => {
+    if (view !== 'question') return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const target = e.target as HTMLElement | null;
+      const onControl = !!target?.closest('button, a, select, textarea, input[type="text"], input[type="search"]');
+      const pick = e.key.length === 1 ? Math.max('1234'.indexOf(e.key), 'abcd'.indexOf(e.key.toLowerCase())) : -1;
+      if (pick >= 0 && pick < question.options.length) {
+        e.preventDefault();
+        choose(pick);
+      } else if ((e.key === 'Enter' && !onControl) || e.key === 'ArrowRight') {
+        if (chosen === null) return;
+        e.preventDefault();
+        next();
+      } else if (e.key === 'ArrowLeft' && index > 0) {
+        e.preventDefault();
+        setIndex(index - 1);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- choose and next only read the current state this effect already lists
+  }, [view, index, chosen, question]);
+
   const begin = (fresh: boolean) => {
     if (fresh) {
       clearProgress();
@@ -185,40 +228,24 @@ export function LevelTestPage() {
       <div className="mx-auto w-full max-w-[560px] px-4 pb-16 pt-6 sm:pt-10">
         {view === 'start' && (
           <Card>
-            <div className="bg-brand-600 p-4 text-white sm:p-5">
-              <div className={`flex items-center gap-3.5 rounded-2xl bg-[var(--bg-card)] p-3.5 text-[var(--text-primary)] ${SHEET_SHADOW}`}>
-                <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-field-lilac text-field-ink">
-                  <Gauge size={24} aria-hidden="true" />
-                </span>
-                <div className="min-w-0">
-                  <p className="text-xs text-[var(--text-secondary)]">Free, {TEST_LENGTH} questions</p>
-                  <p className="font-display text-xl font-extrabold leading-tight tracking-[-0.015em]">Level test</p>
-                </div>
-              </div>
-              <div className="mt-5">
-                <Ladder height={96} />
-              </div>
+            <div className="bg-brand-600 px-4 pt-10 text-white sm:px-5 sm:pt-12">
+              <Ladder height={110} />
             </div>
             <div className="px-[18px] pb-[18px] pt-[22px] sm:px-6 sm:pb-6">
               <h1 ref={titleRef} tabIndex={-1} className="text-balance font-display text-2xl font-extrabold leading-[1.15] tracking-[-0.025em] outline-none">
-                English level check
+                Find your English level in {TEST_MINUTES} minutes
               </h1>
               <p className="mt-2 text-base leading-relaxed text-[var(--text-secondary)]">
-                Questions start easy and get harder, from {RUNGS[0]} to {RUNGS[RUNGS.length - 1]}. At the end you see your level.
+                Questions start easy and get harder, from {RUNGS[0]} to {RUNGS[RUNGS.length - 1]}. You get your level and what it means for your IELTS writing.
               </p>
               <p lang="uz" className="mt-2 text-sm leading-relaxed text-[var(--text-secondary)]">
                 Ingliz tili darajangizni bepul aniqlang: {TEST_LENGTH} ta savol, taxminan {TEST_MINUTES} daqiqa.
               </p>
-              <dl className="mt-5 border-t border-[var(--border-color)] text-sm">
-                <div className="flex items-center justify-between gap-3 border-b border-[var(--border-color)] py-3">
-                  <dt className="text-[var(--text-secondary)]">Questions</dt>
-                  <dd className="font-mono font-semibold">{TEST_LENGTH}</dd>
-                </div>
-                <div className="flex items-center justify-between gap-3 border-b border-[var(--border-color)] py-3">
-                  <dt className="text-[var(--text-secondary)]">Time</dt>
-                  <dd className="font-semibold">About <span className="font-mono">{TEST_MINUTES}</span> minutes</dd>
-                </div>
-              </dl>
+              <ul className="m-0 mt-5 flex list-none flex-wrap gap-2 p-0 text-sm font-bold">
+                {['Free', `${TEST_LENGTH} questions`, `About ${TEST_MINUTES} minutes`].map((c) => (
+                  <li key={c} className="rounded-full bg-[var(--bg-subtle)] px-4 py-2 text-[var(--ink-blue)]">{c}</li>
+                ))}
+              </ul>
               <div className="mt-5 flex flex-col gap-2.5">
                 {savedCount > 0 ? (
                   <>
@@ -228,7 +255,7 @@ export function LevelTestPage() {
                     <Button variant="outline" className={BIG} onClick={() => begin(true)}>Start again</Button>
                   </>
                 ) : (
-                  <Button className={BIG} onClick={() => begin(true)}>Start climbing</Button>
+                  <Button className={BIG} onClick={() => begin(true)}>Start the test</Button>
                 )}
               </div>
               <Note />
@@ -317,6 +344,9 @@ export function LevelTestPage() {
             <p className="mt-3 text-center text-xs text-[var(--text-secondary)]" aria-live="polite">
               <span className="font-mono">{answered}</span> of <span className="font-mono">{TEST_LENGTH}</span> answered
             </p>
+            <p className="mt-2 hidden text-center text-xs text-[var(--text-secondary)] md:block">
+              Press <Key>A</Key>–<Key>D</Key> or <Key>1</Key>–<Key>4</Key> to answer, <Key>Enter</Key> for next, <Key>←</Key> to go back
+            </p>
           </div>
         )}
 
@@ -336,9 +366,13 @@ export function LevelTestPage() {
               <p className="mt-2 text-base leading-relaxed text-[var(--text-secondary)]">
                 You answered <b className="font-mono font-semibold text-[var(--text-primary)]">{score}</b> of <span className="font-mono">{TEST_LENGTH}</span> questions correctly.
               </p>
+              <div className="mt-5 rounded-2xl bg-[var(--bg-subtle)] px-5 py-4">
+                <p className="m-0 text-xs font-bold uppercase tracking-[0.12em] text-[var(--ink-blue)]">What {level.code} means for IELTS</p>
+                <p className="m-0 mt-1.5 text-[0.9375rem] leading-relaxed text-[var(--text-primary)]">{IELTS_GUIDE[level.code]}</p>
+              </div>
               <div className="mt-5 flex flex-col gap-2.5">
                 {user ? (
-                  <Button asChild className={BIG}><Link to="/writing/practice">Start writing</Link></Button>
+                  <Button asChild className={BIG}><Link to="/writing/mock">Try a free mock exam</Link></Button>
                 ) : (
                   <Button asChild className={BIG}><Link to="/auth?mode=signup">Create a free account</Link></Button>
                 )}

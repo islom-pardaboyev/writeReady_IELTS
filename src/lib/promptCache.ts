@@ -20,6 +20,8 @@ import { loadFlags, writeFlags } from "./flags";
 export interface PromptItem {
   id: string;
   report: string;
+  /** When the admin added it, in ms; the shuffle bags use it to mix old and new prompts. Absent on a prompt that predates the date. */
+  createdAt?: number;
 }
 
 export interface PromptLists {
@@ -27,7 +29,7 @@ export interface PromptLists {
   task2: PromptItem[];
 }
 
-const KEY = "writeready.prompts.v1";
+const KEY = "writeready.prompts.v2";
 /** No version set yet (the admin has not changed a prompt since this shipped): trust a saved copy for a day. */
 const UNVERSIONED_MAX_AGE = 24 * 60 * 60 * 1000;
 /** Even with a matching version, fetch again after a week, in case a change was made some other way. */
@@ -87,8 +89,10 @@ function firestoreSource(db: Firestore): PromptSource {
       ]);
       const pick = (docs: typeof t1.docs) =>
         docs.flatMap((d) => {
-          const report = d.data().report;
-          return typeof report === "string" && report.trim() ? [{ id: d.id, report }] : [];
+          const { report, createdAt } = d.data();
+          if (typeof report !== "string" || !report.trim()) return [];
+          const at = createdAt?.toMillis?.() ?? (createdAt instanceof Date ? createdAt.getTime() : undefined);
+          return [{ id: d.id, report, ...(typeof at === "number" ? { createdAt: at } : {}) }];
         });
       return { task1: pick(t1.docs), task2: pick(t2.docs) };
     },

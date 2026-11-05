@@ -1,3 +1,4 @@
+import { markdownToHtml } from '@/lib/markdownToHtml';
 import { useEditor, useEditorState, EditorContent, type Editor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import TextAlign from '@tiptap/extension-text-align';
@@ -5,7 +6,7 @@ import { Table } from '@tiptap/extension-table';
 import TableRow from '@tiptap/extension-table-row';
 import TableCell from '@tiptap/extension-table-cell';
 import TableHeader from '@tiptap/extension-table-header';
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import {
   Bold,
   Code,
@@ -85,7 +86,13 @@ function readToolbarState(editor: Editor) {
   };
 }
 
+/** Plain text that is written in Markdown (headings, **bold**, - or 1. lists) rather than just words. */
+const looksLikeMarkdown = (text: string) =>
+  /^#{1,6}\s+\S/m.test(text) || /\*\*[^*\n]+\*\*/.test(text) || /^\s*[-*]\s+\S/m.test(text) || /^\s*\d+[.)]\s+\S/m.test(text);
+
 export function RichEditor({ value, onChange }: Props) {
+  // The paste handler below is created with the editor, so it reaches the editor through this.
+  const editorRef = useRef<Editor | null>(null);
   const editor = useEditor({
     extensions: [
       // StarterKit 3 already includes Underline and Link.
@@ -98,6 +105,18 @@ export function RichEditor({ value, onChange }: Props) {
     ],
     content: value || '',
     editorProps: {
+      // Text pasted from a file or an AI chat arrives as plain Markdown. Turn it into real
+      // headings, bold and lists instead of putting the marks on the page. Pasted rich
+      // text (from a web page or Word) is left to the editor as it was.
+      handlePaste(_view, event) {
+        const data = event.clipboardData;
+        if (!data || data.types.includes('text/html')) return false;
+        const text = data.getData('text/plain');
+        if (!looksLikeMarkdown(text)) return false;
+        event.preventDefault();
+        editorRef.current?.commands.insertContent(markdownToHtml(text, { dropTitle: false }));
+        return true;
+      },
       // The same .article rules as the published post, so what is typed here is what readers see.
       attributes: { class: 'article min-h-[260px] px-4 py-3 outline-none', 'aria-label': 'Article text' },
     },
@@ -106,6 +125,7 @@ export function RichEditor({ value, onChange }: Props) {
     },
   });
 
+  editorRef.current = editor;
   const state = useEditorState({ editor, selector: ({ editor: e }) => (e ? readToolbarState(e) : null) });
 
   // Sync external value changes (e.g. when editing existing post)

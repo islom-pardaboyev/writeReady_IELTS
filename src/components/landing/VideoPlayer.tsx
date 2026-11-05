@@ -18,6 +18,15 @@ const CTRL_BTN =
 /** The landing page's video player: our own controls in the site's style instead of the browser's. */
 export function VideoPlayer({ src, poster, title }: { src: string; poster?: string; title: string }) {
   const wrapRef = useRef<HTMLDivElement>(null);
+  // The poster picture (about 85 KB each) is fetched only when the player is near the screen, not with the first paint.
+  const [nearView, setNearView] = useState(typeof IntersectionObserver === 'undefined');
+  useEffect(() => {
+    const el = wrapRef.current;
+    if (nearView || !el) return;
+    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { setNearView(true); io.disconnect(); } }, { rootMargin: '600px' });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [nearView]);
   const videoRef = useRef<HTMLVideoElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
   const hideTimer = useRef<number | undefined>(undefined);
@@ -143,7 +152,7 @@ export function VideoPlayer({ src, poster, title }: { src: string; poster?: stri
       <video
         ref={videoRef}
         preload="none"
-        poster={poster}
+        poster={nearView ? poster : undefined}
         playsInline
         onClick={toggle}
         onPlay={() => { setStarted(true); setPlaying(true); setEnded(false); wake(); }}

@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
@@ -6,12 +6,12 @@ import { useGSAP } from '@gsap/react';
 import { ArrowRight, ArrowUpRight, Bot, Send } from 'lucide-react';
 import { TELEGRAM_BOT_URL, TELEGRAM_CHANNEL_URL } from '@/lib/links';
 import { TELEGRAM_CONTACT_URL } from '@/lib/legal';
+import { useSiteStats } from '@/lib/siteStats';
 import { useShowTelegramBot } from '@/hooks/useFeatureFlag';
 import { Header } from '@/components/layout/Header';
 import { SkipLink } from '@/components/layout/SkipLink';
 import { FaqAccordion, FaqAnswerStyles } from '@/components/ui/FaqAccordion';
 import { ExamRoomDemo } from '@/components/landing/ExamRoomDemo';
-import { HeroMarks } from '@/components/landing/HeroMarks';
 import { MockScreen, PracticeScreen, QuickScreen, RelaxScreen } from '@/components/landing/ModeScreens';
 import { VideoPlayer } from '@/components/landing/VideoPlayer';
 import { HOME_QUESTIONS } from '@/lib/faq';
@@ -59,11 +59,14 @@ const MODES = [
 
 /** The four criteria of one sample report, each on its own colour field. */
 const SCORE_FIELDS = [
-  { name: 'Task Response', band: SAMPLE_BANDS[0][1], text: 'How fully you answer the question. One score for each IELTS criterion, with the reason.', field: 'bg-brand-600 text-white' },
-  { name: 'Coherence and Cohesion', band: SAMPLE_BANDS[1][1], text: 'How clearly your ideas are organised and linked.', field: 'bg-field-amber text-field-ink' },
+  { name: 'Task Response', band: SAMPLE_BANDS[0][1], text: 'How fully you answer the question.', field: 'bg-brand-600 text-white' },
+  { name: 'Coherence and Cohesion', band: SAMPLE_BANDS[1][1], text: 'How clearly your ideas are linked.', field: 'bg-field-amber text-field-ink' },
   { name: 'Lexical Resource', band: SAMPLE_BANDS[2][1], text: 'The range and precision of your words.', field: 'bg-field-mint text-field-ink' },
   { name: 'Grammatical Range', band: SAMPLE_BANDS[3][1], text: 'The range and accuracy of your grammar.', field: 'bg-field-lilac text-field-ink' },
 ];
+
+/** The overall band of the sample report: the mean of the four, to the nearest half band. */
+const SAMPLE_OVERALL = Math.round((SCORE_FIELDS.reduce((sum, f) => sum + f.band, 0) / SCORE_FIELDS.length) * 2) / 2;
 
 const DEMO_VIDEOS = [
   {
@@ -107,7 +110,71 @@ function ModeScreen({ kind }: { kind: (typeof MODES)[number]['shot'] }) {
   );
 }
 
+const CARD = 'rounded-[20px] border border-white/15 bg-brand-800/70 p-5 backdrop-blur-sm dark:bg-black/30';
+const CARD_HEAD = 'm-0 mb-3 flex items-baseline justify-between gap-3 text-[0.8125rem] font-semibold text-white/80';
+
+/** The width the exam demo is laid out at before it is shrunk to a card. */
+const EXAM_NATURAL = 720;
+
+/**
+ * From 1280px the exam demo sits in a card the size of the two beside it: it is laid out at its
+ * natural width and shrunk to fit, so it stays the real screen. Below that it runs at full width.
+ */
+function ScaledExam() {
+  const wrap = useRef<HTMLDivElement>(null);
+  const inner = useRef<HTMLDivElement>(null);
+  const [wide, setWide] = useState(() => typeof window !== 'undefined' && window.matchMedia('(min-width: 1280px)').matches);
+  const [box, setBox] = useState<{ scale: number; height: number } | null>(null);
+
+  useEffect(() => {
+    const mq = window.matchMedia('(min-width: 1280px)');
+    const on = () => setWide(mq.matches);
+    mq.addEventListener('change', on);
+    return () => mq.removeEventListener('change', on);
+  }, []);
+
+  useLayoutEffect(() => {
+    const w = wrap.current;
+    const i = inner.current;
+    if (!wide || !w || !i) return;
+    const measure = () => {
+      const scale = w.clientWidth / EXAM_NATURAL;
+      setBox({ scale, height: i.offsetHeight * scale });
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(w);
+    ro.observe(i);
+    return () => ro.disconnect();
+  }, [wide]);
+
+  if (!wide) return <ExamRoomDemo />;
+  return (
+    <div ref={wrap} className="w-full overflow-hidden" style={box ? { height: box.height } : undefined}>
+      <div ref={inner} style={{ width: EXAM_NATURAL, transform: `scale(${box?.scale ?? 1})`, transformOrigin: '0 0' }}>
+        <ExamRoomDemo />
+      </div>
+    </div>
+  );
+}
+
+/** One figure of the first screen: a number in the serif face over a small label. `count` counts up when the page opens. */
+function Figure({ value, count, label, align = 'left' }: { value?: string; count?: number; label: string; align?: 'left' | 'right' }) {
+  return (
+    <div data-figure data-from={align === 'right' ? 'right' : 'left'} className={align === 'right' ? 'text-right' : ''}>
+      <p
+        className="font-accent m-0 text-[3.5rem] leading-none tracking-[-0.02em] tabular-nums"
+        {...(count !== undefined ? { 'data-count': count } : {})}
+      >
+        {value ?? count?.toLocaleString('en-US')}
+      </p>
+      <p className="m-0 mt-1.5 text-[0.6875rem] font-semibold uppercase tracking-[0.12em] text-white/75">{label}</p>
+    </div>
+  );
+}
+
 export function LandingPage() {
+  const stats = useSiteStats();
   // Admin → Telegram bot: the bot is left off the page until the admin announces it.
   const botShown = useShowTelegramBot();
 
@@ -123,7 +190,18 @@ export function LandingPage() {
         const once = (trigger: Element | string, start = 'top 88%') => ({ trigger, start, once: true });
 
         gsap.to('[data-progress]', { scaleX: 1, ease: 'none', scrollTrigger: { start: 0, end: 'max', scrub: 0.3 } });
-        gsap.from('[data-hero]', { y: 28, opacity: 0, duration: 0.8, ease: 'power3.out', stagger: 0.09, delay: 0.05, clearProps: 'transform,opacity' });
+        // The first screen arrives from five directions, each piece its own way.
+        const intro = gsap.timeline({ defaults: { ease: 'power3.out' } });
+        intro
+          .from('[data-site-header]', { y: -60, opacity: 0, duration: 0.8, clearProps: 'transform,opacity' }, 0) // from above
+          .from('#hero-title', { scale: 0.88, y: 24, opacity: 0.02, duration: 0.6, transformOrigin: '50% 60%', clearProps: 'transform,opacity' }, 0) // small to big
+          .from('#hero-title em', { scale: 0.4, opacity: 0, rotate: -4, duration: 0.6, stagger: 0.15, transformOrigin: '50% 60%', ease: 'back.out(1.7)', clearProps: 'transform,opacity' }, 0.35) // from the middle of the word
+          .from('[data-hero]:not(#hero-title)', { y: 36, opacity: 0.02, duration: 0.55, stagger: 0.08, clearProps: 'transform,opacity' }, 0.1) // from below
+          .from('[data-from="left"]', { x: -80, opacity: 0, duration: 0.7, stagger: 0.08, clearProps: 'transform,opacity' }, 0.15) // from the left
+          .from('[data-from="right"]', { x: 80, opacity: 0, duration: 0.7, stagger: 0.08, clearProps: 'transform,opacity' }, 0.15) // from the right
+          .from('[data-card]', { y: 80, opacity: 0, scale: 0.92, duration: 0.8, stagger: 0.1, transformOrigin: '50% 100%', clearProps: 'transform,opacity' }, 0.35) // rising and growing
+          .from('[data-glow]', { opacity: 0, scale: 0.7, duration: 1.2, transformOrigin: '50% 100%' }, 0.2); // the glow swells up from nothing
+        gsap.to('[data-glow]', { opacity: 0.55, duration: 4.5, delay: 1.6, ease: 'sine.inOut', yoyo: true, repeat: -1 });
 
         gsap.from('[data-score]', { y: 44, opacity: 0, duration: 0.7, ease: 'power3.out', stagger: 0.1, scrollTrigger: once('[data-score-list]', 'top 92%') });
         gsap.from('[data-score-note]', { y: 20, opacity: 0, duration: 0.6, ease: 'power3.out', scrollTrigger: once('[data-score-note]', 'top 95%') });
@@ -152,6 +230,20 @@ export function LandingPage() {
     { scope: root },
   );
 
+  // The figures that come from the database count up once they are known.
+  useGSAP(
+    () => {
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      gsap.utils.toArray<HTMLElement>('[data-count]').forEach((el) => {
+        const target = Number(el.dataset.count);
+        const o = { v: 0 };
+        el.textContent = '0';
+        gsap.to(o, { v: target, duration: 1.6, delay: 0.3, ease: 'power2.out', onUpdate: () => { el.textContent = Math.round(o.v).toLocaleString('en-US'); } });
+      });
+    },
+    { scope: root, dependencies: [stats.students, stats.questions] },
+  );
+
   // Hover: the picture lifts a little. Wrapped so GSAP cleans it up with the page.
   const lift = contextSafe((card: HTMLElement, up: boolean) => {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -168,75 +260,155 @@ export function LandingPage() {
         {/* ── Hero: centred, with the Mock Exam screen marking a sample answer ── */}
         <section aria-labelledby="hero-title">
           <div className="relative isolate overflow-hidden bg-brand-700 text-white dark:bg-brand-900">
-            <HeroMarks />
-            <div className="relative mx-auto max-w-[1100px] px-4 pb-14 pt-14 text-center sm:px-8 sm:pb-20 sm:pt-20">
-              <h1
-                id="hero-title"
-                data-hero
-                className="mx-auto max-w-[16ch] font-display text-[clamp(2.5rem,6vw,4.75rem)] font-extrabold leading-[1.02] tracking-[-0.04em] text-balance"
-              >
-                Train on the real IELTS writing screen.
-              </h1>
-              <p data-hero className="mx-auto mt-6 max-w-[52ch] text-lg leading-relaxed text-pretty text-white/85 sm:text-[1.1875rem]">
-                The same split screen, timer and word count as test day, with real exam questions. Then get your band and a note on every sentence.
-              </p>
-              <div data-hero className="mt-8 flex flex-col items-stretch justify-center gap-3 sm:flex-row sm:items-center">
-                <Link
-                  to="/writing/mock"
-                  className={`${BTN} bg-[#ffdf8a] text-[#14132b] hover:bg-[#ffe8a8] focus-visible:ring-white focus-visible:ring-offset-brand-700`}
-                >
-                  Start a mock exam
-                  <ArrowRight className="size-[1.125rem]" aria-hidden="true" />
-                </Link>
-                <Link
-                  to="/questions"
-                  className={`${BTN} bg-white/15 text-white hover:bg-white/25 focus-visible:ring-white focus-visible:ring-offset-brand-700`}
-                >
-                  Read sample answers
-                </Link>
-              </div>
-              <p data-hero className="mt-4 text-sm text-white/75">
-                Free: one band report every week.{' '}
-                <a href="#videos" className="font-semibold text-white underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white">
-                  See how it works
-                </a>
-              </p>
-              {botShown && (
-                <p data-hero className="mt-1.5 text-sm text-white/75">
-                  No account yet?{' '}
-                  <a
-                    href={TELEGRAM_BOT_URL}
-                    {...external}
-                    className="inline-flex items-center gap-0.5 rounded font-semibold text-white underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+            {/* A lime glow rising behind the cards, with fine vertical lines fading out above it */}
+            <div
+              aria-hidden="true"
+              data-glow
+              className="pointer-events-none absolute inset-x-0 bottom-0 -z-10 h-[75%]"
+              style={{ background: 'radial-gradient(ellipse 62% 58% at 50% 100%, rgb(200 245 40 / 0.34), transparent 70%)' }}
+            />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute bottom-0 left-1/2 -z-10 hidden h-[55%] w-[min(900px,70%)] -translate-x-1/2 opacity-60 md:block"
+              style={{
+                background: 'repeating-linear-gradient(90deg, transparent 0 11px, rgb(200 245 40 / 0.18) 11px 12px)',
+                maskImage: 'linear-gradient(to top, #000, transparent 85%)',
+                WebkitMaskImage: 'linear-gradient(to top, #000, transparent 85%)',
+              }}
+            />
+
+            <div className="mx-auto max-w-[1280px] px-4 pb-16 pt-12 sm:px-6 sm:pt-16 lg:pb-20">
+              <div className="grid gap-10 xl:grid-cols-[190px_minmax(0,1fr)_190px] xl:gap-8">
+                {/* Left figures (wide screens) */}
+                <div className="hidden flex-col justify-between py-6 xl:flex">
+                  <Figure value="94%" label="within half a band" />
+                  {stats.students !== null && <Figure count={stats.students} label="students signed up" />}
+                </div>
+
+                <div className="text-center">
+                  <h1
+                    id="hero-title"
+                    data-hero
+                    className="mx-auto max-w-[20ch] font-display text-[clamp(2.375rem,5.4vw,4.375rem)] font-extrabold leading-[1.03] tracking-[-0.04em] text-balance"
                   >
-                    Get a free band score from our Telegram bot
-                    <ArrowUpRight className="size-3.5" aria-hidden="true" />
-                    <span className="sr-only">(opens in a new tab)</span>
-                  </a>
-                </p>
-              )}
-              <div data-hero className="mt-10 text-left [&_figcaption]:text-white/75">
-                <ExamRoomDemo />
+                    Your <em className="font-accent inline-block text-[1.08em] text-[var(--lime)]">first</em> IELTS attempt should not be{' '}
+                    <em className="font-accent inline-block text-[1.08em] text-[var(--lime)]">the real one</em>.
+                  </h1>
+                  <p data-hero className="mx-auto mt-6 max-w-[48ch] text-lg leading-relaxed text-pretty text-white/85 sm:text-[1.1875rem]">
+                    You practise on Word. The exam isn&apos;t Word. Get the real split screen, timer and word count, then your band and a note on every sentence.
+                  </p>
+                  <div data-hero className="mt-8 flex flex-col items-stretch justify-center gap-3 sm:flex-row sm:items-center">
+                    <Link
+                      to="/writing/mock"
+                      className={`${BTN} bg-[var(--lime)] text-[#14132b] hover:bg-[var(--lime-hover)] focus-visible:ring-white focus-visible:ring-offset-brand-700`}
+                    >
+                      Take a free mock exam
+                      <ArrowRight className="size-[1.125rem]" aria-hidden="true" />
+                    </Link>
+                    <Link
+                      to="/questions"
+                      className={`${BTN} border border-white/35 text-white hover:bg-white/10 focus-visible:ring-white focus-visible:ring-offset-brand-700`}
+                    >
+                      Read sample answers
+                    </Link>
+                  </div>
+                  <p data-hero className="mt-4 text-sm text-white/75">
+                    Free: one band report every week.{' '}
+                    <a href="#videos" className="font-semibold text-white underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white">
+                      See how it works
+                    </a>
+                  </p>
+                </div>
+
+                {/* Right figures (wide screens): the four modes, then the real question count */}
+                <div className="hidden flex-col justify-between py-6 text-right xl:flex">
+                  <Figure value="4" label="ways to practise" align="right" />
+                  {stats.questions !== null && <Figure count={stats.questions} label="real exam questions" align="right" />}
+                </div>
+              </div>
+
+              {/* The same figures, in a row, where there is no room for the corners */}
+              <div className="mt-10 grid grid-cols-2 gap-6 sm:grid-cols-4 xl:hidden">
+                <Figure value="94%" label="within half a band" />
+                <Figure value="4" label="ways to practise" />
+                {stats.students !== null && <Figure count={stats.students} label="students signed up" />}
+                {stats.questions !== null && <Figure count={stats.questions} label="real exam questions" />}
+              </div>
+
+              {/* Three cards of one size: the modes, the exam screen, a sample answer. Below 1280px the exam screen
+                  goes first, at full width, and the two other cards sit side by side under it. */}
+              <div className="mt-14 grid items-stretch gap-4 md:grid-cols-2 lg:mt-16 xl:grid-cols-3">
+                <div data-card className={`${CARD} order-2 flex flex-col xl:order-1`}>
+                  <p className={CARD_HEAD}>
+                    Four ways to practise <span className="text-[var(--lime)]">All marked the same</span>
+                  </p>
+                  <ul className="m-0 flex flex-1 list-none flex-col gap-2 p-0">
+                    {MODES.map(({ title, spec, href }) => (
+                      <li key={title} className="flex flex-1">
+                        <Link
+                          to={href}
+                          className="flex min-h-[3rem] flex-1 items-center gap-2.5 rounded-xl bg-white/[0.07] px-3.5 py-2.5 text-[0.9375rem] font-semibold text-white no-underline transition-colors hover:bg-white/[0.13] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                        >
+                          <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-[var(--lime)]" />
+                          {title}
+                          <span className="ml-auto text-[0.78rem] font-medium text-white/75">{spec}</span>
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+
+                <div data-card className={`${CARD} order-1 text-left md:col-span-2 xl:order-2 xl:col-span-1 [&_figcaption]:text-white/75`}>
+                  <p className={CARD_HEAD}>
+                    The exam screen <span className="text-[var(--lime)]">Sample</span>
+                  </p>
+                  <ScaledExam />
+                </div>
+
+                <div data-card className={`${CARD} order-3 flex flex-col`}>
+                  <Link to="/questions" className="flex flex-1 flex-col text-white no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white">
+                    <p className={CARD_HEAD}>
+                      Sample answers <span className="text-[var(--lime)]">Free, no account</span>
+                    </p>
+                    <p className="m-0 font-display text-lg font-extrabold leading-snug">Physical Inactivity Rates by Age and Gender in Australia</p>
+                    <div aria-hidden="true" className="mt-4 flex min-h-[90px] flex-1 items-end gap-1.5">
+                      {[35, 45, 50, 62, 60, 75, 80, 100].map((h, i) => (
+                        <i key={i} className={`block flex-1 rounded-t-[3px] ${i % 2 ? 'bg-white/25' : 'bg-[var(--lime)]'}`} style={{ height: `${h}%` }} />
+                      ))}
+                    </div>
+                    <p className="m-0 mt-4 text-sm leading-relaxed text-white/80">
+                      Real exam questions with an outline, vocabulary in Uzbek and grammar notes.
+                    </p>
+                  </Link>
+                </div>
               </div>
             </div>
           </div>
         <div className="bg-[var(--bg-card)] dark:bg-[var(--bg-base)]">
           <h2 id="report-title" className="sr-only">Everything an examiner marks, in one report</h2>
-          <ul data-score-list className="m-0 grid list-none p-0 sm:grid-cols-2 lg:grid-cols-4">
-            {SCORE_FIELDS.map(({ name, band, text, field }) => (
-              <li key={name} data-score className={`px-6 py-10 sm:px-8 lg:px-12 lg:py-12 ${field}`}>
-                <h3 className="m-0 flex flex-col-reverse">
-                  <span className="mt-3 font-display text-lg font-extrabold tracking-[-0.01em]">{name}</span>
-                  <span className="font-mono text-[clamp(3.5rem,6vw,5.5rem)] font-semibold leading-none tracking-[-0.04em] tabular-nums">{band.toFixed(1)}</span>
-                </h3>
-                <p className="mt-2 max-w-[22ch] text-[0.9375rem] leading-relaxed opacity-85">{text}</p>
-              </li>
-            ))}
-          </ul>
-          <p data-score-note className="mx-auto max-w-[78ch] px-4 pt-8 text-center text-sm leading-relaxed text-[var(--text-secondary)] sm:px-6">
-            These are the bands of one sample report. Each report also has a note on every sentence, up to 15 better words with Uzbek
-            meanings, up to 10 grammar points, the three fixes to make first and a band 8 to 9 answer to the same question. The free
-            report shows the four bands, and the rest comes with a paid plan.{' '}
+          <div className="grid lg:grid-cols-[minmax(0,5fr)_minmax(0,12fr)]">
+            <div data-score className="bg-[#14122e] px-6 py-10 text-white sm:px-8 lg:px-12 lg:py-12">
+              <p className="m-0 text-xs font-bold uppercase tracking-[0.16em] text-[var(--lime)]">Sample report</p>
+              <p className="m-0 mt-6 font-mono text-[clamp(5rem,9vw,8.5rem)] font-semibold leading-none tracking-[-0.06em] tabular-nums">{SAMPLE_OVERALL.toFixed(1)}</p>
+              <p className="m-0 mt-3 font-display text-2xl font-extrabold tracking-[-0.01em]">Overall band</p>
+              <p className="m-0 mt-3 max-w-[30ch] text-base leading-relaxed text-white/75">
+                Your essay, marked on the four IELTS criteria. Each gets a band and the reason.
+              </p>
+            </div>
+            <ul data-score-list className="m-0 grid list-none p-0 sm:grid-cols-2">
+              {SCORE_FIELDS.map(({ name, band, text, field }) => (
+                <li key={name} data-score className={`px-6 py-10 sm:px-8 lg:px-12 lg:py-12 ${field}`}>
+                  <h3 className="m-0 flex flex-col-reverse">
+                    <span className="mt-3 font-display text-lg font-extrabold tracking-[-0.01em]">{name}</span>
+                    <span className="font-mono text-[clamp(3.5rem,6vw,5.5rem)] font-semibold leading-none tracking-[-0.04em] tabular-nums">{band.toFixed(1)}</span>
+                  </h3>
+                  <p className="mt-2 max-w-[22ch] text-[0.9375rem] leading-relaxed opacity-85">{text}</p>
+                </li>
+              ))}
+            </ul>
+          </div>
+          <p data-score-note className="mx-auto max-w-[78ch] px-4 py-8 text-center text-sm leading-relaxed text-[var(--text-secondary)] sm:px-6">
+            Free: all four bands. Paid plans add a note on every sentence.{' '}
             <Link to="/pricing" className={TEXT_LINK}>
               See the plans
             </Link>
@@ -308,7 +480,7 @@ export function LandingPage() {
           <div className="mx-auto flex max-w-[1232px] flex-col items-start gap-6 rounded-3xl bg-field-lilac px-6 py-10 text-field-ink sm:px-10 sm:py-12 lg:flex-row lg:items-center lg:justify-between lg:gap-10">
             <div>
               <h2 id="samples-title" className="font-display text-[clamp(1.5rem,3vw,2.125rem)] font-extrabold leading-[1.1] tracking-[-0.03em] text-balance">
-                Read Band 7+ sample answers
+                Read sample answers
               </h2>
               <p className="mt-2 max-w-[56ch] text-base leading-relaxed text-field-ink/80">
                 Real exam questions with answers, each with an outline, vocabulary in Uzbek and grammar notes. Open to everyone,

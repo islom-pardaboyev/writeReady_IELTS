@@ -6,6 +6,7 @@ import { AppShell } from '../components/layout/AppShell';
 import { Button } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
 import { Badge } from '../components/ui/badge';
+import { Skeleton } from '../components/ui/Skeleton';
 import { countFeedbackReports, getActivityDays, getProgressReports, type FeedbackReport } from '../firebase/firestore';
 import { readProgressCache, saveProgressCache } from '../lib/progressCache';
 import { getHumanReviewsForStudent } from '../firebase/teachers';
@@ -143,6 +144,9 @@ export function DashboardPage() {
   const planName = PLAN_INFO[profile?.plan ?? 'free'].label;
   const onFreePlan = !isPaidPlan && (!isStudent || centerPlanEnded);
 
+  // The account is still being read: the plan, the name and the allowance are not known yet, so those parts
+  // show placeholders instead of the free-plan version that would flash and then change.
+  const pending = loading || (!!user && !profile);
   const statsLoading = reportsLoading || activity === null;
   const stats = useMemo(
     () => (statsLoading ? null : dashboardStats(progress, new Date(), activity ?? {})),
@@ -222,10 +226,10 @@ export function DashboardPage() {
               <div className="gs-db-welcome">
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
                   <h1 id="dashboard-title" className="break-words font-display text-[1.75rem] font-extrabold leading-tight tracking-[-0.03em] text-[var(--text-primary)] sm:text-[2.125rem]">
-                    {user && profile ? `${greeting()}, ${firstName}` : 'Dashboard'}
+                    {pending ? <><span className="sr-only">Dashboard</span><Skeleton className="h-9 w-64 max-w-full" /></> : user && profile ? `${greeting()}, ${firstName}` : 'Dashboard'}
                   </h1>
                 </div>
-                <p className="mt-1.5 text-[0.9375rem] text-[var(--text-secondary)]">{summary}</p>
+                {pending || statsLoading ? <Skeleton className="mt-3 h-4 w-80 max-w-full" /> : <p className="mt-1.5 text-[0.9375rem] text-[var(--text-secondary)]">{summary}</p>}
               </div>
 
               <h2 className="sr-only">Choose a practice mode</h2>
@@ -301,7 +305,14 @@ export function DashboardPage() {
               )}
 
               {/* Allowance */}
-              {showQuota && (
+              {pending && (
+                <Card aria-hidden="true" className="rounded-3xl p-5">
+                  <Skeleton className="h-4 w-40" />
+                  <Skeleton className="mt-4 h-2 w-full" />
+                  <Skeleton className="mt-3 h-3 w-48" />
+                </Card>
+              )}
+              {!pending && showQuota && (
                 <Card className="gs-db-quota rounded-3xl p-5">
                   <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
                     <h2 className="text-sm font-semibold text-[var(--text-primary)]">
@@ -353,8 +364,20 @@ export function DashboardPage() {
             {/* What you have done: history, teacher reviews, progress */}
             <div className="min-w-0 xl:col-start-1">
 
+              {/* Until the plan is known: the shape of the history, not the free-plan page */}
+              {pending && (
+                <section aria-hidden="true" className="mb-10">
+                  <Skeleton className="mb-4 h-6 w-44" />
+                  <div className="space-y-3">
+                    {[1, 2, 3].map((i) => (
+                      <div key={i} className="h-[88px] animate-pulse rounded-3xl border border-[var(--border-color)] bg-[var(--bg-card)] motion-reduce:animate-none" />
+                    ))}
+                  </div>
+                </section>
+              )}
+
               {/* Recent Analyses */}
-              {isPro && (
+              {!pending && isPro && (
                 <section aria-labelledby="recent-title" className="gs-db-history mb-10">
                   <div className="mb-4 flex items-baseline justify-between gap-3">
                     <h2 id="recent-title" className={SECTION_TITLE}>Recent analyses</h2>
@@ -420,7 +443,7 @@ export function DashboardPage() {
               )}
 
               {/* Human Check */}
-              {isPro && (
+              {!pending && isPro && (
                 <section id="gs-db-history" aria-labelledby="human-title" className="mb-10">
                   <div className="mb-4 flex items-baseline justify-between gap-3">
                     <h2 id="human-title" className={SECTION_TITLE}>Human Check</h2>
@@ -452,7 +475,7 @@ export function DashboardPage() {
               {/* Progress Section */}
               {user?.uid && <ProgressSection reports={progress} loading={reportsLoading} />}
 
-              {!isPro && (
+              {!pending && !isPro && (
                 <div className="gs-db-upsell flex flex-wrap items-center justify-between gap-5 rounded-3xl bg-brand-600 p-7 sm:p-9">
                   <div>
                     <h3 className="mb-1.5 font-display text-2xl font-extrabold tracking-[-0.02em] text-white">
