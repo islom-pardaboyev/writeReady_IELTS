@@ -71,17 +71,17 @@ const SAMPLE_OVERALL = Math.round((SCORE_FIELDS.reduce((sum, f) => sum + f.band,
 const DEMO_VIDEOS = [
   {
     id: 'website',
-    title: 'The website, start to finish',
-    desc: 'Find your level, pick a mode, read sample answers, and see how your essay is marked.',
-    src: '/WriteReady_website_video_EN_v3.mp4',
-    poster: '/video-website-poster.jpg',
+    title: 'The website, step by step',
+    desc: 'Sign up, find your level, pick a mode, write, read your AI report, add a teacher check and study sample answers.',
+    src: '/WriteReady_website_video_EN_v4.mp4',
+    poster: '/video-website-poster-v4.jpg',
   },
   {
     id: 'bot',
     title: 'Checking an essay in Telegram',
     desc: 'Send the bot your essay and it replies with a band score in the chat, without an account.',
-    src: '/WriteReady_telegram_bot_video_EN_v3.mp4',
-    poster: '/video-telegram-bot-poster.jpg',
+    src: '/WriteReady_telegram_bot_video_EN_v4.mp4',
+    poster: '/video-telegram-bot-poster-v4.jpg',
   },
 ];
 
@@ -543,18 +543,22 @@ export function LandingPage() {
         </section>
 
         {/* ── Videos ── */}
-        <section id="videos" aria-labelledby="videos-title" className={`${WRAP} scroll-mt-24 py-20 lg:py-24`}>
-          <h2 id="videos-title" className={H2}>See it working</h2>
-          <div className="mt-10 grid gap-5 md:grid-cols-2">
-            {DEMO_VIDEOS.map((v) => (
-              <div key={v.id} className="overflow-hidden rounded-3xl border border-[var(--border-color)] bg-[var(--bg-card)]">
-                <VideoPlayer src={v.src} poster={v.poster} title={v.title} />
-                <div className="p-5 sm:p-6">
-                  <h3 className="font-display text-lg font-extrabold text-[var(--text-primary)]">{v.title}</h3>
-                  <p className="mt-1 text-sm leading-relaxed text-[var(--text-secondary)]">{v.desc}</p>
+        <section id="videos" aria-labelledby="videos-title" className="scroll-mt-24 px-4 py-14 sm:px-6 lg:py-20">
+          <div className="mx-auto max-w-[1232px] rounded-3xl bg-brand-700 px-5 py-12 text-white sm:px-10 sm:py-16 dark:bg-brand-900">
+            <h2 id="videos-title" className="font-display text-[clamp(1.75rem,3.4vw,2.625rem)] font-extrabold leading-[1.08] tracking-[-0.03em] text-balance text-white">
+              See it <em className="font-accent inline-block text-[1.08em] text-[var(--lime)]">working</em>
+            </h2>
+            <div className="mt-10 grid gap-5 md:grid-cols-2">
+              {DEMO_VIDEOS.map((v) => (
+                <div key={v.id} className="overflow-hidden rounded-3xl border border-white/15 bg-white/10">
+                  <VideoPlayer src={v.src} poster={v.poster} title={v.title} />
+                  <div className="p-5 sm:p-6">
+                    <h3 className="font-display text-lg font-extrabold text-white">{v.title}</h3>
+                    <p className="mt-1 text-sm leading-relaxed text-white/80">{v.desc}</p>
+                  </div>
                 </div>
-              </div>
-            ))}
+              ))}
+            </div>
           </div>
         </section>
 
