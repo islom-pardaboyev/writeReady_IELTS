@@ -159,15 +159,21 @@ function ScaledExam() {
 }
 
 /** One figure of the first screen: a number in the serif face over a small label. `count` counts up when the page opens. */
-function Figure({ value, count, label, align = 'left' }: { value?: string; count?: number; label: string; align?: 'left' | 'right' }) {
+function Figure({ value, count, label, align = 'left', pending = false }: { value?: string; count?: number; label: string; align?: 'left' | 'right'; /** The number is still loading: hold its place with a soft bar. */ pending?: boolean }) {
   return (
     <div data-figure data-from={align === 'right' ? 'right' : 'left'} className={align === 'right' ? 'text-right' : ''}>
-      <p
-        className="font-accent m-0 text-[3.5rem] leading-none tracking-[-0.02em] tabular-nums"
-        {...(count !== undefined ? { 'data-count': count } : {})}
-      >
-        {value ?? count?.toLocaleString('en-US')}
-      </p>
+      {pending ? (
+        <p className="m-0 flex h-14 items-center" aria-hidden="true">
+          <span className={`h-9 w-24 animate-pulse rounded-lg bg-white/20 motion-reduce:animate-none ${align === 'right' ? 'ml-auto' : ''}`} />
+        </p>
+      ) : (
+        <p
+          className="font-accent m-0 text-[3.5rem] leading-none tracking-[-0.02em] tabular-nums"
+          {...(count !== undefined ? { 'data-count': count } : {})}
+        >
+          {value ?? count?.toLocaleString('en-US')}
+        </p>
+      )}
       <p className="m-0 mt-1.5 text-[0.6875rem] font-semibold uppercase tracking-[0.12em] text-white/75">{label}</p>
     </div>
   );
@@ -282,7 +288,7 @@ export function LandingPage() {
                 {/* Left figures (wide screens) */}
                 <div className="hidden flex-col justify-between py-6 xl:flex">
                   <Figure value="94%" label="within half a band" />
-                  {stats.students !== null && <Figure count={stats.students} label="students signed up" />}
+                  {(stats.loading || stats.students !== null) && <Figure count={stats.students ?? undefined} pending={stats.students === null} label="students signed up" />}
                 </div>
 
                 <div className="text-center">
@@ -323,7 +329,7 @@ export function LandingPage() {
                 {/* Right figures (wide screens): the four modes, then the real question count */}
                 <div className="hidden flex-col justify-between py-6 text-right xl:flex">
                   <Figure value="4" label="ways to practise" align="right" />
-                  {stats.questions !== null && <Figure count={stats.questions} label="real exam questions" align="right" />}
+                  {(stats.loading || stats.questions !== null) && <Figure count={stats.questions ?? undefined} pending={stats.questions === null} label="real exam questions" align="right" />}
                 </div>
               </div>
 
@@ -331,8 +337,8 @@ export function LandingPage() {
               <div className="mt-10 grid grid-cols-2 gap-6 sm:grid-cols-4 xl:hidden">
                 <Figure value="94%" label="within half a band" />
                 <Figure value="4" label="ways to practise" />
-                {stats.students !== null && <Figure count={stats.students} label="students signed up" />}
-                {stats.questions !== null && <Figure count={stats.questions} label="real exam questions" />}
+                {(stats.loading || stats.students !== null) && <Figure count={stats.students ?? undefined} pending={stats.students === null} label="students signed up" />}
+                {(stats.loading || stats.questions !== null) && <Figure count={stats.questions ?? undefined} pending={stats.questions === null} label="real exam questions" />}
               </div>
 
               {/* Three cards of one size: the modes, the exam screen, a sample answer. Below 1280px the exam screen

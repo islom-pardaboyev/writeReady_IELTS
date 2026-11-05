@@ -14,33 +14,43 @@ export interface SiteStats {
 const KEY = "writeready.siteStats.v1";
 const FRESH_MS = 10 * 60 * 1000;
 
-function saved(): SiteStats | null {
+/** The last real numbers this browser saw, with when it saw them. Kept across visits so the page can show them at once. */
+function saved(): { at: number; stats: SiteStats } | null {
   try {
-    const raw = JSON.parse(sessionStorage.getItem(KEY) ?? "null") as { at: number; stats: SiteStats } | null;
-    return raw && Date.now() - raw.at < FRESH_MS ? raw.stats : null;
+    return JSON.parse(localStorage.getItem(KEY) ?? "null") as { at: number; stats: SiteStats } | null;
   } catch {
     return null;
   }
 }
 
-/** The home page figures; `null` while they load and whenever they cannot be read. */
-export function useSiteStats(): SiteStats {
-  const [stats, setStats] = useState<SiteStats>(() => saved() ?? { students: null, questions: null });
+/**
+ * The home page figures. `null` for a figure that is not known yet or cannot
+ * be read; `loading` is true until the first answer (or failure) arrives, so
+ * the page can hold a place for the figure instead of adding it late. Numbers
+ * seen on an earlier visit are shown at once and refreshed in the background.
+ */
+export function useSiteStats(): SiteStats & { loading: boolean } {
+  const [state, setState] = useState(() => {
+    const last = saved();
+    return { stats: last?.stats ?? { students: null, questions: null }, loading: !last };
+  });
   useEffect(() => {
-    if (saved()) return;
+    const last = saved();
+    if (last && Date.now() - last.at < FRESH_MS) return;
     let cancelled = false;
     fetch("/api/site-stats")
       .then((r) => (r.ok ? (r.json() as Promise<SiteStats>) : null))
       .then((s) => {
-        if (!s || cancelled) return;
+        if (cancelled) return;
+        if (!s) return setState((cur) => ({ ...cur, loading: false }));
         const clean = { students: typeof s.students === "number" ? s.students : null, questions: typeof s.questions === "number" ? s.questions : null };
-        setStats(clean);
-        try { sessionStorage.setItem(KEY, JSON.stringify({ at: Date.now(), stats: clean })); } catch { /* private window */ }
+        setState({ stats: clean, loading: false });
+        try { localStorage.setItem(KEY, JSON.stringify({ at: Date.now(), stats: clean })); } catch { /* private window */ }
       })
-      .catch(() => {});
+      .catch(() => { if (!cancelled) setState((cur) => ({ ...cur, loading: false })); });
     return () => { cancelled = true; };
   }, []);
-  return stats;
+  return { ...state.stats, loading: state.loading };
 }
 
 export interface SiteStatsAdmin {
