@@ -9,7 +9,6 @@ import type { EssayPdfTask } from "@/lib/essayPdf";
 import { loadEssayPdf } from "@/lib/pdfLoad";
 import { recordFinishedEssays } from "@/lib/activity";
 import { useSingleRun } from "@/hooks/useSingleRun";
-import { BusyLabel } from "@/components/ui/BusyLabel";
 import { useNavigate, useSearchParams } from "react-router";
 import { doc, getDoc } from "firebase/firestore";
 import { auth, db } from "@/firebase/firebase";
@@ -24,6 +23,7 @@ import {
   Bot,
   GraduationCap,
   FlaskConical,
+  MoveHorizontal,
 } from "lucide-react";
 import { ModeBrand } from "@/components/writing/ModeBrand";
 import { ModeMenu } from "@/components/writing/ModeMenu";
@@ -110,11 +110,6 @@ function Relax() {
   const wordCount =
     userText.trim() === "" ? 0 : userText.trim().split(/\s+/).length;
   const minWords = activeTask === 1 ? 150 : 250;
-  const meetsMinWords = wordCount >= minWords;
-  const currentProgress = Math.min(
-    100,
-    Math.round((wordCount / minWords) * 100),
-  );
 
   // Start the timer as soon as the writing screen is shown, not on first keystroke
   useEffect(() => {
@@ -517,129 +512,109 @@ function Relax() {
     );
   }
 
-  /* ── Step 3: write ── */
+  /* ── Step 3: write ── laid out like the Mock Exam screen (src/pages/writing/Mock.tsx) */
+  const iconButton =
+    "inline-flex items-center justify-center p-1.5 text-slate-500 dark:text-neutral-400 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-neutral-700 hover:border-slate-300 dark:hover:border-neutral-600 rounded-md transition-colors";
   return (
     <div
-      className="flex flex-col min-h-screen bg-slate-50 dark:bg-neutral-950 font-sans md:h-dvh md:min-h-0 md:overflow-hidden"
+      className="flex flex-col min-h-screen bg-white dark:bg-neutral-900 font-sans md:h-dvh md:min-h-0 md:overflow-hidden"
+      data-exam-look={writing.examLook ? "" : undefined}
     >
-      {/* Top bar */}
+      {/* ── Top bar ── */}
       <div className="sticky top-0 z-30 border-b border-slate-200 bg-white text-slate-900 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-100">
         <div className="flex items-center justify-between gap-2 px-5 py-2.5 sm:gap-4">
           <ModeBrand label="Relax Mode" confirmLeave={confirmLeave} />
 
-          {/* Centre: timer */}
-          <div className="flex items-center gap-2">
-            <ClockIcon aria-hidden="true" className="hidden w-3.5 h-3.5 text-black/60 dark:text-neutral-400 sm:block" />
-            <span className="text-sm font-mono font-semibold tabular-nums text-black/90 dark:text-neutral-100">
-              {elapsed}
-            </span>
+          {/* Centre: time spent so far. Tabular digits keep it from jiggling. */}
+          <div className="flex items-center gap-2 whitespace-nowrap rounded-md px-3 py-1.5 text-[15px] font-bold text-slate-900 dark:text-neutral-100">
+            <ClockIcon aria-hidden="true" className="hidden size-4 sm:block" />
+            <span className="tabular-nums">{elapsed}</span>
           </div>
 
           <div className="flex items-center gap-2">
             {scoreTest && (
               <ScoreTestButton onClick={() => setScoreTestOpen(true)} disabled={scoreTestTasks.length === 0} />
             )}
-            <WritingSettingsButton className="inline-flex items-center justify-center p-1.5 text-black/70 dark:text-neutral-300 hover:text-black dark:hover:text-white border border-black/20 dark:border-neutral-700 hover:border-black/40 dark:hover:border-neutral-600 rounded-md transition-colors" />
-            <FullscreenButton className="inline-flex items-center justify-center p-1.5 text-black/70 dark:text-neutral-300 hover:text-black dark:hover:text-white border border-black/20 dark:border-neutral-700 hover:border-black/40 dark:hover:border-neutral-600 rounded-md transition-colors" />
             <button
+              type="button"
               onClick={confirmReset}
-              className="hidden sm:inline-flex px-3 py-1.5 text-xs text-black/70 dark:text-neutral-300 hover:text-black dark:hover:text-white border border-black/20 dark:border-neutral-700 hover:border-black/40 dark:hover:border-neutral-600 rounded-md transition-colors"
+              className="inline-flex items-center whitespace-nowrap rounded-md border border-slate-200 px-3 py-1.5 text-xs text-slate-600 transition-colors hover:border-slate-300 hover:text-slate-900 dark:border-neutral-700 dark:text-neutral-300 dark:hover:border-neutral-600 dark:hover:text-white"
             >
               Start over
             </button>
-            <ModeMenu current="relax" confirmLeave={confirmLeave} />
-            <button
-              onClick={handleDownloadPDF}
-              disabled={finishing}
-              aria-busy={finishing}
-              className="flex shrink-0 items-center gap-1.5 whitespace-nowrap px-4 py-1.5 text-xs font-semibold text-white dark:text-neutral-900 bg-slate-900 dark:bg-neutral-100 hover:bg-slate-800 dark:hover:bg-white rounded-md transition-colors disabled:opacity-60"
-            >
-              <BusyLabel busy={finishing} busyText="Saving PDF…">Save PDF</BusyLabel>
-            </button>
+            <WritingSettingsButton className={iconButton} examLookSetting />
+            <FullscreenButton className={`${iconButton} max-sm:hidden`} />
+            <ModeMenu current="relax" tone="slate" confirmLeave={confirmLeave} />
           </div>
         </div>
-
-        {/* Progress bar */}
-        <div className="h-0.5 bg-black/10 dark:bg-white/10">
-          <div
-            className="h-full bg-black/40 dark:bg-white/40 transition-[width] duration-500"
-            style={{ width: `${currentProgress}%` }}
-          />
-        </div>
       </div>
 
-      {/* Task info strip */}
-      <div className="flex items-center gap-3 px-5 py-2.5 bg-slate-50 dark:bg-neutral-950 border-b border-slate-200 dark:border-neutral-800">
-        <span className="shrink-0 inline-flex items-center justify-center w-6 h-6 rounded-full bg-brand-blue-600 text-white text-[10px] font-bold">
-          {activeTask}
-        </span>
-        <p className="text-xs text-slate-600 dark:text-neutral-300">
-          No time limit. Write at your own pace. At least{" "}
-          <strong>{minWords} words</strong>.
-        </p>
+      {/* ── Part instructions ── */}
+      <div className="mx-3 mt-3 shrink-0 rounded-[3px] border border-neutral-300 bg-neutral-100 px-4 py-3 text-[15px] leading-snug text-neutral-900 sm:mx-5 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100">
+        <p className="font-bold">Part {activeTask}</p>
+        <p className="mt-1">No time limit. Write at your own pace. Write at least {minWords} words.</p>
       </div>
 
-      {/* Split panel */}
+      {/* ── Main split panel ── */}
       <div
         ref={split.containerRef}
-        className="flex flex-col flex-1 overflow-hidden md:flex-row"
+        className="mt-3 flex min-h-0 flex-1 flex-col md:flex-row md:overflow-hidden"
         style={split.containerStyle}
       >
-        <div className="w-full overflow-y-auto bg-white dark:bg-neutral-900 border-b border-slate-200 dark:border-neutral-800 md:w-[calc(var(--split)*100%)] md:border-b-0 md:border-r max-h-[42vh] md:max-h-none">
-          <div className="p-6 w-full">
-            {activeTask === 2 && <WritingTask2Preview paper task2={task2Prompt} />}
-            {activeTask === 1 && imageUrl && (
-              <WritingTask1Preview
-                paper
-                zoomable
-                task1={{ image: imageUrl, report: prompt }}
-              />
-            )}
-            {activeTask === 1 && !imageUrl && prompt && (
-              <p className="text-[15px] font-bold leading-relaxed text-gray-900 dark:text-neutral-100">
-                {prompt}
-              </p>
-            )}
-            {activeTask && (
-              <PlanNotes
-                paper
-                task={activeTask}
-                lines={plan}
-                onChange={(index, text) =>
-                  setPlan((lines) => {
-                    const next = [...lines] as PlanLines;
-                    next[index] = text;
-                    return next;
-                  })
-                }
-                open={planOpen}
-                onToggle={() => setPlanOpen((o) => !o)}
-              />
-            )}
-          </div>
+        {/* Question panel */}
+        <div className="mock-question-scroll max-h-[42vh] w-full overflow-y-auto border-b border-slate-200 px-3 pb-5 pt-1 text-slate-900 sm:px-5 md:max-h-none md:w-[calc(var(--split)*100%)] md:border-b-0 md:pb-6 dark:border-neutral-800 dark:text-neutral-100">
+          {activeTask === 2 && <WritingTask2Preview paper task2={task2Prompt} />}
+          {activeTask === 1 && imageUrl && (
+            <WritingTask1Preview
+              paper
+              zoomable
+              task1={{ image: imageUrl, report: prompt }}
+            />
+          )}
+          {activeTask === 1 && !imageUrl && prompt && (
+            <p className="text-[15px] font-bold leading-relaxed text-gray-900 dark:text-neutral-100">
+              {prompt}
+            </p>
+          )}
+          {activeTask && (
+            <PlanNotes
+              paper
+              task={activeTask}
+              lines={plan}
+              onChange={(index, text) =>
+                setPlan((lines) => {
+                  const next = [...lines] as PlanLines;
+                  next[index] = text;
+                  return next;
+                })
+              }
+              open={planOpen}
+              onToggle={() => setPlanOpen((o) => !o)}
+            />
+          )}
         </div>
 
+        {/* Drag handle */}
         <div
           {...split.handleProps}
-          className="relative hidden w-1.5 shrink-0 cursor-col-resize select-none touch-none bg-slate-100 dark:bg-neutral-800 hover:bg-brand-blue-200 dark:hover:bg-brand-blue-900 active:bg-brand-blue-300 dark:active:bg-brand-blue-800 transition-colors md:flex items-center justify-center group"
+          className="group relative z-10 hidden w-2 shrink-0 cursor-col-resize touch-none select-none items-center justify-center bg-neutral-300 transition-colors hover:bg-neutral-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue-500 md:flex dark:bg-neutral-700 dark:hover:bg-neutral-600"
         >
-          <div className="flex flex-col gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-            <span className="w-1 h-1 rounded-full bg-brand-blue-400" />
-            <span className="w-1 h-1 rounded-full bg-brand-blue-400" />
-            <span className="w-1 h-1 rounded-full bg-brand-blue-400" />
-          </div>
+          <span className="absolute flex size-7 items-center justify-center border border-neutral-500 bg-white text-neutral-900 dark:border-neutral-500 dark:bg-neutral-900 dark:text-neutral-100">
+            <MoveHorizontal aria-hidden="true" className="size-3.5" />
+          </span>
         </div>
 
-        <div className="flex flex-col flex-1 bg-slate-50 dark:bg-neutral-950">
+        {/* Answer panel */}
+        <div className="flex min-w-0 flex-1 flex-col px-3 pt-3 sm:px-5 md:pl-7 md:pr-10 md:pt-1">
           <label htmlFor="relax-answer" className="sr-only">
-            Your answer for Task {activeTask}
+            Your answer for Part {activeTask}
           </label>
-          <textarea name="relax-answer"
+          <textarea
+            name="relax-answer"
             id="relax-answer"
             value={userText}
             onPaste={trace.onPaste}
             onChange={(e) => setUserText(e.target.value)}
-            placeholder="Start writing your response here…"
             spellCheck={false}
             autoCorrect="off"
             autoCapitalize="off"
@@ -647,48 +622,43 @@ function Relax() {
             data-gramm="false"
             data-gramm_editor="false"
             data-enable-grammarly="false"
-            style={answerTextStyle(writing)}
-            className="flex-1 w-full py-6 pl-6 pr-[max(1.5rem,calc(100%_-_47.5rem))] text-slate-800 dark:text-neutral-200 caret-[var(--ink-blue)] bg-transparent outline-none focus-visible:ring-2 focus-visible:ring-brand-blue-500 focus-visible:ring-inset resize-none placeholder:text-slate-300 dark:placeholder:text-neutral-600 focus:bg-white dark:focus:bg-neutral-900 transition-colors duration-200 min-h-[300px] [scrollbar-gutter:stable]"
+            style={answerTextStyle(writing, writing.examLook)}
+            className="exam-answer min-h-[300px] w-full flex-1 resize-none rounded-[3px] border border-neutral-400 bg-white px-4 py-3.5 text-slate-800 caret-[var(--ink-blue)] outline-none [scrollbar-gutter:stable] focus-visible:border-brand-blue-600 focus-visible:ring-1 focus-visible:ring-brand-blue-600 dark:border-neutral-600 dark:bg-neutral-900 dark:text-neutral-200"
           />
 
-          <div className="flex items-center justify-between gap-4 px-5 py-3 border-t border-slate-200 dark:border-neutral-800 bg-white dark:bg-neutral-900">
-            <div className="flex items-center gap-3">
-              <div className="w-24 h-1.5 bg-slate-100 dark:bg-neutral-800 rounded-full overflow-hidden">
-                <div
-                  className={`h-full rounded-full transition-[width,background-color] duration-300 ${meetsMinWords ? "bg-emerald-500" : "bg-brand-blue-400"}`}
-                  style={{ width: `${currentProgress}%` }}
-                />
-              </div>
-              <span
-                className={`text-xs font-medium ${meetsMinWords ? "text-emerald-600 dark:text-emerald-400" : "text-slate-400 dark:text-neutral-400"}`}
-              >
-                {wordCount} / {minWords} words
-                {meetsMinWords && <span className="ml-1.5">✓</span>}
-              </span>
-              <DraftSavedStatus pending={draft.pending} savedAt={draft.savedAt} />
-            </div>
-
-            {/* Phones only: from sm up the same two actions sit in the top bar. */}
-            <div className="flex items-center gap-2 sm:hidden">
-              <button
-                onClick={confirmReset}
-                className="text-xs text-slate-400 dark:text-neutral-400 hover:text-slate-700 dark:hover:text-neutral-200 transition-colors"
-              >
-                Start over
-              </button>
-              <span className="text-slate-200 dark:text-neutral-700">|</span>
-              <button
-                onClick={handleDownloadPDF}
-                disabled={finishing}
-                aria-busy={finishing}
-                className="text-xs font-medium text-brand-blue-600 dark:text-brand-blue-400 hover:text-brand-blue-800 dark:hover:text-brand-blue-300 transition-colors disabled:opacity-60"
-              >
-                <BusyLabel busy={finishing} busyText="Saving PDF…">Save PDF</BusyLabel>
-              </button>
-            </div>
+          <div className="flex items-center justify-between gap-4 pt-2 text-sm text-slate-900 dark:text-neutral-100">
+            <span className="text-slate-600 dark:text-neutral-400">
+              {draft.savedAt === false ? <DraftSavedStatus pending={draft.pending} savedAt={draft.savedAt} /> : null}
+            </span>
+            <span>Words: {wordCount}</span>
           </div>
+          <div className="hidden py-4 md:block" />
         </div>
       </div>
+
+      {/* ── Part and save, along the bottom as on the real test ── */}
+      <nav
+        aria-label="Exam parts"
+        className="sticky bottom-0 z-20 mt-3 flex h-13 shrink-0 border-t border-neutral-300 bg-white md:mt-0 dark:border-neutral-700 dark:bg-neutral-900"
+      >
+        <div
+          aria-current="true"
+          className="-mt-px flex min-w-0 flex-1 items-center gap-3 border-t-[3px] border-brand-blue-600 px-5 text-left text-[15px] font-bold text-slate-900 dark:border-neutral-100 dark:text-neutral-100"
+        >
+          Part {activeTask}
+        </div>
+        <button
+          type="button"
+          onClick={handleDownloadPDF}
+          disabled={finishing}
+          aria-busy={finishing}
+          aria-label="Save PDF"
+          title="Save PDF"
+          className="flex w-16 shrink-0 items-center justify-center border-l border-neutral-300 bg-neutral-100 text-neutral-900 transition-colors hover:bg-neutral-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-blue-500 disabled:opacity-60 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100 dark:hover:bg-neutral-700"
+        >
+          <CheckIcon aria-hidden="true" strokeWidth={3} className="size-5" />
+        </button>
+      </nav>
 
       {/* Feedback modal */}
       <ModalCard open={showFeedbackModal} onClose={() => { if (!checkingAccess) setShowFeedbackModal(false); }}>

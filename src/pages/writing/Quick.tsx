@@ -11,7 +11,6 @@ import type { EssayPdfTask } from "@/lib/essayPdf";
 import { loadEssayPdf } from "@/lib/pdfLoad";
 import { recordFinishedEssays } from "@/lib/activity";
 import { useSingleRun } from "@/hooks/useSingleRun";
-import { BusyLabel } from "@/components/ui/BusyLabel";
 import { LogoLoader } from "@/components/ui/LogoLoader";
 import WritingTask1Preview from "@/components/writingTask1Preview/WritingTask1Preview";
 import { NavLink, useLocation, useNavigate, useSearchParams } from "react-router";
@@ -25,7 +24,7 @@ import { DraftRestoredNotice } from "@/components/ui/DraftRestoredNotice";
 import { Button } from "@/components/ui/Button";
 import WritingTask2Preview from "@/components/writingTask2Preview/WritingTask2Preview";
 import { encodeReport } from "@/lib/reportEncoding";
-import { BarChart3, CheckIcon, ChevronRightIcon, ClockIcon, PenLine, ZapIcon, Bot, GraduationCap, FlaskConical } from "lucide-react";
+import { BarChart3, CheckIcon, ChevronRightIcon, ClockIcon, MoveHorizontal, PenLine, ZapIcon, Bot, GraduationCap, FlaskConical } from "lucide-react";
 import { ModeBrand } from "@/components/writing/ModeBrand";
 import { ModeMenu } from "@/components/writing/ModeMenu";
 import { SegmentedControl } from "@/components/appearance/SegmentedControl";
@@ -134,8 +133,6 @@ function Quick() {
 
   const minWords = selectedTaskType === 1 ? 150 : 250;
   const wordCount = userText.trim() === "" ? 0 : userText.trim().split(/\s+/).length;
-  const meetsMinWords = wordCount >= minWords;
-  const progress = Math.min(100, Math.round((wordCount / minWords) * 100));
 
   // Load both task lists on mount
   useEffect(() => {
@@ -397,105 +394,83 @@ function Quick() {
 
   const clock = countdown(elapsedSec, limit ?? 0);
 
-  /* ── Writing screen ── */
+  /* ── Writing screen ── laid out like the Mock Exam screen (src/pages/writing/Mock.tsx) */
+  const iconButton =
+    "inline-flex items-center justify-center p-1.5 text-slate-500 dark:text-neutral-400 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-neutral-700 hover:border-slate-300 dark:hover:border-neutral-600 rounded-md transition-colors";
   return (
-    <div className="flex flex-col min-h-screen bg-slate-50 dark:bg-neutral-950 font-sans md:h-dvh md:min-h-0 md:overflow-hidden">
-
+    <div
+      className="flex flex-col min-h-screen bg-white dark:bg-neutral-900 font-sans md:h-dvh md:min-h-0 md:overflow-hidden"
+      data-exam-look={writing.examLook ? "" : undefined}
+    >
       {/* ── Top bar ── */}
       <div className="sticky top-0 z-30 border-b border-slate-200 bg-white text-slate-900 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-100">
         <div className="flex items-center justify-between gap-2 px-5 py-2.5 sm:gap-4">
-          {/* Left */}
           <ModeBrand
             label="Quick Write"
-            sub={`Task ${selectedTaskType}`}
+            sub={`Part ${selectedTaskType}`}
             confirmLeave={confirmLeave}
           />
 
           {/* Centre: a countdown when the student asked for one, else time spent */}
-          {limit === null ? (
-            <div className="flex items-center gap-2 text-slate-600 dark:text-neutral-300">
-              <ClockIcon aria-hidden="true" className="hidden w-3.5 h-3.5 sm:block" />
-              <span className="text-sm font-mono font-semibold tabular-nums">{clockText(elapsedSec)}</span>
-            </div>
-          ) : (
-            <div
-              className={`flex items-center gap-2 whitespace-nowrap rounded-md px-2.5 py-1 transition-colors duration-500 ${
-                clock.over
-                  ? "bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300"
-                  : "bg-brand-violet-50 text-brand-violet-700 dark:bg-brand-violet-950/40 dark:text-brand-violet-300"
-              }`}
-            >
-              <ClockIcon aria-hidden="true" className="hidden w-3.5 h-3.5 sm:block" />
-              <span className="text-sm font-mono font-semibold tabular-nums">{clock.text}</span>
-              <span className="text-xs">
+          <div
+            className={`flex items-center gap-2 whitespace-nowrap rounded-md px-3 py-1.5 text-[15px] font-bold transition-colors duration-500 ${
+              limit !== null && clock.over
+                ? "bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300"
+                : "text-slate-900 dark:text-neutral-100"
+            }`}
+          >
+            <ClockIcon aria-hidden="true" className="hidden size-4 sm:block" />
+            <span className="tabular-nums">{limit === null ? clockText(elapsedSec) : clock.text}</span>
+            {limit !== null && (
+              <span className="text-xs font-normal">
                 {clock.over ? "over" : <>left<span className="max-md:hidden"> of {limit / 60} min</span></>}
               </span>
-              <span role="status" className="sr-only">{clock.over ? "Time is up. You can keep writing." : ""}</span>
-            </div>
-          )}
+            )}
+            <span role="status" className="sr-only">{limit !== null && clock.over ? "Time is up. You can keep writing." : ""}</span>
+          </div>
 
-          {/* Right: actions */}
           <div className="flex items-center gap-2">
             {scoreTest && (
               <ScoreTestButton onClick={() => setScoreTestOpen(true)} disabled={scoreTestTasks.length === 0} />
             )}
-            <WritingSettingsButton className="inline-flex items-center justify-center p-1.5 text-slate-500 dark:text-neutral-400 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-neutral-700 hover:border-slate-300 dark:hover:border-neutral-600 rounded-md transition-colors" />
-            <FullscreenButton className="inline-flex items-center justify-center p-1.5 text-slate-500 dark:text-neutral-400 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-neutral-700 hover:border-slate-300 dark:hover:border-neutral-600 rounded-md transition-colors" />
-            <button
-              onClick={handleGetAnother}
-              className="hidden sm:inline-flex items-center gap-1 px-3 py-1.5 text-xs text-slate-600 dark:text-neutral-300 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-neutral-700 hover:border-slate-300 dark:hover:border-neutral-600 rounded-md transition-colors"
-            >
+            <button type="button" onClick={handleGetAnother} className="inline-flex items-center whitespace-nowrap rounded-md border border-slate-200 px-3 py-1.5 text-xs text-slate-600 transition-colors hover:border-slate-300 hover:text-slate-900 dark:border-neutral-700 dark:text-neutral-300 dark:hover:border-neutral-600 dark:hover:text-white">
               New question
             </button>
-            <button
-              onClick={handleChangeTask}
-              className="hidden sm:inline-flex items-center gap-1 px-3 py-1.5 text-xs text-slate-600 dark:text-neutral-300 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-neutral-700 hover:border-slate-300 dark:hover:border-neutral-600 rounded-md transition-colors"
-            >
+            <button type="button" onClick={handleChangeTask} className="max-sm:hidden inline-flex items-center whitespace-nowrap rounded-md border border-slate-200 px-3 py-1.5 text-xs text-slate-600 transition-colors hover:border-slate-300 hover:text-slate-900 dark:border-neutral-700 dark:text-neutral-300 dark:hover:border-neutral-600 dark:hover:text-white">
               Change task
             </button>
+            <WritingSettingsButton className={iconButton} examLookSetting />
+            <FullscreenButton className={`${iconButton} max-sm:hidden`} />
             <ModeMenu current="quick" tone="slate" confirmLeave={confirmLeave} />
-            <button
-              onClick={handleFinish}
-              disabled={finishing}
-              aria-busy={finishing}
-              className="flex shrink-0 items-center gap-1.5 whitespace-nowrap px-4 py-1.5 text-xs font-semibold text-white bg-brand-violet-600 hover:bg-brand-violet-500 rounded-md transition-colors disabled:opacity-60"
-            >
-              <BusyLabel busy={finishing} busyText="Saving PDF…">
-                Finish
-              </BusyLabel>
-            </button>
           </div>
         </div>
-
       </div>
 
-      {/* ── Task line ── */}
-      <div className="shrink-0 border-b border-slate-200 bg-white px-5 py-2.5 dark:border-neutral-800 dark:bg-neutral-900">
-        <p className="text-xs text-slate-600 dark:text-neutral-300">
-          <strong className="text-slate-900 dark:text-neutral-100">Task {selectedTaskType}</strong> · at least {minWords} words.
-          {limit !== null && " When the clock reaches 0 you can keep writing."}
-        </p>
+      {/* ── Part instructions ── */}
+      <div className="mx-3 mt-3 shrink-0 rounded-[3px] border border-neutral-300 bg-neutral-100 px-4 py-3 text-[15px] leading-snug text-neutral-900 sm:mx-5 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100">
+        <p className="font-bold">Part {selectedTaskType}</p>
+        <p className="mt-1">Write at least {minWords} words.{limit !== null && " When the clock reaches 0 you can keep writing."}</p>
       </div>
 
-      {/* ── Split panel ── */}
+      {/* ── Main split panel ── */}
       <div
         ref={split.containerRef}
-        className="flex flex-col flex-1 overflow-hidden md:flex-row"
+        className="mt-3 flex min-h-0 flex-1 flex-col md:flex-row md:overflow-hidden"
         style={split.containerStyle}
       >
         {/* Question panel */}
-        <div className="w-full overflow-y-auto bg-white dark:bg-neutral-900 border-b border-slate-200 dark:border-neutral-800 md:w-[calc(var(--split)*100%)] md:border-b-0 md:border-r max-h-[42vh] md:max-h-none">
-          <div className="p-6 w-full">
+        <div className="mock-question-scroll max-h-[42vh] w-full overflow-y-auto border-b border-slate-200 px-3 pb-5 pt-1 text-slate-900 sm:px-5 md:max-h-none md:w-[calc(var(--split)*100%)] md:border-b-0 md:pb-6 dark:border-neutral-800 dark:text-neutral-100">
             {selectedTaskType === 1 && task1 ? (
-              <WritingTask1Preview zoomable task1={{ image: task1Chart, report: task1.report }} chartStatus={chartStatus} onRetryChart={retryChart} />
+              <WritingTask1Preview paper zoomable task1={{ image: task1Chart, report: task1.report }} chartStatus={chartStatus} onRetryChart={retryChart} />
             ) : selectedTaskType === 2 && task2 ? (
-              <WritingTask2Preview task2={task2.report} />
+              <WritingTask2Preview paper task2={task2.report} />
             ) : (
               <p className="text-sm text-slate-500 dark:text-neutral-400">No question available.</p>
             )}
             {((selectedTaskType === 1 && task1) || (selectedTaskType === 2 && task2)) && <PromptSource />}
             {((selectedTaskType === 1 && task1) || (selectedTaskType === 2 && task2)) && (
               <PlanNotes
+                paper
                 task={selectedTaskType}
                 lines={plan}
                 onChange={(index, text) =>
@@ -509,32 +484,29 @@ function Quick() {
                 onToggle={() => setPlanOpen((o) => !o)}
               />
             )}
-          </div>
         </div>
 
         {/* Drag handle */}
         <div
           {...split.handleProps}
-          className="relative hidden w-1.5 shrink-0 cursor-col-resize select-none touch-none bg-slate-100 dark:bg-neutral-800 hover:bg-brand-violet-200 dark:hover:bg-brand-violet-900 active:bg-brand-violet-300 dark:active:bg-brand-violet-800 transition-colors md:flex items-center justify-center group"
+          className="group relative z-10 hidden w-2 shrink-0 cursor-col-resize touch-none select-none items-center justify-center bg-neutral-300 transition-colors hover:bg-neutral-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue-500 md:flex dark:bg-neutral-700 dark:hover:bg-neutral-600"
         >
-          <div className="flex flex-col gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-            <span className="w-1 h-1 rounded-full bg-brand-violet-400" />
-            <span className="w-1 h-1 rounded-full bg-brand-violet-400" />
-            <span className="w-1 h-1 rounded-full bg-brand-violet-400" />
-          </div>
+          <span className="absolute flex size-7 items-center justify-center border border-neutral-500 bg-white text-neutral-900 dark:border-neutral-500 dark:bg-neutral-900 dark:text-neutral-100">
+            <MoveHorizontal aria-hidden="true" className="size-3.5" />
+          </span>
         </div>
 
         {/* Answer panel */}
-        <div className="flex flex-col flex-1 bg-slate-50 dark:bg-neutral-950">
+        <div className="flex min-w-0 flex-1 flex-col px-3 pt-3 sm:px-5 md:pl-7 md:pr-10 md:pt-1">
           <label htmlFor="quick-answer" className="sr-only">
-            Your answer for Task {selectedTaskType}
+            Your answer for Part {selectedTaskType}
           </label>
-          <textarea name="quick-answer"
+          <textarea
+            name="quick-answer"
             id="quick-answer"
             value={userText}
             onPaste={trace.onPaste}
             onChange={(e) => setUserText(e.target.value)}
-            placeholder="Start writing your response here…"
             spellCheck={false}
             autoCorrect="off"
             autoCapitalize="off"
@@ -542,46 +514,43 @@ function Quick() {
             data-gramm="false"
             data-gramm_editor="false"
             data-enable-grammarly="false"
-            style={answerTextStyle(writing)}
-            className="flex-1 w-full py-6 pl-6 pr-[max(1.5rem,calc(100%_-_47.5rem))] text-slate-900 dark:text-neutral-100 caret-[var(--ink-blue)] bg-white dark:bg-neutral-900 outline-none focus-visible:ring-2 focus-visible:ring-brand-violet-500 focus-visible:ring-inset resize-none placeholder:text-slate-500/40 dark:placeholder:text-neutral-500 focus:bg-white dark:focus:bg-neutral-900 transition-colors min-h-[300px] [scrollbar-gutter:stable]"
+            style={answerTextStyle(writing, writing.examLook)}
+            className="exam-answer min-h-[300px] w-full flex-1 resize-none rounded-[3px] border border-neutral-400 bg-white px-4 py-3.5 text-slate-800 caret-[var(--ink-blue)] outline-none [scrollbar-gutter:stable] focus-visible:border-brand-blue-600 focus-visible:ring-1 focus-visible:ring-brand-blue-600 dark:border-neutral-600 dark:bg-neutral-900 dark:text-neutral-200"
           />
 
-          {/* Status bar */}
-          <div className="flex items-center justify-between gap-4 px-5 py-3 border-t border-slate-200 dark:border-neutral-800 bg-white dark:bg-neutral-900">
-            <div className="flex items-center gap-3">
-              <div className="w-24 h-1.5 bg-slate-100 dark:bg-neutral-800 rounded-full overflow-hidden">
-                <div
-                  className={`h-full rounded-full transition-[width,background-color] duration-300 ${meetsMinWords ? "bg-emerald-500" : "bg-brand-violet-500"}`}
-                  style={{ width: `${progress}%` }}
-                />
-              </div>
-              <span className={`text-xs font-medium ${meetsMinWords ? "text-emerald-600 dark:text-emerald-400" : "text-slate-500 dark:text-neutral-400"}`}>
-                {wordCount} / {minWords} words
-                {meetsMinWords && <span className="ml-1.5">✓</span>}
-              </span>
-              <DraftSavedStatus pending={draft.pending} savedAt={draft.savedAt} />
-            </div>
-            {/* Phones only: from sm up the same two actions sit in the top bar. */}
-            <div className="flex items-center gap-2 sm:hidden">
-              <button
-                onClick={handleGetAnother}
-                className="text-xs text-slate-500 dark:text-neutral-400 hover:text-slate-900 dark:hover:text-neutral-100 transition-colors"
-              >
-                New question
-              </button>
-              <span className="text-slate-200 dark:text-neutral-700">|</span>
-              <button
-                onClick={handleFinish}
-                disabled={finishing}
-                aria-busy={finishing}
-                className="text-xs font-medium text-brand-violet-600 dark:text-brand-violet-400 hover:text-brand-violet-800 dark:hover:text-brand-violet-300 transition-colors disabled:opacity-60"
-              >
-                <BusyLabel busy={finishing} busyText="Saving PDF…">Finish</BusyLabel>
-              </button>
-            </div>
+          <div className="flex items-center justify-between gap-4 pt-2 text-sm text-slate-900 dark:text-neutral-100">
+            <span className="text-slate-600 dark:text-neutral-400">
+              {draft.savedAt === false ? <DraftSavedStatus pending={draft.pending} savedAt={draft.savedAt} /> : null}
+            </span>
+            <span>Words: {wordCount}</span>
           </div>
+          <div className="hidden py-4 md:block" />
         </div>
       </div>
+
+      {/* ── Parts and finish, along the bottom as on the real test ── */}
+      <nav
+        aria-label="Exam parts"
+        className="sticky bottom-0 z-20 mt-3 flex h-13 shrink-0 border-t border-neutral-300 bg-white md:mt-0 dark:border-neutral-700 dark:bg-neutral-900"
+      >
+        <div
+          aria-current="true"
+          className="-mt-px flex min-w-0 flex-1 items-center gap-3 border-t-[3px] px-5 text-left text-[15px] border-brand-blue-600 font-bold text-slate-900 dark:border-neutral-100 dark:text-neutral-100"
+        >
+          Part {selectedTaskType}
+        </div>
+        <button
+          type="button"
+          onClick={handleFinish}
+          disabled={finishing}
+          aria-busy={finishing}
+          aria-label="Finish and save PDF"
+          title="Finish and save PDF"
+          className="flex w-16 shrink-0 items-center justify-center border-l border-neutral-300 bg-neutral-100 text-neutral-900 transition-colors hover:bg-neutral-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-blue-500 disabled:opacity-60 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100 dark:hover:bg-neutral-700"
+        >
+          <CheckIcon aria-hidden="true" strokeWidth={3} className="size-5" />
+        </button>
+      </nav>
 
       {/* ── Feedback modal ── */}
       <ModalCard open={showFeedbackModal} onClose={() => { if (!checkingAccess) setShowFeedbackModal(false); }}>
