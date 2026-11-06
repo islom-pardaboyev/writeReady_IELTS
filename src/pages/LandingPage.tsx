@@ -15,6 +15,7 @@ import { ExamRoomDemo } from '@/components/landing/ExamRoomDemo';
 import { MockScreen, PracticeScreen, QuickScreen, RelaxScreen } from '@/components/landing/ModeScreens';
 import { VideoPlayer } from '@/components/landing/VideoPlayer';
 import { HOME_QUESTIONS } from '@/lib/faq';
+import type { BlogPost } from '@/types/blog';
 import { ChatBot } from '../components/ui/ChatBot';
 
 // The four bands of the sample report on the first card. The same sample the
@@ -179,10 +180,35 @@ function Figure({ value, count, label, align = 'left', pending = false }: { valu
   );
 }
 
+const BLOG_TAG: Record<string, string> = {
+  'Writing tips': 'bg-field-amber',
+  Vocabulary: 'bg-field-mint',
+  'Band score': 'bg-field-lilac',
+  Grammar: 'bg-field-amber',
+  News: 'bg-field-mint',
+};
+
+// Shown until real posts load (or when there are none yet): what the blog covers.
+const BLOG_TOPICS = [
+  { category: 'Writing tips', title: 'How to plan and structure a Task 2 essay', note: 'Task 1 and Task 2' },
+  { category: 'Vocabulary', title: 'Words and phrases examiners like to see', note: 'With Uzbek translations' },
+  { category: 'Band score', title: 'How your band is really marked', note: 'The four criteria' },
+];
+
 export function LandingPage() {
   const stats = useSiteStats();
   // Admin → Telegram bot: the bot is left off the page until the admin announces it.
   const botShown = useShowTelegramBot();
+  const [blogPosts, setBlogPosts] = useState<BlogPost[]>([]);
+  useEffect(() => {
+    let cancelled = false;
+    // Loaded after the page is up, so Firestore stays out of the first bundle.
+    import('@/firebase/blog')
+      .then((m) => m.getBlogPosts('published'))
+      .then((posts) => { if (!cancelled) setBlogPosts(posts.slice(0, 3)); })
+      .catch(() => { /* keep the topic list */ });
+    return () => { cancelled = true; };
+  }, []);
 
   const root = useRef<HTMLDivElement>(null);
 
@@ -539,6 +565,60 @@ export function LandingPage() {
                 </dd>
               </div>
             </dl>
+          </div>
+        </section>
+
+        {/* ── Blog ── */}
+        <section aria-labelledby="blog-title" className="px-4 py-14 sm:px-6 lg:py-20">
+          <div className="mx-auto grid max-w-[1232px] items-center gap-10 rounded-3xl bg-field-mint text-field-ink px-5 py-10 sm:px-10 sm:py-14 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:gap-14 lg:px-14 lg:py-16">
+            <div>
+              <p className="m-0 text-sm font-bold uppercase tracking-[0.08em] text-field-ink">The blog</p>
+              <h2 id="blog-title" className={`${H2} mt-3 !text-field-ink`}>Read before you write</h2>
+              <p className={`${LEAD} !text-field-ink/80`}>
+                Writing tips, vocabulary, band score guides and grammar. Short enough to read on the bus, and free for everyone.
+              </p>
+              <Link
+                to="/blog"
+                className={`${BTN} mt-8 w-full bg-field-ink text-field-mint focus-visible:ring-field-ink focus-visible:ring-offset-field-mint sm:w-auto`}
+              >
+                Read the blog
+                <ArrowRight className="size-[1.125rem]" aria-hidden="true" />
+              </Link>
+            </div>
+            <ul className="m-0 flex list-none flex-col gap-4 p-0">
+              {(blogPosts.length > 0 ? blogPosts : BLOG_TOPICS).map((item) => {
+                const post = 'slug' in item ? item : null;
+                const category = post ? post.category : item.category;
+                const title = post ? post.title : item.title;
+                const note = post ? `${Math.max(1, Math.ceil(post.content.split(' ').length / 200))} min read` : (item as { note: string }).note;
+                const body = (
+                  <>
+                    <span className="flex items-center gap-3 text-sm">
+                      <span className={`rounded-full px-3 py-1 text-xs font-bold text-field-ink ${BLOG_TAG[category] ?? 'bg-field-lilac'}`}>{category}</span>
+                      <span className="text-[var(--text-secondary)]">{note}</span>
+                    </span>
+                    <span className="mt-3 block font-display text-[1.375rem] font-extrabold leading-[1.2] tracking-[-0.02em] text-[var(--text-primary)] sm:text-2xl">
+                      {title}
+                    </span>
+                    {post?.excerpt && (
+                      <span className="mt-2 line-clamp-2 block text-base leading-relaxed text-[var(--text-secondary)]">{post.excerpt}</span>
+                    )}
+                  </>
+                );
+                const box = 'block rounded-[20px] border border-[var(--border-color)] bg-[var(--bg-card)] p-6 no-underline shadow-[0_16px_40px_-24px_rgba(20,19,43,0.35)] sm:p-7';
+                return (
+                  <li key={post ? post.id : title}>
+                    {post ? (
+                      <Link to={`/blog/${post.slug}`} className={`${box} transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] motion-reduce:transition-none`}>
+                        {body}
+                      </Link>
+                    ) : (
+                      <div className={box}>{body}</div>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
           </div>
         </section>
 
