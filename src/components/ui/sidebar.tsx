@@ -46,7 +46,7 @@ export function Sidebar({
 
   const colors =
     variant === "dark"
-      ? "bg-[var(--sidebar-bg-dark,#0a0a0a)]"
+      ? "bg-[var(--sidebar-bg-dark,#0f172a)]"
       : "bg-[var(--sidebar)] border-r border-[var(--sidebar-border)]"
   const hairlineStyle = {
     "--sidebar-hairline": variant === "dark" ? "rgba(255,255,255,0.1)" : "var(--sidebar-border)",

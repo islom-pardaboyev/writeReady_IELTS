@@ -22,6 +22,24 @@ import { joinedDate, profileName } from '../lib/profileInfo';
 import { useConfirm } from '../hooks/useConfirm';
 import { leaveCenter } from '../lib/centerInvite';
 
+type AccountSection = 'appearance' | 'profile' | 'shortcuts' | 'password';
+const SECTIONS: { id: AccountSection; label: string }[] = [
+  { id: 'appearance', label: 'Appearance' },
+  { id: 'profile', label: 'Profile' },
+  { id: 'shortcuts', label: 'Shortcuts' },
+  { id: 'password', label: 'Password' },
+];
+
+// The links the rest of the site uses (#shortcuts from the shortcut list,
+// #photo and #edit-profile from the dashboard) open the section they belong to.
+function sectionFromHash(hash: string): AccountSection {
+  const id = hash.slice(1);
+  if (id === 'edit-profile' || id === 'photo') return 'profile';
+  if (id === 'shortcuts') return 'shortcuts';
+  if (id === 'password') return 'password';
+  return 'appearance';
+}
+
 function friendlyAuthError(err: unknown, fallback: string): string {
   const msg = err instanceof Error ? err.message : fallback;
   const cleaned = msg.replace('Firebase: ', '').replace(/\(auth\/.*\)\.?/, '').trim();
@@ -54,6 +72,8 @@ export function AccountPage() {
   const { usage } = useUsage(user?.uid ?? null);
   const navigate = useNavigate();
   const { hash } = useLocation();
+  const [section, setSection] = useState<AccountSection>(() => sectionFromHash(hash));
+  useEffect(() => { if (hash) setSection(sectionFromHash(hash)); }, [hash]);
   const editCardRef = useRef<HTMLDivElement>(null);
 
   const [nameInput, setNameInput] = useState('');
@@ -330,9 +350,31 @@ export function AccountPage() {
             </Card>
           </section>
 
-          {/* What you change */}
-          <div className="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+          {/* What you change: one section at a time, like the sections of the sidebar. */}
+          <div className="mt-6 grid items-start gap-6 lg:grid-cols-[13rem_minmax(0,1fr)]">
+            <nav aria-label="Account sections" className="flex gap-1 overflow-x-auto lg:sticky lg:top-6 lg:flex-col lg:overflow-visible">
+              {SECTIONS.map((sec) => {
+                const on = section === sec.id;
+                return (
+                  <button
+                    key={sec.id}
+                    type="button"
+                    onClick={() => setSection(sec.id)}
+                    aria-current={on ? 'page' : undefined}
+                    className={`h-10 shrink-0 cursor-pointer rounded-[10px] border-0 px-3.5 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] ${
+                      on ? 'bg-[var(--accent)] font-bold text-[var(--accent-foreground)]' : 'bg-transparent font-medium text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]'
+                    } ${sec.id === 'shortcuts' ? 'hidden pointer-fine:block' : ''}`}
+                  >
+                    {sec.label}
+                  </button>
+                );
+              })}
+            </nav>
+
             <div className="flex min-w-0 flex-col gap-6">
+              {section === 'appearance' && <PreferencesCard part="appearance" className="gs-acc-section" />}
+              {section === 'profile' && (
+                <>
             <Card id="edit-profile" ref={editCardRef} className="gs-acc-section scroll-mt-6 rounded-3xl p-6">
               <h2 className="font-display text-lg font-extrabold tracking-[-0.01em] text-[var(--text-primary)]">Profile</h2>
               <p className="mb-5 mt-1 text-sm leading-relaxed text-[var(--text-secondary)]">
@@ -363,8 +405,16 @@ export function AccountPage() {
                 </div>
               </form>
 
-              <div className="mt-6 border-t border-[var(--border-color)] pt-5">
-                <h3 className="text-sm font-semibold text-[var(--text-primary)]">Password</h3>
+            </Card>
+
+                  <VerifiedCards className="gs-acc-section rounded-3xl" />
+                </>
+              )}
+              {section === 'shortcuts' && <PreferencesCard part="shortcuts" className="gs-acc-section" />}
+              {section === 'password' && (
+                <Card id="password" className="gs-acc-section scroll-mt-6 rounded-3xl p-6">
+              <div>
+                <h2 className="font-display text-lg font-extrabold tracking-[-0.01em] text-[var(--text-primary)]">Password</h2>
                 {hasPasswordProvider ? (
                   <form onSubmit={handleChangePassword} className="mt-3">
                     <div className="grid gap-3">
@@ -426,12 +476,10 @@ export function AccountPage() {
                   </p>
                 )}
               </div>
-            </Card>
 
-            <VerifiedCards className="gs-acc-section rounded-3xl" />
+                </Card>
+              )}
             </div>
-
-            <PreferencesCard className="gs-acc-section" />
           </div>
         </div>
       </div>

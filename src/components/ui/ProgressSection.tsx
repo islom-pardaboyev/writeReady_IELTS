@@ -1,14 +1,18 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
+import { ChevronDown } from 'lucide-react';
+import { useAuth } from '../../hooks/useAuth';
+import { useLatestReport } from '../../lib/latestReports';
+import { Link } from 'react-router';
 import type { FeedbackReport } from '../../firebase/firestore';
-import { PROGRESS_ID } from '../../lib/dashboardStats';
+import { PROGRESS_ID, isTask1 } from '../../lib/dashboardStats';
 import { Card } from './Card';
 import { reportBand } from '@shared/bandScore';
 
 const CATEGORY_LABELS: Record<string, string> = {
   taskAchievement: 'Task Achievement',
-  coherenceCohesion: 'Coherence & Cohesion',
+  coherenceCohesion: 'Coherence and Cohesion',
   lexicalResource: 'Lexical Resource',
-  grammaticalRangeAccuracy: 'Grammar & Accuracy',
+  grammaticalRangeAccuracy: 'Grammar and Accuracy',
 };
 
 const numberFormatter = new Intl.NumberFormat(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -41,15 +45,19 @@ function TrendChart({ reports }: TrendChartProps) {
   // ProgressSection below.
   const points = reports.map((r) => reportBand(r.scores) ?? 0);
 
-  const min = Math.max(0, Math.min(...points) - 0.5);
-  const max = Math.min(9, Math.max(...points) + 0.5);
+  // One failed or blank essay (a 1.0) must not flatten the rest: the scale
+  // follows the usual scores, and a point below it sits on the bottom edge.
+  const usual = points.filter((v) => v >= 4);
+  const base = usual.length >= 2 ? usual : points;
+  const min = Math.max(0, Math.min(...base) - 0.5);
+  const max = Math.min(9, Math.max(...base) + 0.5);
   const range = max - min || 1;
 
   const innerW = W - PAD.left - PAD.right;
   const innerH = H - PAD.top - PAD.bottom;
 
   const toX = (i: number) => PAD.left + (i / Math.max(1, points.length - 1)) * innerW;
-  const toY = (v: number) => PAD.top + innerH - ((v - min) / range) * innerH;
+  const toY = (v: number) => PAD.top + innerH - Math.max(0, Math.min(1, (v - min) / range)) * innerH;
 
   const pathD = points
     .map((v, i) => `${i === 0 ? 'M' : 'L'} ${toX(i).toFixed(1)} ${toY(v).toFixed(1)}`)
@@ -63,6 +71,7 @@ function TrendChart({ reports }: TrendChartProps) {
   const lastVal = points[points.length - 1] ?? 0;
   const firstVal = points[0] ?? 0;
   const trend = lastVal - firstVal;
+  const average = points.reduce((a, b) => a + b, 0) / Math.max(1, points.length);
 
   return (
     <div>
@@ -70,7 +79,7 @@ function TrendChart({ reports }: TrendChartProps) {
         <h3 className="font-semibold text-[var(--text-primary)] text-sm">Band Score Trend</h3>
         {points.length > 1 && (
           <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${trend >= 0 ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300' : 'bg-red-100 text-red-600 dark:bg-red-900/30 dark:text-red-400'}`}>
-            {trend >= 0 ? '▲' : '▼'} {numberFormatter.format(Math.abs(trend))}
+            {trend >= 0 ? '▲' : '▼'} {numberFormatter.format(average)} average
           </span>
         )}
       </div>
@@ -109,7 +118,38 @@ function TrendChart({ reports }: TrendChartProps) {
           );
         })}
       </svg>
+      <LastReportNote reports={reports} points={points} />
     </div>
+  );
+}
+
+// One line under the chart when the newest report fell back, with a way
+// straight into it (the report this device remembers for that task).
+function LastReportNote({ reports, points }: { reports: FeedbackReport[]; points: number[] }) {
+  const { user } = useAuth();
+  const latest = useLatestReport(user?.uid);
+  if (points.length < 2) return null;
+  const last = reports[reports.length - 1];
+  const now = points[points.length - 1];
+  const before = points[points.length - 2];
+  if (now > before - 0.5) return null;
+  const task = isTask1(last.taskType) ? 'task1' : 'task2';
+  const link = latest && latest.task === task ? latest : null;
+  const days = last.createdAt ? Math.max(0, Math.floor((Date.now() - last.createdAt.getTime()) / 86_400_000)) : null;
+  const when = days === null ? '' : days === 0 ? ', today' : days === 1 ? ', yesterday' : `, ${days} days ago`;
+  return (
+    <p className="m-0 mt-3 text-sm text-[var(--text-secondary)]">
+      Your last report dropped to <strong className="font-mono font-bold text-[var(--text-primary)]">{numberFormatter.format(now)}</strong>.{' '}
+      {isTask1(last.taskType) ? 'Task 1' : 'Task 2'}{when}.{' '}
+      {link && (
+        <Link
+          to={`/feedback/${link.id}`}
+          className="font-semibold text-[var(--ink-blue)] underline underline-offset-4 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+        >
+          Open it
+        </Link>
+      )}
+    </p>
   );
 }
 
@@ -119,39 +159,61 @@ interface CategoryBarsProps {
 
 function CategoryBars({ reports }: CategoryBarsProps) {
   const categories = Object.keys(CATEGORY_LABELS);
+  // A student who has only written Task 2 knows the first criterion as Task Response.
+  const labels: Record<string, string> = { ...CATEGORY_LABELS };
+  if (reports.every((r) => !isTask1(r.taskType))) labels.taskAchievement = 'Task Response';
   const avgs: Record<string, number> = {};
   for (const cat of categories) {
     const vals = reports.map((r) => r.scores[cat]).filter((v) => typeof v === 'number');
     avgs[cat] = vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : 0;
   }
 
+  // Lowest first, so the one to work on leads.
   const sorted = categories.slice().sort((a, b) => avgs[a] - avgs[b]);
+  // Named only when one criterion really is lower: with them all level, none is the one to practise.
+  const scored = sorted.filter((c) => avgs[c] > 0);
+  const lowest = scored.length > 1 && avgs[scored[scored.length - 1]] - avgs[scored[0]] >= 0.05 ? scored[0] : null;
 
   return (
     <div>
-      <h3 className="font-semibold text-[var(--text-primary)] text-sm mb-3">Category Average Scores</h3>
-      <div className="flex flex-col gap-3">
+      <h3 className="m-0 mb-3 text-sm font-semibold text-[var(--text-primary)]">Average by criterion</h3>
+      <ul className="m-0 flex list-none flex-col gap-3 p-0">
         {sorted.map((cat) => {
           const val = avgs[cat];
           const pct = Math.min(100, (val / 9) * 100);
-          const isWeak = val < 6;
-          const color = val >= 7 ? 'bg-emerald-500' : val >= 6 ? 'bg-blue-500' : val >= 5 ? 'bg-amber-500' : 'bg-red-400';
           return (
-            <div key={cat}>
-              <div className="flex justify-between items-center mb-1">
-                <span className="text-xs text-[var(--text-primary)] font-medium">{CATEGORY_LABELS[cat]}</span>
-                <div className="flex items-center gap-1.5">
-                  {isWeak && <span className="text-[0.6rem] font-bold text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-900/20 px-1.5 py-0.5 rounded-full">Weak zone</span>}
-                  <span className="text-xs font-mono font-semibold text-[var(--text-secondary)]">{val > 0 ? numberFormatter.format(val) : '—'}</span>
-                </div>
+            <li key={cat}>
+              <div className="mb-1.5 flex items-baseline justify-between gap-3">
+                <span className="text-sm text-[var(--text-primary)]">{labels[cat]}</span>
+                <span className="font-mono text-sm font-semibold tabular-nums text-[var(--text-primary)]">
+                  {val > 0 ? numberFormatter.format(val) : '—'}
+                </span>
               </div>
-              <div className="h-2 bg-[var(--bg-subtle)] rounded-full overflow-hidden">
-                <div className={`h-full rounded-full transition-[width] duration-500 ${color}`} style={{ width: `${pct}%` }} />
+              <div
+                role="meter"
+                aria-label={`${labels[cat]}: average band ${val > 0 ? numberFormatter.format(val) : 'none yet'} of 9`}
+                aria-valuemin={0}
+                aria-valuemax={9}
+                aria-valuenow={val}
+                className="h-1.5 overflow-hidden rounded-full bg-[var(--bg-subtle)]"
+              >
+                <div className="h-full rounded-full bg-[var(--ink-blue-solid)] transition-[width] duration-500 motion-reduce:transition-none" style={{ width: `${pct}%` }} />
               </div>
-            </div>
+            </li>
           );
         })}
-      </div>
+      </ul>
+      {lowest && (
+        <p className="m-0 mt-4 text-sm text-[var(--text-secondary)]">
+          Lowest: <strong className="font-bold text-[var(--text-primary)]">{labels[lowest]}</strong>.{' '}
+          <Link
+            to="/writing/practice"
+            className="font-semibold text-[var(--ink-blue)] underline underline-offset-4 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+          >
+            Practise it
+          </Link>
+        </p>
+      )}
     </div>
   );
 }
@@ -159,6 +221,7 @@ function CategoryBars({ reports }: CategoryBarsProps) {
 // The dashboard loads the reports once (getProgressReports) and shares them
 // with its own figures, so this section no longer fetches a second copy.
 export function ProgressSection({ reports: all, loading }: { reports: FeedbackReport[]; loading: boolean }) {
+  const [open, setOpen] = useState(true);
   // A report with no usable score has nothing to plot.
   const reports = useMemo(() => all.filter((r) => reportBand(r.scores) !== null), [all]);
 
@@ -175,8 +238,19 @@ export function ProgressSection({ reports: all, loading }: { reports: FeedbackRe
 
   return (
     <div id={PROGRESS_ID} className="mb-10 scroll-mt-24">
-      <h2 className="mb-4 font-display text-[1.375rem] font-extrabold tracking-[-0.02em] text-[var(--text-primary)]">Your progress</h2>
-      <div className="grid grid-cols-1 gap-4">
+      <h2 className="mb-4 font-display text-[1.375rem] font-extrabold tracking-[-0.02em] text-[var(--text-primary)]">
+        <button
+          type="button"
+          onClick={() => setOpen((v) => !v)}
+          aria-expanded={open}
+          aria-controls="progress-body"
+          className="inline-flex cursor-pointer items-center gap-2 rounded-lg border-0 bg-transparent p-0 font-[inherit] text-[inherit] tracking-[inherit] text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+        >
+          Your progress
+          <ChevronDown className={`size-5 text-[var(--text-secondary)] transition-transform ${open ? '' : '-rotate-90'} motion-reduce:transition-none`} aria-hidden="true" />
+        </button>
+      </h2>
+      <div id="progress-body" hidden={!open} className="grid grid-cols-1 gap-4">
         <Card className="rounded-3xl p-5 sm:p-6">
           <TrendChart reports={reports} />
         </Card>

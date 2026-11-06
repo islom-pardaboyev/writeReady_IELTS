@@ -2,6 +2,7 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "trailingSlash": false,
   "rewrites": [
+    { "source": "/api/latest-report", "destination": "/api/combined?route=latest-report" },
     { "source": "/api/seen", "destination": "/api/combined?route=seen" },
     { "source": "/api/telegram", "destination": "/api/combined?route=telegram" },
     { "source": "/api/bot-link", "destination": "/api/combined?route=bot-link" },

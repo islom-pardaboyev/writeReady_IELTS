@@ -7,7 +7,9 @@ import { RouteTitle } from './components/layout/RouteTitle';
 import { RouteFocus } from './components/layout/RouteFocus';
 import { RouteScroll } from './components/layout/RouteScroll';
 import { RouteSeen } from './components/layout/RouteSeen';
+import { OpeningToast } from './components/layout/OpeningToast';
 import { GlobalShortcuts } from './components/shortcuts/GlobalShortcuts';
+import { CommandPalette } from './components/layout/CommandPalette';
 import { AnnouncementCard } from './components/ui/AnnouncementCard';
 import { CookieNotice } from './components/ui/CookieNotice';
 import { InstallPrompt } from './components/ui/InstallPrompt';
@@ -70,6 +72,8 @@ export default function App() {
           <RouteScroll />
           <RouteSeen />
           <GlobalShortcuts />
+          <OpeningToast />
+          <CommandPalette />
           <AnnouncementCard />
           <CookieNotice />
           <InstallPrompt />

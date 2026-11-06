@@ -1,4 +1,4 @@
-import { reportBand } from '@shared/bandScore';
+import { CRITERIA, reportBand, type Criterion } from '@shared/bandScore';
 
 /**
  * The figures at the top of the dashboard, worked out from the reports the
@@ -38,6 +38,23 @@ export interface DashboardStats {
   days: DayActivity[];
   task1Average: number | null;
   task2Average: number | null;
+  /** The lowest of the four criteria, averaged over the same recent reports; null when there is nothing to compare. */
+  weakest: { criterion: Criterion; average: number } | null;
+}
+
+/**
+ * The criterion that holds the band back: the lowest average over the recent
+ * reports. Null with no scores, or when every criterion averages the same,
+ * since then none is the one to work on.
+ */
+export function weakestCriterion(reports: StatReport[]): { criterion: Criterion; average: number } | null {
+  const averages = CRITERIA.flatMap((criterion) => {
+    const values = reports.map((r) => r.scores[criterion]).filter((v): v is number => typeof v === 'number');
+    return values.length ? [{ criterion, average: values.reduce((a, b) => a + b, 0) / values.length }] : [];
+  });
+  if (averages.length < 2) return null;
+  const lowest = averages.reduce((a, b) => (b.average < a.average ? b : a));
+  return averages.every((a) => Math.abs(a.average - lowest.average) < 0.01) ? null : lowest;
 }
 
 /** Id of the progress charts, so the "Full analytics" link can jump to them. */
@@ -144,6 +161,7 @@ export function dashboardStats(reports: StatReport[], now = new Date(), finished
     days,
     task1Average: average(scored.filter((s) => isTask1(s.report.taskType)).map((s) => s.band)),
     task2Average: average(scored.filter((s) => !isTask1(s.report.taskType)).map((s) => s.band)),
+    weakest: weakestCriterion(recent.map((s) => s.report)),
   };
 }
 

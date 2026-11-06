@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect, type ReactNode } from 'react';
 import { Plus, Send, Sparkles, X } from 'lucide-react';
-import { TOGGLE_ASSISTANT_EVENT } from '@/lib/shortcuts';
+import { TOGGLE_ASSISTANT_EVENT, useShortcutBindings } from '@/lib/shortcuts';
+import { ShortcutKeys } from '@/components/shortcuts/ShortcutKeys';
 import { useAuth } from '@/hooks/useAuth';
 import { cn } from '@/lib/utils';
 import {
@@ -66,6 +67,7 @@ function AssistantMark({ className = 'size-7 rounded-lg' }: { className?: string
 
 export function ChatBot() {
   const { user } = useAuth();
+  const assistantKey = useShortcutBindings().toggleAssistant;
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState<Message[]>(readAssistantHistory);
   const [input, setInput] = useState('');
@@ -182,6 +184,11 @@ export function ChatBot() {
           <>
             <Sparkles className="size-5" aria-hidden="true" />
             <span className="text-sm font-bold">Ask AI</span>
+            {assistantKey && (
+              <span className="hidden opacity-80 md:inline-flex" aria-hidden="true">
+                <ShortcutKeys code={assistantKey} compact />
+              </span>
+            )}
           </>
         )}
       </button>

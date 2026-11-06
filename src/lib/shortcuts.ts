@@ -19,7 +19,8 @@ export type ShortcutId =
   | "openRelax"
   | "goHome"
   | "goDashboard"
-  | "toggleAssistant";
+  | "toggleAssistant"
+  | "toggleSidebar";
 
 export interface ShortcutAction {
   id: ShortcutId;
@@ -39,6 +40,8 @@ export const SHORTCUT_ACTIONS: ShortcutAction[] = [
   // G for "go": D is taken by the browser's address bar (BROWSER_KEYS).
   { id: "goDashboard", label: "Go to the dashboard page", path: "/dashboard", defaultCode: "KeyG" },
   { id: "toggleAssistant", label: "Open or close the AI assistant", defaultCode: "KeyA" },
+  // [ rather than B: Alt+B opens a menu in Firefox on Windows (BROWSER_KEYS).
+  { id: "toggleSidebar", label: "Collapse or expand the sidebar", defaultCode: "BracketLeft" },
 ];
 
 export type ShortcutBindings = Record<ShortcutId, string | null>;
@@ -76,6 +79,9 @@ export function keyLabel(code: string): string {
 }
 
 export const formatShortcut = (code: string) => `${ALT_LABEL}+${keyLabel(code)}`;
+
+/** The short form for tight spots: ⌥G on a Mac, Alt+G elsewhere. */
+export const compactShortcut = (code: string) => `${IS_MAC ? "⌥" : "Alt+"}${keyLabel(code)}`;
 
 // Some on-screen keyboards and remote-desktop tools send key events without a
 // code; fall back to the character when it names the key plainly.
@@ -217,6 +223,12 @@ export const isRecordingShortcut = () => recording;
 
 export const SHORTCUTS_HELP_EVENT = "writeready:shortcuts-help";
 export const TOGGLE_ASSISTANT_EVENT = "writeready:toggle-assistant";
+
+export const TOGGLE_SIDEBAR_EVENT = "writeready:toggle-sidebar";
+export const toggleSidebar = () => window.dispatchEvent(new Event(TOGGLE_SIDEBAR_EVENT));
+
+export const COMMAND_PALETTE_EVENT = "writeready:command-palette";
+export const openCommandPalette = () => window.dispatchEvent(new Event(COMMAND_PALETTE_EVENT));
 
 export const openShortcutsHelp = () => window.dispatchEvent(new Event(SHORTCUTS_HELP_EVENT));
 

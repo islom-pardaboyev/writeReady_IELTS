@@ -11,22 +11,25 @@ import { Button } from '../components/ui/Button';
 import { decodeReport } from '../lib/reportEncoding';
 import { mayStartFeedback } from '../lib/feedbackIntent';
 import type { ReportData } from '../lib/reportEncoding';
-import { getFeedbackReportHistory } from '../firebase/firestore';
-import { forgetProgressCache } from '../lib/progressCache';
+import { getFeedbackReportHistory, getProgressReports } from '../firebase/firestore';
+import { forgetProgressCache, readProgressCache } from '../lib/progressCache';
+import { isTask1 } from '../lib/dashboardStats';
+import { hasLatestReport, rememberLatestReport } from '../lib/latestReports';
 import { ReportStreamReader, emptyProgress, type ReportProgress } from '../lib/reportStream';
 import { db } from '../firebase/config';
 import { loadTask1Chart, useTask1Chart } from '../lib/task1Chart';
 import type { EnhancedFeedbackResult, GrammarPoint, ReadabilityTip, SentenceAnalysis } from '../types';
-import { bandLabel, extractJson } from '@shared/bandScore';
+import { CRITERIA, bandLabel, extractJson, reportBand } from '@shared/bandScore';
 import { looseText, toFeedbackResult, withRealQuotes } from '../lib/feedbackResult';
 import { hasFreeReportThisWeek } from '../lib/weeklyFree';
 import { isPaidPlan } from '../lib/plans';
+import { isEditableTarget } from '../lib/shortcuts';
 import { loadFeedbackPdf } from '../lib/pdfLoad';
 import { useSingleRun } from '../hooks/useSingleRun';
 import { LogoLoader } from '@/components/ui/LogoLoader';
 import { FeedbackRating } from '@/components/ui/FeedbackRating';
 import { ScoreCardDialog } from '@/components/ui/ScoreCardDialog';
-import { FixChecklist, ResultSheet } from '@/components/report/ResultSheet';
+import { FixSteps, ResultSheet, type ResultCompare } from '@/components/report/ResultSheet';
 import { ReportLoader } from '@/components/report/ReportLoader';
 import { CRITERION_LOOK } from '@/components/report/criterionLook';
 import { WordsToUpgrade } from '@/components/report/WordsToUpgrade';
@@ -517,6 +520,58 @@ export function FeedbackPage() {
   // same session. Nothing else can mount, so nothing else can start a request.
   const shownTab: Tab | null = feedback?.limited ? null : activeTab;
 
+  // The tabs the report shows, in order. Number keys 1 to 8 open them, so a
+  // student can move through the report without the mouse.
+  const visibleTabs = useMemo(
+    () => TABS.filter((tab) => tab.id !== 'readability' || (feedback?.readability?.tips?.length ?? 0) > 0),
+    [feedback],
+  );
+  const canUseTabKeys = !!feedback && !feedback.limited;
+  useEffect(() => {
+    if (!canUseTabKeys) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || isEditableTarget(e.target)) return;
+      if (!/^[1-9]$/.test(e.key)) return;
+      const tab = visibleTabs[Number(e.key) - 1];
+      if (!tab) return;
+      e.preventDefault();
+      setActiveTab(tab.id);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [canUseTabKeys, visibleTabs]);
+
+  // This report against the student's last one of the same task, so a Task 2
+  // is read next to the Task 2 before it, never the Task 1 written in between.
+  const [compare, setCompare] = useState<ResultCompare | null>(null);
+  const compareUid = user?.uid;
+  const compareReportId = feedback?.reportId;
+  const compareOverall = feedback?.scores.overall;
+  const compareScores = feedback?.scores;
+  useEffect(() => {
+    setCompare(null);
+    if (!compareUid || !compareReportId || compareOverall === undefined || !compareScores) return;
+    let off = false;
+    (async () => {
+      const cached = readProgressCache(compareUid);
+      const list = cached?.reports.some((r) => r.id === compareReportId) ? cached.reports : await getProgressReports(compareUid, 20);
+      const at = list.findIndex((r) => r.id === compareReportId);
+      if (at < 0) return; // older than the newest 20: nothing near it to compare with
+      const now = list[at];
+      const before = list.slice(0, at).reverse().find((r) => isTask1(r.taskType) === isTask1(now.taskType) && reportBand(r.scores) !== null);
+      const previous = before && reportBand(before.scores);
+      if (off || !before || previous === null || previous === undefined) return;
+      const criteria: Record<string, number> = {};
+      for (const c of CRITERIA) {
+        const was = before.scores[c];
+        const is = (compareScores as unknown as Record<string, number>)[c];
+        if (typeof was === 'number' && typeof is === 'number') criteria[c] = is - was;
+      }
+      setCompare({ task: isTask1(now.taskType) ? 'Task 1' : 'Task 2', delta: compareOverall - previous, previous, criteria });
+    })().catch(() => { /* the comparison is a bonus: no chip when it cannot be worked out */ });
+    return () => { off = true; };
+  }, [compareUid, compareReportId, compareOverall, compareScores]);
+
   const [flipped, setFlipped] = useState<Record<number, boolean>>({});
   // Each category accordion opens/closes independently — opening one must never close another.
   const [expandedCats, setExpandedCats] = useState<Set<string>>(new Set(['taskAchievement']));
@@ -540,6 +595,12 @@ export function FeedbackPage() {
 
   // Essay sentence analysis — Set so multiple can be open simultaneously
   const [openSentences, setOpenSentences] = useState<Set<number>>(new Set());
+  // Sentences whose better version the student has taken. Only this page and
+  // this visit know: nothing is saved, and the essay itself is never changed.
+  const [appliedFixes, setAppliedFixes] = useState<Set<number>>(new Set());
+  const [essayCopied, setEssayCopied] = useState(false);
+  // The sentence J and K have moved to, outlined; Enter opens it and A uses its fix.
+  const [cursor, setCursor] = useState<number | null>(null);
   // The sentence a "See it in your essay" link just jumped to, outlined for a moment.
   const [flashSentence, setFlashSentence] = useState<number | null>(null);
   // Which kind of sentence the Essay tab lists: 'all', a sentence type, or 'hard'.
@@ -564,9 +625,21 @@ export function FeedbackPage() {
   // which were opened or flipped when the student switches to the other task.
   const resetTaskView = () => {
     setOpenSentences(new Set());
+    setAppliedFixes(new Set());
+    setEssayCopied(false);
+    setCursor(null);
     setFlipped({});
     setFlashSentence(null);
     setEssayFilter('all');
+  };
+  const toggleApplied = (i: number) => {
+    setEssayCopied(false);
+    setAppliedFixes((prev) => {
+      const next = new Set(prev);
+      if (next.has(i)) next.delete(i);
+      else next.add(i);
+      return next;
+    });
   };
   const toggleSentence = (i: number) =>
     setOpenSentences((prev) => {
@@ -578,6 +651,47 @@ export function FeedbackPage() {
       }
       return next;
     });
+
+  // J and K walk the sentences the Essay tab lists, Enter opens the one they
+  // are on and A takes its better version. The list is read from the page, so
+  // it always matches the filter the student has chosen.
+  const essayKeys = shownTab === 'essay' && !!feedback && !feedback.limited;
+  const essaySentences = feedback?.sentenceAnalysis;
+  useEffect(() => {
+    if (!essayKeys) return;
+    const listed = () =>
+      [...document.querySelectorAll<HTMLElement>('[id^="fp-sentence-"]')]
+        .map((el) => /^fp-sentence-(\d+)$/.exec(el.id)?.[1])
+        .filter((n): n is string => !!n)
+        .map(Number);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || isEditableTarget(e.target)) return;
+      const onControl = e.target instanceof Element && !!e.target.closest('button, a, summary, [role="tab"]');
+      const k = e.key.toLowerCase();
+      if (k === 'j' || k === 'k') {
+        const rows = listed();
+        if (rows.length === 0) return;
+        e.preventDefault();
+        const at = cursor === null ? -1 : rows.indexOf(cursor);
+        const next = rows[Math.max(0, Math.min(rows.length - 1, at === -1 ? 0 : at + (k === 'j' ? 1 : -1)))];
+        setCursor(next);
+        document.getElementById(`fp-sentence-${next}`)?.scrollIntoView({ block: 'nearest' });
+      } else if (e.key === 'Enter' && cursor !== null && !onControl) {
+        e.preventDefault();
+        toggleSentence(cursor);
+      } else if (k === 'a' && cursor !== null && !onControl) {
+        const sa = essaySentences?.[cursor];
+        if (sa && sa.type !== 'ok' && sa.improved) {
+          e.preventDefault();
+          toggleApplied(cursor);
+        }
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  // toggleSentence and toggleApplied only set state, so a render-old copy is safe.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [essayKeys, cursor, essaySentences]);
 
   // Spelling checker (auto-filled from user's essay)
   const [ltMatches, setLtMatches] = useState<LTMatch[]>([]);
@@ -848,6 +962,19 @@ export function FeedbackPage() {
       sessionStorage.setItem(cacheKey, JSON.stringify(finished));
       // The dashboard chart has a new (or upgraded) report to show.
       forgetProgressCache();
+      // And the sidebar's "Latest report" opens this one. A report made earlier
+      // that only opens again here (basis 'saved') is not newer than the latest,
+      // but it fills an empty slot: reports made before this shortcut existed
+      // would otherwise never appear in the sidebar.
+      if (id && (basis !== 'saved' || !hasLatestReport(user.uid))) {
+        rememberLatestReport(user.uid, {
+          id,
+          task: taskKey,
+          topic: finished.topic,
+          band: finished.scores.overall,
+          at: Date.now(),
+        });
+      }
       refreshProfile().catch(() => {});
 
       getFeedbackReportHistory(user.uid, 5)
@@ -1351,6 +1478,11 @@ export function FeedbackPage() {
                 overall={feedback.scores.overall}
                 descriptor={bandLabel(feedback.scores.overall)}
                 bandGap={feedback.limited ? undefined : feedback.bandGapAnalysis || undefined}
+                compare={compare}
+                onSelectCriterion={feedback.limited ? undefined : () => {
+                  setActiveTab('detailed');
+                  requestAnimationFrame(() => document.getElementById('fp-panel-detailed')?.scrollIntoView({ block: 'start' }));
+                }}
                 criteria={CATEGORY_META.map((cat) => ({
                   key: cat.key,
                   name: cat.key === 'taskAchievement' ? (selectedTask === 'task1' ? 'Task Achievement' : 'Task Response') : CAT_LABELS[cat.key],
@@ -1386,7 +1518,15 @@ export function FeedbackPage() {
                   />
                 </div>
               ) : (
-                <FixChecklist fixes={feedback.priorityFixes ?? []} storageKey={`writeready.fixes.${id ?? 'report'}.${selectedTask}`} />
+                <FixSteps
+                  fixes={feedback.priorityFixes ?? []}
+                  storageKey={`writeready.fixes.${id ?? 'report'}.${selectedTask}`}
+                  onShow={() => {
+                    setEssayFilter('all');
+                    setActiveTab('essay');
+                    requestAnimationFrame(() => document.getElementById('fp-panel-essay')?.scrollIntoView({ block: 'start' }));
+                  }}
+                />
               )}
 
               {/* Recurring issues */}
@@ -1414,7 +1554,7 @@ export function FeedbackPage() {
               {/* Tab bar: the detail behind the sheet */}
               <div className="sticky top-14 z-10 -mx-4 mt-8 mb-2 bg-[var(--bg-base)]/95 py-2 backdrop-blur-md sm:-mx-6">
                 <div role="tablist" aria-label="Report sections" className="mock-question-scroll flex gap-2 overflow-x-auto px-4 sm:px-6">
-                  {TABS.filter((tab) => tab.id !== 'readability' || (feedback.readability?.tips?.length ?? 0) > 0).map((tab) => {
+                  {visibleTabs.map((tab) => {
                     const active = shownTab === tab.id;
                     // A free report buys the score. The tabs stay on screen so the
                     // student can see what a paid plan adds, but they are real
@@ -1460,7 +1600,17 @@ export function FeedbackPage() {
                 </div>
               </div>
               {shownTab && (
-                <p className="m-0 mb-6 text-[0.9375rem] leading-relaxed text-[var(--text-secondary)]">{TAB_HINT[shownTab]}</p>
+                <div className="mb-6 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+                  <p className="m-0 text-[0.9375rem] leading-relaxed text-[var(--text-secondary)]">{TAB_HINT[shownTab]}</p>
+                  {!feedback.limited && (
+                    <p className="m-0 hidden text-xs text-[var(--text-secondary)] lg:block">
+                      Keys <kbd className="font-mono font-semibold">1</kbd> to <kbd className="font-mono font-semibold">{visibleTabs.length}</kbd> switch tabs
+                      {shownTab === 'essay' && (
+                        <> · <kbd className="font-mono font-semibold">J</kbd> <kbd className="font-mono font-semibold">K</kbd> move · <kbd className="font-mono font-semibold">Enter</kbd> open · <kbd className="font-mono font-semibold">A</kbd> use fix</>
+                      )}
+                    </p>
+                  )}
+                </div>
               )}
 
               {/* ── READABILITY ── */}
@@ -1780,55 +1930,40 @@ export function FeedbackPage() {
                           const isGood = s.type === 'ok';
                           const isOpen = openSentences.has(i);
                           const readTips = hardToRead.get(i) ?? [];
+                          const canApply = !isGood && !!s.improved;
+                          const applied = canApply && appliedFixes.has(i);
                           return (
-                            <button
+                            <div
                               key={i}
                               id={`fp-sentence-${i}`}
-                              type="button"
-                              className={`block w-full cursor-pointer rounded-[14px] border border-[var(--border-color)] px-4 py-3.5 text-left transition-colors duration-150 hover:border-[var(--border-strong)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] ${
-                                isGood ? 'bg-transparent' : 'bg-[var(--bg-card)]'
-                              }${flashSentence === i ? ' fp-flash' : ''}`}
-                              onClick={() => toggleSentence(i)}
+                              tabIndex={-1}
+                              className={`rounded-[14px] border transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] ${cursor === i ? 'ring-2 ring-[var(--ink-blue)] ' : ''}${
+                                applied ? 'border-emerald-300 dark:border-emerald-800' : 'border-[var(--border-color)] hover:border-[var(--border-strong)]'
+                              } ${isGood ? 'bg-transparent' : 'bg-[var(--bg-card)]'}${flashSentence === i ? ' fp-flash' : ''}`}
                               onAnimationEnd={() => setFlashSentence((f) => (f === i ? null : f))}
-                              aria-expanded={isOpen}
                             >
-                              <div className="flex items-start gap-3">
+                              <button
+                                type="button"
+                                className="flex w-full cursor-pointer items-start gap-3 rounded-[14px] border-0 bg-transparent px-4 py-3.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--ring)]"
+                                onClick={() => toggleSentence(i)}
+                                aria-expanded={isOpen}
+                              >
                                 <span aria-hidden className="w-6 shrink-0 pt-0.5 text-right font-mono text-xs leading-6 tabular-nums text-[var(--text-secondary)]">{i + 1}</span>
-                                <div className="min-w-0 flex-1">
-                                  <p className={`m-0 max-w-[78ch] text-base leading-relaxed ${isGood ? 'text-[var(--text-secondary)]' : 'text-[var(--text-primary)]'}`}>
-                                    {s.sentence}
-                                  </p>
-                                  {readTips.length > 0 && (
+                                <span className="min-w-0 flex-1">
+                                  <span className={`block max-w-[78ch] text-base leading-relaxed ${isGood ? 'text-[var(--text-secondary)]' : 'text-[var(--text-primary)]'}`}>
+                                    {applied ? s.improved : s.sentence}
+                                  </span>
+                                  {readTips.length > 0 && !applied && (
                                     <span className="mt-2 inline-flex items-center gap-1 rounded-full bg-[var(--accent)] px-2 py-0.5 text-xs font-semibold text-[var(--accent-foreground)]">
                                       <BookOpen className="w-3 h-3" aria-hidden /> Hard to read
                                     </span>
                                   )}
-                                  <div className={`grid transition-[grid-template-rows] duration-300 ease-in-out ${isOpen ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'}`}>
-                                    <div className="overflow-hidden">
-                                      <div className="mt-3 flex flex-col gap-2.5">
-                                        {s.feedback && (
-                                          <p className="m-0 max-w-[62ch] text-sm leading-relaxed text-[var(--text-secondary)]">{s.feedback}</p>
-                                        )}
-                                        {s.improved && s.type !== 'ok' && (
-                                          <CorrectionSheet label="Better version">{s.improved}</CorrectionSheet>
-                                        )}
-                                        {readTips.map((tip, k) => (
-                                          <div key={k} className="rounded-[10px] bg-[var(--bg-subtle)] px-3.5 py-3">
-                                            <p className="m-0 mb-1 flex items-center gap-1.5 text-xs font-semibold text-[var(--ink-blue)]">
-                                              <BookOpen className="w-3 h-3" aria-hidden /> Easier to read
-                                            </p>
-                                            <p className="m-0 text-sm leading-relaxed text-[var(--text-secondary)]">{tip.problem}</p>
-                                            {/* Often the same rewrite as the improved version above: then say it once. */}
-                                            {(s.type === 'ok' || looseText(tip.clearer) !== looseText(s.improved ?? '')) && (
-                                              <p className="m-0 mt-1.5 text-sm leading-relaxed text-[var(--text-primary)]">{tip.clearer}</p>
-                                            )}
-                                          </div>
-                                        ))}
-                                      </div>
-                                    </div>
-                                  </div>
-                                </div>
-                                {isGood ? (
+                                </span>
+                                {applied ? (
+                                  <span className="inline-flex h-6 shrink-0 items-center gap-1 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+                                    <Check className="size-3.5" aria-hidden /> Fixed
+                                  </span>
+                                ) : isGood ? (
                                   <span className="inline-flex h-6 shrink-0 items-center gap-1 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
                                     <Check className="size-3.5" aria-hidden /> {style.label}
                                   </span>
@@ -1842,10 +1977,87 @@ export function FeedbackPage() {
                                 ) : (
                                   <ChevronDown className="mt-1 size-4 shrink-0 text-[var(--text-secondary)]" aria-hidden />
                                 )}
+                              </button>
+                              <div className={`grid transition-[grid-template-rows] duration-300 ease-in-out ${isOpen ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'}`}>
+                                <div className="overflow-hidden">
+                                  {isOpen && (
+                                    <div className="flex flex-col gap-2.5 px-4 pb-4 pl-[3.25rem]">
+                                      {s.feedback && (
+                                        <p className="m-0 max-w-[62ch] text-sm leading-relaxed text-[var(--text-secondary)]">{s.feedback}</p>
+                                      )}
+                                      {s.improved && !isGood && (
+                                        <CorrectionSheet label="Better version">{s.improved}</CorrectionSheet>
+                                      )}
+                                      {readTips.map((tip, k) => (
+                                        <div key={k} className="rounded-[10px] bg-[var(--bg-subtle)] px-3.5 py-3">
+                                          <p className="m-0 mb-1 flex items-center gap-1.5 text-xs font-semibold text-[var(--ink-blue)]">
+                                            <BookOpen className="w-3 h-3" aria-hidden /> Easier to read
+                                          </p>
+                                          <p className="m-0 text-sm leading-relaxed text-[var(--text-secondary)]">{tip.problem}</p>
+                                          {/* Often the same rewrite as the improved version above: then say it once. */}
+                                          {(isGood || looseText(tip.clearer) !== looseText(s.improved ?? '')) && (
+                                            <p className="m-0 mt-1.5 text-sm leading-relaxed text-[var(--text-primary)]">{tip.clearer}</p>
+                                          )}
+                                        </div>
+                                      ))}
+                                      {canApply && (
+                                        <div>
+                                          <button
+                                            type="button"
+                                            onClick={() => toggleApplied(i)}
+                                            aria-pressed={applied}
+                                            className={`inline-flex h-9 cursor-pointer items-center rounded-full px-4 text-sm font-bold transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] ${
+                                              applied
+                                                ? 'border border-[var(--border-color)] bg-[var(--bg-card)] text-[var(--text-primary)]'
+                                                : 'border-0 bg-[var(--ink-blue-solid)] text-white'
+                                            }`}
+                                          >
+                                            {applied ? 'Undo fix' : 'Use this version'}
+                                          </button>
+                                        </div>
+                                      )}
+                                    </div>
+                                  )}
+                                </div>
                               </div>
-                            </button>
+                            </div>
                           );
                         })}
+                      </div>
+                    )}
+                    {sentences.length > 0 && (
+                      <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-3 rounded-[18px] border border-[var(--border-color)] bg-[var(--bg-card)] px-4 py-3.5">
+                        <p className="m-0 mr-auto text-sm text-[var(--text-secondary)]" aria-live="polite">
+                          <span className="font-mono font-semibold tabular-nums text-[var(--text-primary)]">{appliedFixes.size}</span> of{' '}
+                          <span className="font-mono tabular-nums">{sentences.filter((x) => x.type !== 'ok' && x.improved).length}</span> fixes used
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => setActiveTab('quiz')}
+                          className="inline-flex h-10 cursor-pointer items-center rounded-full border border-[var(--border-color)] bg-[var(--bg-card)] px-4 text-sm font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-subtle)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+                        >
+                          Practise my mistakes
+                        </button>
+                        <button
+                          type="button"
+                          disabled={appliedFixes.size === 0 || !essayForTask}
+                          onClick={async () => {
+                            let text = essayForTask;
+                            appliedFixes.forEach((i) => {
+                              const sa = sentences[i];
+                              if (sa?.improved && sa.sentence && text.includes(sa.sentence)) text = text.replace(sa.sentence, () => sa.improved);
+                            });
+                            try {
+                              await navigator.clipboard.writeText(text);
+                              setEssayCopied(true);
+                            } catch {
+                              setEssayCopied(false);
+                            }
+                          }}
+                          className="inline-flex h-10 cursor-pointer items-center rounded-full border-0 bg-[var(--ink-blue-solid)] px-4 text-sm font-bold text-white transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] disabled:cursor-not-allowed disabled:opacity-40"
+                        >
+                          {essayCopied ? 'Copied' : 'Copy my essay with these fixes'}
+                        </button>
                       </div>
                     )}
                   </div>
@@ -1862,9 +2074,54 @@ export function FeedbackPage() {
                       A band 8 to 9 answer to the same question
                     </h2>
                     <p className="mt-1 mb-5 text-sm text-[var(--text-secondary)]">Read it next to your own essay: compare how each paragraph opens and how the ideas link.</p>
-                    <p className="m-0 max-w-[70ch] text-[var(--text-primary)] leading-[1.9] text-base whitespace-pre-wrap">
-                      {feedback.sampleResponse ?? 'Sample response not available for this analysis.'}
-                    </p>
+                    {(() => {
+                      const sample = feedback.sampleResponse;
+                      if (!sample) return <p className="m-0 text-base text-[var(--text-secondary)]">Sample response not available for this analysis.</p>;
+                      const paragraphs = (t: string) => t.split(/\n+/).map((x) => x.trim()).filter(Boolean);
+                      const mine = paragraphs(essayForTask);
+                      const model = paragraphs(sample);
+                      // Without the student's essay there is nothing to put beside it.
+                      if (mine.length === 0) {
+                        return <p className="m-0 max-w-[70ch] text-[var(--text-primary)] leading-[1.9] text-base whitespace-pre-wrap">{sample}</p>;
+                      }
+                      const para = 'm-0 text-base leading-[1.8] text-[var(--text-primary)]';
+                      const same = mine.length === model.length;
+                      return (
+                        <div className="flex flex-col gap-4">
+                          <div className="hidden grid-cols-2 gap-6 text-xs font-bold text-[var(--text-secondary)] lg:grid">
+                            <span>Your essay</span>
+                            <span className="text-[var(--ink-blue)]">Band 8 to 9 answer</span>
+                          </div>
+                          {same ? (
+                            // Same number of paragraphs: each one sits beside its match.
+                            model.map((m, k) => (
+                              <div key={k} className="grid gap-3 lg:grid-cols-2 lg:gap-6">
+                                <div>
+                                  <p className="m-0 mb-1 text-xs font-bold text-[var(--text-secondary)] lg:hidden">Your paragraph {k + 1}</p>
+                                  <p className={`${para} text-[var(--text-secondary)]`}>{mine[k]}</p>
+                                </div>
+                                <div className="border-l-2 border-[var(--ink-blue)] pl-4">
+                                  <p className="m-0 mb-1 text-xs font-bold text-[var(--ink-blue)] lg:hidden">Band 8 to 9, paragraph {k + 1}</p>
+                                  <p className={para}>{m}</p>
+                                </div>
+                              </div>
+                            ))
+                          ) : (
+                            // Different counts: two columns, so nothing is paired that does not belong together.
+                            <div className="grid gap-6 lg:grid-cols-2">
+                              <div className="flex flex-col gap-3">
+                                <p className="m-0 text-xs font-bold text-[var(--text-secondary)] lg:hidden">Your essay</p>
+                                {mine.map((x, k) => <p key={k} className={`${para} text-[var(--text-secondary)]`}>{x}</p>)}
+                              </div>
+                              <div className="flex flex-col gap-3 border-l-2 border-[var(--ink-blue)] pl-4">
+                                <p className="m-0 text-xs font-bold text-[var(--ink-blue)] lg:hidden">Band 8 to 9 answer</p>
+                                {model.map((x, k) => <p key={k} className={para}>{x}</p>)}
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })()}
                   </div>
                 </div>
               ))}
@@ -1954,7 +2211,7 @@ export function FeedbackPage() {
                         })}
                         {ltPopover && (
                           <div
-                            className="absolute z-30 bg-[#171717] border border-[#262626] rounded-xl p-3.5 max-w-[280px] shadow-xl"
+                            className="absolute z-30 bg-[var(--bg-card)] border border-[var(--border-color)] rounded-xl p-3.5 max-w-[280px] shadow-xl"
                             style={{ left: ltPopover.x, top: ltPopover.y }}
                             onClick={(e) => e.stopPropagation()}
                           >

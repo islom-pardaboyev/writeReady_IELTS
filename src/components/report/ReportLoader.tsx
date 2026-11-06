@@ -5,13 +5,13 @@ import { LogoLoader } from '@/components/ui/LogoLoader';
 import { Meter } from '@/components/profile/parts';
 import { REPORT_STEPS, SCORE_ONLY_STEPS, stepWeights, type ReportProgress } from '@/lib/reportStream';
 import { CRITERION_LOOK, bandBar } from './criterionLook';
-import { FixChecklist } from './ResultSheet';
+import { FixSteps } from './ResultSheet';
 
 // What the feedback page shows while the AI writes the report (DESIGN.md,
 // "Feedback report (student)", the loader). The report fills in where it will
 // stand: the band and the four criteria the moment they are marked, the three
 // fixes the moment they are written, while the rest is still coming. The
-// layout is the finished report's own (ResultSheet, then FixChecklist), so
+// layout is the finished report's own (ResultSheet, then FixSteps), so
 // when the last part arrives the page changes in place instead of jumping.
 //
 // Everything shown here is read from the reply as it streams
@@ -93,7 +93,7 @@ export function ReportLoader({
       {!scoreOnly && (
         progress.fixesDone && progress.fixes.length > 0 ? (
           <div className="fp-reveal">
-            <FixChecklist fixes={progress.fixes} storageKey={fixesStorageKey} />
+            <FixSteps fixes={progress.fixes} storageKey={fixesStorageKey} />
           </div>
         ) : !progress.fixesDone && (
           <FixesPlaceholder fixes={progress.fixes} />
@@ -235,7 +235,7 @@ function BandCard({ overall }: { overall: number | null }) {
 
 // "Fix these first" while the fixes are being written: the card's own frame,
 // each fix as soon as it is complete, and quiet lines for the ones still coming.
-// The finished list (FixChecklist) takes its place when the last one closes.
+// The finished card (FixSteps) takes its place when the last one closes.
 function FixesPlaceholder({ fixes }: { fixes: string[] }) {
   return (
     <section aria-label="Fix these first" className="mt-4 overflow-hidden rounded-[22px] border border-[var(--border-color)] bg-[var(--bg-card)]">

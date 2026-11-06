@@ -29,6 +29,7 @@ const ROUTES: Record<string, () => Promise<{ default: Handler }>> = {
   samples: () => import('./_lib/routes/samples.js'),
   'sample-review': () => import('./_lib/routes/sampleReview.js'),
   'center-invite': () => import('./_lib/routes/centerInvite.js'),
+  'latest-report': () => import('./_lib/routes/latestReport.js'),
 };
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {

@@ -1,3 +1,4 @@
+import { announceOpening } from "../layout/OpeningToast";
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import { X } from "lucide-react";
@@ -13,6 +14,7 @@ import {
   SHORTCUT_ACTIONS,
   SHORTCUTS_HELP_EVENT,
   toggleAssistant,
+  toggleSidebar,
   useShortcutBindings,
 } from "@/lib/shortcuts";
 import { ShortcutKeys } from "./ShortcutKeys";
@@ -57,13 +59,18 @@ export function GlobalShortcuts() {
         const next = resolvedTheme === "dark" ? "light" : "dark";
         setTheme(next);
         showNotice(next === "dark" ? "Dark mode on" : "Light mode on");
+      } else if (action.id === "toggleSidebar") {
+        toggleSidebar();
       } else if (action.id === "toggleAssistant") {
         if (!toggleAssistant()) showNotice("The AI assistant isn't available on this page");
       } else if (action.path) {
         // The dashboard is only for signed-in students. A visitor goes to sign
         // in instead, and signing in lands them on the dashboard.
         const to = action.id === "goDashboard" && !user ? "/auth" : action.path;
-        if (to !== pathname && confirmLeaveUnsavedWork()) navigate(to);
+        if (to !== pathname && confirmLeaveUnsavedWork()) {
+          announceOpening(to);
+          navigate(to);
+        }
       }
     };
 

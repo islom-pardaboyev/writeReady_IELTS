@@ -1,3 +1,4 @@
+import { announceOpening } from '../components/layout/OpeningToast';
 import { useMemo, useEffect, useState } from 'react';
 import { useNavigate, Link, Navigate } from 'react-router';
 import { useAuth } from '../hooks/useAuth';
@@ -13,8 +14,11 @@ import { getHumanReviewsForStudent } from '../firebase/teachers';
 import type { HumanReview } from '../types';
 import { ProgressSection } from '../components/ui/ProgressSection';
 import { StatusRail } from '../components/dashboard/StatusRail';
+import { NextStepCard } from '../components/dashboard/NextStepCard';
+import { ShortcutKeys } from '../components/shortcuts/ShortcutKeys';
+import { useShortcutBindings, type ShortcutId } from '../lib/shortcuts';
 import { HumanReviewRow, ReportRow } from '../components/dashboard/HistoryRows';
-import { dashboardStats, hasProgress, nextHalfBand } from '../lib/dashboardStats';
+import { dashboardStats, hasProgress, isTask1, nextHalfBand, RECENT } from '../lib/dashboardStats';
 import { profileName } from '../lib/profileInfo';
 import { TelegramBotCard } from '../components/ui/TelegramBotCard';
 import { doc, updateDoc } from 'firebase/firestore';
@@ -23,17 +27,17 @@ import { PLAN_INFO, isPaidPlan as isPaidPlanFn, pdfHistoryLimit } from '../lib/p
 import { downloadArchivedReport, listDownloadableReports } from '../lib/reportDownload';
 import { useSingleRun } from '../hooks/useSingleRun';
 import { db } from '../firebase/config';
-import { ArrowRight, Coffee, FileText, Gift, GraduationCap, PenLine, School, Timer, X, Zap } from 'lucide-react';
+import { ChevronDown, Coffee, FileText, Gift, GraduationCap, PenLine, School, Timer, X, Zap } from 'lucide-react';
 
 // A plan's allowance renews at 00:00 UTC on its day (api/_lib/planCycle.ts).
 const renewDay = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', timeZone: 'UTC' });
 
 // The same icon and colour each mode wears in the sidebar and on the home page.
-const modes = [
-  { id: 'mock', Icon: Timer, well: 'bg-brand-600 text-white', title: 'Mock Exam', desc: '60 minutes · test-day conditions' },
-  { id: 'practice', Icon: PenLine, well: 'bg-field-mint text-field-ink', title: 'Practice', desc: 'Plan first · no clock pressure' },
-  { id: 'quick', Icon: Zap, well: 'bg-field-amber text-field-ink', title: 'Quick Write', desc: 'One task · optional timer' },
-  { id: 'relax', Icon: Coffee, well: 'bg-field-lilac text-field-ink', title: 'Relax', desc: 'Your own question · no limit' },
+const modes: { id: string; shortcut: ShortcutId; Icon: typeof Timer; well: string; title: string; desc: string }[] = [
+  { id: 'mock', shortcut: 'openMock', Icon: Timer, well: 'bg-brand-600 text-white', title: 'Mock Exam', desc: '60 minutes · test-day conditions' },
+  { id: 'practice', shortcut: 'openPractice', Icon: PenLine, well: 'bg-field-mint text-field-ink', title: 'Practice', desc: 'Plan first · no clock pressure' },
+  { id: 'quick', shortcut: 'openQuick', Icon: Zap, well: 'bg-field-amber text-field-ink', title: 'Quick Write', desc: 'One task · optional timer' },
+  { id: 'relax', shortcut: 'openRelax', Icon: Coffee, well: 'bg-field-lilac text-field-ink', title: 'Relax', desc: 'Your own question · no limit' },
 ];
 
 const SECTION_TITLE = 'font-display text-[1.375rem] font-extrabold tracking-[-0.02em] text-[var(--text-primary)]';
@@ -54,6 +58,7 @@ export function DashboardPage() {
   const { user, profile, loading, refreshProfile } = useAuth();
   const { usage } = useUsage(user?.uid ?? null);
   const navigate = useNavigate();
+  const bindings = useShortcutBindings();
   // The newest 30 reports, oldest first. One download feeds the figures at the
   // top, the progress charts and the recent analyses.
   const [progress, setProgress] = useState<FeedbackReport[]>([]);
@@ -156,6 +161,11 @@ export function DashboardPage() {
   // until the student asks for the rest.
   const reports = useMemo(() => [...progress].reverse(), [progress]);
   const [showAllReports, setShowAllReports] = useState(false);
+  // The student can fold the history away once they know it.
+  const [recentOpen, setRecentOpen] = useState(true);
+  const [humanOpen, setHumanOpen] = useState(true);
+  // A recent report is Task 1, so the first criterion reads Task Achievement, not Task Response.
+  const anyTask1 = progress.slice(-RECENT).some((r) => isTask1(r.taskType));
   const visibleReports = showAllReports ? reports : reports.slice(0, RECENT_PREVIEW_COUNT);
 
   // Which recent reports can still be downloaded as a PDF: the newest 10 on
@@ -204,7 +214,7 @@ export function DashboardPage() {
     <AppShell>
       <div className="py-8 sm:py-10">
         <div className="mx-auto max-w-[1280px] px-4 sm:px-6 lg:px-8">
-          <div className="grid gap-x-8 gap-y-10 xl:grid-cols-[minmax(0,1fr)_21.5rem]">
+          <div className="grid gap-x-8 gap-y-10 xl:grid-cols-[minmax(0,1fr)_21.5rem] xl:grid-rows-[auto_1fr]">
 
             {/* What to do: the greeting and the four writing modes */}
             <section aria-labelledby="dashboard-title" className="min-w-0 xl:col-start-1">
@@ -226,32 +236,42 @@ export function DashboardPage() {
               <div className="gs-db-welcome">
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
                   <h1 id="dashboard-title" className="break-words font-display text-[1.75rem] font-extrabold leading-tight tracking-[-0.03em] text-[var(--text-primary)] sm:text-[2.125rem]">
-                    {pending ? <><span className="sr-only">Dashboard</span><Skeleton className="h-9 w-64 max-w-full" /></> : user && profile ? `${greeting()}, ${firstName}` : 'Dashboard'}
+                    {pending ? <><span className="sr-only">Dashboard</span><Skeleton className="h-9 w-64 max-w-full" /></> : user && profile ? <>{greeting()}, <span className="font-accent text-brand-600 dark:text-brand-400">{firstName}</span></> : 'Dashboard'}
                   </h1>
                 </div>
                 {pending || statsLoading ? <Skeleton className="mt-3 h-4 w-80 max-w-full" /> : <p className="mt-1.5 text-[0.9375rem] text-[var(--text-secondary)]">{summary}</p>}
               </div>
 
+              {!pending && <NextStepCard stats={stats} loading={statsLoading} anyTask1={anyTask1} className="mt-6" />}
+
               <h2 className="sr-only">Choose a practice mode</h2>
-              <div className="mt-6 grid grid-cols-2 gap-3 sm:gap-4">
-                {modes.map((m) => (
-                  <Link
-                    key={m.id}
-                    to={`/writing/${m.id}`}
-                    className="gs-db-mode-card group flex cursor-pointer flex-col items-start gap-3 rounded-3xl border border-[var(--border-color)] bg-[var(--bg-card)] p-4 no-underline transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-0.5 hover:border-[var(--border-strong)] hover:shadow-[var(--shadow-md)] focus-visible:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg-base)] motion-reduce:hover:translate-y-0 motion-reduce:focus-visible:translate-y-0 sm:flex-row sm:items-center sm:gap-4 sm:p-5"
-                  >
-                    <span className={`grid size-12 shrink-0 place-items-center rounded-2xl sm:size-14 ${m.well}`}>
-                      <m.Icon className="size-6 sm:size-7" aria-hidden="true" />
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block font-display text-lg font-extrabold tracking-[-0.01em] text-[var(--text-primary)]">{m.title}</span>
-                      <span className="mt-0.5 block text-[0.8125rem] text-[var(--text-secondary)]">{m.desc}</span>
-                    </span>
-                    <span className="hidden size-9 shrink-0 place-items-center rounded-full bg-[var(--bg-subtle)] sm:grid text-[var(--text-secondary)] transition-colors group-hover:text-[var(--text-primary)]" aria-hidden="true">
-                      <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none motion-reduce:group-hover:translate-x-0" />
-                    </span>
-                  </Link>
-                ))}
+              <div className="mt-6 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+                {modes.map((m) => {
+                  const key = bindings[m.shortcut];
+                  return (
+                    <Link
+                      key={m.id}
+                      to={`/writing/${m.id}`}
+                      onClick={() => announceOpening(`/writing/${m.id}`)}
+                      className="gs-db-mode-card group flex cursor-pointer flex-col gap-4 rounded-3xl border border-[var(--border-color)] bg-[var(--bg-card)] p-4 no-underline transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-0.5 hover:border-[var(--ink-blue)] hover:shadow-[var(--shadow-md)] focus-visible:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg-base)] motion-reduce:hover:translate-y-0 motion-reduce:focus-visible:translate-y-0"
+                    >
+                      <span className="flex items-start justify-between gap-2">
+                        <span className={`grid size-11 shrink-0 place-items-center rounded-2xl ${m.well}`}>
+                          <m.Icon className="size-5" aria-hidden="true" />
+                        </span>
+                        {key && (
+                          <span className="hidden sm:inline-flex" aria-hidden="true">
+                            <ShortcutKeys code={key} compact />
+                          </span>
+                        )}
+                      </span>
+                      <span className="min-w-0">
+                        <span className="block font-display text-base font-extrabold tracking-[-0.01em] text-[var(--text-primary)]">{m.title}</span>
+                        <span className="mt-0.5 block text-[0.8125rem] leading-snug text-[var(--text-secondary)]">{m.desc}</span>
+                      </span>
+                    </Link>
+                  );
+                })}
               </div>
             </section>
 
@@ -380,13 +400,25 @@ export function DashboardPage() {
               {!pending && isPro && (
                 <section aria-labelledby="recent-title" className="gs-db-history mb-10">
                   <div className="mb-4 flex items-baseline justify-between gap-3">
-                    <h2 id="recent-title" className={SECTION_TITLE}>Recent analyses</h2>
+                    <h2 id="recent-title" className={SECTION_TITLE}>
+                      <button
+                        type="button"
+                        onClick={() => setRecentOpen((v) => !v)}
+                        aria-expanded={recentOpen}
+                        aria-controls="recent-body"
+                        className="inline-flex cursor-pointer items-center gap-2 rounded-lg border-0 bg-transparent p-0 font-[inherit] text-[inherit] tracking-[inherit] text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+                      >
+                        Recent analyses
+                        <ChevronDown className={`size-5 text-[var(--text-secondary)] transition-transform ${recentOpen ? '' : '-rotate-90'} motion-reduce:transition-none`} aria-hidden="true" />
+                      </button>
+                    </h2>
                     {reports.length > 0 && (
                       <span className="text-xs font-medium text-[var(--text-secondary)]">
                         {showAllReports ? `Last ${reports.length} sessions` : `${visibleReports.length} of ${reports.length}`}
                       </span>
                     )}
                   </div>
+                  <div id="recent-body" hidden={!recentOpen}>
                   {pdfLimit > 0 && (
                     <p className="-mt-2 mb-4 text-xs text-[var(--text-secondary)]">
                       You can download your last {pdfLimit} reports as PDFs. Each new report replaces the oldest one.
@@ -439,6 +471,7 @@ export function DashboardPage() {
                       </Button>
                     </div>
                   )}
+                  </div>
                 </section>
               )}
 
@@ -446,10 +479,22 @@ export function DashboardPage() {
               {!pending && isPro && (
                 <section id="gs-db-history" aria-labelledby="human-title" className="mb-10">
                   <div className="mb-4 flex items-baseline justify-between gap-3">
-                    <h2 id="human-title" className={SECTION_TITLE}>Human Check</h2>
+                    <h2 id="human-title" className={SECTION_TITLE}>
+                      <button
+                        type="button"
+                        onClick={() => setHumanOpen((v) => !v)}
+                        aria-expanded={humanOpen}
+                        aria-controls="human-body"
+                        className="inline-flex cursor-pointer items-center gap-2 rounded-lg border-0 bg-transparent p-0 font-[inherit] text-[inherit] tracking-[inherit] text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+                      >
+                        Human Check
+                        <ChevronDown className={`size-5 text-[var(--text-secondary)] transition-transform ${humanOpen ? '' : '-rotate-90'} motion-reduce:transition-none`} aria-hidden="true" />
+                      </button>
+                    </h2>
                     <span className="text-xs font-medium text-[var(--text-secondary)]">Teacher reviews</span>
                   </div>
 
+                  <div id="human-body" hidden={!humanOpen}>
                   {humanReviewsLoading ? (
                     <div className="h-[72px] animate-pulse rounded-3xl border border-[var(--border-color)] bg-[var(--bg-card)] motion-reduce:animate-none" />
                   ) : humanReviews.length === 0 ? (
@@ -469,6 +514,7 @@ export function DashboardPage() {
                       </ul>
                     </Card>
                   )}
+                  </div>
                 </section>
               )}
 

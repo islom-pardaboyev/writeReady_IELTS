@@ -4,6 +4,21 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
+  /* The grey scale is slate, the same blue-grey family as the light theme and
+     the dashboard design. Dark surfaces step 950 page, 900 card, 800 raised,
+     700 hairline, so the many dark:bg-neutral-* classes land on the palette. */
+  --color-neutral-50: #f8fafc;
+  --color-neutral-100: #f1f5f9;
+  --color-neutral-200: #e2e8f0;
+  --color-neutral-300: #cbd5e1;
+  --color-neutral-400: #94a3b8;
+  --color-neutral-500: #64748b;
+  --color-neutral-600: #475569;
+  --color-neutral-700: #334155;
+  --color-neutral-800: #273449;
+  --color-neutral-900: #1e293b;
+  --color-neutral-950: #0f172a;
+
   --font-mono: "IBM Plex Mono", monospace;
   --font-sans: "Inter", sans-serif;
 
@@ -227,28 +242,28 @@ button:disabled {
      2.98:1 and fails WCAG AA. */
   --ink-blue-solid: #4f46e5;
   --ink-light: #a5b4fc;
-  --paper: #0a0a0a;
-  --slate: #e5e5e5;
+  --paper: #0f172a;
+  --slate: #e2e8f0;
   --coral: #f87171;
   --gold: #fbbf24;
-  --mist: #171717;
-  --paper-dark: #171717;
+  --mist: #273449;
+  --paper-dark: #1e293b;
   --border: var(--border-color);
-  --text-muted: #a3a3a3;
-  --white: #171717;
+  --text-muted: #94a3b8;
+  --white: #1e293b;
 
   /* Semantic surface tokens */
-  --bg-base: #0a0a0a;
-  --bg-card: #171717;
-  --bg-subtle: #171717;
-  --bg-input: #0a0a0a;
-  --text-primary: #f5f5f5;
-  --text-secondary: #a3a3a3;
-  --border-color: #262626;
-  --border-strong: #404040;
+  --bg-base: #0f172a;
+  --bg-card: #1e293b;
+  --bg-subtle: #273449;
+  --bg-input: #0f172a;
+  --text-primary: #f1f5f9;
+  --text-secondary: #94a3b8;
+  --border-color: #334155;
+  --border-strong: #475569;
   --success: #22c55e;
   --warning: #fbbf24;
-  --sidebar-bg-dark: #0a0a0a;
+  --sidebar-bg-dark: #0f172a;
 
   /* Colour fields and the tinted section ground */
   --field-amber: #4a390b;
@@ -262,35 +277,35 @@ button:disabled {
   --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.4);
   --shadow-lg: 0 8px 32px rgba(0, 0, 0, 0.5);
 
-  --background: #0a0a0a;
-  --foreground: #f5f5f5;
-  --card: #171717;
-  --card-foreground: #f5f5f5;
-  --popover: #171717;
-  --popover-foreground: #f5f5f5;
+  --background: #0f172a;
+  --foreground: #f1f5f9;
+  --card: #1e293b;
+  --card-foreground: #f1f5f9;
+  --popover: #1e293b;
+  --popover-foreground: #f1f5f9;
   --primary: #818cf8;
-  --primary-foreground: #0a0a0a;
-  --secondary: #262626;
-  --secondary-foreground: #f5f5f5;
-  --muted: #262626;
-  --muted-foreground: #a3a3a3;
+  --primary-foreground: #0f172a;
+  --secondary: #273449;
+  --secondary-foreground: #f1f5f9;
+  --muted: #273449;
+  --muted-foreground: #94a3b8;
   --accent: #312e81;
   --accent-foreground: #e0e7ff;
   --destructive: #f87171;
-  --input: #262626;
+  --input: #334155;
   --ring: #818cf8;
   --chart-1: #818cf8;
   --chart-2: #22c55e;
   --chart-3: #fbbf24;
   --chart-4: #f87171;
-  --chart-5: #a3a3a3;
-  --sidebar: #0a0a0a;
-  --sidebar-foreground: #f5f5f5;
+  --chart-5: #94a3b8;
+  --sidebar: #172033;
+  --sidebar-foreground: #f1f5f9;
   --sidebar-primary: #818cf8;
-  --sidebar-primary-foreground: #0a0a0a;
+  --sidebar-primary-foreground: #0f172a;
   --sidebar-accent: #312e81;
   --sidebar-accent-foreground: #e0e7ff;
-  --sidebar-border: #262626;
+  --sidebar-border: #334155;
   --sidebar-ring: #818cf8;
 }
 
@@ -480,7 +495,7 @@ html.dark[data-accent="graphite"] {
     color: var(--text-primary);
   }
   html.dark {
-    background-color: #0a0a0a;
+    background-color: #0f172a;
   }
 }
 
@@ -492,7 +507,7 @@ html.dark[data-accent="graphite"] {
 /* The shared dark theme sets --bg-subtle equal to --bg-card, which hides
    hover states, skeletons and inset areas on staff cards. */
 .dark .staff-shell {
-  --bg-subtle: #1f1f1f;
+  --bg-subtle: #273449;
 }
 
 .staff-shell ::selection {
@@ -758,19 +773,19 @@ html.dark [data-exam-look] .exam-answer {
   }
 
   .dark .mock-question-scroll {
-    scrollbar-color: #404040 #171717;
+    scrollbar-color: #475569 #1e293b;
   }
 
   .dark .mock-question-scroll::-webkit-scrollbar-track {
-    background: #171717;
+    background: #1e293b;
   }
 
   .dark .mock-question-scroll::-webkit-scrollbar-thumb {
-    background: #404040;
+    background: #475569;
   }
 
   .dark .mock-question-scroll::-webkit-scrollbar-thumb:hover {
-    background: #525252;
+    background: #64748b;
   }
 }
 
@@ -988,4 +1003,10 @@ html.dark [data-exam-look] .exam-answer {
 @keyframes standard-glow {
   0%, 100% { box-shadow: 0 0 0 4px rgb(200 245 40), 0 28px 80px rgb(8 4 70 / 0.55), 0 0 40px rgb(200 245 40 / 0.18); }
   50% { box-shadow: 0 0 0 4px rgb(200 245 40), 0 28px 80px rgb(8 4 70 / 0.55), 0 0 90px rgb(200 245 40 / 0.42); }
+}
+
+/* Blog post headings: leave room for the floating header when jumping to them from the outline. */
+.article h2[id],
+.article h3[id] {
+  scroll-margin-top: 7rem;
 }
