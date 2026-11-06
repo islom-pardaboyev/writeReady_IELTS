@@ -4,6 +4,7 @@ import { getAuth } from 'firebase-admin/auth';
 import { initFirebase } from '../shared.js';
 import { db } from '../db.js';
 import { CodeError, sendCode, testerSignIn, verifyCode, type Deps } from '../emailCode.js';
+import { codeEmailHtml } from '../codeEmailHtml.js';
 
 /**
  * POST /api/email-code
@@ -48,12 +49,7 @@ async function sendWithResend(email: string, code: string): Promise<void> {
     '',
     `WriteReady kirish kodingiz: ${code}. Kod 10 daqiqa amal qiladi.`,
   ].join('\n');
-  const html = `<div style="font-family:Arial,Helvetica,sans-serif;color:#0f172a;max-width:420px">
-  <p style="margin:0 0 12px">Your WriteReady sign-in code is</p>
-  <p style="margin:0 0 16px;font-size:32px;font-weight:700;letter-spacing:6px;font-family:'Courier New',monospace">${code}</p>
-  <p style="margin:0 0 16px;color:#475569">It works for 10 minutes. If you did not ask for it, ignore this email.</p>
-  <p style="margin:0;color:#475569">WriteReady kirish kodingiz: <b>${code}</b>. Kod 10 daqiqa amal qiladi.</p>
-</div>`;
+  const html = codeEmailHtml(code);
 
   const res = await fetch('https://api.resend.com/emails', {
     method: 'POST',
