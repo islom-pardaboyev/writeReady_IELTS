@@ -16,6 +16,7 @@ import { Input } from "@/components/ui/input";
 import { ListDetail, ListPane, RowList, ListRow, DetailView, DetailHeader, DetailSection, KeyValues } from "@/components/staff/ListDetail";
 import { EmptyState, Field, FilterChips, Initials, LoadError, Notice, RowSkeletons, SearchField, selectClass } from "@/components/staff/parts";
 import { CenterStudentPlan } from "./CenterStudentPlan";
+import { StudentBands } from "./StudentBands";
 import { PLANS, formatDate, isExpiredPaid, isPaying, joinedToday, lastActiveLabel, planBadge, planLabel, planOf, planStatus, uzs, type PlanId } from "./format";
 import type { SectionProps, SetState, UserRow } from "./types";
 
@@ -393,6 +394,8 @@ export function UsersSection({
           meta={<span className={cn(expired && "text-red-600 dark:text-red-400")}>{planStatus(selected)}</span>}
         />
         {notice && <Notice tone={notice.tone} className="mt-5">{notice.text}</Notice>}
+
+        <StudentBands uid={selected.id} />
 
         <DetailSection title="Balance" description="Used to pay for Human Check reviews.">
           <p className="font-mono text-3xl font-semibold tabular-nums text-[var(--text-primary)]">{uzs(selected.balanceUZS ?? 0)}</p>
