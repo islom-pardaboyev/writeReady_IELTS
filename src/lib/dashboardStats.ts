@@ -175,9 +175,12 @@ export function bandDescriptor(band: number): string {
  * The next half band above `band`, and how far along the way to it `band` is
  * (0 to 1). Null at band 9, where there is nowhere left to go.
  */
-export function nextHalfBand(band: number): { next: number; progress: number; toGo: number } | null {
+export function nextHalfBand(rawBand: number): { next: number; progress: number; toGo: number } | null {
+  // The gap is worked out from the band as shown (one decimal). An average of
+  // 6.75 reads "6.8", so the gap to 7.0 must read 0.2, not 0.25 rounded up to 0.3.
+  const band = Number(rawBand.toFixed(1));
   if (band >= 9) return null;
   const floor = Math.floor(band * 2) / 2;
   const next = floor + 0.5;
-  return { next, progress: (band - floor) / 0.5, toGo: next - band };
+  return { next, progress: (band - floor) / 0.5, toGo: Number((next - band).toFixed(1)) };
 }
