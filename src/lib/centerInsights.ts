@@ -1,6 +1,6 @@
 /**
  * What a learning center's portal tells its owner, worked out from the scores
- * and activity the portal already has. No imports and no database, so
+ * and activity the portal already has. No database, so
  * scripts/test-center-insights.ts runs every rule offline.
  *
  * Three questions it answers:
@@ -8,6 +8,8 @@
  *   - are the bands going up     (progressOf, classTrend, classSummary)
  *   - is the center running out  (seatAlert, contractAlert)
  */
+
+import { exactFromTaskAverages, toHalfBand } from '@shared/bandScore';
 
 const DAY = 86_400_000;
 
@@ -23,6 +25,30 @@ export const TREND_MONTHS = 6;
 export interface BandPoint {
   at: Date;
   band: number;
+  /** Which task the report was for, so Task 2 can count twice. Left out when unknown. */
+  task?: 1 | 2;
+}
+
+const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
+
+/**
+ * A student's overall band: Task 2 counts twice as much as Task 1, as in
+ * IELTS, so 7 on Task 1 and 6 on Task 2 is 6.5. Without task information it
+ * is the plain average to a tenth. Null with no reports.
+ */
+export function overallOf(points: BandPoint[]): number | null {
+  const exact = exactOverallOf(points);
+  return exact === null ? null : toHalfBand(exact);
+}
+
+/** The same before rounding, so a class average rounds once, at the end. */
+function exactOverallOf(points: BandPoint[]): number | null {
+  if (points.length === 0) return null;
+  if (points.some((p) => p.task === undefined)) return mean(points.map((p) => p.band));
+  return exactFromTaskAverages(
+    mean(points.filter((p) => p.task === 1).map((p) => p.band)),
+    mean(points.filter((p) => p.task === 2).map((p) => p.band)),
+  );
 }
 
 /** Everything the rules need to know about one student. */
@@ -171,7 +197,7 @@ export function classTrend(students: StudentFacts[], now: Date, months = TREND_M
   for (const slot of slots) {
     const cur = sums.get(slot.key);
     if (cur && cur.n > 0) {
-      slot.average = Math.round((cur.total / cur.n) * 10) / 10;
+      slot.average = toHalfBand(cur.total / cur.n);
       slot.reports = cur.n;
     }
   }
@@ -187,7 +213,7 @@ export interface ClassSummary {
   improved: number;
   steady: number;
   declined: number;
-  /** Average band across every report, or null with none. */
+  /** Average of the students' overall bands (Task 2 counted twice), or null with none. */
   averageBand: number | null;
   /** Average of (latest - first) over measurable students, or null with none. */
   averageChange: number | null;
@@ -204,7 +230,8 @@ export function classSummary(students: StudentFacts[]): ClassSummary {
   let bandCount = 0;
   for (const s of students) {
     if (s.points.length > 0) withReports++;
-    for (const p of s.points) { bandTotal += p.band; bandCount++; }
+    const overall = exactOverallOf(s.points);
+    if (overall !== null) { bandTotal += overall; bandCount++; }
     const prog = progressOf(s.points);
     if (!prog) continue;
     measurable++;
@@ -220,8 +247,8 @@ export function classSummary(students: StudentFacts[]): ClassSummary {
     improved,
     steady,
     declined,
-    averageBand: bandCount > 0 ? Math.round((bandTotal / bandCount) * 10) / 10 : null,
-    averageChange: measurable > 0 ? Math.round((totalChange / measurable) * 10) / 10 : null,
+    averageBand: bandCount > 0 ? toHalfBand(bandTotal / bandCount) : null,
+    averageChange: measurable > 0 ? toHalfBand(totalChange / measurable) : null,
   };
 }
 

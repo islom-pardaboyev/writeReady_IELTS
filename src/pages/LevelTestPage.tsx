@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/Button';
 import { LEVEL_SCALE, QUESTIONS } from '@/lib/levelTestQuestions';
 import {
   TEST_LENGTH, TEST_MINUTES, clearProgress, clockOf, emptyAnswers, levelIndexOf, loadProgress, questionLevelIndex,
-  saveProgress, scoreOf, type Answers,
+  saveProgress, scoreOf, shuffledOrders, type Answers, type OptionOrders,
 } from '@/lib/levelTest';
 
 /**
@@ -143,14 +143,16 @@ export function LevelTestPage() {
   const savedCount = saved ? saved.answers.filter((a) => a !== null).length : 0;
   const [view, setView] = useState<View>('start');
   const [answers, setAnswers] = useState<Answers>(() => saved?.answers ?? emptyAnswers());
+  // Where each question's options sit on screen; drawn again for every new attempt.
+  const [orders, setOrders] = useState<OptionOrders>(() => saved?.orders ?? shuffledOrders());
   const [index, setIndex] = useState(saved?.index ?? 0);
   const [seconds, setSeconds] = useState(saved?.seconds ?? 0);
   const titleRef = useRef<HTMLHeadingElement>(null);
 
   // Keep a test in progress through a reload (this tab only).
   useEffect(() => {
-    if (view === 'question') saveProgress({ answers, index, seconds });
-  }, [view, answers, index, seconds]);
+    if (view === 'question') saveProgress({ answers, orders, index, seconds });
+  }, [view, answers, orders, index, seconds]);
 
   // The clock runs only while a question is on screen. It counts from the
   // wall clock, so a throttled background tab does not lose time.
@@ -169,6 +171,8 @@ export function LevelTestPage() {
 
   const question = QUESTIONS[index];
   const chosen = answers[index];
+  // Screen position i shows the bank's option shown[i]; an answer is kept as the bank's index.
+  const shown = orders[index];
   const answered = answers.filter((a) => a !== null).length;
   const score = scoreOf(answers);
   const levelIndex = levelIndexOf(score);
@@ -192,9 +196,9 @@ export function LevelTestPage() {
       const target = e.target as HTMLElement | null;
       const onControl = !!target?.closest('button, a, select, textarea, input[type="text"], input[type="search"]');
       const pick = e.key.length === 1 ? Math.max('1234'.indexOf(e.key), 'abcd'.indexOf(e.key.toLowerCase())) : -1;
-      if (pick >= 0 && pick < question.options.length) {
+      if (pick >= 0 && pick < shown.length) {
         e.preventDefault();
-        choose(pick);
+        choose(shown[pick]);
       } else if ((e.key === 'Enter' && !onControl) || e.key === 'ArrowRight') {
         if (chosen === null) return;
         e.preventDefault();
@@ -207,12 +211,13 @@ export function LevelTestPage() {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- choose and next only read the current state this effect already lists
-  }, [view, index, chosen, question]);
+  }, [view, index, chosen, question, orders]);
 
   const begin = (fresh: boolean) => {
     if (fresh) {
       clearProgress();
       setAnswers(emptyAnswers());
+      setOrders(shuffledOrders());
       setIndex(0);
       setSeconds(0);
     } else {
@@ -308,7 +313,7 @@ export function LevelTestPage() {
                 </h1>
               </div>
               <div className="flex flex-col gap-2.5 px-3.5 pb-3.5">
-                {question.options.map((option, i) => (
+                {shown.map((optionIndex, i) => (
                   <label
                     key={`${question.id}-${i}`}
                     className="flex cursor-pointer items-center gap-3 rounded-2xl border border-[var(--border-color)] bg-[var(--bg-card)] px-3.5 py-3 text-base transition-colors has-[:checked]:border-[var(--ink-blue)] has-[:checked]:bg-[var(--accent)] has-[:checked]:font-semibold has-[:checked]:text-[var(--accent-foreground)] has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[var(--ring)] hover:bg-[var(--bg-subtle)] has-[:checked]:hover:bg-[var(--accent)] motion-reduce:transition-none"
@@ -316,14 +321,14 @@ export function LevelTestPage() {
                     <input
                       type="radio"
                       name={`q-${question.id}`}
-                      checked={chosen === i}
-                      onChange={() => choose(i)}
+                      checked={chosen === optionIndex}
+                      onChange={() => choose(optionIndex)}
                       className="peer sr-only"
                     />
                     <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-[var(--bg-subtle)] text-sm font-bold peer-checked:bg-[var(--ink-blue-solid)] peer-checked:text-white">
                       {'ABCD'[i]}
                     </span>
-                    <span className="min-w-0">{option}</span>
+                    <span className="min-w-0">{question.options[optionIndex]}</span>
                   </label>
                 ))}
               </div>

@@ -10,7 +10,10 @@
  */
 import { LEVEL_SCALE, QUESTIONS } from '../src/lib/levelTestQuestions.js';
 import { LEVEL_TEST_DESCRIPTION, LEVEL_TEST_QUESTIONS, LEVEL_TEST_TITLE } from '../src/lib/levelTestMeta.js';
-import { TEST_LENGTH, emptyAnswers, levelIndexOf, levelOf, questionLevelIndex, scoreOf } from '../src/lib/levelTest.js';
+import {
+  TEST_LENGTH, clearProgress, emptyAnswers, levelIndexOf, levelOf, loadProgress, questionLevelIndex, saveProgress, scoreOf,
+  shuffledOrders, validOrders,
+} from '../src/lib/levelTest.js';
 
 let failures = 0;
 function check(name: string, ok: boolean, detail = ''): void {
@@ -61,6 +64,71 @@ console.log('\nscoring');
   check('37 is C1 and 38 is C2', levelOf(37).code === 'C1' && levelOf(38).code === 'C2');
   check('forty is C2', levelOf(40).code === 'C2' && levelIndexOf(40) === 6);
   check('a score below zero is still A1', levelOf(-3).code === 'A1');
+}
+
+console.log('\nshuffled options');
+{
+  // A small seeded generator, so these checks give the same answer every run.
+  const seeded = (seed: number) => () => { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; };
+  const orders = shuffledOrders(seeded(7));
+  check('every question gets a permutation of its options', validOrders(orders));
+  check('the same seed gives the same layout', JSON.stringify(shuffledOrders(seeded(7))) === JSON.stringify(orders));
+  check('another seed gives another layout', JSON.stringify(shuffledOrders(seeded(8))) !== JSON.stringify(orders));
+  check('the questions stay in bank order', orders.length === QUESTIONS.length);
+
+  // The right answer's place on screen, over many attempts: no letter should stand out.
+  const rand = seeded(42);
+  const place = [0, 0, 0, 0];
+  const RUNS = 500;
+  for (let r = 0; r < RUNS; r++) {
+    shuffledOrders(rand).forEach((order, q) => { place[order.indexOf(QUESTIONS[q].answer)]++; });
+  }
+  const share = place.map((n) => n / (RUNS * QUESTIONS.length));
+  check('the right answer lands on every letter about a quarter of the time', share.every((s) => s > 0.22 && s < 0.28), share.map((s) => s.toFixed(3)).join(' '));
+  check('always picking B no longer reaches B2', (() => {
+    // Someone who taps the second letter every time: the score they'd get on one layout.
+    const o = shuffledOrders(seeded(3));
+    const answers = QUESTIONS.map((_, q) => o[q][1]);
+    return scoreOf(answers) < LEVEL_SCALE[4].min;
+  })());
+
+  // Answers are bank indexes, so a perfect test still scores forty on any layout.
+  check('picking the right option on screen scores forty', (() => {
+    const o = shuffledOrders(seeded(11));
+    const answers = QUESTIONS.map((q, i) => o[i][o[i].indexOf(q.answer)]);
+    return scoreOf(answers) === 40;
+  })());
+
+  check('a layout with a repeated option is refused', !validOrders(orders.map((o, i) => (i === 0 ? [0, 0, 1, 2] : o))));
+  check('a layout with the wrong length is refused', !validOrders(orders.slice(1)) && !validOrders(orders.map((o, i) => (i === 5 ? o.slice(1) : o))));
+  check('junk is refused', !validOrders(null) && !validOrders('x') && !validOrders([[0, 1, 2, 3]]));
+}
+
+console.log('\nprogress kept in the tab');
+{
+  const store = new Map<string, string>();
+  (globalThis as { sessionStorage?: unknown }).sessionStorage = {
+    getItem: (k: string) => store.get(k) ?? null,
+    setItem: (k: string, v: string) => { store.set(k, v); },
+    removeItem: (k: string) => { store.delete(k); },
+  };
+  const orders = shuffledOrders();
+  const answers = emptyAnswers();
+  answers[0] = 2; answers[7] = 0;
+  saveProgress({ answers, orders, index: 8, seconds: 95 });
+  const back = loadProgress();
+  check('a reload brings back the answers and the same layout', !!back && back.index === 8 && back.seconds === 95
+    && back.answers[0] === 2 && back.answers[7] === 0 && JSON.stringify(back.orders) === JSON.stringify(orders));
+
+  // Progress saved by the old page had no layout: the answers stay, a fresh layout is drawn.
+  store.set('wr_level_test', JSON.stringify({ answers, index: 3, seconds: 10 }));
+  const old = loadProgress();
+  check('progress from before the shuffle still loads, with a layout', !!old && old.answers[0] === 2 && old.index === 3 && validOrders(old.orders));
+
+  store.set('wr_level_test', JSON.stringify({ answers, orders: [[0, 0, 0, 0]], index: 3, seconds: 10 }));
+  check('a broken saved layout is replaced', validOrders(loadProgress()?.orders));
+  clearProgress();
+  check('finishing clears it', loadProgress() === null);
 }
 
 console.log(failures === 0 ? '\nall checks passed' : `\n${failures} check(s) failed`);

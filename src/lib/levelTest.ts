@@ -20,6 +20,35 @@ export function emptyAnswers(): Answers {
   return QUESTIONS.map(() => null);
 }
 
+/**
+ * The order each question's options are shown in, drawn fresh for every
+ * attempt: on question q, screen position i shows `options[orders[q][i]]`.
+ * An answer is always stored as the option's index in the bank (not its place
+ * on screen), so scoring and the bank do not change. Questions stay in bank
+ * order: the test climbs from easy to hard.
+ */
+export type OptionOrders = number[][];
+
+export function shuffledOrders(random: () => number = Math.random, questions: LevelQuestion[] = QUESTIONS): OptionOrders {
+  return questions.map((q) => {
+    const order = q.options.map((_, i) => i);
+    for (let i = order.length - 1; i > 0; i--) {
+      const j = Math.floor(random() * (i + 1));
+      [order[i], order[j]] = [order[j], order[i]];
+    }
+    return order;
+  });
+}
+
+/** True when `raw` holds, for every question, a permutation of that question's option indexes. */
+export function validOrders(raw: unknown, questions: LevelQuestion[] = QUESTIONS): raw is OptionOrders {
+  if (!Array.isArray(raw) || raw.length !== questions.length) return false;
+  return raw.every((order, q) => {
+    const n = questions[q].options.length;
+    return Array.isArray(order) && order.length === n && new Set(order).size === n && order.every((o) => Number.isInteger(o) && o >= 0 && o < n);
+  });
+}
+
 /** How many answers are right. Unanswered and wrong both score nothing. */
 export function scoreOf(answers: Answers, questions: LevelQuestion[] = QUESTIONS): number {
   return questions.reduce((n, q, i) => n + (answers[i] === q.answer ? 1 : 0), 0);
@@ -56,6 +85,8 @@ const KEY = 'wr_level_test';
 
 export interface Progress {
   answers: Answers;
+  /** How each question's options were laid out, so a reload shows them in the same places. */
+  orders: OptionOrders;
   index: number;
   /** Seconds spent on the questions so far; the clock pauses while the test is closed. */
   seconds: number;
@@ -68,7 +99,9 @@ export function loadProgress(): Progress | null {
     const answers = raw.answers.map((a) => (typeof a === 'number' && a >= 0 && a <= 3 ? a : null));
     const index = Number.isInteger(raw.index) ? Math.min(Math.max(raw.index as number, 0), TEST_LENGTH - 1) : 0;
     const seconds = typeof raw.seconds === 'number' && raw.seconds >= 0 && raw.seconds < 24 * 3600 ? Math.floor(raw.seconds) : 0;
-    return { answers, index, seconds };
+    // Progress saved before the options were shuffled has no layout; its answers are bank indexes, so they stay right.
+    const orders = validOrders(raw.orders) ? raw.orders : shuffledOrders();
+    return { answers, orders, index, seconds };
   } catch {
     return null;
   }

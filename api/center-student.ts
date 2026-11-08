@@ -100,13 +100,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       const slices: string[][] = [];
       for (let i = 0; i < uids.length; i += IN_LIMIT) slices.push(uids.slice(i, i + IN_LIMIT));
       const snaps = await Promise.all(slices.map((ids) =>
-        db.collection('feedback_reports').where('uid', 'in', ids).select('uid', 'scores', 'createdAt').get()));
+        db.collection('feedback_reports').where('uid', 'in', ids).select('uid', 'scores', 'createdAt', 'taskType').get()));
       const reports = snaps.flatMap((snap) => snap.docs.map((d) => {
         const r = d.data();
         const createdAt = r.createdAt as { toMillis?: () => number } | undefined;
         return {
           uid: String(r.uid ?? ''),
           scores: r.scores ?? null,
+          taskType: typeof r.taskType === 'string' ? r.taskType : '',
           createdAt: typeof createdAt?.toMillis === 'function' ? createdAt.toMillis() : null,
         };
       }));

@@ -62,6 +62,32 @@ export function writingBand(task1Band: number, task2Band: number): { weighted: n
 }
 
 /**
+ * Any average put on the IELTS scale: the nearest half band, with .25 and .75
+ * rounding up (6.25 -> 6.5, 6.75 -> 7.0). IELTS has no 6.3 or 6.8, so an
+ * average is never shown as one.
+ */
+export function toHalfBand(n: number): number {
+  return Math.floor(n * 2 + 0.5) / 2;
+}
+
+/**
+ * The overall Writing band from a student's average Task 1 band and average
+ * Task 2 band, the way IELTS counts it (Task 2 twice as much). With only one
+ * of the two, that task's average stands alone, to the nearest half band.
+ * Null when there is neither.
+ */
+export function overallFromTaskAverages(task1: number | null, task2: number | null): number | null {
+  const exact = exactFromTaskAverages(task1, task2);
+  return exact === null ? null : toHalfBand(exact);
+}
+
+/** The same, before rounding: (Task 1 + 2 x Task 2) / 3, or the one average there is. */
+export function exactFromTaskAverages(task1: number | null, task2: number | null): number | null {
+  if (task1 !== null && task2 !== null) return (task1 + 2 * task2) / 3;
+  return task1 ?? task2;
+}
+
+/**
  * The four criteria cleaned, and the overall band worked out here, never
  * taken from the model's own arithmetic. Null when any criterion is missing,
  * so a broken reply can never turn into a made-up score.

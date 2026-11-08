@@ -1,4 +1,4 @@
-import { CRITERIA, reportBand, type Criterion } from '@shared/bandScore';
+import { CRITERIA, overallFromTaskAverages, reportBand, toHalfBand, type Criterion } from '@shared/bandScore';
 
 /**
  * The figures at the top of the dashboard, worked out from the reports the
@@ -22,7 +22,7 @@ export interface DayActivity {
 }
 
 export interface DashboardStats {
-  /** Average overall band of the last few scored reports; null before the first one. */
+  /** Overall band from the last few scored reports (Task 2 counted twice, as IELTS does); null before the first one. */
   currentBand: number | null;
   /** How many scored reports that average covers (up to RECENT). */
   currentFrom: number;
@@ -57,6 +57,11 @@ export function weakestCriterion(reports: StatReport[]): { criterion: Criterion;
   return averages.every((a) => Math.abs(a.average - lowest.average) < 0.01) ? null : lowest;
 }
 
+/** The weakest criterion with its average on the IELTS scale (6.25 reads 6.5), as the dashboard shows it. */
+function halfWeakest(w: { criterion: Criterion; average: number } | null) {
+  return w && { criterion: w.criterion, average: toHalfBand(w.average) };
+}
+
 /** Id of the progress charts, so the "Full analytics" link can jump to them. */
 export const PROGRESS_ID = 'progress';
 
@@ -87,6 +92,8 @@ function addDays(d: Date, n: number): Date {
   return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
 }
 
+const halfOrNull = (n: number | null) => (n === null ? null : toHalfBand(n));
+
 function average(values: number[]): number | null {
   return values.length ? values.reduce((a, b) => a + b, 0) / values.length : null;
 }
@@ -102,7 +109,12 @@ export function dashboardStats(reports: StatReport[], now = new Date(), finished
   });
 
   const recent = scored.slice(-RECENT);
-  const currentBand = average(recent.map((s) => s.band));
+  // Task 2 counts twice as much as Task 1, as in IELTS, so 7 on Task 1 and 6
+  // on Task 2 is 6.5, not the plain 6.5-and-a-bit average of the reports.
+  const currentBand = overallFromTaskAverages(
+    average(recent.filter((s) => isTask1(s.report.taskType)).map((s) => s.band)),
+    average(recent.filter((s) => !isTask1(s.report.taskType)).map((s) => s.band)),
+  );
 
   let best: (typeof scored)[number] | null = null;
   for (const s of scored) if (!best || s.band >= best.band) best = s;
@@ -159,9 +171,9 @@ export function dashboardStats(reports: StatReport[], now = new Date(), finished
     wroteToday,
     thisMonth,
     days,
-    task1Average: average(scored.filter((s) => isTask1(s.report.taskType)).map((s) => s.band)),
-    task2Average: average(scored.filter((s) => !isTask1(s.report.taskType)).map((s) => s.band)),
-    weakest: weakestCriterion(recent.map((s) => s.report)),
+    task1Average: halfOrNull(average(scored.filter((s) => isTask1(s.report.taskType)).map((s) => s.band))),
+    task2Average: halfOrNull(average(scored.filter((s) => !isTask1(s.report.taskType)).map((s) => s.band))),
+    weakest: halfWeakest(weakestCriterion(recent.map((s) => s.report))),
   };
 }
 

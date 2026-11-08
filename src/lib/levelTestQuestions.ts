@@ -9,6 +9,8 @@
 
    The questions run from the easiest to the hardest, in this order. The
    level test page (src/pages/LevelTestPage.tsx) shows them in this order.
+   The OPTIONS are shuffled on screen for every attempt (src/lib/levelTest.ts),
+   so write them in any order and keep `answer` pointing at the right one here.
 ------------------------------------------------------------------- */
 
 export interface LevelQuestion {

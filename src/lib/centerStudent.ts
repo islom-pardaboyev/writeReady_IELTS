@@ -63,6 +63,8 @@ export function removeCenterStudent(centerId: string, studentId: string): Promis
 export interface CenterReport {
   uid: string;
   scores: unknown;
+  /** 'Task 1' or 'Task 2'; empty for older reports. */
+  taskType: string;
   createdAt: Date | null;
 }
 
@@ -78,6 +80,7 @@ export async function centerReports(centerId: string): Promise<CenterReport[]> {
   return list.map((r: Record<string, unknown>) => ({
     uid: typeof r.uid === 'string' ? r.uid : '',
     scores: r.scores ?? null,
+    taskType: typeof r.taskType === 'string' ? r.taskType : '',
     createdAt: typeof r.createdAt === 'number' ? new Date(r.createdAt) : null,
   }));
 }

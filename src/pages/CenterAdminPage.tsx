@@ -20,10 +20,11 @@ import { centerReports, removeCenterStudent, setCenterStudentTier, updateCenterS
 import { InviteLinkPanel } from "@/components/staff/InviteLinkPanel";
 import { TrendChart } from "@/components/staff/TrendChart";
 import {
-  ATTENTION_LABEL, INACTIVE_DAYS, attentionFor, attentionList, classSummary, classTrend, contractAlert, progressOf, seatAlert, signed,
+  ATTENTION_LABEL, INACTIVE_DAYS, attentionFor, attentionList, classSummary, classTrend, contractAlert, overallOf, progressOf, seatAlert, signed,
   type AttentionKind, type StudentFacts,
 } from "@/lib/centerInsights";
 import { reportBand } from "@shared/bandScore";
+import { isTask1 } from "@/lib/dashboardStats";
 import { planCycle } from "@shared/planCycle";
 
 interface CenterData {
@@ -274,14 +275,12 @@ export default function CenterAdminPage() {
         let monthlyCount = 0;
         const since = cycleStart.get(s.uid) ?? planCycle(null).start;
         const points: StudentFacts["points"] = [];
-        let totalBand = 0;
         mine.forEach((data) => {
           // Each report's official overall band, the number the student saw.
           const band = reportBand(data.scores);
           const ts = data.createdAt;
           if (band !== null) {
-            totalBand += band;
-            if (ts) points.push({ at: ts, band });
+            if (ts) points.push({ at: ts, band, task: isTask1(data.taskType) ? 1 : 2 });
           }
           if (ts) {
             if (!lastTs || ts > lastTs) lastTs = ts;
@@ -289,7 +288,6 @@ export default function CenterAdminPage() {
           }
         });
         points.sort((a, b) => a.at.getTime() - b.at.getTime());
-        const bandCount = mine.filter((r) => reportBand(r.scores) !== null).length;
         const joined = s.addedAt ? new Date(s.addedAt) : null;
         return {
           student: s,
@@ -301,7 +299,7 @@ export default function CenterAdminPage() {
             points,
             monthlyCount,
           },
-          avgBand: bandCount > 0 ? Math.round((totalBand / bandCount) * 10) / 10 : null,
+          avgBand: overallOf(points),
           reportCount: mine.length,
           lastActive: lastTs ? (lastTs as Date).toISOString() : null,
           monthlyCount,

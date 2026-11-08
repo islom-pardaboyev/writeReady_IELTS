@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { collection, getDocs, query, where } from "firebase/firestore";
 import { adminDb as db } from "@/firebase/adminConfig";
-import { reportBand, writingBand } from "@shared/bandScore";
+import { overallFromTaskAverages, reportBand, toHalfBand, writingBand } from "@shared/bandScore";
 import { isTask1 } from "@/lib/dashboardStats";
 import { cn } from "@/lib/utils";
 import { Notice } from "@/components/staff/parts";
@@ -19,13 +19,11 @@ interface Bands {
 }
 
 const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
-// IELTS reports half bands, so the exact average is shown to one decimal and
-// the nearest half band beside it.
-const half = (n: number) => Math.round(n * 2) / 2;
-const fmt = (n: number) => n.toFixed(1);
+// IELTS has only half bands, so an average is shown as the nearest one.
+const fmt = (n: number) => toHalfBand(n).toFixed(1);
 
-function Tile({ label, values, tone }: { label: string; values: number[]; tone: "task" | "overall" }) {
-  const avg = mean(values);
+function Tile({ label, values, tone, avgOverride }: { label: string; values: number[]; tone: "task" | "overall"; avgOverride?: number | null }) {
+  const avg = avgOverride !== undefined ? avgOverride : mean(values);
   return (
     <div
       className={cn(
@@ -40,11 +38,11 @@ function Tile({ label, values, tone }: { label: string; values: number[]; tone: 
         <p className="mt-2 font-mono text-4xl font-semibold tabular-nums text-[var(--text-primary)]">{fmt(avg)}</p>
       )}
       <p className="mt-1 text-xs text-[var(--text-secondary)]">
-        {avg === null ? "No reports yet" : `≈ band ${half(avg)} · ${values.length} ${values.length === 1 ? "report" : "reports"}`}
+        {avg === null ? "No reports yet" : `${values.length} ${values.length === 1 ? "report" : "reports"}`}
       </p>
       {avg !== null && (
         <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-[var(--bg-subtle)]" aria-hidden="true">
-          <div className="h-full rounded-full bg-brand-blue-600" style={{ width: `${(avg / 9) * 100}%` }} />
+          <div className="h-full rounded-full bg-brand-blue-600" style={{ width: `${(toHalfBand(avg) / 9) * 100}%` }} />
         </div>
       )}
     </div>
@@ -98,12 +96,11 @@ export function StudentBands({ uid }: { uid: string }) {
           <div className="grid gap-3 sm:grid-cols-3">
             <Tile label="Task 1" values={bands.task1} tone="task" />
             <Tile label="Task 2" values={bands.task2} tone="task" />
-            <Tile label="Overall" values={[...bands.task1, ...bands.task2]} tone="overall" />
+            <Tile label="Overall" values={[...bands.task1, ...bands.task2]} tone="overall" avgOverride={overallFromTaskAverages(t1, t2)} />
           </div>
           {writing && (
             <p className="mt-3 text-xs text-[var(--text-secondary)]">
-              Writing band as IELTS counts it (Task 2 twice as much as Task 1):{" "}
-              <span className="font-mono font-semibold tabular-nums text-[var(--text-primary)]">{writing.band.toFixed(1)}</span>
+              Overall counts Task 2 twice as much as Task 1, as IELTS does: (Task 1 + 2 × Task 2) ÷ 3 = {writing.weighted.toFixed(2)}, rounded to the nearest half band.
             </p>
           )}
         </>

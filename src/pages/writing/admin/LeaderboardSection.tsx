@@ -3,7 +3,7 @@ import { addDoc, collection, doc, documentId, getDocs, query, updateDoc, where }
 import { Gift, RefreshCw, Trophy, X } from "lucide-react";
 import { adminDb as db } from "@/firebase/adminConfig";
 import { cn } from "@/lib/utils";
-import { reportBand } from "@shared/bandScore";
+import { reportBand, toHalfBand } from "@shared/bandScore";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/input";
 import { ListDetail, ListPane, DetailView, DetailHeader } from "@/components/staff/ListDetail";
@@ -161,8 +161,12 @@ export function LeaderboardSection() {
         <ol aria-label="Leaderboard" className="flex flex-col gap-0.5 p-2">
           {entries.map((e, i) => {
             const checked = selected.has(e.uid);
-            const up = e.improvement > 0;
-            const down = e.improvement < 0;
+            // Bands show on the IELTS scale; the ranking above still uses the exact averages.
+            const prevShown = e.prevBand === null ? null : toHalfBand(e.prevBand);
+            const currShown = e.currBand === null ? null : toHalfBand(e.currBand);
+            const shownChange = prevShown !== null && currShown !== null ? currShown - prevShown : e.improvement;
+            const up = shownChange > 0;
+            const down = shownChange < 0;
             return (
               <li key={e.uid}>
                 <label
@@ -182,7 +186,7 @@ export function LeaderboardSection() {
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-medium text-[var(--text-primary)]">{e.email}</span>
                     <span className="block text-xs tabular-nums text-[var(--text-secondary)]">
-                      {e.prevBand !== null ? `${e.prevBand.toFixed(1)} last month, ${e.currBand?.toFixed(1)} now` : `${e.currBand?.toFixed(1)} this month, new`}
+                      {prevShown !== null ? `${prevShown.toFixed(1)} last month, ${currShown?.toFixed(1)} now` : `${currShown?.toFixed(1)} this month, new`}
                       {e.bonusAnalyses > 0 && ` · ${e.bonusAnalyses} full ${e.bonusAnalyses === 1 ? "report" : "reports"} left`}
                     </span>
                   </span>
@@ -194,7 +198,7 @@ export function LeaderboardSection() {
                       : "bg-[var(--bg-subtle)] text-[var(--text-secondary)]",
                     )}
                   >
-                    {up ? "+" : ""}{e.improvement.toFixed(1)}
+                    {up ? "+" : ""}{shownChange.toFixed(1)}
                   </span>
                 </label>
               </li>

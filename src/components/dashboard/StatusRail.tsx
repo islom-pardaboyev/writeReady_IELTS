@@ -54,7 +54,7 @@ function BandCard({ stats, loading, className = '' }: { stats: DashboardStats | 
             <span className="rounded-full bg-white/15 px-2.5 py-0.5 text-xs font-semibold text-white">{bandDescriptor(band)}</span>
           </div>
           <p className="mt-3 text-sm text-white/85">
-            {stats!.currentFrom === 1 ? 'From your first report' : `Average of your last ${stats!.currentFrom} reports`}
+            {stats!.currentFrom === 1 ? 'From your first report' : `Your last ${stats!.currentFrom} reports, Task 2 counted double`}
           </p>
 
           <div className="mt-auto pt-6">

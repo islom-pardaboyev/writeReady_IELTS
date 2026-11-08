@@ -7,7 +7,7 @@
  * contract warnings (src/lib/centerInsights.ts). Nothing here reaches Firebase.
  */
 import {
-  attentionFor, attentionList, classSummary, classTrend, contractAlert, progressOf, seatAlert, signed,
+  attentionFor, attentionList, classSummary, classTrend, contractAlert, overallOf, progressOf, seatAlert, signed,
   type StudentFacts,
 } from '../src/lib/centerInsights.js';
 
@@ -92,10 +92,18 @@ console.log('\nclass summary');
   ]);
   check('counts', s.students === 5 && s.withReports === 4 && s.measurable === 3);
   check('improved, steady and declined', s.improved === 1 && s.steady === 1 && s.declined === 1);
-  check('average band over every report', s.averageBand === 6.2);
-  check('average change over measurable students', s.averageChange === 0.2);
+  check('average band is on the IELTS scale (6.19 reads 6.0)', s.averageBand === 6);
+  check('average change is in half bands (0.17 reads 0.0)', s.averageChange === 0);
   const empty = classSummary([]);
   check('an empty center has no averages', empty.averageBand === null && empty.averageChange === null && empty.students === 0);
+}
+
+console.log('\nstudent overall');
+{
+  const t = (task: 1 | 2, band: number, d = 1) => ({ ...pt(d, band), task });
+  check('7 on Task 1 and 6 on Task 2 is 6.5, not 6.8', overallOf([t(1, 7, 4), t(1, 7, 3), t(1, 7, 2), t(2, 6, 1)]) === 6.5);
+  check('one task alone is its own average', overallOf([t(2, 6, 2), t(2, 7, 1)]) === 6.5);
+  check('without task information it is the plain average', overallOf([pt(2, 6), pt(1, 7)]) === 6.5 && overallOf([]) === null);
 }
 
 console.log('\nplaces and contract');
