@@ -31,7 +31,7 @@ export function codeEmailHtml(code: string): string {
   <tr><td align="center" bgcolor="#1b1255" style="background:#1b1255;padding:26px 36px;font-size:13px;line-height:21px;color:#b9b3e6;">
     <a href="https://writeready.uz" style="color:#ffffff;font-weight:700;text-decoration:none;">writeready.uz</a>
     <span style="color:#7d74c2;">&nbsp;&middot;&nbsp;</span>
-    <a href="https://t.me/writeready_uz_ai" style="color:#c8f31d;text-decoration:none;">Telegram</a>
+    <a href="https://t.me/writeready_ielts" style="color:#c8f31d;text-decoration:none;">Telegram</a>
   </td></tr>
 </table>
 </td></tr></table>
