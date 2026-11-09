@@ -37,6 +37,13 @@ export const DEFAULT_ACCENT: AccentId = "indigo";
 
 const STORAGE_KEY = "accent";
 
+// Calm colors: an optional, muted palette for students whose eyes tire on
+// bright mixed colours (see "Calm colors" in src/index.css). Saved in this
+// browser only. While it is on, the accent choice is not applied.
+const CALM_KEY = "calm";
+/** The calm ink (--acc-600 of the calm scale) for a phone's browser bar. */
+const CALM_SWATCH = "#346381";
+
 // The staff portals always keep the brand indigo: PRODUCT.md binds them to one
 // design, and a teacher on a shared computer should not inherit a student's colour.
 const STAFF_PATH = /^\/(admin|center-admin|teacher-portal)(\/|$)/;
@@ -52,7 +59,16 @@ function readAccent(): AccentId {
   }
 }
 
+function readCalm(): boolean {
+  try {
+    return localStorage.getItem(CALM_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
 let accent = readAccent();
+let calm = readCalm();
 const listeners = new Set<() => void>();
 
 export function setAccent(next: AccentId) {
@@ -66,10 +82,22 @@ export function setAccent(next: AccentId) {
   listeners.forEach((l) => l());
 }
 
+export function setCalm(next: boolean) {
+  calm = next;
+  try {
+    if (next) localStorage.setItem(CALM_KEY, "1");
+    else localStorage.removeItem(CALM_KEY);
+  } catch {
+    // Private mode or storage blocked: it still applies until reload.
+  }
+  listeners.forEach((l) => l());
+}
+
 // Another tab changed the colour.
 const onStorage = (e: StorageEvent) => {
-  if (e.key !== STORAGE_KEY && e.key !== null) return;
+  if (e.key !== STORAGE_KEY && e.key !== CALM_KEY && e.key !== null) return;
   accent = readAccent();
+  calm = readCalm();
   listeners.forEach((l) => l());
 };
 
@@ -83,15 +111,19 @@ function subscribe(listener: () => void) {
 }
 
 export const useAccent = () => useSyncExternalStore(subscribe, () => accent);
+export const useCalm = () => useSyncExternalStore(subscribe, () => calm);
 
-function paintAccent(id: AccentId) {
+function paintAccent(id: AccentId, isCalm: boolean) {
   const root = document.documentElement;
-  if (id === DEFAULT_ACCENT) root.removeAttribute("data-accent");
+  if (isCalm) root.setAttribute("data-calm", "on");
+  else root.removeAttribute("data-calm");
+  // Calm colors bring their own blue, so the accent is not set while it is on.
+  if (id === DEFAULT_ACCENT || isCalm) root.removeAttribute("data-accent");
   else root.setAttribute("data-accent", id);
 
   // The light-mode browser bar on phones follows the ink too. The dark one is
   // a neutral page colour and stays as it is.
-  const swatch = ACCENTS.find((a) => a.id === id)?.swatch ?? ACCENTS[0].swatch;
+  const swatch = isCalm ? CALM_SWATCH : (ACCENTS.find((a) => a.id === id)?.swatch ?? ACCENTS[0].swatch);
   document
     .querySelector('meta[name="theme-color"][media="(prefers-color-scheme: light)"]')
     ?.setAttribute("content", swatch);
@@ -105,7 +137,10 @@ function paintAccent(id: AccentId) {
 export function AccentPainter() {
   const { pathname } = useLocation();
   const chosen = useAccent();
-  const id = STAFF_PATH.test(pathname) ? DEFAULT_ACCENT : chosen;
-  useLayoutEffect(() => paintAccent(id), [id]);
+  const chosenCalm = useCalm();
+  const staff = STAFF_PATH.test(pathname);
+  const id = staff ? DEFAULT_ACCENT : chosen;
+  const isCalm = staff ? false : chosenCalm;
+  useLayoutEffect(() => paintAccent(id, isCalm), [id, isCalm]);
   return null;
 }

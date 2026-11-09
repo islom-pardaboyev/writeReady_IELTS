@@ -12,7 +12,10 @@ import type Anthropic from '@anthropic-ai/sdk';
 
 export const AI_USAGE_SHARDS = 10;
 
-export type AiFeature = 'report' | 'score_test';
+// 'report_free' is the free weekly score-only report; 'report_paid' is the full
+// report (paid plan or admin bonus). Days before this split kept both under
+// the old `report` feature, which the admin panel still shows as "before split".
+export type AiFeature = 'report_free' | 'report_paid' | 'score_test';
 
 export function aiUsageBucket(feature: AiFeature, taskType: string): string {
   return `${feature}_${taskType === 'Task 1' ? 'task1' : 'task2'}`;

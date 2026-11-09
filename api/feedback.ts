@@ -421,7 +421,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       const final = await stream.finalMessage();
       stopReason = final.stop_reason;
       // Counted even when the report is refunded below: the AI still ran.
-      await recordAiUsage('report', taskType, final.usage);
+      await recordAiUsage(isScoreOnly ? 'report_free' : 'report_paid', taskType, final.usage);
     } catch { /* ignore */ }
     const report = stopReason === 'max_tokens' ? null : readReport(raw);
     if (!report) {

@@ -3,7 +3,7 @@ import { RadioGroup } from "radix-ui";
 import { Check, Monitor, Moon, Sun } from "lucide-react";
 import { useTheme } from "@/hooks/useTheme";
 import type { Theme } from "@/contexts/themeContextDef";
-import { ACCENTS, setAccent, useAccent, type AccentId } from "@/lib/appearance";
+import { ACCENTS, setAccent, setCalm, useAccent, useCalm, type AccentId } from "@/lib/appearance";
 import { SegmentedControl } from "./SegmentedControl";
 
 const THEMES: { value: Theme; label: string; icon: typeof Sun }[] = [
@@ -20,6 +20,7 @@ const THEMES: { value: Theme; label: string; icon: typeof Sun }[] = [
 export function AppearanceFields() {
   const { theme, setTheme } = useTheme();
   const accent = useAccent();
+  const calm = useCalm();
   const id = useId();
   const current = ACCENTS.find((a) => a.id === accent) ?? ACCENTS[0];
 
@@ -45,13 +46,33 @@ export function AppearanceFields() {
         />
       </div>
 
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2.5 border-t border-[var(--border-color)] py-3.5">
+        <div className="min-w-0">
+          <p id={`${id}-calm`} className="text-sm font-medium text-[var(--text-primary)]">
+            Calm colors
+          </p>
+          <p className="mt-0.5 text-xs leading-relaxed text-[var(--text-secondary)]">
+            Softer, muted colors if bright ones tire your eyes.
+          </p>
+        </div>
+        <SegmentedControl<"off" | "on">
+          labelledBy={`${id}-calm`}
+          value={calm ? "on" : "off"}
+          onChange={(v) => setCalm(v === "on")}
+          options={[
+            { value: "off", label: "Off" },
+            { value: "on", label: "On" },
+          ]}
+        />
+      </div>
+
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2.5 border-t border-[var(--border-color)] pt-3.5">
         <div className="min-w-0">
           <p id={`${id}-accent`} className="text-sm font-medium text-[var(--text-primary)]">
             Accent color
           </p>
           <p id={`${id}-accent-hint`} className="mt-0.5 text-xs leading-relaxed text-[var(--text-secondary)]">
-            {current.label}. Colors buttons, links and highlights.
+            {calm ? "Calm colors are on, so the accent is paused." : `${current.label}. Colors buttons, links and highlights.`}
           </p>
         </div>
         <RadioGroup.Root
@@ -60,8 +81,9 @@ export function AppearanceFields() {
           aria-labelledby={`${id}-accent`}
           aria-describedby={`${id}-accent-hint`}
           orientation="horizontal"
+          disabled={calm}
           // 10px gaps keep all six in one row on a 375px phone.
-          className="flex shrink-0 flex-wrap gap-2.5 px-1 py-1"
+          className={`flex shrink-0 flex-wrap gap-2.5 px-1 py-1 ${calm ? "opacity-40" : ""}`}
         >
           {ACCENTS.map((a) => (
             <RadioGroup.Item

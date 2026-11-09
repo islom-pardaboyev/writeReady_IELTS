@@ -164,7 +164,7 @@ function TaskBar({ label, value, className }: { label: string; value: number | n
 }
 
 function dotClass(count: number): string {
-  if (count >= 2) return 'bg-brand-600 dark:bg-brand-300';
+  if (count >= 2) return 'bg-[var(--bar-task2)]';
   if (count === 1) return 'bg-brand-400 dark:bg-brand-500';
   return 'bg-[var(--border-color)] dark:bg-[var(--border-strong)]';
 }
@@ -230,8 +230,8 @@ function ActivityCard({ stats, loading, showAnalytics }: { stats: DashboardStats
           </>
         ) : (
           <>
-            <TaskBar label="Task 1" value={stats?.task1Average ?? null} className="bg-purple-500 dark:bg-purple-400" />
-            <TaskBar label="Task 2" value={stats?.task2Average ?? null} className="bg-indigo-500 dark:bg-indigo-400" />
+            <TaskBar label="Task 1" value={stats?.task1Average ?? null} className="bg-[var(--bar-task1)]" />
+            <TaskBar label="Task 2" value={stats?.task2Average ?? null} className="bg-[var(--bar-task2)]" />
           </>
         )}
       </div>

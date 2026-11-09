@@ -134,6 +134,14 @@ button:disabled {
   --warning: #f59e0b;
   --sidebar-bg-dark: #0f172a;
 
+  /* Band numbers and the Task 1 / Task 2 bars on the dashboard (the Calm colors setting swaps them). */
+  --band-high: oklch(59.6% 0.145 163.225);
+  --band-mid-high: oklch(54.6% 0.245 262.881);
+  --band-mid: oklch(66.6% 0.179 58.318);
+  --band-low: oklch(63.7% 0.237 25.331);
+  --bar-task1: oklch(62.7% 0.265 303.9);
+  --bar-task2: oklch(58.5% 0.233 277.117);
+
   /* Colour fields and the tinted section ground */
   --field-amber: #ffdf8a;
   --field-mint: #bdeedb;
@@ -265,6 +273,13 @@ button:disabled {
   --warning: #fbbf24;
   --sidebar-bg-dark: #0f172a;
 
+  --band-high: oklch(76.5% 0.177 163.223);
+  --band-mid-high: oklch(70.7% 0.165 254.624);
+  --band-mid: oklch(82.8% 0.189 84.429);
+  --band-low: oklch(70.4% 0.191 22.216);
+  --bar-task1: oklch(71.4% 0.203 305.504);
+  --bar-task2: oklch(67.3% 0.182 276.935);
+
   /* Colour fields and the tinted section ground */
   --field-amber: #4a390b;
   --field-mint: #103c2e;
@@ -391,7 +406,8 @@ html[data-accent="graphite"] {
   --acc-950: #050c1f;
 }
 
-html:not(.dark)[data-accent] {
+html:not(.dark)[data-accent],
+html:not(.dark)[data-calm] {
   --ink-blue: var(--acc-600);
   --ink-blue-solid: var(--acc-600);
   --ink-light: var(--acc-500);
@@ -406,7 +422,8 @@ html:not(.dark)[data-accent] {
   --sidebar-ring: var(--acc-600);
 }
 
-html.dark[data-accent] {
+html.dark[data-accent],
+html.dark[data-calm] {
   --ink-blue: var(--acc-400);
   --ink-blue-solid: var(--acc-600);
   --ink-light: var(--acc-300);
@@ -420,6 +437,69 @@ html.dark[data-accent] {
   --sidebar-accent-foreground: var(--acc-100);
   --sidebar-ring: var(--acc-400);
 }
+
+/* ── Calm colors (optional) ───────────────────────────────────────────────
+   My Account > Preferences > Calm colors sets <html data-calm="on"> for a
+   student whose eyes tire on bright, mixed colours (src/lib/appearance.ts;
+   staff portals never get it). It swaps the indigo for a muted steel blue,
+   softens the colour fields and the light button, mutes band numbers and
+   badges, and stops the Ask AI button changing colour. While it is on, the
+   accent choice is ignored (the attribute is not set), so the ink tokens come
+   from the --acc-* scale below through the shared rules above. */
+html[data-calm] {
+  --acc-50: oklch(97.5% .008 235);
+  --acc-100: oklch(94.5% .015 235);
+  --acc-200: oklch(89% .028 235);
+  --acc-300: oklch(80% .045 235);
+  --acc-400: oklch(69% .06 235);
+  --acc-500: oklch(58% .068 235);
+  --acc-600: oklch(48% .07 238);
+  --acc-700: oklch(42% .065 240);
+  --acc-800: oklch(36% .055 242);
+  --acc-900: oklch(31% .045 244);
+  --acc-950: oklch(24% .035 245);
+  --lime: #e3ece7;
+  --lime-hover: #d3e0d9;
+}
+html[data-calm]:not(.dark) {
+  --field-amber: #ece7dc;
+  --field-mint: #dcebe4;
+  --field-lilac: #dce6ef;
+  --field-ink: #1f2f3a;
+  --bg-tint: #f4f6f8;
+  --band-high: #3f7a63;
+  --band-mid-high: var(--acc-600);
+  --band-mid: #8f6f35;
+  --band-low: #a2584c;
+  --bar-task1: var(--acc-300);
+  --bar-task2: var(--acc-600);
+}
+html[data-calm].dark {
+  --field-amber: #3a3527;
+  --field-mint: #213a31;
+  --field-lilac: #243649;
+  --band-high: #7fb59d;
+  --band-mid-high: var(--acc-300);
+  --band-mid: #d1b277;
+  --band-low: #d79a8f;
+  --bar-task1: var(--acc-400);
+  --bar-task2: var(--acc-300);
+}
+html[data-calm]:not(.dark) [data-variant="success"] { background: #e0ece6; color: #3f7a63; }
+html[data-calm]:not(.dark) [data-variant="warning"] { background: #efe8d9; color: #8f6f35; }
+html[data-calm]:not(.dark) [data-variant="info"] { background: var(--acc-100); color: var(--acc-700); }
+html[data-calm]:not(.dark) [data-variant="purple"] { background: #e6ece9; color: #476a5d; }
+html[data-calm].dark [data-variant="success"] { background: #213a31; color: #9ccab4; }
+html[data-calm].dark [data-variant="warning"] { background: #3a3527; color: #d9c08a; }
+html[data-calm].dark [data-variant="info"] { background: var(--acc-900); color: var(--acc-200); }
+html[data-calm].dark [data-variant="purple"] { background: #243349; color: #a9c6da; }
+html[data-calm] .ai-launcher {
+  background-image: none;
+  background-color: var(--ink-blue-solid);
+  animation: none;
+  box-shadow: 0 10px 24px -10px rgb(40 70 95 / 0.5);
+}
+html[data-calm] .ai-launcher svg { animation: none; }
 
 /* Graphite is ink without a hue: near-black in light mode, near-white in dark
    mode, with a grey wash one step deeper than the hover grey so a selected
@@ -991,12 +1071,14 @@ html.dark [data-exam-look] .exam-answer {
   background: #fff;
 }
 
-/* The serif italic of an accent word in a headline (home page hero). */
+/* The italic mono of an accent word in a headline (home page hero). */
 .font-accent {
-  font-family: 'Instrument Serif', Georgia, serif;
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
   font-style: italic;
   font-weight: 400;
-  letter-spacing: -0.01em;
+  /* Mono letters all take the same width, so the gaps are tightened to sit next to the sans headline. */
+  letter-spacing: -0.07em;
+  word-spacing: -0.4em;
 }
 
 /* The Standard plan's slow lime glow on the pricing page */

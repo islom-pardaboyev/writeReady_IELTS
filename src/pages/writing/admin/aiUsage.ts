@@ -81,6 +81,15 @@ export function cacheHitRate(b: AiUsageBucket): number | null {
   return prompt > 0 ? b.cacheRead / prompt : null;
 }
 
+/**
+ * What the counts cost in US dollars at claude-sonnet-5's prices per million
+ * tokens: $2 fresh input, $0.20 cache read, $2.50 cache write, $10 output.
+ * Reports and the score test both run on that model.
+ */
+export function costUsd(b: AiUsageBucket): number {
+  return (b.input * 2 + b.cacheRead * 0.2 + b.cacheWrite * 2.5 + b.output * 10) / 1_000_000;
+}
+
 /** An average per call, or null when there were no calls. */
 export function perCall(total: number, calls: number): number | null {
   return calls > 0 ? total / calls : null;

@@ -31,10 +31,10 @@ function overallBand(scores: Record<string, number>): string {
 function bandColor(band: string): string {
   const n = parseFloat(band);
   if (isNaN(n)) return 'text-[var(--text-secondary)]';
-  if (n >= 7) return 'text-emerald-600 dark:text-emerald-400';
-  if (n >= 6) return 'text-blue-600 dark:text-blue-400';
-  if (n >= 5) return 'text-amber-600 dark:text-amber-400';
-  return 'text-red-500 dark:text-red-400';
+  if (n >= 7) return 'text-[var(--band-high)]';
+  if (n >= 6) return 'text-[var(--band-mid-high)]';
+  if (n >= 5) return 'text-[var(--band-mid)]';
+  return 'text-[var(--band-low)]';
 }
 
 const SCORE_LABELS: Record<Criterion, string> = {
@@ -142,11 +142,11 @@ export function HumanReviewRow({ review }: { review: HumanReview }) {
           <span className="block text-xs text-[var(--text-secondary)]">{timeAgo(review.requestedAt)}</span>
         </span>
         {checked ? (
-          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--band-high)]">
             <Download className="size-3.5" aria-hidden="true" /> Feedback ready
           </span>
         ) : (
-          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-600 dark:text-amber-400">
+          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--band-mid)]">
             <Clock className="size-3.5" aria-hidden="true" /> Awaiting review
           </span>
         )}
