@@ -45,7 +45,7 @@ export class ReportsLoadError extends Error {
   }
 }
 
-type RestValue = { stringValue?: string; integerValue?: string; booleanValue?: boolean };
+type RestValue = { stringValue?: string; integerValue?: string; booleanValue?: boolean; nullValue?: null };
 type RestDoc = { fields?: Record<string, RestValue> };
 
 async function getDocument(path: string, signal?: AbortSignal): Promise<RestDoc | null> {
@@ -83,6 +83,45 @@ export async function fetchReportsQuestion(rawId: string, signal?: AbortSignal):
     type: f.type?.stringValue ?? "",
     text,
     hasImage: f.has_image?.booleanValue === true,
+  };
+}
+
+export interface ReportsExam {
+  /** The report's id in WriteReady Reports (no prefix). */
+  reportId: string;
+  /** "2026-11-03". */
+  appearedDate: string;
+  location: string | null;
+  task1: ReportsQuestion;
+  task2: ReportsQuestion;
+}
+
+/**
+ * Loads one report (one exam) from WriteReady Reports with both of its
+ * questions, for the full mock test (/writing/report-mock?report=<id>).
+ * Throws "not-found" when the report is a draft, gone, or lacks either task.
+ */
+export async function fetchReportsExam(rawId: string, signal?: AbortSignal): Promise<ReportsExam> {
+  if (!DOC_ID.test(rawId)) throw new ReportsLoadError("not-found");
+  let snap: RestDoc | null;
+  try {
+    snap = await getDocument(`reports/${encodeURIComponent(rawId)}`, signal);
+  } catch (err) {
+    if (signal?.aborted) throw err;
+    throw new ReportsLoadError("network");
+  }
+  const f = snap?.fields;
+  const task1Id = f?.task1_id?.stringValue ?? "";
+  const task2Id = f?.task2_id?.stringValue ?? "";
+  if (!f || f.status?.stringValue !== "published" || !task1Id || !task2Id) throw new ReportsLoadError("not-found");
+  const [task1, task2] = await Promise.all([fetchReportsQuestion(task1Id, signal), fetchReportsQuestion(task2Id, signal)]);
+  if (task1.task !== 1 || task2.task !== 2) throw new ReportsLoadError("not-found");
+  return {
+    reportId: rawId,
+    appearedDate: f.appeared_date?.stringValue ?? "",
+    location: f.location?.stringValue?.trim() || null,
+    task1,
+    task2,
   };
 }
 

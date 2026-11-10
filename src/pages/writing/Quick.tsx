@@ -36,6 +36,7 @@ import { useHumanCheck } from "@/hooks/useHumanCheck";
 import { useFeatureFlag } from "@/hooks/useFeatureFlag";
 import { ModalCard, ModalTitle, ModalDescription } from "@/components/ui/ModalCard";
 import { HumanCheckDialogs } from "@/components/writing/HumanCheckDialogs";
+import { ShortAnswerConfirm } from "@/components/writing/ShortAnswerConfirm";
 import { FullscreenButton } from "@/components/ui/FullscreenButton";
 import { WritingSettingsButton } from "@/components/appearance/WritingSettingsButton";
 import { ScoreTestButton, ScoreTestDialog, type ScoreTestTask } from "@/components/writing/ScoreTestDialog";
@@ -123,6 +124,8 @@ function Quick({ source = "bank" }: { source?: QuickSource }) {
   const [plan, setPlan] = useState<PlanLines>(["", "", ""]);
   const [planOpen, setPlanOpen] = useState(false);
   const [showFeedbackModal, setShowFeedbackModal] = useState(false);
+  // Asked first when the answer is under the word count for its task.
+  const [showShortConfirm, setShowShortConfirm] = useState(false);
   const [checkingAccess, setCheckingAccess] = useState(false);
   const humanCheck = useHumanCheck("quick");
   const humanCheckEnabled = useFeatureFlag("humanCheck");
@@ -291,8 +294,19 @@ function Quick({ source = "bank" }: { source?: QuickSource }) {
     setSelectedTaskType(null);
   };
 
+  /** The finish button: an answer under the task's word count is checked with the student first. */
+  const requestFinish = () => {
+    if (selectedTaskType === null) return;
+    if (wordCount < minWords) {
+      setShowShortConfirm(true);
+      return;
+    }
+    void handleFinish();
+  };
+
   const handleFinish = () => {
     if (selectedTaskType === null) return;
+    setShowShortConfirm(false);
     return runFinish(async () => {
       const tasks: EssayPdfTask[] = [
         {
@@ -652,7 +666,7 @@ function Quick({ source = "bank" }: { source?: QuickSource }) {
         </div>
         <button
           type="button"
-          onClick={handleFinish}
+          onClick={requestFinish}
           disabled={finishing}
           aria-busy={finishing}
           aria-label="Finish and save PDF"
@@ -662,6 +676,14 @@ function Quick({ source = "bank" }: { source?: QuickSource }) {
           <CheckIcon aria-hidden="true" strokeWidth={3} className="size-5" />
         </button>
       </nav>
+
+      <ShortAnswerConfirm
+        open={showShortConfirm}
+        task={selectedTaskType}
+        words={wordCount}
+        onKeepWriting={() => setShowShortConfirm(false)}
+        onFinish={() => void handleFinish()}
+      />
 
       {/* ── Feedback modal ── */}
       <ModalCard open={showFeedbackModal} onClose={() => { if (!checkingAccess) setShowFeedbackModal(false); }}>

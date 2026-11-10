@@ -101,6 +101,7 @@ export default function App() {
             <Route path="/writing/quick" element={withSuspense(<Quick />)} />
             {/* One question from WriteReady Reports (reports.writeready.uz), opened by its id. */}
             <Route path="/writing/report-quick" element={withSuspense(<Quick source="reports" />)} />
+            <Route path="/writing/report-mock" element={withSuspense(<Mock source="reports" />)} />
             <Route path="/faq" element={withSuspense(<FaqPage />)} />
             <Route path="/v" element={withSuspense(<VerifyPage />)} />
             <Route path="/v/:code" element={withSuspense(<VerifyPage />)} />

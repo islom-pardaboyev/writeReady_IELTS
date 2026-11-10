@@ -13,7 +13,7 @@ import { recordFinishedEssays } from "@/lib/activity";
 import { useSingleRun } from "@/hooks/useSingleRun";
 import { LogoLoader } from "@/components/ui/LogoLoader";
 import WritingTask1Preview from "@/components/writingTask1Preview/WritingTask1Preview";
-import { useNavigate } from "react-router";
+import { NavLink, useLocation, useNavigate, useSearchParams } from "react-router";
 import { useAuth } from "@/hooks/useAuth";
 import { useUnsavedWork } from "@/hooks/useUnsavedWork";
 import { useSplitPane } from "@/hooks/useSplitPane";
@@ -64,6 +64,7 @@ import {
 } from "@/lib/mockExam";
 import { MockStartScreen } from "@/components/writing/mock/MockStartScreen";
 import { MockFinishConfirm } from "@/components/writing/mock/MockFinishConfirm";
+import { fetchReportsExam, REPORTS_SITE_URL, ReportsLoadError, type ReportsExam } from "@/lib/reportsQuestions";
 
 interface Task1 {
   id: string;
@@ -71,6 +72,8 @@ interface Task1 {
   createdAt?: number;
 }
 interface Task2 {
+  /** Set for a WriteReady Reports question ("rq_<id>"); bank Task 2 prompts have none. */
+  id?: string;
   report: string;
   createdAt?: number;
 }
@@ -79,13 +82,41 @@ interface Task2 {
 // student finished or the time ran out: the answers are locked.
 type Phase = "ready" | "running" | "ended";
 
-function Mock() {
-  const navigate = useNavigate();
-  const { user, loading: authLoading } = useAuth();
+/**
+ * Where the two questions come from. "bank" is WriteReady's own question bank
+ * (/writing/mock). "reports" is one exam from WriteReady Reports, its Task 1
+ * and Task 2 together (/writing/report-mock?report=<id>&ref=reports): the same
+ * exam screen with those two questions fixed, no "Different Part" swaps.
+ */
+export type MockSource = "bank" | "reports";
 
+/** "2026-11-03" -> "3 November 2026". */
+function examDate(iso: string): string {
+  const [y, m, d] = iso.split("-").map(Number);
+  if (!y || !m || !d) return iso;
+  return new Date(y, m - 1, d).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+}
+
+function Mock({ source = "bank" }: { source?: MockSource }) {
+  const fromReports = source === "reports";
+  const navigate = useNavigate();
+  const location = useLocation();
+  const [searchParams] = useSearchParams();
+  const { user, loading: authLoading } = useAuth();
+  // Read once: the report asked for when the page opened.
+  const reportId = useRef(fromReports ? (searchParams.get("report") ?? "") : "").current;
+  const [exam, setExam] = useState<ReportsExam | null>(null);
+  const [reportsError, setReportsError] = useState<ReportsLoadError["kind"] | null>(null);
+
+  // Not signed in: sign in and come straight back here, to the same exam.
   useEffect(() => {
-    if (!authLoading && !user) navigate("/auth", { replace: true });
-  }, [user, authLoading, navigate]);
+    if (authLoading || user) return;
+    if (fromReports) {
+      navigate(`/auth?mode=signup&next=${encodeURIComponent(location.pathname + location.search)}`, { replace: true });
+    } else {
+      navigate("/auth", { replace: true });
+    }
+  }, [user, authLoading, navigate, fromReports, location.pathname, location.search]);
 
   // The exam saves its PDF by itself when time runs out, so the builder is
   // fetched in the background now rather than at that moment.
@@ -140,6 +171,23 @@ function Mock() {
     if (!user) return;
     const fetchTasks = async () => {
       setLoading(true);
+      if (fromReports) {
+        // One exam from WriteReady Reports. The bank is not loaded at all:
+        // this page never offers other questions.
+        setReportsError(null);
+        try {
+          const loaded = await fetchReportsExam(reportId);
+          setExam(loaded);
+          setTask1({ id: loaded.task1.id, report: loaded.task1.text });
+          setTask2({ id: loaded.task2.id, report: loaded.task2.text });
+        } catch (err) {
+          console.error(err);
+          setReportsError(err instanceof ReportsLoadError ? err.kind : "network");
+        } finally {
+          setLoading(false);
+        }
+        return;
+      }
       try {
         // Saved in the browser between visits; see src/lib/promptCache.ts.
         const { task1: t1Docs, task2: t2Docs } = await loadPrompts(db);
@@ -157,7 +205,7 @@ function Mock() {
       }
     };
     fetchTasks();
-  }, [user]);
+  }, [user, fromReports, reportId]);
 
   useEffect(() => {
     if (phase !== "running") return;
@@ -182,13 +230,17 @@ function Mock() {
     [task1, task2, userText1, userText2, activeTask, timeLeft, spent, phase],
   );
   const draft = useDraft({
-    page: "mock",
+    page: fromReports ? "report-mock" : "mock",
     uid: user?.uid,
     db,
     value: draftValue,
-    ready: Boolean(user) && !loading,
+    ready: Boolean(user) && !loading && (!fromReports || exam !== null),
     isEmpty: (d) => !d.userText1?.trim() && !d.userText2?.trim(),
     restore: (d) => {
+      // Only answers written for this very exam come back.
+      if (fromReports && (d.task1?.id !== exam?.task1.id || d.task2?.id !== exam?.task2.id)) {
+        throw new Error("a different exam was asked for");
+      }
       if (typeof d.task1?.report === "string") setTask1(d.task1);
       if (typeof d.task2?.report === "string") setTask2(d.task2);
       setUserText1(typeof d.userText1 === "string" ? d.userText1 : "");
@@ -215,6 +267,8 @@ function Mock() {
 
   /** Another question for one part, on the start screen before the clock runs. */
   const swapQuestion = (part: 1 | 2) => {
+    // A WriteReady Reports exam keeps its own two questions.
+    if (fromReports) return;
     if (part === 1 && task1List.length) setTask1(task1BagRef.current.next());
     if (part === 2 && task2List.length) setTask2(task2BagRef.current.next());
   };
@@ -357,12 +411,50 @@ function Mock() {
     );
   }
 
+  /* ── A reports exam that could not be opened ── */
+  if (fromReports && (reportsError || !exam)) {
+    const gone = reportsError === "not-found";
+    return (
+      <div className="min-h-screen bg-slate-50 dark:bg-neutral-950 flex flex-col items-center justify-center p-6">
+        <div role="alert" className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-7 text-center dark:border-neutral-800 dark:bg-neutral-900">
+          <h1 className="text-xl font-bold text-slate-900 dark:text-neutral-100">
+            {gone ? "This exam is not available" : "Could not load the exam"}
+          </h1>
+          <p className="mt-2 text-sm leading-6 text-slate-500 dark:text-neutral-400">
+            {gone
+              ? "It may have been removed from WriteReady Reports, or it has only one task. Pick another exam there, or take a mock exam from our bank."
+              : "Check your connection and try again."}
+          </p>
+          <div className="mt-6 flex flex-col gap-2.5">
+            {gone ? (
+              <a href={REPORTS_SITE_URL} className="inline-flex h-11 items-center justify-center rounded-xl bg-brand-blue-600 text-sm font-semibold text-white hover:bg-brand-blue-700">
+                Back to WriteReady Reports
+              </a>
+            ) : (
+              <button type="button" onClick={() => window.location.reload()} className="inline-flex h-11 items-center justify-center rounded-xl bg-brand-blue-600 text-sm font-semibold text-white hover:bg-brand-blue-700">
+                Try again
+              </button>
+            )}
+            <NavLink to="/writing/mock" className="inline-flex h-11 items-center justify-center rounded-xl border border-slate-200 text-sm font-semibold text-slate-700 hover:bg-slate-50 dark:border-neutral-700 dark:text-neutral-200 dark:hover:bg-neutral-800">
+              Open Mock Exam
+            </NavLink>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   if (phase === "ready") {
     return (
       <div className="font-sans" data-exam-look={writing.examLook ? "" : undefined}>
         <MockStartScreen
           onStart={startExam}
-          onSwap={swapQuestion}
+          onSwap={fromReports ? undefined : swapQuestion}
+          source={
+            exam
+              ? `Both questions are from the ${examDate(exam.appearedDate)} exam${exam.location ? ` in ${exam.location}` : ""}, reported by students on WriteReady Reports.`
+              : undefined
+          }
           task1={task1 ? { report: task1.report, image: task1Chart } : null}
           chartStatus={chartStatus}
           onRetryChart={retryChart}
@@ -453,7 +545,18 @@ function Mock() {
               No question available yet.
             </p>
           )}
-          {(activeTask === 1 ? task1 : task2) && <PromptSource />}
+          {(activeTask === 1 ? task1 : task2) &&
+            (fromReports ? (
+              <p className="mt-6 text-[11px] italic text-slate-400 dark:text-neutral-500">
+                Source from:{" "}
+                <a href={REPORTS_SITE_URL} target="_blank" rel="noopener noreferrer" className="hover:underline focus-visible:underline">
+                  WriteReady Reports
+                </a>{" "}
+                (reported by students after their exam)
+              </p>
+            ) : (
+              <PromptSource />
+            ))}
         </div>
 
         {/* Drag handle */}

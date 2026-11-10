@@ -20,16 +20,19 @@ export function MockStartScreen({
   onRetryChart,
   task2,
   confirmLeave,
+  source,
 }: {
   /** `fullscreen` is the student's choice; it is always false on a phone. */
   onStart: (fullscreen: boolean) => void;
-  /** Draws another question for that part. */
-  onSwap: (part: 1 | 2) => void;
+  /** Draws another question for that part. Left out when the questions are fixed (a WriteReady Reports exam). */
+  onSwap?: (part: 1 | 2) => void;
   task1: { report: string; image: string } | null;
   chartStatus: ChartStatus;
   onRetryChart: () => void;
   task2: string | null;
   confirmLeave: (e: MouseEvent) => void;
+  /** Where the questions come from, shown under the heading (a WriteReady Reports exam). */
+  source?: string;
 }) {
   const [fullscreen, setFullscreen] = useState(true);
   // Spoken to a screen reader: the question changes without the page moving.
@@ -37,7 +40,7 @@ export function MockStartScreen({
 
   const start = () => onStart(fullscreen && window.matchMedia("(min-width: 768px)").matches);
   const swap = (part: 1 | 2) => {
-    onSwap(part);
+    onSwap?.(part);
     setSwapped(`A different Part ${part} question is shown.`);
   };
 
@@ -65,6 +68,11 @@ export function MockStartScreen({
           <p className="mt-1.5 text-[15px] text-slate-600 dark:text-neutral-400">
             Read this first. The clock starts only when you press Start test.
           </p>
+          {source && (
+            <p className="mt-3 rounded border border-brand-blue-200 bg-brand-blue-50 px-4 py-2.5 text-[15px] leading-relaxed text-brand-blue-900 dark:border-brand-blue-800 dark:bg-brand-blue-950/40 dark:text-brand-blue-200">
+              {source}
+            </p>
+          )}
 
           <ul className="mt-5 list-disc space-y-1.5 pl-5 text-[15px] leading-relaxed text-slate-600 dark:text-neutral-400">
             <li>You have 60 minutes for both parts. Part 2 counts twice as much as Part 1.</li>
@@ -84,7 +92,7 @@ export function MockStartScreen({
                     About {part === 1 ? 20 : 40} minutes. At least {part === 1 ? 150 : 250} words.
                   </p>
                 </div>
-                {(part === 1 ? task1 : task2) && swapButton(part)}
+                {onSwap && (part === 1 ? task1 : task2) && swapButton(part)}
               </div>
               <div className="mt-4">
                 {part === 1 && task1 ? (
