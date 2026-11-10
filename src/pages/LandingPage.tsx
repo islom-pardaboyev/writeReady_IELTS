@@ -3,8 +3,8 @@ import { Link } from 'react-router';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useGSAP } from '@gsap/react';
-import { ArrowRight, ArrowUpRight, Bot, Send } from 'lucide-react';
-import { TELEGRAM_BOT_URL, TELEGRAM_CHANNEL_URL } from '@/lib/links';
+import { ArrowRight, ArrowUpRight, Bot, FileText, Send } from 'lucide-react';
+import { REPORTS_URL, TELEGRAM_BOT_URL, TELEGRAM_CHANNEL_URL } from '@/lib/links';
 import { TELEGRAM_CONTACT_URL } from '@/lib/legal';
 import { useSiteStats } from '@/lib/siteStats';
 import { useShowTelegramBot } from '@/hooks/useFeatureFlag';
@@ -243,6 +243,10 @@ export function LandingPage() {
           .toArray<HTMLElement>('main > section:not(:first-child) > *:not([data-mode-list])')
           .forEach((el) => gsap.from(el, { y: 36, opacity: 0, duration: 0.7, ease: 'power3.out', scrollTrigger: once(el) }));
 
+        // The accuracy section: the two figures rise, then the 18 essays light up one by one.
+        gsap.from('[data-accuracy]', { y: 40, opacity: 0, duration: 0.7, ease: 'power3.out', stagger: 0.12, scrollTrigger: once('#accuracy-title', 'top 80%') });
+        gsap.from('[data-dot]', { scale: 0, opacity: 0, duration: 0.4, ease: 'back.out(2)', stagger: 0.04, scrollTrigger: once('[data-dot]', 'top 92%') });
+
         // Each mode: the card rises, then its screen is drawn: controls pop, chart bars
         // grow, answer lines are written, the typed prompt wipes in, the cursor blinks.
         gsap.utils.toArray<HTMLElement>('[data-mode]').forEach((card, i) => {
@@ -318,6 +322,15 @@ export function LandingPage() {
                 </div>
 
                 <div className="text-center">
+                  <a
+                    href="#reports"
+                    data-hero
+                    className="group mx-auto mb-6 inline-flex max-w-full items-center gap-2.5 rounded-full border border-white/25 bg-white/10 py-1.5 pl-1.5 pr-4 text-sm font-semibold text-white no-underline backdrop-blur-sm transition-colors hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                  >
+                    <span className="rounded-full bg-[var(--lime)] px-2.5 py-0.5 text-xs font-extrabold uppercase tracking-wider text-[#14132b]">New</span>
+                    <span className="truncate">WriteReady Reports: questions from recent exams</span>
+                    <ArrowRight className="size-4 shrink-0 transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none" aria-hidden="true" />
+                  </a>
                   <h1
                     id="hero-title"
                     data-hero
@@ -420,11 +433,10 @@ export function LandingPage() {
           <h2 id="report-title" className="sr-only">Everything an examiner marks, in one report</h2>
           <div className="grid lg:grid-cols-[minmax(0,5fr)_minmax(0,12fr)]">
             <div data-score className="bg-[#14122e] px-6 py-10 text-white sm:px-8 lg:px-12 lg:py-12">
-              <p className="m-0 text-xs font-bold uppercase tracking-[0.16em] text-[var(--lime)]">Sample report</p>
-              <p className="m-0 mt-6 font-mono text-[clamp(5rem,9vw,8.5rem)] font-semibold leading-none tracking-[-0.06em] tabular-nums">{SAMPLE_OVERALL.toFixed(1)}</p>
+              <p className="m-0 font-mono text-[clamp(5rem,9vw,8.5rem)] font-semibold leading-none tracking-[-0.06em] tabular-nums">{SAMPLE_OVERALL.toFixed(1)}</p>
               <p className="m-0 mt-3 font-display text-2xl font-extrabold tracking-[-0.01em]">Overall band</p>
               <p className="m-0 mt-3 max-w-[30ch] text-base leading-relaxed text-white/75">
-                Your essay, marked on the four IELTS criteria. Each gets a band and the reason.
+                A sample report: an essay marked on the four IELTS criteria. Each gets a band and the reason.
               </p>
             </div>
             <ul data-score-list className="m-0 grid list-none p-0 sm:grid-cols-2">
@@ -483,27 +495,71 @@ export function LandingPage() {
         </section>
 
         {/* ── How close the band is ── */}
-        <section aria-labelledby="accuracy-title" className="bg-tint">
-          <div className={`${WRAP} grid gap-10 py-20 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-center lg:gap-16 lg:py-24`}>
-            <div>
-              <h2 id="accuracy-title" className={H2}>Examiner-close band scores</h2>
-              <p className={LEAD}>We marked 18 essays whose real band was already known and compared the two.</p>
-              <p className="mt-4 max-w-[48ch] text-sm leading-relaxed text-[var(--text-secondary)]">
+        <section aria-labelledby="accuracy-title" className="bg-brand-700 text-white dark:bg-brand-900">
+          <div className={`${WRAP} py-20 lg:py-28`}>
+            <div className="grid gap-6 lg:grid-cols-2 lg:items-end lg:gap-12">
+              <h2 id="accuracy-title" className="m-0 font-display text-[clamp(1.75rem,3.4vw,2.625rem)] font-extrabold leading-[1.08] tracking-[-0.03em] text-balance">
+                Examiner-close band scores
+              </h2>
+              <p className="m-0 max-w-[48ch] text-lg leading-relaxed text-white/85">We marked 18 essays whose real band was already known and compared the two.</p>
+            </div>
+            <dl className="m-0 mt-12 grid gap-12 sm:grid-cols-2 sm:gap-8">
+              <div data-accuracy>
+                <dd className="m-0 font-display text-[clamp(4.5rem,11vw,6rem)] font-extrabold leading-none tracking-[-0.04em] text-[var(--lime)]">94%</dd>
+                <dt className="mt-4 font-display text-2xl font-extrabold tracking-[-0.02em]">Within half a band</dt>
+                <dd className="m-0 mt-1 max-w-[34ch] text-base leading-relaxed text-white/80">17 of 18 essays got a band no more than 0.5 from the real one.</dd>
+              </div>
+              <div data-accuracy>
+                <dd className="m-0 font-display text-[clamp(4.5rem,11vw,6rem)] font-extrabold leading-none tracking-[-0.04em] text-white">56%</dd>
+                <dt className="mt-4 font-display text-2xl font-extrabold tracking-[-0.02em]">The exact same band</dt>
+                <dd className="m-0 mt-1 max-w-[34ch] text-base leading-relaxed text-white/80">10 of 18 essays got exactly the real band.</dd>
+              </div>
+            </dl>
+            {/* The 18 essays themselves: 10 exact, 7 half a band off, 1 further. Same numbers as the two figures above. */}
+            <div className="mt-12 border-t border-white/20 pt-8">
+              <ul aria-hidden="true" className="m-0 grid list-none grid-cols-9 gap-2 p-0 sm:grid-cols-[repeat(18,minmax(0,1fr))] sm:gap-2.5">
+                {Array.from({ length: 18 }, (_, i) => (
+                  <li
+                    key={i}
+                    data-dot
+                    className={`aspect-square rounded-full ${i < 10 ? 'bg-[var(--lime)]' : i < 17 ? 'border-2 border-[var(--lime)]' : 'bg-white/20'}`}
+                  />
+                ))}
+              </ul>
+              <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm text-white/80">
+                <span className="inline-flex items-center gap-2"><span aria-hidden="true" className="size-3 rounded-full bg-[var(--lime)]" />Exact band</span>
+                <span className="inline-flex items-center gap-2"><span aria-hidden="true" className="size-3 rounded-full border-2 border-[var(--lime)]" />Half a band off</span>
+                <span className="inline-flex items-center gap-2"><span aria-hidden="true" className="size-3 rounded-full bg-white/20" />More than half a band off</span>
+              </div>
+              <p className="m-0 mt-6 max-w-[60ch] text-sm leading-relaxed text-white/75">
                 This is a small test, so treat it as a guide. The score is an estimate, not an official IELTS result.
               </p>
             </div>
-            <dl className="m-0 grid gap-10 sm:grid-cols-2">
-              <div>
-                <dd className="m-0 font-display text-[clamp(4rem,8vw,6.5rem)] font-extrabold leading-none tracking-[-0.04em] text-[var(--text-primary)]">94%</dd>
-                <dt className="mt-3 text-base font-bold text-[var(--text-primary)]">Within half a band</dt>
-                <dd className="m-0 mt-1 text-sm leading-relaxed text-[var(--text-secondary)]">17 of 18 essays got a band no more than 0.5 from the real one.</dd>
-              </div>
-              <div>
-                <dd className="m-0 font-display text-[clamp(4rem,8vw,6.5rem)] font-extrabold leading-none tracking-[-0.04em] text-[var(--text-primary)]">56%</dd>
-                <dt className="mt-3 text-base font-bold text-[var(--text-primary)]">The exact same band</dt>
-                <dd className="m-0 mt-1 text-sm leading-relaxed text-[var(--text-secondary)]">10 of 18 essays got exactly the real band.</dd>
-              </div>
-            </dl>
+          </div>
+        </section>
+
+        {/* ── WriteReady Reports: the hero's "New" badge scrolls here ── */}
+        <section id="reports" aria-labelledby="reports-title" className="scroll-mt-24 px-4 pb-4 pt-20 sm:px-6 lg:pt-24">
+          <div className="mx-auto flex max-w-[1232px] flex-col items-start gap-6 rounded-3xl bg-field-amber px-6 py-10 text-field-ink sm:px-10 sm:py-12 lg:flex-row lg:items-center lg:justify-between lg:gap-10">
+            <div>
+              <p className="mb-3 inline-block rounded-full bg-field-ink px-3 py-1 text-xs font-extrabold uppercase tracking-wider text-field-amber">New</p>
+              <h2 id="reports-title" className="font-display text-[clamp(1.5rem,3vw,2.125rem)] font-extrabold leading-[1.1] tracking-[-0.03em] text-balance">
+                WriteReady Reports
+              </h2>
+              <p className="mt-2 max-w-[56ch] text-base leading-relaxed text-field-ink/80">
+                Questions from recent IELTS exams, collected in one place. Pick one, write it here on the real exam screen, and get
+                your band and a note on every sentence.
+              </p>
+            </div>
+            <a
+              href={REPORTS_URL}
+              {...external}
+              className={`${BTN} w-full shrink-0 bg-field-ink text-field-amber focus-visible:ring-field-ink focus-visible:ring-offset-field-amber sm:w-auto`}
+            >
+              Open WriteReady Reports
+              <ArrowUpRight className="size-[1.125rem]" aria-hidden="true" />
+              <span className="sr-only">(opens in a new tab)</span>
+            </a>
           </div>
         </section>
 
@@ -533,33 +589,33 @@ export function LandingPage() {
         <section aria-labelledby="more-title" className="bg-tint">
           <div className={`${WRAP} grid gap-10 py-20 lg:grid-cols-[minmax(0,4fr)_minmax(0,7fr)] lg:gap-16 lg:py-24`}>
             <h2 id="more-title" className={H2}>When you want more than the AI</h2>
-            <dl className="m-0 flex flex-col divide-y divide-[var(--border-color)]">
-              <div className="py-6 first:pt-0">
-                <dt className="font-display text-xl font-extrabold text-[var(--text-primary)]">Human Check</dt>
-                <dd className="m-0 mt-1 max-w-[60ch] text-base leading-relaxed text-[var(--text-secondary)]">
+            <dl className="m-0 flex flex-col gap-4 text-field-ink">
+              <div className="rounded-3xl bg-field-amber px-6 py-7 sm:px-8 sm:py-8">
+                <dt className="font-display text-[clamp(1.5rem,2.6vw,2rem)] font-extrabold leading-tight tracking-[-0.02em]">Human Check</dt>
+                <dd className="m-0 mt-2 max-w-[50ch] text-base leading-relaxed text-field-ink/85">
                   A real teacher marks your essay. You see the price before you pay.
                 </dd>
               </div>
               {botShown && (
-                <div className="py-6">
-                  <dt className="font-display text-xl font-extrabold text-[var(--text-primary)]">The Telegram bot</dt>
-                  <dd className="m-0 mt-1 max-w-[60ch] text-base leading-relaxed text-[var(--text-secondary)]">
+                <div className="rounded-3xl bg-field-mint px-6 py-7 sm:px-8 sm:py-8">
+                  <dt className="font-display text-[clamp(1.5rem,2.6vw,2rem)] font-extrabold leading-tight tracking-[-0.02em]">The Telegram bot</dt>
+                  <dd className="m-0 mt-2 max-w-[50ch] text-base leading-relaxed text-field-ink/85">
                     Send an essay to the bot and get a band score back in the chat. You don't need an account for it.{' '}
-                    <a href={TELEGRAM_BOT_URL} {...external} className={TEXT_LINK}>
+                    <a href={TELEGRAM_BOT_URL} {...external} className="font-bold text-field-ink underline underline-offset-4">
                       Open the bot<span className="sr-only"> (opens in a new tab)</span>
                     </a>
                   </dd>
                 </div>
               )}
-              <div className="py-6 last:pb-0">
-                <dt className="font-display text-xl font-extrabold text-[var(--text-primary)]">For learning centres</dt>
-                <dd className="m-0 mt-1 max-w-[60ch] text-base leading-relaxed text-[var(--text-secondary)]">
+              <div className="rounded-3xl bg-field-lilac px-6 py-7 sm:px-8 sm:py-8">
+                <dt className="font-display text-[clamp(1.5rem,2.6vw,2rem)] font-extrabold leading-tight tracking-[-0.02em]">For learning centres</dt>
+                <dd className="m-0 mt-2 max-w-[50ch] text-base leading-relaxed text-field-ink/85">
                   Buy places for your students and see how much each one practises.{' '}
-                  <a href={TELEGRAM_CONTACT_URL} {...external} className={TEXT_LINK}>
+                  <a href={TELEGRAM_CONTACT_URL} {...external} className="font-bold text-field-ink underline underline-offset-4">
                     Ask us about places<span className="sr-only"> (opens in a new tab)</span>
                   </a>
                   {' · '}
-                  <Link to="/center-admin" className={TEXT_LINK}>
+                  <Link to="/center-admin" className="font-bold text-field-ink underline underline-offset-4">
                     Centre sign-in
                   </Link>
                 </dd>
@@ -572,8 +628,7 @@ export function LandingPage() {
         <section aria-labelledby="blog-title" className="px-4 py-14 sm:px-6 lg:py-20">
           <div className="mx-auto grid max-w-[1232px] items-center gap-10 rounded-3xl bg-field-mint text-field-ink px-5 py-10 sm:px-10 sm:py-14 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:gap-14 lg:px-14 lg:py-16">
             <div>
-              <p className="m-0 text-sm font-bold uppercase tracking-[0.08em] text-field-ink">The blog</p>
-              <h2 id="blog-title" className={`${H2} mt-3 !text-field-ink`}>Read before you write</h2>
+              <h2 id="blog-title" className={`${H2} !text-field-ink`}>Read before you write</h2>
               <p className={`${LEAD} !text-field-ink/80`}>
                 Writing tips, vocabulary, band score guides and grammar. Short enough to read on the bus, and free for everyone.
               </p>
@@ -677,6 +732,7 @@ export function LandingPage() {
       <footer className="border-t border-[var(--border-color)] bg-tint px-6 py-8 text-center">
         <div className="mb-3 flex flex-wrap items-center justify-center gap-x-2 gap-y-1">
           {[
+            { href: REPORTS_URL, label: 'WriteReady Reports', Icon: FileText },
             { href: TELEGRAM_CHANNEL_URL, label: 'Follow us on Telegram', Icon: Send },
             ...(botShown ? [{ href: TELEGRAM_BOT_URL, label: 'Essay checker bot', Icon: Bot }] : []),
           ].map(({ href, label, Icon }) => (

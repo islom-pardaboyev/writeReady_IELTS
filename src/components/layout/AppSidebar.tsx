@@ -136,7 +136,7 @@ export function AppSidebar() {
   const groups = useMemo(() => {
     if (!latest) return NAV_GROUPS;
     const items: NavItem[] = [{
-      to: `/feedback/${latest.id}`,
+      to: `/feedback/${latest.id}?latest=1`,
       label: "Latest report",
       icon: FileText,
       meta: latest.band === null ? undefined : latest.band.toFixed(1),

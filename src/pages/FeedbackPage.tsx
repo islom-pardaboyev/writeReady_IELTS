@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useMemo, useRef, type ReactNode } from 'react';
-import { useParams, Link, useNavigate } from 'react-router';
+import { useParams, Link, useNavigate, useSearchParams } from 'react-router';
 import {
   ArrowLeft, Download, ChevronLeft, ChevronRight, Loader2, Lock, AlertTriangle,
   PenLine, BookOpen, SpellCheck2, Brain, FileText,
@@ -522,9 +522,14 @@ export function FeedbackPage() {
 
   // The tabs the report shows, in order. Number keys 1 to 8 open them, so a
   // student can move through the report without the mouse.
+  // Opened from the dashboard sidebar's "Latest report" (?latest=1): no Practice tab.
+  const [searchParams] = useSearchParams();
+  const fromLatest = searchParams.get('latest') === '1';
   const visibleTabs = useMemo(
-    () => TABS.filter((tab) => tab.id !== 'readability' || (feedback?.readability?.tips?.length ?? 0) > 0),
-    [feedback],
+    () => TABS.filter((tab) =>
+      (tab.id !== 'quiz' || !fromLatest) &&
+      (tab.id !== 'readability' || (feedback?.readability?.tips?.length ?? 0) > 0)),
+    [feedback, fromLatest],
   );
   const canUseTabKeys = !!feedback && !feedback.limited;
   useEffect(() => {
@@ -2031,13 +2036,15 @@ export function FeedbackPage() {
                           <span className="font-mono font-semibold tabular-nums text-[var(--text-primary)]">{appliedFixes.size}</span> of{' '}
                           <span className="font-mono tabular-nums">{sentences.filter((x) => x.type !== 'ok' && x.improved).length}</span> fixes used
                         </p>
-                        <button
-                          type="button"
-                          onClick={() => setActiveTab('quiz')}
-                          className="inline-flex h-10 cursor-pointer items-center rounded-full border border-[var(--border-color)] bg-[var(--bg-card)] px-4 text-sm font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-subtle)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
-                        >
-                          Practise my mistakes
-                        </button>
+                        {!fromLatest && (
+                          <button
+                            type="button"
+                            onClick={() => setActiveTab('quiz')}
+                            className="inline-flex h-10 cursor-pointer items-center rounded-full border border-[var(--border-color)] bg-[var(--bg-card)] px-4 text-sm font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-subtle)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+                          >
+                            Practise my mistakes
+                          </button>
+                        )}
                         <button
                           type="button"
                           disabled={appliedFixes.size === 0 || !essayForTask}

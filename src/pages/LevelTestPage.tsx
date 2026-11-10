@@ -230,28 +230,30 @@ export function LevelTestPage() {
 
   return (
     <Frame>
-      <div className="mx-auto w-full max-w-[560px] px-4 pb-16 pt-6 sm:pt-10">
+      <div className={`mx-auto w-full px-4 pb-16 pt-6 sm:pt-10 ${view === 'question' ? 'max-w-[560px]' : 'max-w-[880px]'}`}>
         {view === 'start' && (
           <Card>
-            <div className="bg-brand-600 px-4 pt-10 text-white sm:px-5 sm:pt-12">
-              <Ladder height={110} />
-            </div>
-            <div className="px-[18px] pb-[18px] pt-[22px] sm:px-6 sm:pb-6">
-              <h1 ref={titleRef} tabIndex={-1} className="text-balance font-display text-2xl font-extrabold leading-[1.15] tracking-[-0.025em] outline-none">
-                Find your English level in {TEST_MINUTES} minutes
+            <div className="bg-brand-600 px-5 pt-10 text-white sm:px-10 sm:pt-14">
+              <h1 ref={titleRef} tabIndex={-1} className="m-0 max-w-[18ch] text-balance font-display text-[clamp(2.25rem,5vw,3.75rem)] font-extrabold leading-[1.04] tracking-[-0.04em] outline-none">
+                Find your English level in <em className="font-accent inline-block text-[1.08em] text-[var(--lime)]">{TEST_MINUTES} minutes</em>
               </h1>
-              <p className="mt-2 text-base leading-relaxed text-[var(--text-secondary)]">
+              <p className="m-0 mt-4 max-w-[52ch] text-[1.0625rem] leading-relaxed text-white/85">
                 Questions start easy and get harder, from {RUNGS[0]} to {RUNGS[RUNGS.length - 1]}. You get your level and what it means for your IELTS writing.
               </p>
-              <p lang="uz" className="mt-2 text-sm leading-relaxed text-[var(--text-secondary)]">
+              <div className="mt-10 sm:mt-14">
+                <Ladder height={200} />
+              </div>
+            </div>
+            <div className="px-[18px] pb-[18px] pt-[22px] sm:px-10 sm:pb-10 sm:pt-8">
+              <p lang="uz" className="m-0 text-sm leading-relaxed text-[var(--text-secondary)]">
                 Ingliz tili darajangizni bepul aniqlang: {TEST_LENGTH} ta savol, taxminan {TEST_MINUTES} daqiqa.
               </p>
-              <ul className="m-0 mt-5 flex list-none flex-wrap gap-2 p-0 text-sm font-bold">
+              <ul className="m-0 mt-4 flex list-none flex-wrap gap-2 p-0 text-sm font-bold">
                 {['Free', `${TEST_LENGTH} questions`, `About ${TEST_MINUTES} minutes`].map((c) => (
                   <li key={c} className="rounded-full bg-[var(--bg-subtle)] px-4 py-2 text-[var(--ink-blue)]">{c}</li>
                 ))}
               </ul>
-              <div className="mt-5 flex flex-col gap-2.5">
+              <div className="mt-5 flex flex-col gap-2.5 sm:max-w-[420px]">
                 {savedCount > 0 ? (
                   <>
                     <Button className={BIG} onClick={() => begin(false)}>
@@ -357,25 +359,25 @@ export function LevelTestPage() {
 
         {view === 'result' && (
           <Card>
-            <div className="bg-brand-600 px-5 pb-5 pt-[22px] text-white">
-              <p className="text-sm font-semibold text-white/90">You reached</p>
-              <p className="mt-1.5 font-mono text-6xl font-semibold leading-none tracking-[-0.04em]">{level.code}</p>
-              <div className="mt-12">
-                <Ladder height={150} marked={levelIndex} />
+            <div className="bg-brand-600 px-5 pb-5 pt-8 text-white sm:px-10 sm:pb-8 sm:pt-12">
+              <p className="m-0 font-display text-xl font-extrabold tracking-[-0.01em]">You reached</p>
+              <p className="m-0 mt-2 font-mono text-[clamp(5rem,16vw,8.5rem)] font-semibold leading-none tracking-[-0.06em] text-[var(--lime)]">{level.code}</p>
+              <div className="mt-14">
+                <Ladder height={200} marked={levelIndex} />
               </div>
             </div>
-            <div className="px-[18px] pb-[18px] pt-[22px] sm:px-6 sm:pb-6">
-              <h1 ref={titleRef} tabIndex={-1} className="font-display text-2xl font-extrabold leading-[1.15] tracking-[-0.025em] outline-none">
+            <div className="px-[18px] pb-[18px] pt-[22px] sm:px-10 sm:pb-10 sm:pt-8">
+              <h1 ref={titleRef} tabIndex={-1} className="m-0 font-display text-[clamp(1.75rem,3.4vw,2.5rem)] font-extrabold leading-[1.1] tracking-[-0.03em] outline-none">
                 {level.label}
               </h1>
               <p className="mt-2 text-base leading-relaxed text-[var(--text-secondary)]">
                 You answered <b className="font-mono font-semibold text-[var(--text-primary)]">{score}</b> of <span className="font-mono">{TEST_LENGTH}</span> questions correctly.
               </p>
               <div className="mt-5 rounded-2xl bg-[var(--bg-subtle)] px-5 py-4">
-                <p className="m-0 text-xs font-bold uppercase tracking-[0.12em] text-[var(--ink-blue)]">What {level.code} means for IELTS</p>
+                <p className="m-0 font-display text-lg font-extrabold tracking-[-0.01em] text-[var(--text-primary)]">What {level.code} means for IELTS</p>
                 <p className="m-0 mt-1.5 text-[0.9375rem] leading-relaxed text-[var(--text-primary)]">{IELTS_GUIDE[level.code]}</p>
               </div>
-              <div className="mt-5 flex flex-col gap-2.5">
+              <div className="mt-5 flex flex-col gap-2.5 sm:max-w-[420px]">
                 {user ? (
                   <Button asChild className={BIG}><Link to="/writing/mock">Try a free mock exam</Link></Button>
                 ) : (

@@ -1,7 +1,4 @@
 import { Link } from 'react-router';
-import { ArrowRight } from 'lucide-react';
-import { ShortcutKeys } from '../shortcuts/ShortcutKeys';
-import { useShortcutBindings } from '@/lib/shortcuts';
 import { useLatestReport } from '@/lib/latestReports';
 import { useAuth } from '@/hooks/useAuth';
 import type { Criterion } from '@shared/bandScore';
@@ -13,9 +10,9 @@ import type { DashboardStats } from '../../lib/dashboardStats';
 // the site cannot know a good one: Practice does that.
 
 const TIPS: Record<Criterion, string> = {
-  taskAchievement: 'Give every idea a specific example and say what happened because of it. In Practice you plan first, with no clock.',
+  taskAchievement: 'Give every idea a specific example and say what happened because of it.',
   coherenceCohesion: 'Give each paragraph one clear main idea, and vary your linking words instead of repeating the same few.',
-  lexicalResource: 'Swap general words (good, big, thing) for precise ones. Practice mode gives you time to look for them.',
+  lexicalResource: 'Swap general words (good, big, thing) for precise ones, and check each new word in a sentence before you submit.',
   grammaticalRangeAccuracy: 'Check every verb against its subject before you submit, then add a few complex sentences you can write correctly.',
 };
 
@@ -39,10 +36,8 @@ export function NextStepCard({
   anyTask1: boolean;
   className?: string;
 }) {
-  const bindings = useShortcutBindings();
   const { user } = useAuth();
   const newest = useLatestReport(user?.uid);
-  const practiceKey = bindings.openPractice;
 
   if (loading) {
     return (
@@ -79,19 +74,6 @@ export function NextStepCard({
         <p className="mt-2 max-w-[60ch] text-[0.9375rem] leading-relaxed text-white/90">{body}</p>
       </div>
       <div className="flex shrink-0 flex-col items-stretch gap-2">
-        <Link
-          to="/writing/practice"
-          className="inline-flex h-12 shrink-0 items-center gap-3 rounded-full bg-[var(--lime)] px-6 text-[0.9375rem] font-bold text-[#0f172a] no-underline transition-[transform,background-color] duration-150 hover:-translate-y-0.5 hover:bg-[var(--lime-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-brand-600 motion-reduce:hover:translate-y-0"
-        >
-          Start practice
-          {practiceKey ? (
-            <span className="hidden opacity-70 md:inline-flex" aria-hidden="true">
-              <ShortcutKeys code={practiceKey} compact />
-            </span>
-          ) : (
-            <ArrowRight className="size-4" aria-hidden="true" />
-          )}
-        </Link>
         {newest && (
           <Link
             to={`/feedback/${newest.id}`}

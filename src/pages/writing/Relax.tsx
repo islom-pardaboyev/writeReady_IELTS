@@ -44,7 +44,7 @@ import { WritingSettingsButton } from "@/components/appearance/WritingSettingsBu
 import { ScoreTestButton, ScoreTestDialog, type ScoreTestTask } from "@/components/writing/ScoreTestDialog";
 import { useScoreTest } from "@/lib/scoreTest";
 import { answerTextStyle, useWritingSettings } from "@/lib/writingSettings";
-import { isPdfSrc as isPdf } from "@/lib/loadImageForPdf";
+import { detectQuestion } from "@/lib/detectQuestion";
 import { compressChartFile, LINK_CHART_MAX_BYTES } from "@/lib/task1Chart";
 import { hasAccess } from "@/lib/reportAccess";
 import { allowFeedbackStart } from "@/lib/feedbackIntent";
@@ -84,6 +84,16 @@ function Relax() {
   const trace = useWritingTrace("relax", 0, userText);
   const [imageUrl, setImageUrl] = useState<string | null>(null);
   const [imageLoading, setImageLoading] = useState(false);
+  // Read the question out of an uploaded report image, on by default.
+  const [autoDetect, setAutoDetect] = useState(() => {
+    try {
+      return localStorage.getItem("relax-auto-detect") !== "off";
+    } catch {
+      return true;
+    }
+  });
+  const [detecting, setDetecting] = useState(false);
+  const [detectNote, setDetectNote] = useState<string | null>(null);
   const [showFeedbackModal, setShowFeedbackModal] = useState(false);
   const [checkingAccess, setCheckingAccess] = useState(false);
   const humanCheck = useHumanCheck("relax");
@@ -200,15 +210,37 @@ function Relax() {
   // a phone photo straight off the camera would otherwise make a link megabytes
   // long, which browsers refuse to open.
   const handleImageUpload = async (file: File) => {
+    if (!file.type.startsWith("image/")) {
+      alert("Please upload an image (PNG or JPG).");
+      return;
+    }
     setImageLoading(true);
+    setDetectNote(null);
     try {
       const { full } = await compressChartFile(file, LINK_CHART_MAX_BYTES);
       setImageUrl(full);
     } catch (err) {
       console.error("Failed to read image file:", err);
       alert(err instanceof Error ? err.message : "Could not load that image. Please try a different file.");
+      return;
     } finally {
       setImageLoading(false);
+    }
+    if (!autoDetect) return;
+    setDetecting(true);
+    try {
+      const found = await detectQuestion(file);
+      if (!found) {
+        setDetectNote("Could not find the question in that image. Type it in instead.");
+      } else {
+        setPrompt(found);
+        setDetectNote("Question detected from your image. Check it before you start.");
+      }
+    } catch (err) {
+      console.warn("Question detection failed:", err);
+      setDetectNote("Could not read the image. Type the question in instead.");
+    } finally {
+      setDetecting(false);
     }
   };
 
@@ -323,41 +355,50 @@ function Relax() {
           </div>
         </div>
 
-        {/* Paper on a desk: one sheet for each task, set before the writing screen. */}
+        {/* One colour field for each task, as on the dashboard: lilac is Relax, indigo is the strong one. */}
         <main className="mx-auto w-full max-w-[1040px] flex-1 px-4 py-10 sm:px-6 sm:py-14">
-          <h1 className="font-display text-4xl font-extrabold tracking-[-0.03em] sm:text-[2.75rem]">Choose your task</h1>
-          <p className="mt-2 max-w-[56ch] text-lg text-slate-600 dark:text-neutral-400">
+          <h1 className="font-display text-5xl font-extrabold leading-[1.02] tracking-[-0.035em] sm:text-6xl">Choose your task</h1>
+          <p className="mt-3 max-w-[56ch] text-lg text-slate-600 dark:text-neutral-400">
             No time pressure. Read this first, then pick a task.
           </p>
 
-          <div className="mt-8 grid gap-5 md:grid-cols-2">
-            {([1, 2] as const).map((task) => (
-              <section
-                key={task}
-                aria-labelledby={`relax-task-${task}`}
-                className="flex flex-col rounded-md border border-slate-200 bg-white p-7 shadow-[0_1px_2px_rgb(0_0_0/0.06),0_16px_34px_-20px_rgb(20_19_43/0.3)] sm:p-8 dark:border-neutral-800 dark:bg-neutral-900 dark:shadow-none"
-              >
-                <p className="text-sm font-semibold text-slate-500 dark:text-neutral-400">At least {MIN_WORDS[task]} words</p>
-                <h2 id={`relax-task-${task}`} className="mt-1 font-display text-3xl font-extrabold tracking-[-0.02em]">
-                  Task {task}
-                </h2>
-                <p className="mt-2 text-base text-slate-600 dark:text-neutral-400">
-                  {task === 1
-                    ? "Describe a visual: chart, map or diagram."
-                    : "Write an academic essay on a given topic."}
-                </p>
-                <button
-                  type="button"
-                  onClick={() => handleSelectTask(task)}
-                  className="mt-8 inline-flex h-12 w-fit items-center justify-center rounded-xl bg-brand-600 px-7 text-base font-bold text-white transition-colors hover:bg-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 dark:bg-brand-400 dark:text-slate-950 dark:hover:bg-brand-300"
+          <div className="mt-10 grid gap-5 md:grid-cols-2">
+            {([1, 2] as const).map((task) => {
+              const strong = task === 2;
+              return (
+                <section
+                  key={task}
+                  aria-labelledby={`relax-task-${task}`}
+                  className={`relative flex flex-col overflow-hidden rounded-3xl p-7 sm:p-9 ${strong ? "bg-brand-600 text-white" : "bg-field-lilac text-field-ink"}`}
                 >
-                  Write Task {task}
-                </button>
-              </section>
-            ))}
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute -bottom-10 -right-2 select-none font-display text-[11rem] font-extrabold leading-none tracking-[-0.06em] opacity-[0.12]"
+                  >
+                    {task}
+                  </span>
+                  <p className={`text-sm font-bold ${strong ? "text-white/80" : "text-field-ink/70"}`}>At least {MIN_WORDS[task]} words</p>
+                  <h2 id={`relax-task-${task}`} className="mt-1 font-display text-5xl font-extrabold tracking-[-0.035em]">
+                    Task {task}
+                  </h2>
+                  <p className={`mt-3 max-w-[30ch] text-lg ${strong ? "text-white/85" : "text-field-ink/80"}`}>
+                    {task === 1
+                      ? "Describe a visual: chart, map or diagram."
+                      : "Write an academic essay on a given topic."}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => handleSelectTask(task)}
+                    className={`relative mt-10 inline-flex h-12 w-fit items-center justify-center rounded-2xl px-7 text-base font-bold transition-[transform,background-color] duration-200 hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 motion-reduce:hover:translate-y-0 ${strong ? "bg-white text-brand-700 hover:bg-brand-50 focus-visible:ring-white focus-visible:ring-offset-brand-600" : "bg-field-ink text-white hover:opacity-90 focus-visible:ring-field-ink focus-visible:ring-offset-field-lilac dark:text-slate-950"}`}
+                  >
+                    Write Task {task}
+                  </button>
+                </section>
+              );
+            })}
           </div>
 
-          <ul className="mt-8 grid list-none gap-x-10 gap-y-2 p-0 text-[15px] leading-relaxed text-slate-600 md:grid-cols-2 dark:text-neutral-400">
+          <ul className="mt-10 grid list-none gap-x-10 gap-y-3 p-0 text-[15px] leading-relaxed text-slate-600 md:grid-cols-2 dark:text-neutral-400">
             <li>There is no time limit. The stopwatch counts up so you can see how long you take, and it never stops you.</li>
             <li>You bring the question: type or paste it, and for Task 1 add a chart or diagram if you have one.</li>
             <li>Task 1 needs at least {MIN_WORDS[1]} words and Task 2 at least {MIN_WORDS[2]}. Your draft is kept as you write, so a reload does not lose it.</li>
@@ -371,7 +412,7 @@ function Relax() {
   /* ── Step 2: configure ── */
   if (step === "configure" && activeTask) {
     const field =
-      "w-full rounded-md border border-slate-300 bg-white px-4 py-3 text-base text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-brand-500 focus:ring-2 focus:ring-brand-500/30 dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-200 dark:placeholder:text-neutral-500";
+      "w-full rounded-2xl border border-slate-300 bg-white px-4 py-3.5 text-base text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-brand-500 focus:ring-2 focus:ring-brand-500/30 dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-200 dark:placeholder:text-neutral-500";
     const label = "mb-1.5 block text-sm font-bold text-slate-800 dark:text-neutral-200";
     return (
       <div className="flex min-h-screen flex-col bg-slate-100 font-sans dark:bg-neutral-950">
@@ -384,7 +425,7 @@ function Relax() {
             />
             <button
               onClick={handleReset}
-              className="px-3 py-1.5 text-xs text-black/60 dark:text-neutral-400 hover:text-black dark:hover:text-white border border-black/20 dark:border-neutral-700 hover:border-black/40 dark:hover:border-neutral-600 rounded-md transition-colors"
+              className="rounded-lg border border-slate-200 px-3 py-1.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 dark:border-neutral-700 dark:text-neutral-300 dark:hover:bg-neutral-800"
             >
               ← Back
             </button>
@@ -392,9 +433,9 @@ function Relax() {
         </div>
 
         <main className="mx-auto w-full max-w-[680px] flex-1 px-4 py-10 sm:py-14">
-          <div className="rounded-md border border-slate-200 bg-white p-7 shadow-[0_1px_2px_rgb(0_0_0/0.06),0_16px_34px_-20px_rgb(20_19_43/0.3)] sm:p-10 dark:border-neutral-800 dark:bg-neutral-900 dark:shadow-none">
-            <p className="text-sm font-semibold text-slate-500 dark:text-neutral-400">Task {activeTask}</p>
-            <h1 className="mt-1 font-display text-3xl font-extrabold tracking-[-0.03em] text-slate-900 dark:text-neutral-100">
+          <div className="rounded-3xl border border-slate-200 bg-white p-7 shadow-[0_1px_2px_rgb(0_0_0/0.06),0_16px_34px_-20px_rgb(20_19_43/0.3)] sm:p-10 dark:border-neutral-800 dark:bg-neutral-900 dark:shadow-none">
+            <span className="grid size-12 place-items-center rounded-2xl bg-field-lilac font-display text-xl font-extrabold text-field-ink" aria-hidden="true">{activeTask}</span>
+            <h1 className="mt-5 font-display text-4xl font-extrabold tracking-[-0.035em] text-slate-900 dark:text-neutral-100">
               Set up your prompt
             </h1>
             <p className="mt-2 text-base text-slate-600 dark:text-neutral-400">
@@ -426,48 +467,62 @@ function Relax() {
                     </label>
                     <label
                       htmlFor="relax-chart"
-                      className={`flex h-28 cursor-pointer flex-col items-center justify-center gap-2 rounded-md border-2 border-dashed transition-colors ${imageLoading ? "pointer-events-none opacity-50" : "border-slate-300 hover:border-brand-500 hover:bg-brand-50/50 dark:border-neutral-700 dark:hover:border-brand-400 dark:hover:bg-brand-950/30"}`}
+                      className={`flex h-32 cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed transition-colors ${imageLoading ? "pointer-events-none opacity-50" : "border-slate-300 hover:border-brand-500 hover:bg-field-lilac/40 dark:border-neutral-700 dark:hover:border-brand-400 dark:hover:bg-brand-950/30"}`}
                     >
                       <UploadIcon className="h-5 w-5 text-slate-500 dark:text-neutral-400" />
                       <span className="text-sm text-slate-600 dark:text-neutral-400">
-                        {imageLoading ? "Loading…" : "Click to upload an image"}
+                        {imageLoading ? "Loading…" : "Click to upload an image (PNG or JPG)"}
                       </span>
                       <input
                         id="relax-chart"
                         type="file"
-                        accept="image/*,application/pdf"
+                        accept="image/*"
                         className="sr-only"
-                        disabled={imageLoading}
+                        disabled={imageLoading || detecting}
                         onChange={(e) => {
                           const f = e.target.files?.[0];
+                          e.target.value = "";
                           if (f) handleImageUpload(f);
                         }}
                       />
                     </label>
+                    <label className="group mt-3 flex cursor-pointer items-center gap-2.5 text-sm text-slate-700 select-none dark:text-neutral-300">
+                      <input
+                        type="checkbox"
+                        checked={autoDetect}
+                        onChange={(e) => {
+                          setAutoDetect(e.target.checked);
+                          try {
+                            localStorage.setItem("relax-auto-detect", e.target.checked ? "on" : "off");
+                          } catch {
+                            // Remembering the choice is a convenience only.
+                          }
+                        }}
+                        className="peer sr-only"
+                      />
+                      <span
+                        aria-hidden="true"
+                        className="grid size-5 shrink-0 place-items-center rounded-md border-2 border-slate-300 bg-white text-transparent transition-colors group-hover:border-brand-500 peer-checked:border-brand-600 peer-checked:bg-brand-600 peer-checked:text-white peer-focus-visible:ring-2 peer-focus-visible:ring-brand-500 peer-focus-visible:ring-offset-2 dark:border-neutral-600 dark:bg-neutral-900 dark:peer-checked:border-brand-500 dark:peer-checked:bg-brand-500"
+                      >
+                        <svg viewBox="0 0 16 16" className="size-3.5" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+                          <path d="M3.5 8.5l3 3 6-7" />
+                        </svg>
+                      </span>
+                      <span>Detect the question from my image automatically</span>
+                    </label>
+                    <p className="mt-1 min-h-5 text-sm text-slate-500 dark:text-neutral-400" role="status" aria-live="polite">
+                      {detecting ? "Reading the question from your image…" : detectNote}
+                    </p>
                     {imageUrl && !imageLoading && (
-                      <div className="mt-3 overflow-hidden rounded-md border border-slate-200 dark:border-neutral-800">
-                        {isPdf(imageUrl) ? (
-                          <object
-                            data={imageUrl}
-                            type="application/pdf"
-                            className="h-64 w-full"
-                          >
-                            <iframe
-                              src={imageUrl}
-                              className="h-64 w-full border-0"
-                              title="Task 1 chart"
-                            />
-                          </object>
-                        ) : (
-                          <img
-                            src={imageUrl}
-                            alt="Your Task 1 chart"
-                            width={1200}
-                            height={800}
-                            loading="lazy"
-                            className="max-h-64 w-full object-cover"
-                          />
-                        )}
+                      <div className="mt-3 overflow-hidden rounded-2xl border border-slate-200 dark:border-neutral-800">
+                        <img
+                          src={imageUrl}
+                          alt="Your Task 1 chart"
+                          width={1200}
+                          height={800}
+                          loading="lazy"
+                          className="max-h-64 w-full object-cover"
+                        />
                       </div>
                     )}
                   </div>
@@ -495,13 +550,13 @@ function Relax() {
                   (activeTask === 1 && prompt.trim() === "") ||
                   (activeTask === 2 && task2Prompt.trim() === "")
                 }
-                className="h-12 flex-1 rounded-xl bg-brand-600 px-5 text-base font-bold text-white transition-colors hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-40 dark:bg-brand-400 dark:text-slate-950 dark:hover:bg-brand-300"
+                className="h-12 flex-1 rounded-2xl bg-brand-600 px-5 text-base font-bold text-white transition-colors hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-40 dark:bg-brand-400 dark:text-slate-950 dark:hover:bg-brand-300"
               >
                 Start writing
               </button>
               <button
                 onClick={handleReset}
-                className="h-12 rounded-xl border border-slate-300 bg-white px-6 text-base font-semibold text-slate-700 transition-colors hover:bg-slate-50 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-200 dark:hover:bg-neutral-800"
+                className="h-12 rounded-2xl border border-slate-300 bg-white px-6 text-base font-semibold text-slate-700 transition-colors hover:bg-slate-50 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-200 dark:hover:bg-neutral-800"
               >
                 Back
               </button>

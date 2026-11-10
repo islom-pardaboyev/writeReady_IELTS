@@ -281,7 +281,7 @@ export function DashboardPage() {
               loading={statsLoading}
               totalReports={reportCount ?? progress.length}
               showAnalytics={hasProgress(progress)}
-              className="db-rail xl:col-start-2 xl:row-span-2 xl:row-start-1"
+              className="db-rail xl:col-start-2 xl:row-span-2 xl:row-start-1 xl:self-start xl:[@media(min-height:820px)]:sticky xl:[@media(min-height:820px)]:top-8"
             >
               {/* Learning Center student info card */}
               {isStudent && (

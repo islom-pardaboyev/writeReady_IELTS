@@ -81,7 +81,7 @@ export function CommandPalette() {
       { id: "practice", label: "Open Practice", shortcut: "openPractice", words: "write plan", run: go("/writing/practice") },
       { id: "quick", label: "Open Quick Write", shortcut: "openQuick", words: "write timer", run: go("/writing/quick") },
       { id: "relax", label: "Open Relax", shortcut: "openRelax", words: "write own question", run: go("/writing/relax") },
-      ...(latest ? [{ id: "report", label: "Latest report", words: "feedback result score", run: go(`/feedback/${latest.id}`) }] : []),
+      ...(latest ? [{ id: "report", label: "Latest report", words: "feedback result score", run: go(`/feedback/${latest.id}?latest=1`) }] : []),
       { id: "level", label: "Level test", words: "english a1 c2 cefr", run: go("/level-test") },
       { id: "samples", label: "Sample answers", words: "questions model", run: go("/questions") },
       { id: "blog", label: "Blog", words: "articles tips", run: go("/blog") },

@@ -5,3 +5,6 @@ export const TELEGRAM_CHANNEL_URL = "https://t.me/writeready_ielts";
 
 /** The student bot on Telegram: quick essay checks and a daily word (api/_lib/studentBot.ts). */
 export const TELEGRAM_BOT_URL = "https://t.me/writeready_student_bot";
+
+/** WriteReady Reports: questions from recent real exams, on its own site. */
+export const REPORTS_URL = "https://reports.writeready.uz";

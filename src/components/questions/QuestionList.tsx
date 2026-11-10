@@ -1,7 +1,7 @@
 import { useDeferredValue, useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { ArrowRight, PenLine, Search, Send } from 'lucide-react';
-import { fmtBand, questionPath, titleCase, type QuestionIndexData, type QuestionSummary, type QuestionTask } from '@/lib/questionData';
+import { fmtBand, questionPath, taskLabel, titleCase, type QuestionIndexData, type QuestionSummary, type QuestionTask } from '@/lib/questionData';
 import { TELEGRAM_CHANNEL_URL } from '@/lib/links';
 
 /**
@@ -64,9 +64,7 @@ export function QuestionCard({ q, grouped = false }: { q: QuestionSummary; /** S
       <span className="flex flex-1 flex-col px-[1.125rem] pb-4 pt-4">
         <span className="flex items-center justify-between gap-3">
           <span className="block text-xs font-semibold text-[var(--ink-blue)]">{q.taskType === 'task2' && grouped ? q.topic : kindOf(q)}</span>
-          {q.taskType === 'task2' && (
-            <span className="shrink-0 rounded-full bg-[var(--bg-subtle)] px-2.5 py-0.5 font-mono text-xs font-semibold tabular-nums text-[var(--ink-blue)]">Band {fmtBand(q.bestBand)}</span>
-          )}
+          <span className="shrink-0 rounded-full bg-field-mint px-3 py-1 font-mono text-sm font-semibold tabular-nums text-field-ink">Band {fmtBand(q.bestBand)}</span>
         </span>
         <span className="mb-3 mt-1.5 block font-display text-lg font-bold leading-tight tracking-[-0.01em] text-[var(--text-primary)]">
           {titleCase(q.title)}
@@ -75,12 +73,6 @@ export function QuestionCard({ q, grouped = false }: { q: QuestionSummary; /** S
           <span className="mb-4 block rounded-xl bg-[var(--bg-subtle)] px-4 py-3 text-sm leading-6 text-[var(--text-secondary)]">{q.excerpt}</span>
         )}
         <span className="mt-auto flex items-center gap-x-2 border-t border-[var(--border-color)] pt-3 text-sm">
-          {q.taskType === 'task1' && (
-            <>
-              <span className="font-mono text-[0.8125rem] font-semibold tabular-nums text-[var(--text-primary)]">Band {fmtBand(q.bestBand)}</span>
-              <span aria-hidden className="text-[var(--border-strong)]">·</span>
-            </>
-          )}
           <span className="text-[0.8125rem] font-medium text-[var(--text-secondary)]">
             {q.hasStudentSample ? 'Student answer' : 'Model answer'}
             {q.sampleCount > 1 && <> · <span className="font-mono tabular-nums">{q.sampleCount}</span> answers</>}
@@ -143,14 +135,26 @@ export function QuestionList({ data, initialTask = 'all' }: { data: QuestionInde
 
   return (
     <div className="mx-auto w-full max-w-[1160px] px-4 pb-16 pt-8 sm:px-6 sm:pt-12">
-      <header>
-        <h1 className="m-0 max-w-[20ch] font-display text-[clamp(2rem,4.4vw,3rem)] font-extrabold leading-[1.06] tracking-[-0.035em] text-balance text-[var(--text-primary)]">
-          Band 7+ IELTS Writing sample answers
-        </h1>
-        <p className="m-0 mt-3 max-w-[62ch] text-[1.0625rem] leading-relaxed text-[var(--text-secondary)]">
-          Real exam questions with Band 7 and higher answers from WriteReady students and model answers, each with
-          an outline, vocabulary in Uzbek and grammar notes. Write your own answer to any question and get your band score.
-        </p>
+      <header className="grid gap-8 rounded-[32px] bg-brand-600 px-6 py-10 text-white sm:px-10 sm:py-12 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:items-end lg:gap-12 lg:px-14 lg:py-16">
+        <div>
+          <h1 className="m-0 max-w-[20ch] font-display text-[clamp(2.25rem,5vw,3.75rem)] font-extrabold leading-[1.04] tracking-[-0.04em] text-balance">
+            Band 7+ IELTS Writing <em className="font-accent inline-block text-[1.08em] text-[var(--lime)]">sample</em> answers
+          </h1>
+          <p className="m-0 mt-5 max-w-[56ch] text-[1.0625rem] leading-relaxed text-white/85">
+            Real exam questions with Band 7 and higher answers from WriteReady students and model answers, each with
+            an outline, vocabulary in Uzbek and grammar notes. Write your own answer to any question and get your band score.
+          </p>
+        </div>
+        {data.questions.length > 0 && (
+          <dl className="m-0 grid grid-cols-2 gap-6 border-t border-white/20 pt-6 lg:border-t-0 lg:pt-0">
+            {GROUPS.map(({ task: g }) => (
+              <div key={g}>
+                <dd className="m-0 font-mono text-[clamp(3.5rem,7vw,5.5rem)] font-semibold leading-none tracking-[-0.04em] tabular-nums text-[var(--lime)]">{count(g)}</dd>
+                <dt className="mt-2 font-display text-lg font-extrabold tracking-[-0.01em]">{taskLabel(g)} answers</dt>
+              </div>
+            ))}
+          </dl>
+        )}
       </header>
 
       <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
@@ -251,7 +255,7 @@ export function QuestionList({ data, initialTask = 'all' }: { data: QuestionInde
             if (!inGroup.length) return null;
             return (
               <section key={g} aria-labelledby={`group-${g}`} className="mt-9">
-                <h2 id={`group-${g}`} className="m-0 font-display text-[1.375rem] font-bold tracking-[-0.02em] text-[var(--text-primary)]">
+                <h2 id={`group-${g}`} className="m-0 font-display text-[clamp(1.5rem,2.6vw,2rem)] font-extrabold tracking-[-0.03em] text-[var(--text-primary)]">
                   {title}
                   <span className="ml-3 whitespace-nowrap font-sans text-sm font-normal tracking-normal text-[var(--text-secondary)]">
                     <span className="font-mono tabular-nums">{inGroup.length}</span> {inGroup.length === 1 ? 'question' : 'questions'}

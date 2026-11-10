@@ -340,7 +340,7 @@ export function AdminHome({
                     <span className={cn("grid size-9 shrink-0 place-items-center rounded-xl text-field-ink", s.well)}>
                       <Icon size={18} aria-hidden="true" />
                     </span>
-                    <span className="min-w-0 truncate">{s.label}</span>
+                    <span className="min-w-0 text-balance leading-snug">{s.label}</span>
                   </button>
                 );
               })}
