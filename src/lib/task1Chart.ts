@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { doc, deleteDoc, getDoc, setDoc, type Firestore } from "firebase/firestore";
+import { fetchReportsChart, isReportsId } from "@/lib/reportsQuestions";
 
 // Task 1 charts, stored in Firestore as compressed data URLs, the same way
 // teacher photos already are (src/firebase/teachers.ts).
@@ -150,8 +151,10 @@ async function fetchChart(db: Firestore, id: string): Promise<string> {
   const cached = cache.get(id);
   if (cached !== undefined) return cached;
 
-  const snap = await getDoc(doc(db, CHART_COLLECTION, id));
-  const data = snap.exists() ? ((snap.data().data as string) ?? "") : "";
+  // A question from WriteReady Reports keeps its chart in that project.
+  const data = isReportsId(id)
+    ? await fetchReportsChart(id)
+    : await getDoc(doc(db, CHART_COLLECTION, id)).then((snap) => (snap.exists() ? ((snap.data().data as string) ?? "") : ""));
   cache.set(id, data);
   return data;
 }

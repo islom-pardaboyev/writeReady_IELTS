@@ -46,6 +46,7 @@ import { useTask1ChartState } from "@/lib/task1Chart";
 import { hasAccess } from "@/lib/reportAccess";
 import { allowFeedbackStart } from "@/lib/feedbackIntent";
 import { useWritingTrace } from "@/lib/writingTrace";
+import { fetchReportsQuestion, REPORTS_SITE_URL, ReportsLoadError, reportsDocId, reportsTypeLabel } from "@/lib/reportsQuestions";
 
 interface Task1 {
   id: string;
@@ -68,13 +69,30 @@ function readPreload(params: URLSearchParams): { task: 1 | 2; id: string } | nul
   return task && /^[\w-]{1,128}$/.test(id) ? { task, id } : null;
 }
 
-function Quick() {
+/**
+ * Where the question comes from. "bank" is WriteReady's own question bank
+ * (/writing/quick). "reports" is one question from WriteReady Reports
+ * (/writing/report-quick?q=<id>&ref=reports): the same screen, locked to that
+ * one question and its task, with no "New question" or "Change task".
+ */
+export type QuickSource = "bank" | "reports";
+
+function Quick({ source = "bank" }: { source?: QuickSource }) {
+  const fromReports = source === "reports";
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams] = useSearchParams();
   const { user, loading: authLoading } = useAuth();
   // Read once: the question asked for when the page opened.
-  const preload = useRef(readPreload(searchParams)).current;
+  // A reports link always names the question; its task is read from the question itself.
+  const preload = useRef(
+    fromReports
+      ? (readPreload(searchParams) ?? { task: 2 as const, id: searchParams.get("q") ?? "" })
+      : readPreload(searchParams),
+  ).current;
+  // The reports question on this page ("rq_<id>"), once it has loaded.
+  const [reportsQuestion, setReportsQuestion] = useState<{ id: string; task: 1 | 2; type: string; text: string } | null>(null);
+  const [reportsError, setReportsError] = useState<ReportsLoadError["kind"] | null>(null);
 
   // Not signed in: sign in (or, coming from a sample answer, sign up) and come
   // straight back here, to the same question.
@@ -91,12 +109,13 @@ function Quick() {
   const [selectedTaskType, setSelectedTaskType] = useState<1 | 2 | null>(null);
   const [userText, setUserText] = useState("");
   // How the answer was written, for the sample-answer review (src/lib/writingTrace.ts).
-  const trace = useWritingTrace("quick", 0, userText);
+  const trace = useWritingTrace(fromReports ? "report-quick" : "quick", 0, userText);
   const [task1, setTask1] = useState<Task1 | null>(null);
   const [task2, setTask2] = useState<Task2 | null>(null);
   const [loading, setLoading] = useState(true);
   // Picked on the task cards: write against the exam's time for that task, or without a clock.
-  const [timed, setTimed] = useState<Record<1 | 2, boolean>>({ 1: false, 2: false });
+  // A reports question is billed as "exam-style with a timer", so the clock starts on there.
+  const [timed, setTimed] = useState<Record<1 | 2, boolean>>({ 1: fromReports, 2: fromReports });
   // The countdown for the task being written, in seconds; null means no clock.
   const [limit, setLimit] = useState<number | null>(null);
   const [elapsedSec, setElapsedSec] = useState(0);
@@ -139,6 +158,23 @@ function Quick() {
     if (!user) return;
     const fetchTasks = async () => {
       setLoading(true);
+      if (fromReports) {
+        // One question from WriteReady Reports. The bank is not loaded at all:
+        // this page never offers another question.
+        setReportsError(null);
+        try {
+          const q = await fetchReportsQuestion(preload?.id ?? "");
+          setReportsQuestion(q);
+          if (q.task === 1) setTask1({ id: q.id, report: q.text });
+          else setTask2({ id: q.id, report: q.text });
+        } catch (err) {
+          console.error(err);
+          setReportsError(err instanceof ReportsLoadError ? err.kind : "network");
+        } finally {
+          setLoading(false);
+        }
+        return;
+      }
       try {
         // Saved in the browser between visits; see src/lib/promptCache.ts.
         const { task1: t1Docs, task2: t2Docs } = await loadPrompts(db);
@@ -169,7 +205,7 @@ function Quick() {
       }
     };
     fetchTasks();
-  }, [user, preload]);
+  }, [user, preload, fromReports]);
 
   // The clock runs from the moment the writing screen is shown. It is not saved
   // with the draft: a tick a second is not worth a save.
@@ -193,16 +229,20 @@ function Quick() {
     [selectedTaskType, task1, task2, userText, limit, plan],
   );
   const draft = useDraft({
-    page: "quick",
+    page: fromReports ? "report-quick" : "quick",
     uid: user?.uid,
     db,
     value: draftValue,
-    ready: Boolean(user) && !loading,
+    ready: Boolean(user) && !loading && (!fromReports || reportsQuestion !== null),
     isEmpty: (d) => !d.userText?.trim(),
     restore: (d) => {
       // Opened for one question from a sample-answer page: an essay saved for
       // another question is not put back over it.
-      if (preload) {
+      if (fromReports && reportsQuestion) {
+        // Only an essay written for this very reports question comes back.
+        const saved = reportsQuestion.task === 1 ? d.task1 : d.task2;
+        if (d.selectedTaskType !== reportsQuestion.task || saved?.id !== reportsQuestion.id) throw new Error("a different question was asked for");
+      } else if (preload) {
         const saved = preload.task === 1 ? d.task1 : d.task2;
         if (d.selectedTaskType !== preload.task || saved?.id !== preload.id) throw new Error("a different question was asked for");
       }
@@ -227,6 +267,7 @@ function Quick() {
   };
 
   const handleGetAnother = () => {
+    if (fromReports) return;
     // A new question replaces the answer written for the old one.
     if (userText.trim() && !window.confirm("Get a new question? Your answer to this one will be deleted.")) return;
     setUserText("");
@@ -242,6 +283,7 @@ function Quick() {
   // The answer was written for this task's question, so it does not follow
   // the student to the other task.
   const handleChangeTask = () => {
+    if (fromReports) return;
     if (userText.trim()) {
       if (!window.confirm("Change task? Your answer to this question will be deleted.")) return;
       setUserText("");
@@ -318,8 +360,43 @@ function Quick() {
     );
   }
 
+  /* ── A reports question that could not be opened ── */
+  if (fromReports && (reportsError || !reportsQuestion)) {
+    const gone = reportsError === "not-found";
+    return (
+      <div className="min-h-screen bg-slate-50 dark:bg-neutral-950 flex flex-col items-center justify-center p-6">
+        <div role="alert" className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-7 text-center dark:border-neutral-800 dark:bg-neutral-900">
+          <h1 className="text-xl font-bold text-slate-900 dark:text-neutral-100">
+            {gone ? "This question is not available" : "Could not load the question"}
+          </h1>
+          <p className="mt-2 text-sm leading-6 text-slate-500 dark:text-neutral-400">
+            {gone
+              ? "It may have been removed from WriteReady Reports. Pick another one there, or practise with a question from our bank."
+              : "Check your connection and try again."}
+          </p>
+          <div className="mt-6 flex flex-col gap-2.5">
+            {gone ? (
+              <a href={REPORTS_SITE_URL} className="inline-flex h-11 items-center justify-center rounded-xl bg-brand-violet-600 text-sm font-semibold text-white hover:bg-brand-violet-700">
+                Back to WriteReady Reports
+              </a>
+            ) : (
+              <button type="button" onClick={() => window.location.reload()} className="inline-flex h-11 items-center justify-center rounded-xl bg-brand-violet-600 text-sm font-semibold text-white hover:bg-brand-violet-700">
+                Try again
+              </button>
+            )}
+            <NavLink to="/writing/quick" className="inline-flex h-11 items-center justify-center rounded-xl border border-slate-200 text-sm font-semibold text-slate-700 hover:bg-slate-50 dark:border-neutral-700 dark:text-neutral-200 dark:hover:bg-neutral-800">
+              Open Quick Write
+            </NavLink>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   /* ── Task picker screen ── */
   if (selectedTaskType === null) {
+    // A reports question has one task: only its card is shown.
+    const tasks = reportsQuestion ? [reportsQuestion.task] : ([1, 2] as const);
     return (
       <div className="min-h-screen bg-slate-50 dark:bg-neutral-950 flex flex-col items-center justify-center p-6">
         <div className="w-full max-w-2xl">
@@ -330,13 +407,15 @@ function Quick() {
             </div>
             <h1 className="text-3xl font-bold text-slate-900 dark:text-neutral-100 mb-2">Quick Write</h1>
             <p className="text-slate-500 dark:text-neutral-400 text-base">
-              One task, one question. Pick a task and whether you want the clock.
+              {reportsQuestion
+                ? "A question from a recent exam, from WriteReady Reports. Choose whether you want the clock."
+                : "One task, one question. Pick a task and whether you want the clock."}
             </p>
           </div>
 
           {/* Task cards */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-8">
-            {([1, 2] as const).map((task) => {
+          <div className={`grid grid-cols-1 gap-4 mb-8 ${reportsQuestion ? "mx-auto max-w-md" : "sm:grid-cols-2"}`}>
+            {tasks.map((task) => {
               const Icon = task === 1 ? BarChart3 : PenLine;
               return (
                 <div
@@ -346,11 +425,21 @@ function Quick() {
                   <div className="mb-4 inline-flex size-11 items-center justify-center rounded-xl bg-brand-violet-50 text-brand-violet-600 dark:bg-brand-violet-950/40 dark:text-brand-violet-300">
                     <Icon aria-hidden="true" className="size-5" />
                   </div>
-                  <h2 className="text-lg font-bold text-slate-900 dark:text-neutral-100 mb-1">Task {task}</h2>
+                  <h2 className="text-lg font-bold text-slate-900 dark:text-neutral-100 mb-1">
+                    Task {task}
+                    {reportsQuestion && reportsTypeLabel(reportsQuestion.type) && (
+                      <span className="font-medium text-slate-500 dark:text-neutral-400"> · {reportsTypeLabel(reportsQuestion.type)}</span>
+                    )}
+                  </h2>
+                  {reportsQuestion && (
+                    <p className="mb-2 line-clamp-4 text-sm leading-relaxed text-slate-700 dark:text-neutral-300">{reportsQuestion.text}</p>
+                  )}
                   <p className="text-sm text-slate-500 dark:text-neutral-400 leading-relaxed">
-                    {task === 1
-                      ? "Describe a graph, chart, diagram or map."
-                      : "Respond to an argument or opinion question."}{" "}
+                    {reportsQuestion
+                      ? null
+                      : task === 1
+                        ? "Describe a graph, chart, diagram or map. "
+                        : "Respond to an argument or opinion question. "}
                     At least <strong>{task === 1 ? 150 : 250} words</strong>.
                   </p>
                   <p id={`quick-timer-${task}`} className="sr-only">Timer for Task {task}</p>
@@ -378,7 +467,13 @@ function Quick() {
           </div>
 
           {/* Nav links */}
-          <div className="flex justify-center gap-4 text-sm text-slate-500 dark:text-neutral-400">
+          <div className="flex flex-wrap justify-center gap-4 text-sm text-slate-500 dark:text-neutral-400">
+            {reportsQuestion && (
+              <>
+                <a href={`${REPORTS_SITE_URL}/q/${encodeURIComponent(reportsDocId(reportsQuestion.id))}`} className="hover:text-slate-900 dark:hover:text-neutral-100 transition-colors">Back to WriteReady Reports</a>
+                <span>·</span>
+              </>
+            )}
             <NavLink onClick={confirmLeave} to="/writing/mock" className="hover:text-slate-900 dark:hover:text-neutral-100 transition-colors">Mock Exam</NavLink>
             <span>·</span>
             <NavLink onClick={confirmLeave} to="/writing/practice" className="hover:text-slate-900 dark:hover:text-neutral-100 transition-colors">Practice</NavLink>
@@ -433,12 +528,17 @@ function Quick() {
             {scoreTest && (
               <ScoreTestButton onClick={() => setScoreTestOpen(true)} disabled={scoreTestTasks.length === 0} />
             )}
-            <button type="button" onClick={handleGetAnother} className="inline-flex items-center whitespace-nowrap rounded-md border border-slate-200 px-3 py-1.5 text-xs text-slate-600 transition-colors hover:border-slate-300 hover:text-slate-900 dark:border-neutral-700 dark:text-neutral-300 dark:hover:border-neutral-600 dark:hover:text-white">
-              New question
-            </button>
-            <button type="button" onClick={handleChangeTask} className="max-sm:hidden inline-flex items-center whitespace-nowrap rounded-md border border-slate-200 px-3 py-1.5 text-xs text-slate-600 transition-colors hover:border-slate-300 hover:text-slate-900 dark:border-neutral-700 dark:text-neutral-300 dark:hover:border-neutral-600 dark:hover:text-white">
-              Change task
-            </button>
+            {/* A reports question is the only question on this page: no swapping it or its task. */}
+            {!fromReports && (
+              <>
+                <button type="button" onClick={handleGetAnother} className="inline-flex items-center whitespace-nowrap rounded-md border border-slate-200 px-3 py-1.5 text-xs text-slate-600 transition-colors hover:border-slate-300 hover:text-slate-900 dark:border-neutral-700 dark:text-neutral-300 dark:hover:border-neutral-600 dark:hover:text-white">
+                  New question
+                </button>
+                <button type="button" onClick={handleChangeTask} className="max-sm:hidden inline-flex items-center whitespace-nowrap rounded-md border border-slate-200 px-3 py-1.5 text-xs text-slate-600 transition-colors hover:border-slate-300 hover:text-slate-900 dark:border-neutral-700 dark:text-neutral-300 dark:hover:border-neutral-600 dark:hover:text-white">
+                  Change task
+                </button>
+              </>
+            )}
             <WritingSettingsButton className={iconButton} examLookSetting />
             <FullscreenButton className={`${iconButton} max-sm:hidden`} />
             <ModeMenu current="quick" tone="slate" confirmLeave={confirmLeave} />
@@ -467,7 +567,18 @@ function Quick() {
             ) : (
               <p className="text-sm text-slate-500 dark:text-neutral-400">No question available.</p>
             )}
-            {((selectedTaskType === 1 && task1) || (selectedTaskType === 2 && task2)) && <PromptSource />}
+            {((selectedTaskType === 1 && task1) || (selectedTaskType === 2 && task2)) &&
+              (fromReports ? (
+                <p className="mt-6 text-[11px] italic text-slate-400 dark:text-neutral-500">
+                  Source from:{" "}
+                  <a href={REPORTS_SITE_URL} target="_blank" rel="noopener noreferrer" className="hover:underline focus-visible:underline">
+                    WriteReady Reports
+                  </a>{" "}
+                  (reported by students after their exam)
+                </p>
+              ) : (
+                <PromptSource />
+              ))}
             {((selectedTaskType === 1 && task1) || (selectedTaskType === 2 && task2)) && (
               <PlanNotes
                 paper

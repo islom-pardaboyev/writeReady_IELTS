@@ -57,7 +57,7 @@ export const PUBLIC_PAGES: PageSeo[] = [
 /** Signed-in pages and the staff portals. Never listed by search engines. */
 const APP_PATHS = [
   '/auth', '/dashboard', '/account', '/admin', '/center-admin', '/teacher-portal',
-  '/writing/mock', '/writing/practice', '/writing/relax', '/writing/quick',
+  '/writing/mock', '/writing/practice', '/writing/relax', '/writing/quick', '/writing/report-quick',
 ];
 
 const trim = (pathname: string) => (pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname);
