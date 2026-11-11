@@ -141,7 +141,8 @@ function Relax() {
     db,
     value: draftValue,
     ready: !authLoading && !preloading,
-    isEmpty: (d) => !d.userText?.trim() && !d.prompt?.trim() && !d.task2Prompt?.trim(),
+    // A chart on its own is worth keeping too, not only words.
+    isEmpty: (d) => !d.userText?.trim() && !d.prompt?.trim() && !d.task2Prompt?.trim() && !d.imageUrl,
     shrink: (d) => ({ ...d, imageUrl: null }),
     restore: (d) => {
       const task = d.activeTask === 1 || d.activeTask === 2 ? d.activeTask : null;
@@ -467,11 +468,22 @@ function Relax() {
                     </label>
                     <label
                       htmlFor="relax-chart"
-                      className={`flex h-32 cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed transition-colors ${imageLoading ? "pointer-events-none opacity-50" : "border-slate-300 hover:border-brand-500 hover:bg-field-lilac/40 dark:border-neutral-700 dark:hover:border-brand-400 dark:hover:bg-brand-950/30"}`}
+                      aria-busy={imageLoading || detecting}
+                      className={`flex h-32 cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed transition-colors ${imageLoading || detecting ? "pointer-events-none border-brand-400 bg-field-lilac/40 dark:border-brand-400 dark:bg-brand-950/30" : "border-slate-300 hover:border-brand-500 hover:bg-field-lilac/40 dark:border-neutral-700 dark:hover:border-brand-400 dark:hover:bg-brand-950/30"}`}
                     >
-                      <UploadIcon className="h-5 w-5 text-slate-500 dark:text-neutral-400" />
-                      <span className="text-sm text-slate-600 dark:text-neutral-400">
-                        {imageLoading ? "Loading…" : "Click to upload an image (PNG or JPG)"}
+                      {imageLoading || detecting ? (
+                        <span className="size-6 animate-spin rounded-full border-[3px] border-brand-200 border-t-brand-600 motion-reduce:animate-none dark:border-brand-900 dark:border-t-brand-400" aria-hidden="true" />
+                      ) : (
+                        <UploadIcon className="h-5 w-5 text-slate-500 dark:text-neutral-400" />
+                      )}
+                      <span className="text-sm text-slate-600 dark:text-neutral-400" role="status" aria-live="polite">
+                        {imageLoading
+                          ? "Uploading your image…"
+                          : detecting
+                            ? "Image uploaded. Reading the question…"
+                            : imageUrl
+                              ? "Image added. Click to replace it"
+                              : "Click to upload an image (PNG or JPG)"}
                       </span>
                       <input
                         id="relax-chart"
@@ -511,7 +523,7 @@ function Relax() {
                       <span>Detect the question from my image automatically</span>
                     </label>
                     <p className="mt-1 min-h-5 text-sm text-slate-500 dark:text-neutral-400" role="status" aria-live="polite">
-                      {detecting ? "Reading the question from your image…" : detectNote}
+                      {detectNote}
                     </p>
                     {imageUrl && !imageLoading && (
                       <div className="mt-3 overflow-hidden rounded-2xl border border-slate-200 dark:border-neutral-800">
