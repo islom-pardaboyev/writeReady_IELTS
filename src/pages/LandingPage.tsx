@@ -540,8 +540,8 @@ export function LandingPage() {
 
         {/* ── WriteReady Reports: the hero's "New" badge scrolls here ── */}
         <section id="reports" aria-labelledby="reports-title" className="scroll-mt-24 px-4 pb-4 pt-20 sm:px-6 lg:pt-24">
-          <div className="mx-auto flex max-w-[1232px] flex-col items-start gap-6 rounded-3xl bg-field-amber px-6 py-10 text-field-ink sm:px-10 sm:py-12 lg:flex-row lg:items-center lg:justify-between lg:gap-10">
-            <div>
+          <div className="mx-auto flex max-w-[1232px] flex-col gap-8 rounded-3xl bg-field-amber px-6 py-10 text-field-ink sm:px-10 sm:py-12 md:flex-row md:items-center md:justify-between md:gap-10 lg:px-14">
+            <div className="md:max-w-[34rem]">
               <p className="mb-3 inline-block rounded-full bg-field-ink px-3 py-1 text-xs font-extrabold uppercase tracking-wider text-field-amber">New</p>
               <h2 id="reports-title" className="font-display text-[clamp(1.5rem,3vw,2.125rem)] font-extrabold leading-[1.1] tracking-[-0.03em] text-balance">
                 WriteReady Reports
@@ -550,16 +550,30 @@ export function LandingPage() {
                 Questions from recent IELTS exams, collected in one place. Pick one, write it here on the real exam screen, and get
                 your band and a note on every sentence.
               </p>
+              <p className="mt-3 max-w-[56ch] text-base leading-relaxed text-field-ink/80">
+                The video shows how: find a question, write it with a timer or without, or sit a full mock test with Part 1 and Part 2.
+              </p>
+              <a
+                href={REPORTS_URL}
+                {...external}
+                className={`${BTN} mt-7 w-full bg-field-ink text-field-amber focus-visible:ring-field-ink focus-visible:ring-offset-field-amber sm:w-auto`}
+              >
+                Open WriteReady Reports
+                <ArrowUpRight className="size-[1.125rem]" aria-hidden="true" />
+                <span className="sr-only">(opens in a new tab)</span>
+              </a>
             </div>
-            <a
-              href={REPORTS_URL}
-              {...external}
-              className={`${BTN} w-full shrink-0 bg-field-ink text-field-amber focus-visible:ring-field-ink focus-visible:ring-offset-field-amber sm:w-auto`}
-            >
-              Open WriteReady Reports
-              <ArrowUpRight className="size-[1.125rem]" aria-hidden="true" />
-              <span className="sr-only">(opens in a new tab)</span>
-            </a>
+            <figure className="m-0 mx-auto w-full max-w-[300px] shrink-0 md:mx-0">
+              <div className="overflow-hidden rounded-3xl shadow-[0_24px_48px_-20px_rgb(20_19_43/0.55)] ring-1 ring-field-ink/15">
+                <VideoPlayer
+                  portrait
+                  src="/WriteReady_reports_reel_v1.mp4"
+                  poster="/video-reports-reel-poster-v1.jpg"
+                  title="How to use WriteReady Reports"
+                />
+              </div>
+              <figcaption className="mt-3 text-center text-sm font-semibold text-field-ink/75">How to use it, in 44 seconds (in Uzbek)</figcaption>
+            </figure>
           </div>
         </section>
 

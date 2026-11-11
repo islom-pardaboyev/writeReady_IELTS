@@ -16,7 +16,7 @@ const CTRL_BTN =
   'grid size-9 shrink-0 place-items-center rounded-full text-white transition-colors duration-150 hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white';
 
 /** The landing page's video player: our own controls in the site's style instead of the browser's. */
-export function VideoPlayer({ src, poster, title }: { src: string; poster?: string; title: string }) {
+export function VideoPlayer({ src, poster, title, portrait = false }: { src: string; poster?: string; title: string; /** A 9:16 phone video: a narrow player, so the volume slider and the total time are left out. */ portrait?: boolean }) {
   const wrapRef = useRef<HTMLDivElement>(null);
   // The poster picture (about 85 KB each) is fetched only when the player is near the screen, not with the first paint.
   const [nearView, setNearView] = useState(typeof IntersectionObserver === 'undefined');
@@ -147,7 +147,7 @@ export function VideoPlayer({ src, poster, title }: { src: string; poster?: stri
       onKeyDown={onKey}
       onPointerMove={started ? wake : undefined}
       onPointerLeave={() => playing && setIdle(true)}
-      className={`group/player relative aspect-video w-full overflow-hidden bg-black select-none ${showControls || !started ? '' : 'cursor-none'}`}
+      className={`group/player relative ${portrait ? 'aspect-[9/16]' : 'aspect-video'} w-full overflow-hidden bg-black select-none ${showControls || !started ? '' : 'cursor-none'}`}
     >
       <video
         ref={videoRef}
@@ -247,7 +247,7 @@ export function VideoPlayer({ src, poster, title }: { src: string; poster?: stri
               <button type="button" onClick={toggleMute} aria-label={muted || volume === 0 ? 'Unmute' : 'Mute'} className={CTRL_BTN}>
                 {muted || volume === 0 ? <VolumeX className="size-5" aria-hidden="true" /> : <Volume2 className="size-5" aria-hidden="true" />}
               </button>
-              <input
+              {!portrait && <input
                 type="range"
                 min={0}
                 max={1}
@@ -262,12 +262,12 @@ export function VideoPlayer({ src, poster, title }: { src: string; poster?: stri
                 }}
                 style={{ background: `linear-gradient(to right, #fff ${shownVolume * 100}%, rgb(255 255 255 / 0.3) ${shownVolume * 100}%)` }}
                 className="vp-volume hidden h-1 w-0 cursor-pointer appearance-none rounded-full opacity-0 transition-[width,opacity,margin] duration-200 group-hover/vol:mr-2 group-hover/vol:w-20 group-hover/vol:opacity-100 focus-visible:mr-2 focus-visible:w-20 focus-visible:opacity-100 focus-visible:outline-none sm:block"
-              />
+              />}
             </div>
 
             <span className="ml-1 font-mono text-[0.8125rem] font-semibold tabular-nums text-white">
               {formatTime(time)}
-              <span className="text-white/60"> / {formatTime(duration)}</span>
+              {!portrait && <span className="text-white/60"> / {formatTime(duration)}</span>}
             </span>
 
             <div className="ml-auto flex items-center gap-1">
