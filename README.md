@@ -4,6 +4,7 @@
 
 WriteReady IELTS gives IELTS Writing students AI feedback on Task 1 and Task 2 essays, in **Uzbek and English**. A student writes an essay and, within about a minute, gets an estimated band for each official IELTS criterion, sentence-by-sentence corrections, vocabulary with Uzbek meanings, grammar points and a model answer. Students can also send an essay to a human teacher (**Human Check**), and learning centers can enrol their own students through a center portal.
 
+- [Screenshots](#screenshots)
 - [Features](#features)
 - [Stack](#stack)
 - [Getting started](#getting-started)
@@ -15,6 +16,18 @@ WriteReady IELTS gives IELTS Writing students AI feedback on Task 1 and Task 2 e
 - [Security notes](#security-notes)
 - [Troubleshooting](#troubleshooting)
 - [Documentation](#documentation)
+
+---
+
+## Screenshots
+
+Light mode, captured 17 November 2026. The signed-in screens show sample data.
+
+| | |
+| --- | --- |
+| ![Home page](docs/screenshots/home.png) <br> **Home page.** Four writing modes, a free level test, and the sample-answer library. | ![Practice mode](docs/screenshots/practice.png) <br> **Practice mode.** The question on the left, the essay on the right, timer and word count as in the computer-based exam. |
+| ![AI feedback report](docs/screenshots/feedback.png) <br> **AI feedback report.** Estimated overall band, the four criteria, and a "fix this first" list. | ![Student dashboard](docs/screenshots/dashboard.png) <br> **Student dashboard.** Current band, next best step, recent analyses and a 14-day activity strip. |
+| ![Sample answers](docs/screenshots/questions.png) <br> **Sample answers.** Real exam questions with Band 7+ answers, outlines, Uzbek vocabulary and grammar notes, open to everyone. | |
 
 ---
 
