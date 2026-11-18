@@ -1,8 +1,6 @@
 # WriteReady IELTS: App Flow
 
-Status: 2026-10-25. Describes the live flows, including the center invite flow (committed and in the latest production deploy, commit 94f0ee5). Routes are from `README.md`.
-
-Companion documents: [PRD](01-product-requirements.md), [TRD](02-technical-requirements.md), [Design brief](04-design-brief.md).
+Written 2026-10-25. The full route list is in the README.
 
 ---
 
@@ -107,8 +105,6 @@ flowchart LR
 
 Each tab is optional: a section that does not apply (for example "Make it sound like you" when the essay is already personal) is hidden.
 
-Practice and Spelling checks call the API. Do not press them in tests.
-
 ## 4. Human Check
 
 ```mermaid
@@ -158,7 +154,7 @@ flowchart TD
   Students --> Remove[Remove student]
 ```
 
-### 6.2 Invite link (new, live in production)
+### 6.2 Invite link
 
 ```mermaid
 sequenceDiagram
@@ -251,7 +247,3 @@ flowchart TD
 | Maintenance on | Notice with the time | Writing blocked; admin can still reach the panel |
 | Rules not published yet (after a deploy) | Staff see "sign in again" | Sign in again after the rules are published |
 | Centre invite expired | "This link has ended; ask your center for a new one" | Link not usable |
-
-## 12. Screens that must not change style
-
-Mock exam, Practice, Quick write and Relax keep their own look (blue and violet, Inter, no display face). Changes to those four are out of scope; see the [design brief](04-design-brief.md).

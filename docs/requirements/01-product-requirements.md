@@ -1,16 +1,12 @@
 # WriteReady IELTS: Product Requirements Document (PRD)
 
-Status: baseline written 2026-10-25 from the current codebase and recent work.
-Owner: Islom Pardaboyev (site owner).
-Live site: https://www.writeready.uz
+Written 2026-10-25. Owner: Islom Pardaboyev.
 
 ---
 
 ## 1. Summary
 
-WriteReady IELTS gives IELTS Writing students instant AI feedback on Task 1 and Task 2 essays, explained in **Uzbek and English**. A student writes an essay and, within about a minute, gets an estimated band for each official IELTS criterion, sentence-by-sentence corrections, vocabulary and topic collocations with Uzbek meanings, grammar points and a model answer.
-
-Two human paths sit beside the AI: a student can send an essay to a real teacher (**Human Check**), and a learning center can enrol its own students through a center portal.
+AI feedback on IELTS Writing Task 1 and Task 2 essays, explained in Uzbek and English, plus a paid teacher review (Human Check) and a portal for learning centers. The README has the full description.
 
 ## 2. Problem
 
@@ -25,13 +21,11 @@ Two human paths sit beside the AI: a student can send an essay to a real teacher
 | # | Goal | Measure (proposed, to confirm) |
 |---|------|--------------------------------|
 | G1 | Students get a useful, believable band estimate fast | Report arrives in about a minute; scores within ±0.5 band of a published examiner band on the calibration set |
-| G2 | Feedback teaches, not just grades | Share of reports where the student opens at least two tabs beyond the score (to measure once analytics exists; analytics is off today) |
+| G2 | Feedback teaches, not just grades | Share of reports where the student opens at least two tabs beyond the score (not measurable until analytics is on) |
 | G3 | Scores are stable | The same essay gets the same bands on repeat runs; small edits do not move a criterion unless the words change it |
 | G4 | Paying students keep paying | Monthly renewals by plan (plans are paid one month at a time, so this is a manual count for now) |
 | G5 | Centers can run their class without handling passwords | A center can invite a student with a link and see that student's scores, with no password exchange |
 | G6 | The owner can run the product alone | Admin can approve samples, set prices, switch maintenance mode and handle centers and teachers from the admin panel |
-
-Note: G2 cannot be measured yet because analytics is deliberately off until consent is designed (see the TRD, section 9).
 
 ## 4. Users
 
@@ -46,9 +40,9 @@ Note: G2 cannot be measured yet because analytics is deliberately off until cons
 
 ## 5. Scope
 
-### 5.1 In scope (shipped in the live product)
+### 5.1 In scope (live)
 
-- **Writing modes:** Mock exam (timed), Practice, Quick write, Relax (own question, including a Task 1 chart). These four keep their own look (see the design brief).
+- **Writing modes:** Mock exam (timed), Practice, Quick write, Relax (own question, including a Task 1 chart).
 - **AI feedback report** with the tabs: Your essay, By criterion, Readability (with "Make it sound like you"), Sample answer, Vocabulary (with topic collocations), Grammar, Spelling, Practice.
 - **Score-only free report** once a week, scored with the same rules as a paid report.
 - **Score test (admin only):** marks an essay with the free prompt and shows only the bands. Spends no report.
@@ -56,7 +50,7 @@ Note: G2 cannot be measured yet because analytics is deliberately off until cons
 - **Writing record for Human Check:** time spent writing and share pasted, shown to the teacher as a hint.
 - **Human Check:** a student pays a set price from a UZS balance; a teacher checks the essay and uploads a feedback document.
 - **Level test** for a starting level.
-- **Plans:** Free, Basic, Standard, Premium, Lifetime (see section 7).
+- **Plans:** Free, Basic, Standard, Premium, Customizable, Lifetime (prices in `src/lib/plans.ts` and the README).
 - **Public sample answers** at `/questions`, approved by the owner in Telegram before they are published.
 - **Blog** with posts, likes and comments, and notifications for likes.
 - **Learning-center portal** at `/center-admin`.
@@ -64,19 +58,7 @@ Note: G2 cannot be measured yet because analytics is deliberately off until cons
 - **Help chat** (Haiku model).
 - **Account:** sign-in by password, Google or emailed code; theme (light, dark, system); a choice of ink colour; writing text settings; PDF download of reports.
 
-### 5.2 Recently built (committed; in the production deploy of commit 94f0ee5, as of 2026-10-25)
-
-These are in the repository and the latest production deploy. The rows below mark what has been checked only on mock data or not yet tried with real users.
-
-| Item | What it does | Status |
-|------|--------------|--------|
-| **Center invite link** | A center makes a link that lives 10 minutes. A student opens it, signs in or up, joins, and sees their plan and center. Replaces "Add student" for centers. | Built; tests pass offline; never tried on a real phone, email code or real center |
-| **Center portal insights** | "Needs attention" list, band trends chart, seat and contract alerts, bulk remove | Built; checked in dark mode with mock data only; light mode and phone width not checked; not on real Firebase data |
-| **AI feedback loader** ("report fills in") | Shows the report's progress as it streams: step, percent, early bands | Built; checked with a fake stream; percent weights are estimates |
-| **Scorer fixes for long Task 2 essays** | Lexical Resource limits scale with word count; clearer rules in the scoring ladders | Built; not deployed; not retested on live AI |
-| **Security fixes** | The shared tester login is off unless a `TESTER_PASSWORD` is set; other items in TRD section 10 | Built; tests in `scripts/test-security-fixes.ts` |
-
-### 5.3 Out of scope (for now)
+### 5.2 Out of scope (for now)
 
 - **An AI-written-text detector.** The "Make it sound like you" section is not a detector and never says an essay was written by AI. Classifiers flag correct English by second-language writers, and there is no ground truth to check a percentage against.
 - **Redesigning the four writing modes.** The owner ruled on 2026-10-10 that Mock, Practice, Quick write and Relax keep their current screens.
@@ -111,7 +93,7 @@ These are in the repository and the latest production deploy. The rows below mar
 | ID | Requirement | Priority |
 |----|-------------|----------|
 | P1 | Free plan gives one score-only report per week | Must |
-| P2 | Paid plans give a fixed number of full reports per month (see section 7) | Must |
+| P2 | Paid plans give a fixed number of full reports per month (`src/lib/plans.ts`) | Must |
 | P3 | A report token works once and is spent only when the server starts marking | Must |
 | P4 | Students can hold a UZS balance that pays for Human Check | Must |
 | P5 | Human Check price and platform fee are set by the owner in the feature flags | Must |
@@ -158,38 +140,27 @@ These are in the repository and the latest production deploy. The rows below mar
 | A3 | Admin can run a score test on one account, with no report spent and nothing saved | Must |
 | A4 | Admin can see per-day Telegram bot statistics | Should |
 
-## 7. Plans and pricing (current)
+## 7. Pricing notes
 
-| Plan | Price (UZS / month) | Full AI analyses / month |
-|------|---------------------|--------------------------|
-| Free | 0 | 1 per week (score-only) |
-| Basic | 19,000 | 5 |
-| Standard | 29,000 | 12 |
-| Premium | 39,000 | 20 |
-| Lifetime | not listed | effectively unlimited |
-
-Human Check default price is 20,000 UZS with a 5,000 UZS platform fee (set in `config/featureFlags`). Center prices are the sum of seat blocks with a bulk discount, and never below the AI cost per report (`AI_COST_PER_REPORT_UZS` in `src/lib/centerPricing.ts`). That cost is an estimate and must be updated with real numbers.
+Plan prices: `src/lib/plans.ts` (listed in the README). Human Check defaults to 20,000 UZS with a 5,000 UZS platform fee (`config/featureFlags`). Center prices are seat blocks with a bulk discount, never below `AI_COST_PER_REPORT_UZS` in `src/lib/centerPricing.ts`, which is an estimate to update with real numbers.
 
 ## 8. Non-functional requirements
 
 | Area | Requirement |
 |------|-------------|
 | Speed | First streamed scores within about 15 seconds; full report within about a minute (targets, not yet measured in production) |
-| Accuracy | Target ±0.5 band of a published examiner band. The current Cambridge 21 Test 5 Task 2 sample (examiner 7.5) scored 6.5 before the latest fixes; expect 6.5 to 7.0 until a calibration run is done |
+| Accuracy | Target ±0.5 band of a published examiner band. Not yet measured: a Cambridge 21 Test 5 Task 2 sample (examiner 7.5) scored 6.5 before the latest prompt fixes |
 | Stability | Same essay, same bands; no band change from a changed word that does not change a criterion |
 | Languages | Interface and explanations in Uzbek and English. Band descriptors come from the public IELTS version (May 2023) |
 | Devices | Works at phone width (16px side gutter, no horizontal scroll), light and dark themes, installable PWA |
 | Privacy | No analytics until consent is in place; no AI-detection claims; students' essays are never shown to other students |
-| Security | See TRD section 10 for controls and the open items |
 | Cost | Every paid AI call is an owner decision; no test may run a paid AI call without the owner's yes |
 
 ## 9. Constraints and assumptions
 
-- A small team (one owner plus AI-assisted development). Features must be simple to run and check alone.
-- Uzbekistan payment reality: students pay by card transfer; no card gateway is integrated.
-- Models in use: `claude-sonnet-5` for essay reports, `claude-haiku-5-5` for help chat, practice checks and sample titles (see TRD).
-- The live database is the same Firebase project used for local development. Local tests must not write real data.
-- The four writing modes must not be restyled.
+- One owner plus AI-assisted development. Features must be simple to run and check alone.
+- Students pay by card transfer; no card gateway is integrated.
+- Local development uses the live Firebase project. Local tests must not write real data.
 
 ## 10. Risks
 
@@ -199,14 +170,7 @@ Human Check default price is 20,000 UZS with a 5,000 UZS platform fee (set in `c
 | AI cost rises above plan prices | Losses on paid plans | `AI_COST_PER_REPORT_UZS` kept current; center prices never below cost; token budget per report |
 | A paid AI call is run by mistake during tests | Money spent, no value | Offline tests by default; paid checks listed with `--dry` first; owner approval required |
 | Center links leak to outsiders | Strangers join a center's class | 10-minute life; one live link per center; terminate control; a student can leave |
-| Plaintext center and teacher passwords | Account takeover | Listed as open (TRD section 10) |
+| Plaintext center and teacher passwords | Account takeover | Open: Phase 3.1 of the implementation plan |
 | Sample answers from students include personal details | Privacy breach | Server removes obvious details; owner approves each sample |
 
-## 11. Open questions for the owner
-
-1. Are the plan prices and seat-block prices still right after the invite link launch?
-2. Should the calibration set (about 18 AI calls, roughly $1) be run now? Needs an explicit yes.
-3. Is the 10-minute invite window and the 15-minute finish window the right defaults?
-4. Which thresholds in the attention list (7 days, 3 days grace, 0.5 band, 30 and 7 contract days, 3 seats) should change after real centers use it?
-5. When should analytics start, and what consent text is needed?
-6. Should Lifetime have a published price?
+Open questions for the owner are listed in the [implementation plan](06-implementation-plan.md#owner-decisions-needed).

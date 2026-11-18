@@ -1,8 +1,6 @@
 # WriteReady IELTS: Background Schema (Firestore)
 
-Status: 2026-10-25. Reconstructed from `firestore.rules`, `README.md` and the notes in `DESIGN.md`. **Field lists are the ones the rules and docs name. Confirm each against the code before writing a migration or a new query** (search the `src/firebase/` and `api/_lib/` folders for the collection name).
-
-Companion documents: [TRD](02-technical-requirements.md) (section 6), [App flow](03-app-flow.md).
+Written 2026-10-25 from `firestore.rules`. **Confirm field lists against the code before writing a migration or a new query** (search `src/firebase/` and `api/_lib/` for the collection name).
 
 ---
 
@@ -42,7 +40,7 @@ Access: Browser read own or the centre of the student; create own (free plan onl
 | `balanceUZS` | number ≥ 0 | Only goes down from the browser |
 | `lastReviewId` | string | Set with a balance decrease; ties one payment to one review |
 | `centerId` | string | Present for centre students |
-| `centerJoinedAt` | timestamp | Set when a student joins by invite link (new) |
+| `centerJoinedAt` | timestamp | Set when a student joins by invite link |
 | `displayName`, `photoURL` | string | Name and picture (Google picture or none) |
 
 #### `teachers/{teacherId}`
@@ -189,14 +187,14 @@ Access: Browser get for the centre itself. Server writes.
 | `seatPlans` | array | Seat blocks bought: plan, count, price per block; price never below AI cost (`src/lib/centerPricing.ts`) |
 | `seatsTotal`, `seatsUsed` | number | Used by the 3-seats-left rule |
 | `contractEndsAt` | timestamp | Used by the 30 and 7-day alerts |
-| `currentInvite` | string | Token of the live invite link (new) |
+| `currentInvite` | string | Token of the live invite link |
 | `loginEmail` | string | Centre's sign-in identity; the password is not here |
 | `createdAt` | timestamp | |
 
 ##### `learningCenters/{centerId}/students/{studentId}`
 Access: Browser read for the centre. Written by `api/center-student.ts` only. One document per seat used. Holds the student's uid, name, email, joined time and removal state. The number of documents is the number of seats used.
 
-### 3.6 Centre invite links (new)
+### 3.6 Centre invite links
 
 #### `centerInvites/{token}`
 Access: **Nobody**. Server only.

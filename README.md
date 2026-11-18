@@ -4,24 +4,9 @@
 
 WriteReady IELTS gives IELTS Writing students AI feedback on Task 1 and Task 2 essays, in **Uzbek and English**. A student writes an essay and, within about a minute, gets an estimated band for each official IELTS criterion, sentence-by-sentence corrections, vocabulary with Uzbek meanings, grammar points and a model answer. Students can also send an essay to a human teacher (**Human Check**), and learning centers can enrol their own students through a center portal.
 
-- [Screenshots](#screenshots)
-- [Features](#features)
-- [Stack](#stack)
-- [Getting started](#getting-started)
-- [Environment variables](#environment-variables)
-- [How essays are scored](#how-essays-are-scored)
-- [Project layout](#project-layout)
-- [Tests and checks](#tests-and-checks)
-- [Deployment](#deployment)
-- [Security notes](#security-notes)
-- [Troubleshooting](#troubleshooting)
-- [Documentation](#documentation)
-
----
-
 ## Screenshots
 
-Light mode, captured 17 November 2026. The signed-in screens show sample data.
+Signed-in screens show sample data.
 
 | | |
 | --- | --- |
@@ -62,43 +47,15 @@ Light mode, captured 17 November 2026. The signed-in screens show sample data.
 
 ## Getting started
 
-### Prerequisites
-
-- **Node.js and npm.** The project is run on Node 24. `package.json` does not pin a version.
-- **Vercel CLI**, signed in and linked to the project. Install it with `npm i -g vercel`. The repo's `.vercel/` folder records the existing link; if it is missing, run `vercel link`.
-- **Access to the Firebase project and the environment variables** (see below). Ask the owner.
-
-### 1. Install
+You need Node.js (run on Node 24), the Vercel CLI linked to the project (`npm i -g vercel`, then `vercel link` if `.vercel/` is missing), and access to the Firebase project and environment variables (ask the owner).
 
 ```bash
 npm install
+vercel env pull .env.local   # or write .env.local by hand, see Environment variables
+vercel dev                   # site and api/ together, port 3000
 ```
 
-### 2. Set up the environment
-
-Either pull the Development variables from Vercel:
-
-```bash
-vercel env pull .env.local
-```
-
-or create `.env.local` by hand, using the names in [Environment variables](#environment-variables).
-
-`.env` and `.env.local` are git-ignored. Never commit them.
-
-### 3. Run the app and the API
-
-```bash
-vercel dev
-```
-
-This serves the site and the `api/` functions together, at the URL it prints (port 3000 by default). **Use this for everything.** Locally, the `api/` endpoints (sign-in codes, essay reports, Human Check, cron and Telegram routes) are served only by `vercel dev`.
-
-```bash
-npm run dev
-```
-
-This runs Vite alone. Pages render, but **every `/api/...` request returns 404**. Use it only for work on pages that do not call the API.
+Use `vercel dev` for everything. `npm run dev` runs Vite alone: pages render, but every `/api/...` request returns 404. `.env` and `.env.local` are git-ignored; never commit them.
 
 > **Local development uses the real Firebase project.** The app has no emulator switch: the Firebase variables decide which project you read and write. Use a test project or test accounts. Each essay you mark calls the Claude API and costs money, so mark real essays only when you need to.
 
@@ -147,8 +104,6 @@ Never give a secret a `VITE_` prefix. Vite writes those values into the public J
 **Set by Vercel automatically:** `VERCEL_ENV`, `VERCEL_URL`.
 
 **Used only by the emulator tests:** `FIREBASE_AUTH_EMULATOR_HOST`, `FIRESTORE_EMULATOR_HOST`, `GCLOUD_PROJECT`.
-
-**Not read by the code:** `VITE_LOGIN`, `VITE_PASSWORD`, `VITE_IMGBB_API` (removed, so delete them from Vercel if they are still there), and `GEMINI_API_KEY` (an old `.env` entry).
 
 ---
 
@@ -227,7 +182,7 @@ DESIGN.md, PRODUCT.md     Design system and product context
 
 ## Tests and checks
 
-There is no `npm test`. The checks are below.
+There is no `npm test`.
 
 ### npm scripts
 
@@ -247,41 +202,14 @@ Two more checks, outside the npm scripts:
 
 ### Offline tests
 
-These need no network, no emulator and no AI. Run each with `npx tsx`:
+The `scripts/test-*.ts` files need no network, no emulator and no AI. Each file's first lines give the exact command (some need `--tsconfig tsconfig.scripts.json`), for example:
 
 ```bash
-npx tsx scripts/test-seo.ts                 # titles, descriptions, sitemap, robots, favicons
-npx tsx scripts/test-links.ts               # every internal link leads to a route
-npx tsx scripts/test-stock-phrases.ts       # stock-phrase lists
-npx tsx scripts/test-lexical-scaling.ts     # Lexical Resource limits for longer essays
-npx tsx scripts/test-reductive-words.ts
-npx tsx scripts/test-writing-trace.ts       # writing record (time and pasted share)
-npx tsx scripts/test-security-fixes.ts      # sentence cap, refund budget, staff tokens, cron secret
-npx tsx scripts/test-email-code.ts          # email codes and the email gate
-npx tsx scripts/test-student-bot.ts         # Telegram student bot
-npx tsx scripts/test-score-store.ts         # saved reports and score-card verification
-npx tsx scripts/test-samples.ts             # sample answers: consent, credit, approval
-npx tsx scripts/test-center-insights.ts     # center overview and attention list
-npx tsx scripts/test-center-invite.ts
-npx tsx scripts/test-center-pool.ts
-npx tsx scripts/test-charges.ts
-npx tsx scripts/test-mock-exam.ts
-npx tsx scripts/test-plan-cycle.ts
-npx tsx scripts/test-practice-clock.ts
-npx tsx scripts/test-level-test.ts
-npx tsx scripts/test-score-consistency.ts
-npx tsx scripts/test-center-invite-flow.ts  # invite link through the real route, in-memory database
-npx tsx --tsconfig tsconfig.scripts.json scripts/test-report-json.ts      # reading a report past JSON slips
-npx tsx --tsconfig tsconfig.scripts.json scripts/test-report-stream.ts    # reading a report while it streams
-npx tsx --tsconfig tsconfig.scripts.json scripts/test-prompt-cache.ts     # cached part of the marking prompt
-npx tsx --tsconfig tsconfig.scripts.json scripts/test-center-pricing.ts   # center quotes never below AI cost
-npx tsx --tsconfig tsconfig.scripts.json scripts/test-prerender.tsx       # built question pages, head tags, sitemap
+npx tsx scripts/test-seo.ts
+npx tsx --tsconfig tsconfig.scripts.json scripts/test-report-stream.ts
 ```
 
-Two tests need the Firebase emulators. The top of each file says how to start them:
-
-- `scripts/test-email-code-auth.ts`: Auth emulator.
-- `scripts/test-staff-rules.ts`: Auth and Firestore emulators. The Firestore emulator needs Java 21.
+Exceptions: `test-essays.ts` is calibration data, not a test. `test-email-code-auth.ts` (Auth emulator) and `test-staff-rules.ts` (Auth and Firestore emulators, Java 21) need the Firebase emulators; the top of each file says how to start them.
 
 ### Paid checks
 
@@ -325,12 +253,9 @@ Two tests need the Firebase emulators. The top of each file says how to start th
 
 | Symptom | Likely cause |
 | --- | --- |
-| Every `/api/...` call returns 404 | You are running `npm run dev`. Use `vercel dev` |
 | Sign-in code email never arrives | `RESEND_API_KEY` or `RESEND_FROM` is missing |
-| "NONCE_SECRET is not set" | `NONCE_SECRET` is missing from the environment |
 | Cron or Telegram webhook call returns 401 | `CRON_SECRET` is missing, or the request does not send it as a bearer token |
 | `/questions` is empty locally | Expected without `FIREBASE_*` variables, or with `QUESTIONS_PRERENDER=skip`. The live site has the pages |
-| Production build fails with "FIREBASE_* variables are missing" | Set the `FIREBASE_*` variables, or `QUESTIONS_PRERENDER=skip` |
 | Admin panel refuses the password | `ADMIN_LOGIN` and `ADMIN_PASSWORD` must match Vercel; the owner must also be signed in on the main site |
 
 ---
@@ -339,12 +264,12 @@ Two tests need the Firebase emulators. The top of each file says how to start th
 
 | File | What it covers |
 | --- | --- |
-| [`docs/requirements/01-product-requirements.md`](docs/requirements/01-product-requirements.md) | Product requirements: users, scope, functional requirements, plans, risks, open questions |
-| [`docs/requirements/02-technical-requirements.md`](docs/requirements/02-technical-requirements.md) | Stack, architecture, endpoints, scoring rules, data, auth, environment, release |
+| [`docs/requirements/01-product-requirements.md`](docs/requirements/01-product-requirements.md) | Users, scope, functional requirements, risks |
+| [`docs/requirements/02-technical-requirements.md`](docs/requirements/02-technical-requirements.md) | Architecture, endpoints, scoring rules, data, auth, controls |
 | [`docs/requirements/03-app-flow.md`](docs/requirements/03-app-flow.md) | Site map, user flows and error paths |
-| [`docs/requirements/04-design-brief.md`](docs/requirements/04-design-brief.md) | Creative direction, colour, type, layout and components |
+| [`docs/requirements/04-design-brief.md`](docs/requirements/04-design-brief.md) | Design goal, voice and honesty rules, acceptance checks (specs are in `DESIGN.md`) |
 | [`docs/requirements/05-background-schema.md`](docs/requirements/05-background-schema.md) | Firestore collections, relationships, indexes and the rules the schema must keep |
-| [`docs/requirements/06-implementation-plan.md`](docs/requirements/06-implementation-plan.md) | Ground rules, status, phases, release testing checklist, owner decisions |
+| [`docs/requirements/06-implementation-plan.md`](docs/requirements/06-implementation-plan.md) | What is left, release checklist, owner decisions |
 | [`DESIGN.md`](DESIGN.md) | Design system: colour tokens, type and components |
 | [`PRODUCT.md`](PRODUCT.md) | Product context for design work: platform and users |
 | [`scripts/ielts-official-band-descriptors.md`](scripts/ielts-official-band-descriptors.md) | The official IELTS band descriptors used by the scoring prompt |
