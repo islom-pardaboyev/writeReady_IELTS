@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import type { Firestore } from 'firebase/firestore';
 import { db } from '../firebase/config';
 import { loadFlags, writeFlags } from '../lib/flags';
@@ -49,13 +49,18 @@ export interface MaintenanceStatus {
   endsAt: number | null; // epoch ms; planned reopening, shown to visitors as a countdown
   /** Admin -> Telegram bot: show the student bot on the site. Off until the admin turns it on. */
   showTelegramBot?: boolean;
+  /** Admin -> Settings -> Season decoration. Off until the admin picks a season. */
+  seasonVibe?: SeasonVibe;
 }
+
+/** The site-wide season decoration: nothing, falling leaves, or falling snow. One value, so only one can be on. */
+export type SeasonVibe = 'off' | 'autumn' | 'winter';
 
 export type MaintenanceUpdate =
   | { enabled: false }
   | { enabled: true; amount: number; unit: MaintenanceUnit };
 
-const MAINTENANCE_OFF: MaintenanceStatus = { enabled: false, startedAt: null, endsAt: null, showTelegramBot: false };
+const MAINTENANCE_OFF: MaintenanceStatus = { enabled: false, startedAt: null, endsAt: null, showTelegramBot: false, seasonVibe: 'off' };
 
 /**
  * The site gate fails open (treats errors as "off"); pass `strict` where a
@@ -102,6 +107,47 @@ export function useShowTelegramBot(): boolean {
     return () => { cancelled = true; };
   }, [preview]);
   return show;
+}
+
+// The season this tab shows. Filled from the site status once it arrives, and
+// set straight away when the admin saves a new one, so the admin sees the
+// change on the spot instead of after a reload.
+let seasonNow: SeasonVibe = 'off';
+let seasonLoaded = false;
+const seasonListeners = new Set<() => void>();
+
+function setSeasonNow(next: SeasonVibe) {
+  if (next === seasonNow) return;
+  seasonNow = next;
+  seasonListeners.forEach((fn) => fn());
+}
+
+function subscribeSeason(fn: () => void) {
+  if (!seasonLoaded) {
+    seasonLoaded = true;
+    loadSiteStatus().then((s) => setSeasonNow(s.seasonVibe ?? 'off'));
+  }
+  seasonListeners.add(fn);
+  return () => { seasonListeners.delete(fn); };
+}
+
+/**
+ * The season decoration every visitor sees (falling leaves or snow), or 'off'.
+ * Admin -> Settings picks it; if the status cannot be read it stays off.
+ * `?preview=autumn` or `?preview=winter` in the address shows one anyway, to
+ * look before turning it on for everyone.
+ */
+export function useSeasonVibe(): SeasonVibe {
+  const stored = useSyncExternalStore(subscribeSeason, () => seasonNow, () => 'off' as SeasonVibe);
+  const preview = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('preview') : null;
+  if (preview === 'autumn' || preview === 'winter') return preview;
+  return stored;
+}
+
+/** Admin only (the Firestore rules allow config writes for the admin alone). */
+export async function setSeasonVibe(next: SeasonVibe, dbInstance: Firestore): Promise<void> {
+  await writeFlags(dbInstance, { seasonVibe: next });
+  setSeasonNow(next);
 }
 
 export async function updateMaintenance(update: MaintenanceUpdate, idToken: string): Promise<MaintenanceStatus> {
