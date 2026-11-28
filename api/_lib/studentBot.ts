@@ -24,10 +24,6 @@ import { WRITING_TIPS } from './writingTips.js';
  * instead, which the site gives that account anyway, so connecting costs
  * nothing extra. Invites add extra checks: when a friend checks their first
  * essay, both get one.
- *
- * Everything here reads and writes through db(), so scripts/test-student-bot.ts
- * can run it against an in-memory stand-in, and Telegram through tg(), which
- * it can also stand in for.
  */
 
 export const BOT_USERS = 'bot_users';
@@ -685,11 +681,6 @@ export async function checksOpen(now = Date.now()): Promise<boolean> {
     return checksFlag ? !checksFlag.paused : true;
   }
   return !checksFlag.paused;
-}
-
-/** For scripts/test-student-bot.ts: forget the switch, so the next check reads it. */
-export function forgetCachedFlags(): void {
-  checksFlag = null;
 }
 
 async function checksPaused(user: BotUser): Promise<void> {

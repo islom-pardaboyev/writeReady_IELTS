@@ -107,7 +107,7 @@ export async function readStaffToken(req: VercelRequest): Promise<StaffToken | n
   }
 }
 
-/** The staff part of a verified ID token, or null when it is not a staff sign-in. Exported for scripts/test-security-fixes.ts. */
+/** The staff part of a verified ID token, or null when it is not a staff sign-in. */
 export function staffTokenOf(d: { uid: string; email?: string; firebase?: { sign_in_provider?: string }; [claim: string]: unknown }): StaffToken | null {
   // Staff only ever sign in with a custom token from api/staff-login.ts.
   const provider = d.firebase?.sign_in_provider ?? '';

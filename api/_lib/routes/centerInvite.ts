@@ -15,7 +15,7 @@ import {
 /**
  * A learning center's invite link (src/components/staff/InviteLinkPanel.tsx
  * and src/pages/JoinPage.tsx). The rules themselves are in
- * api/_lib/centerInvite.ts, which scripts/test-center-invite.ts runs offline.
+ * api/_lib/centerInvite.ts.
  *
  * Centers used to make an account for each student (a login and a password
  * they then had to hand out). Now a center makes one link that works for 10
@@ -83,8 +83,7 @@ type Db = Firestore;
 
 /**
  * What the handler reaches for: the database and the two ways of knowing who
- * is calling. The route uses the real ones; scripts/test-center-invite-flow.ts
- * hands it an in-memory database and plain tokens.
+ * is calling.
  */
 export interface Deps {
   init: () => void;

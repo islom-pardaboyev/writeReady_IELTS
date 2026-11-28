@@ -73,7 +73,7 @@ Key points:
 1. **Pre-check** takes one allowance: monthly plan, bonus, or the free weekly report. It returns a signed token. Token = HMAC signed with `NONCE_SECRET`, 3 minutes, single use (`used_report_tokens`).
 2. **Essay guard** (`api/_lib/essayGuard.ts`): refuses an essay with more than 100 sentences before any charge. Five refunds a day at most for reports the AI had already started.
 3. **Marking** (`api/feedback.ts`): one model call, `claude-sonnet-5`. The prompt has two halves:
-   - a **cached half** (band descriptors and method). It must be identical between calls; `scripts/test-prompt-cache.ts` checks it;
+   - a **cached half** (band descriptors and method). It must be identical between calls;
    - a **variable half** (the essay, word count, and the scaled Lexical Resource limits from `lengthLine()`).
 4. **Evidence first, band second.** The model writes evidence, then reasoning, then bands.
 5. **Overall band in code** (`api/_lib/bandScore.ts`, official IELTS rounding). The model's own total is ignored.
@@ -119,7 +119,6 @@ Full schema: [05-background-schema.md](05-background-schema.md).
 ## 8. Quality bar for changes
 
 - A change to scoring, rules, or money needs an offline test in `scripts/` and a line in the release notes.
-- A change to a `firestore.rules` allow-list needs a test case (see `scripts/test-security-fixes.ts` and `scripts/test-staff-rules.ts`).
 - Front-end changes are checked in light and dark mode, and at phone width, before they are called done.
 - UI copy in both Uzbek and English is checked by a native speaker before a launch; do not claim a feature in copy that the code does not do (for example, "you can leave this page" is not allowed in the report loader).
 

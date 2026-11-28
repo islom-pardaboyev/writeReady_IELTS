@@ -19,7 +19,7 @@ import { prepareForPage } from '../samples/generate.js';
 /**
  * The bands and topic in the AI's reply. Throws when there are no
  * real scores, which the bot treats as a failed check and gives back.
- * Exported for scripts/test-student-bot.ts.
+ *
  */
 export function readCheck(raw: string): Marked {
   const parsed = extractJson(raw) as Record<string, unknown>;

@@ -21,6 +21,11 @@ export type AdminActionKind =
   | "user_delete"
   | "center_payment"
   | "center_delete"
+  | "promo_create"
+  | "promo_change"
+  | "promo_redeem"
+  | "discount_used"
+  | "bot_message"
   | "settings";
 
 export const ACTION_LABELS: Record<AdminActionKind, string> = {
@@ -35,6 +40,11 @@ export const ACTION_LABELS: Record<AdminActionKind, string> = {
   user_delete: "User deleted",
   center_payment: "Center payment recorded",
   center_delete: "Center deleted",
+  promo_create: "Promo code made",
+  promo_change: "Promo code changed",
+  promo_redeem: "Promo code used",
+  discount_used: "Discount used",
+  bot_message: "Telegram message sent",
   settings: "Setting changed",
 };
 

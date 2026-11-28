@@ -11,6 +11,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { CAPTION_LIMIT, NAME_ROOM, NAME_TAG, TEXT_LIMIT, postLength, postProblem, postToHtml, withName } from "@shared/telegramText";
 import { TELEGRAM_BOT_URL } from "@/lib/links";
 import { timeAgo } from "./format";
+import { DirectMessageForm } from "./DirectMessage";
 
 /**
  * Posts to every student who uses the Telegram bot (api/_lib/broadcast.ts,
@@ -262,6 +263,7 @@ function Muted({ children }: { children: ReactNode }) {
  */
 function StudentsPanel() {
   const [students, setStudents] = useState<BotStudent[]>([]);
+  const [writingTo, setWritingTo] = useState<string | null>(null);
   const [more, setMore] = useState(false);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
@@ -355,7 +357,7 @@ function StudentsPanel() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {shown.map((s) => (
+              {shown.map((s) => [
                 <TableRow key={s.telegramId} className="align-top">
                   <TableCell className="min-w-[160px] align-top">
                     <span className="block font-medium text-[var(--text-primary)]">{s.name || "No name"}</span>
@@ -373,6 +375,17 @@ function StudentsPanel() {
                     <Muted>ID {s.telegramId}</Muted>
                     {s.blocked && <span className="mt-1 inline-block rounded-full bg-red-50 px-2 py-0.5 text-xs font-medium text-red-700 dark:bg-red-950/40 dark:text-red-300">Blocked the bot</span>}
                     {s.writing && !s.blocked && <Muted>Writing an essay now</Muted>}
+                    {!s.blocked && (
+                      <Button
+                        variant="link"
+                        size="sm"
+                        className="mt-1 h-auto p-0 text-xs"
+                        aria-expanded={writingTo === s.telegramId}
+                        onClick={() => setWritingTo(writingTo === s.telegramId ? null : s.telegramId)}
+                      >
+                        {writingTo === s.telegramId ? "Close message" : "Write a message"}
+                      </Button>
+                    )}
                   </TableCell>
                   <TableCell className="min-w-[200px] align-top">
                     {s.connected ? (
@@ -413,8 +426,17 @@ function StudentsPanel() {
                     <span className="block whitespace-nowrap text-[var(--text-primary)]">{s.lastSeenAt ? timeAgo(new Date(s.lastSeenAt)) : "—"}</span>
                     <Muted>Joined {s.joinedAt ? timeAgo(new Date(s.joinedAt)) : "—"}</Muted>
                   </TableCell>
-                </TableRow>
-              ))}
+                </TableRow>,
+                writingTo === s.telegramId && (
+                  <TableRow key={`${s.telegramId}-write`} className="hover:bg-transparent">
+                    <TableCell colSpan={7} className="bg-[var(--bg-subtle)]">
+                      <div className="max-w-[640px]">
+                        <DirectMessageForm to={{ telegramId: s.telegramId }} who={s.name || `ID ${s.telegramId}`} />
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ),
+              ])}
             </TableBody>
           </Table>
         </div>

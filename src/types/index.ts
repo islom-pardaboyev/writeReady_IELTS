@@ -18,6 +18,8 @@ export interface UserProfile {
   balanceUZS?: number;
   /** Set while the student has their own photo (profile_photos/{uid}); changes with each new one. */
   photoVersion?: number;
+  /** A promo code's discount, waiting for their next card payment (api/_lib/promo.ts). */
+  promoDiscount?: { code: string; percent: number; at: number };
   /** This plan month's AI reports, worked out from the same read (src/hooks/useUsage.ts). */
   usage: UsageRecord;
 }

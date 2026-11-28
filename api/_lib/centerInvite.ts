@@ -5,8 +5,7 @@ import {
 } from './centerPlan.js';
 
 /**
- * The rules of a learning center's invite link, with no database in them so
- * scripts/test-center-invite.ts can run every one offline.
+ * The rules of a learning center's invite link, with no database in them.
  * api/_lib/routes/centerInvite.ts reads and writes Firestore around them.
  *
  * A center makes a link that works for 10 minutes. Anyone who opens it and

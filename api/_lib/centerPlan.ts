@@ -5,8 +5,6 @@
  * Shared by api/center-student.ts (the admin adding a student by hand) and
  * api/_lib/routes/centerInvite.ts (a student joining through a link), so the
  * two always read a center's plan, contract end and places the same way.
- * No imports: the invite tests (scripts/test-center-invite.ts) run on it
- * offline.
  */
 
 export type CenterData = Record<string, unknown>;

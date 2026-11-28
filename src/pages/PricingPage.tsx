@@ -1,6 +1,6 @@
 import { useCallback, useRef, useEffect, useState, useId } from "react";
 import { Link } from "react-router";
-import { X, Copy, Send, Check, CircleCheck } from "lucide-react";
+import { X, Copy, Send, Check, CircleCheck, TicketPercent } from "lucide-react";
 import { Layout } from "../components/layout/Layout";
 import { AppShell } from "../components/layout/AppShell";
 import { Button } from "../components/ui/Button";
@@ -10,6 +10,7 @@ import { formatSum, formatUZS } from "@/lib/money";
 import { cn } from "@/lib/utils";
 import { CapacityScale, StudyCalendar } from "../components/pricing/StudyMonth";
 import { PRESETS, presetDays, spanTitle, useStudyMonth, type CoveringPlan } from "../lib/studyMonth";
+import { discounted } from "@shared/promoRules";
 
 const CARD_NUMBER = "9860 1606 4046 4600";
 const CARDHOLDER = "PI";
@@ -59,6 +60,8 @@ interface Receipt {
   item: string;
   detail: string;
   amount: number;
+  /** The price before a promo discount; set only when one was taken off. */
+  fullAmount?: number;
   billing: string;
   done: string;
 }
@@ -136,7 +139,7 @@ function PublicFrame({ children }: { children: React.ReactNode }) {
 }
 
 export function PricingPage() {
-  const { user, profile } = useAuth();
+  const { user, profile, refreshProfile } = useAuth();
   const [paymentTarget, setPaymentTarget] = useState<PaymentTarget | null>(null);
   const [copied, setCopied] = useState(false);
   const [topUpAmount, setTopUpAmount] = useState("");
@@ -215,7 +218,10 @@ export function PricingPage() {
     setPaymentTarget({ kind: "custom", analyses: customAnalyses, price: customPrice });
   };
 
-  const receipt: Receipt | null = !paymentTarget
+  // A promo code's discount comes off any plan or pack, not off a balance top-up.
+  const discount = profile?.promoDiscount ?? null;
+
+  const baseReceipt: Receipt | null = !paymentTarget
     ? null
     : paymentTarget.kind === "balance"
     ? {
@@ -248,6 +254,10 @@ export function PricingPage() {
         billing: "One month · no auto-renewal",
         done: `We activate your ${paymentTarget.plan.name} plan`,
       };
+
+  const receipt: Receipt | null = baseReceipt && discount && paymentTarget?.kind !== "balance"
+    ? { ...baseReceipt, fullAmount: baseReceipt.amount, amount: discounted(baseReceipt.amount, discount.percent) }
+    : baseReceipt;
 
   const topUpValue = Number(topUpAmount);
   const topUpTooLow = topUpAmount !== "" && topUpValue < MIN_TOPUP_UZS;
@@ -656,6 +666,8 @@ export function PricingPage() {
               </form>
             </section>
           )}
+
+          {user && <PromoCodeForm discount={discount} onUsed={refreshProfile} />}
         </div>
       </div>
 
@@ -712,9 +724,20 @@ export function PricingPage() {
                       <p className="mt-0.5 text-xs text-[var(--text-secondary)]">{receipt.detail}</p>
                     </div>
                     <p className={`font-mono shrink-0 text-base tabular-nums text-[var(--text-primary)]`}>
-                      {uzsFigure(receipt.amount)}
+                      {uzsFigure(receipt.fullAmount ?? receipt.amount)}
                     </p>
                   </div>
+
+                  {receipt.fullAmount !== undefined && discount && (
+                    <div className="mt-3 flex items-start justify-between gap-4 text-sm">
+                      <p className="m-0 text-emerald-700 dark:text-emerald-400">
+                        Promo <span className="font-mono font-semibold">{discount.code}</span> · {discount.percent}% off
+                      </p>
+                      <p className="m-0 shrink-0 font-mono tabular-nums text-emerald-700 dark:text-emerald-400">
+                        −{uzsFigure(receipt.fullAmount - receipt.amount)}
+                      </p>
+                    </div>
+                  )}
 
                   <dl className="mt-5 grid grid-cols-[auto_minmax(0,1fr)] gap-x-6 gap-y-2 border-t border-dashed border-[var(--border-strong)] pt-4 text-sm">
                     <dt className="text-[var(--text-secondary)]">Billing</dt>
@@ -794,7 +817,11 @@ export function PricingPage() {
                       <p className="min-w-0 flex-1 text-sm leading-6 text-[var(--text-secondary)]">
                         Send the transfer receipt to{" "}
                         <span className="font-semibold text-[var(--text-primary)]">@{TELEGRAM_USERNAME}</span>{" "}
-                        on Telegram, with the email you signed up with.
+                        on Telegram, with the email you signed up with
+                        {receipt.fullAmount !== undefined && discount ? (
+                          <> and your code <span className="font-mono font-semibold text-[var(--text-primary)]">{discount.code}</span></>
+                        ) : null}
+                        .
                       </p>
                     </li>
                   </ol>
@@ -818,5 +845,96 @@ export function PricingPage() {
         </div>
       )}
     </Frame>
+  );
+}
+
+type PromoResult = { kind: "reports"; value: number; bonusReports: number } | { kind: "percent"; value: number };
+
+/**
+ * A promo code from the admin (api/_lib/promo.ts, through /api/promo): free
+ * reports go on the account at once; a discount waits for the next payment
+ * and shows on this page's order summary.
+ */
+function PromoCodeForm({ discount, onUsed }: { discount: { code: string; percent: number } | null; onUsed: () => Promise<void> | void }) {
+  const { user } = useAuth();
+  const [code, setCode] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+
+  const apply = async () => {
+    if (!user || !code.trim()) return;
+    setBusy(true);
+    setMessage(null);
+    try {
+      const res = await fetch("/api/promo", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${await user.getIdToken()}` },
+        body: JSON.stringify({ code }),
+      });
+      const data = (await res.json().catch(() => ({}))) as Partial<PromoResult> & { error?: string };
+      if (!res.ok) {
+        setMessage({ ok: false, text: data.error ?? "The code could not be used just now. Please try again." });
+      } else {
+        const r = data as PromoResult;
+        setMessage({
+          ok: true,
+          text: r.kind === "reports"
+            ? `${r.value} free ${r.value === 1 ? "report" : "reports"} added. You now have ${r.bonusReports} bonus ${r.bonusReports === 1 ? "report" : "reports"}.`
+            : `${r.value}% off your next plan or pack. The order summary shows the new price.`,
+        });
+        setCode("");
+        await onUsed();
+      }
+    } catch {
+      setMessage({ ok: false, text: "Could not reach the server. Check your connection and try again." });
+    }
+    setBusy(false);
+  };
+
+  return (
+    <section
+      aria-labelledby="promo-title"
+      className="mt-14 grid gap-5 border-t border-[var(--border-color)] pt-10 md:grid-cols-[minmax(0,1fr)_minmax(0,420px)] md:items-start md:gap-10"
+    >
+      <div>
+        <h2 id="promo-title" className="font-display text-2xl font-extrabold tracking-[-0.02em] text-[var(--text-primary)]">Promo code</h2>
+        <p className="mt-1 text-sm text-[var(--text-secondary)]">Got a code from WriteReady? Enter it here.</p>
+        {discount && (
+          <p className="m-0 mt-4 flex max-w-[44ch] items-start gap-2 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200">
+            <TicketPercent size={16} aria-hidden="true" className="mt-0.5 shrink-0" />
+            <span>
+              <span className="font-semibold">{discount.percent}% off</span> your next plan or pack, from code{" "}
+              <span className="font-mono font-semibold">{discount.code}</span>.
+            </span>
+          </p>
+        )}
+      </div>
+      <form onSubmit={(e) => { e.preventDefault(); apply(); }} className="min-w-0">
+        <label htmlFor="promo-code" className="text-sm font-medium text-[var(--text-primary)]">Code</label>
+        <div className="mt-1.5 flex gap-2">
+          <input
+            id="promo-code"
+            name="promo-code"
+            autoComplete="off"
+            autoCapitalize="characters"
+            spellCheck={false}
+            maxLength={24}
+            placeholder="e.g. WRK7P2QX…"
+            aria-describedby={message ? "promo-message" : undefined}
+            value={code}
+            onChange={(e) => setCode(e.target.value.toUpperCase())}
+            className="h-10 min-w-0 flex-1 rounded-md border border-[var(--border-color)] bg-[var(--bg-card)] px-3 font-mono text-sm uppercase tracking-wide text-[var(--text-primary)] placeholder:font-sans placeholder:normal-case placeholder:tracking-normal placeholder:text-[var(--text-secondary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+          />
+          <Button type="submit" variant="outline" loading={busy} disabled={!code.trim()}>Apply</Button>
+        </div>
+        <p
+          id="promo-message"
+          role="status"
+          className={cn("mt-1.5 min-h-[1.25rem] text-xs", message?.ok ? "text-emerald-700 dark:text-emerald-400" : "text-red-600 dark:text-red-400")}
+        >
+          {message?.text ?? ""}
+        </p>
+      </form>
+    </section>
   );
 }

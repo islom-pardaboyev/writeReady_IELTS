@@ -1,7 +1,7 @@
 # Official IELTS Writing Band Descriptors (public version, updated May 2023)
 
 Extracted from the IELTS.org PDF Islom supplied on 2026-09-20. This is the
-yardstick for `test-essays.ts` — every `expected` band in that file is chosen by
+yardstick for `calibration-essays.ts` — every `expected` band in that file is chosen by
 matching the essay against the wording below, not by opinion.
 
 `api/feedback.ts` -> `bandDescriptors()` is a condensed paraphrase of this same

@@ -1,7 +1,6 @@
 // The clocks in Practice and Quick Write. Neither ends anything: Practice
 // shows time against the exam's suggestion, and Quick Write can count down a
-// single task but lets the student keep writing past zero. Checked offline by
-// scripts/test-practice-clock.ts.
+// single task but lets the student keep writing past zero.
 
 /** Minutes the exam suggests for each task. */
 export const TARGET_MINUTES = { 1: 20, 2: 40 } as const;

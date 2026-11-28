@@ -1,4 +1,4 @@
-import { FieldPath, type Query } from 'firebase-admin/firestore';
+import { FieldPath, FieldValue, type Query } from 'firebase-admin/firestore';
 import { db } from './db.js';
 import { tg, tgUpload, TelegramError, type Upload } from './telegramApi.js';
 import { BOT_USERS, adminIds, type BotUser } from './studentBot.js';
@@ -120,13 +120,20 @@ function keyboard(button: PostButton | null) {
   };
 }
 
+/** A message to one student is not an announcement, so it has only its own button. */
+const directKeyboard = (button: PostButton | null) =>
+  button ? { inline_keyboard: [[{ text: button.text, url: button.url }]] } : undefined;
+
 /**
  * Sends the post to one chat, with `firstName` in place of any {name}. With a
  * picture to upload, returns Telegram's id for it.
  */
-async function deliver(chatId: number, post: Post, firstName: string | undefined, upload?: Upload | null): Promise<string | null> {
+async function deliver(
+  chatId: number, post: Post, firstName: string | undefined, upload?: Upload | null, { direct = false } = {},
+): Promise<string | null> {
   const html = withName(post.html, firstName);
-  const common = { chat_id: chatId, parse_mode: 'HTML', reply_markup: keyboard(post.button) };
+  const markup = direct ? directKeyboard(post.button) : keyboard(post.button);
+  const common = { chat_id: chatId, parse_mode: 'HTML', ...(markup ? { reply_markup: markup } : {}) };
   if (upload) {
     const message = await tgUpload<{ photo?: { file_id: string }[] }>('sendPhoto', { ...common, caption: html || undefined }, upload);
     // The last size is the biggest. (Index, not .at(): Vercel type-checks api/ against an older library.)
@@ -209,6 +216,98 @@ async function deliverTo(user: BotUser, post: Post): Promise<'sent' | 'blocked' 
     }
   }
   return 'failed';
+}
+
+// ── Sending to one student ───────────────────────────────────────────────────
+
+/** Every message the admin sent one student, newest last. Admin only (the catch-all rule). */
+export const DIRECT_MESSAGES = 'bot_direct_messages';
+
+/** Who to write to: a bot student by Telegram id, or the bot student connected to a site account. */
+export interface DirectTarget {
+  telegramId?: string;
+  uid?: string;
+}
+
+/**
+ * The bot student a message goes to. A site account can be connected from
+ * more than one Telegram account; the one used most recently that has not
+ * blocked the bot gets it.
+ */
+export async function findDirectTarget(target: DirectTarget): Promise<BotUser | null> {
+  const bots = db().collection(BOT_USERS);
+  if (target.telegramId) {
+    if (!/^\d{1,20}$/.test(target.telegramId)) return null;
+    const snap = await bots.doc(target.telegramId).get();
+    return snap.exists ? (snap.data() as BotUser) : null;
+  }
+  if (!target.uid || !/^[A-Za-z0-9_-]{1,128}$/.test(target.uid)) return null;
+  const snap = await bots.where('uid', '==', target.uid).limit(5).get();
+  const users = snap.docs.map((d) => d.data() as BotUser);
+  users.sort((a, b) => Number(a.blocked === true) - Number(b.blocked === true) || (b.lastSeenAt ?? 0) - (a.lastSeenAt ?? 0));
+  return users[0] ?? null;
+}
+
+export interface DirectResult {
+  telegramId: string;
+  name: string;
+  /** They turned the admin's posts off. A message of its own still reaches them. */
+  announcementsOff: boolean;
+}
+
+/**
+ * Sends one message to one student, the way the admin wrote it: no "Stop
+ * announcements" button, since it is not one. Recorded in bot_direct_messages
+ * and in the admin log, under the site account when there is one, so it shows
+ * in that user's history in the panel.
+ */
+export async function sendDirect(target: DirectTarget, post: Post, upload: Upload | null, actor: string): Promise<DirectResult> {
+  const user = await findDirectTarget(target);
+  if (!user) {
+    throw new BroadcastError(target.uid
+      ? 'This user has not connected Telegram to their account, so the bot cannot write to them.'
+      : 'That student was not found on the bot.');
+  }
+  let email: string | null = null;
+  if (user.uid) {
+    const account = await db().collection('users').doc(user.uid).get().catch(() => null);
+    const e = account?.exists ? account.get('email') : null;
+    email = typeof e === 'string' ? e : null;
+  }
+  try {
+    await deliver(user.chatId, post, user.firstName, upload, { direct: true });
+  } catch (e) {
+    if (e instanceof TelegramError && e.unreachable) {
+      await db().collection(BOT_USERS).doc(user.telegramId).set({ blocked: true }, { merge: true }).catch(() => {});
+      throw new BroadcastError('They have blocked the bot, so the message could not be delivered.');
+    }
+    if (e instanceof TelegramError && e.code === 400) {
+      console.error('broadcast: Telegram refused a direct message:', e);
+      throw new BroadcastError('Telegram did not accept this message. Check the link and the picture, then try again.');
+    }
+    throw e;
+  }
+  if (user.blocked) await db().collection(BOT_USERS).doc(user.telegramId).set({ blocked: false }, { merge: true }).catch(() => {});
+
+  const now = Date.now();
+  const name = user.firstName ?? '';
+  const preview = post.text.replace(/\s+/g, ' ').slice(0, 120);
+  const store = db();
+  const batch = store.batch();
+  batch.set(store.collection(DIRECT_MESSAGES).doc(), {
+    telegramId: user.telegramId, uid: user.uid ?? null, email, text: post.text, button: post.button,
+    hasPhoto: Boolean(upload || post.photoFileId), at: now, actor,
+  });
+  batch.set(store.collection('admin_log').doc(), {
+    kind: 'bot_message',
+    summary: `Telegram message to ${name || `ID ${user.telegramId}`}: "${preview}${post.text.length > 120 ? '…' : ''}"`,
+    ...(user.uid ? { uid: user.uid } : {}),
+    ...(email ? { email } : {}),
+    actor,
+    at: FieldValue.serverTimestamp(),
+  });
+  await batch.commit().catch((e) => console.error('broadcast: the direct message was sent but not recorded:', e));
+  return { telegramId: user.telegramId, name, announcementsOff: user.announcementsOff === true };
 }
 
 // ── Sending to everyone ──────────────────────────────────────────────────────

@@ -109,7 +109,7 @@ export async function buildVerification(uid: string, reportIds: unknown, rawName
   };
 }
 
-/** The fields a verification is stored with, signed. Exported for scripts/test-score-consistency.ts. */
+/** The fields a verification is stored with, signed. */
 export function signedRecord(v: Verification) {
   return { ...v, sig: sign('verification', payload(v)) };
 }
@@ -132,7 +132,7 @@ export type ReadResult =
 
 /**
  * A stored record as a Verification, or null when its signature does not
- * match (forged or edited). Exported for scripts/test-score-consistency.ts.
+ * match (forged or edited).
  */
 export function recordFromDoc(code: string, data: Record<string, unknown>): Verification | null {
   const tasks = Array.isArray(data.tasks) ? data.tasks : [];

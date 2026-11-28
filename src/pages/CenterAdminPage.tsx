@@ -463,7 +463,7 @@ export default function CenterAdminPage() {
   }, [students, search]);
 
   // What the Overview and Analytics pages say, worked out by the rules in
-  // src/lib/centerInsights.ts (checked offline by scripts/test-center-insights.ts).
+  // src/lib/centerInsights.ts.
   const facts = useMemo(() => analytics.map((a) => a.facts), [analytics]);
   // Each student is on their own plan, so each has their own monthly allowance.
   const allowanceById = useMemo(() => new Map(analytics.map((a) => [a.facts.id, allowanceOf(a.student)])), [analytics, centerData?.plan]); // eslint-disable-line react-hooks/exhaustive-deps

@@ -6,7 +6,7 @@ import type { VercelRequest, VercelResponse } from '@vercel/node';
  * these share one. vercel.json rewrites each address here with ?route=, so
  * the addresses themselves (/api/seen, /api/telegram, /api/bot-link,
  * /api/bot-daily, /api/bot-broadcast, /api/email-code, /api/report-pdf, /api/profile-photo, /api/blog-image, /api/site-stats, /api/samples,
- * /api/center-invite) stay the same for the
+ * /api/center-invite, /api/promo) stay the same for the
  * browser, Telegram and the cron jobs.
  *
  * Each route is loaded only when it is asked for, so a /api/seen stamp does
@@ -30,6 +30,7 @@ const ROUTES: Record<string, () => Promise<{ default: Handler }>> = {
   'sample-review': () => import('./_lib/routes/sampleReview.js'),
   'center-invite': () => import('./_lib/routes/centerInvite.js'),
   'latest-report': () => import('./_lib/routes/latestReport.js'),
+  promo: () => import('./_lib/routes/promo.js'),
 };
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {

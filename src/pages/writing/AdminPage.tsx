@@ -17,6 +17,7 @@ import {
   Trophy,
   Users,
   Wallet,
+  TicketPercent,
 } from "lucide-react";
 import { adminDb as db, adminAuth, ADMIN_EMAIL, OWNER_EMAIL, endSessionWithoutRole, staffSessionOf } from "@/firebase/adminConfig";
 import { useAuth } from "@/hooks/useAuth";
@@ -28,6 +29,8 @@ import { AdminHome } from "./admin/AdminHome";
 import { PromptsSection, type Prompt } from "./admin/PromptsSection";
 import { UsersSection } from "./admin/UsersSection";
 import { LeaderboardSection } from "./admin/LeaderboardSection";
+import { PromoSection } from "./admin/PromoSection";
+import { readDiscount } from "@shared/promoRules";
 import { AnnouncementsSection } from "./admin/AnnouncementsSection";
 import { TelegramBotSection } from "./admin/TelegramBotSection";
 import { CentersSection } from "./admin/CentersSection";
@@ -170,6 +173,7 @@ function AdminPanel() {
               centerStudent: typeof data.centerId === "string" && data.centerId.length > 0,
               centerId: typeof data.centerId === "string" && data.centerId.length > 0 ? data.centerId : undefined,
               freeUsage: data.freeUsage ?? undefined,
+              promoDiscount: readDiscount(data.promoDiscount) ?? undefined,
             };
           }),
       );
@@ -281,6 +285,7 @@ function AdminPanel() {
       label: "People",
       items: [
         { id: "users", label: "Users", icon: Users },
+        { id: "promo", label: "Promo codes", icon: TicketPercent },
         { id: "leaderboard", label: "Leaderboard", icon: Trophy },
       ],
     },
@@ -334,6 +339,7 @@ function AdminPanel() {
       {section === "task1" && <PromptsSection key="task1" task={1} list={task1} setList={setTask1} loading={listPending} failed={listFailed} reload={loadPrompts} {...common} />}
       {section === "task2" && <PromptsSection key="task2" task={2} list={task2} setList={setTask2} loading={listPending} failed={listFailed} reload={loadPrompts} {...common} />}
       {section === "users" && <UsersSection users={users} setUsers={setUsers} loading={usersLoading} failed={failed.users} reload={loadUsers} {...common} />}
+      {section === "promo" && <PromoSection users={users} onOpenUser={(id) => go("users", { id })} />}
       {section === "leaderboard" && <LeaderboardSection />}
       {section === "announcements" && <AnnouncementsSection {...common} />}
       {section === "telegram" && <TelegramBotSection />}

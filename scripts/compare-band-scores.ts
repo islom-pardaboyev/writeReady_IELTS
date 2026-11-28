@@ -20,7 +20,7 @@
 import { readFileSync } from 'node:fs';
 import Anthropic from '@anthropic-ai/sdk';
 import { buildPrompt, buildLimitedPrompt } from '../api/feedback.js';
-import { TEST_ESSAYS, expectedOverall, type TestEssay } from './test-essays.js';
+import { TEST_ESSAYS, expectedOverall, type TestEssay } from './calibration-essays.js';
 
 /* ── The one-sided rules, and their two-sided replacements ─────────────────
  * Each entry finds the line containing `find` and swaps the whole line. A

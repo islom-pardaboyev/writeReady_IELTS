@@ -73,7 +73,7 @@ function clientIp(req: VercelRequest): string {
   return String(req.headers['x-real-ip'] ?? req.headers['x-forwarded-for'] ?? '').split(',')[0].trim();
 }
 
-/** The Firebase Auth side of the rules. Exported for scripts/test-email-code-auth.ts, which runs it on the Auth emulator. */
+/** The Firebase Auth side of the rules. */
 export function firebaseAuthDeps(): Deps['auth'] {
   const auth = getAuth();
   return {

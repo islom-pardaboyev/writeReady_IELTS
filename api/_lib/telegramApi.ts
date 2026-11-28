@@ -3,17 +3,8 @@ import { createHash } from 'crypto';
 /**
  * Calls to the Telegram Bot API for the student bot (with its own token,
  * TELEGRAM_STUDENT_BOT_TOKEN). The admin bot in api/report.ts is separate.
- *
- * scripts/test-student-bot.ts swaps in a stand-in, so the bot can be tested
- * without messaging real students.
  */
 export type TelegramCall = (method: string, body: Record<string, unknown>) => Promise<unknown>;
-
-let standIn: TelegramCall | null = null;
-
-export function setTestTelegram(fake: TelegramCall | null): void {
-  standIn = fake;
-}
 
 export class TelegramError extends Error {
   constructor(
@@ -32,7 +23,6 @@ export class TelegramError extends Error {
 }
 
 export async function tg<T = unknown>(method: string, body: Record<string, unknown>): Promise<T> {
-  if (standIn) return (await standIn(method, body)) as T;
   return call<T>(method, {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
@@ -50,10 +40,9 @@ export interface Upload {
 /**
  * The same, sending a file from this server (a picture the admin chose).
  * Telegram answers with the file's id, which later messages reuse instead of
- * uploading it again. The stand-in gets a short note in place of the file.
+ * uploading it again.
  */
 export async function tgUpload<T = unknown>(method: string, fields: Record<string, unknown>, file: Upload): Promise<T> {
-  if (standIn) return (await standIn(method, { ...fields, [file.field]: `<upload ${file.name}, ${file.data.length} bytes>` })) as T;
   const form = new FormData();
   for (const [key, value] of Object.entries(fields)) {
     if (value !== undefined) form.append(key, typeof value === 'string' ? value : JSON.stringify(value));

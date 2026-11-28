@@ -1,7 +1,6 @@
 /**
  * Builds the public sample-answer pages from the published samples. Pure: it
- * takes plain data and returns files, so scripts/test-prerender.ts can check
- * it without a database. scripts/prerender-questions.tsx does the reading and
+ * takes plain data and returns files. scripts/prerender-questions.tsx does the reading and
  * writing.
  */
 import type { ReactNode } from 'react';

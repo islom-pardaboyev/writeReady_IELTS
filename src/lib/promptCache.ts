@@ -64,7 +64,7 @@ function writeSaved(saved: Saved): void {
   }
 }
 
-/** Where the prompts come from. scripts/test-prompt-cache.ts passes a stand-in. */
+/** Where the prompts come from. */
 export interface PromptSource {
   /** The current version: a string, null when none is set, undefined when it could not be read. */
   version(): Promise<string | null | undefined>;

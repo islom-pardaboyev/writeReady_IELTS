@@ -9,8 +9,7 @@ import { TESTER_EMAIL, isTesterEmail } from './testerAccount.js';
 // Sign-up with a password goes through the same code: the account is created
 // only after the student proves the address is theirs.
 //
-// The logic here only talks to the small `Deps` below, so it can be checked
-// offline (scripts/test-email-code.ts); api/_lib/routes/emailCode.ts wires it
+// The logic here only talks to the small `Deps` below; api/_lib/routes/emailCode.ts wires it
 // to Firestore, Firebase Auth and the email sender.
 
 export const CODE_TTL_MS = 10 * 60 * 1000;

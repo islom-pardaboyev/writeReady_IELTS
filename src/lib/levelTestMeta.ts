@@ -7,7 +7,6 @@
  * (scripts/lib/questionSite.tsx, levelTestFile), and the app keeps the same
  * title once it starts, so Google reads one title whether or not it runs the
  * script. The Uzbek sentence is for students who search in Uzbek.
- * scripts/test-level-test.ts checks LEVEL_TEST_QUESTIONS against the bank.
  */
 export const LEVEL_TEST_PATH = '/level-test';
 export const LEVEL_TEST_QUESTIONS = 40;

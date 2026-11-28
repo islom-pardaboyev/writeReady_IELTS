@@ -18,6 +18,7 @@ import { EmptyState, Field, FilterChips, Initials, LoadError, Notice, RowSkeleto
 import { CenterStudentPlan } from "./CenterStudentPlan";
 import { StudentBands } from "./StudentBands";
 import { UserHistory } from "./UserHistory";
+import { DirectMessageForm } from "./DirectMessage";
 import { useUserReports } from "./userReports";
 import { logAdminAction, type AdminLogInput } from "./adminLog";
 import { csvName, downloadCsv, toCsv } from "./csv";
@@ -164,6 +165,24 @@ export function UsersSection({
       ? ""
       : " (It could not be written to the activity log.)";
 
+  // The discount was taken off a payment the admin has just recorded.
+  const clearDiscount = async (user: UserRow) => {
+    const d = user.promoDiscount;
+    if (!d) return;
+    setBusy(true);
+    setNotice(null);
+    try {
+      await updateDoc(doc(db, "users", user.id), { promoDiscount: deleteField() });
+      patchUser(user.id, { promoDiscount: undefined });
+      const warn = await log(user, { kind: "discount_used", summary: `${d.percent}% off from ${d.code} used` });
+      setNotice({ tone: "success", text: `The ${d.percent}% discount is marked as used.${warn}` });
+    } catch (e) {
+      console.error(e);
+      setNotice({ tone: "error", text: "Could not clear the discount. Try again." });
+    }
+    setBusy(false);
+  };
+
   const save = async (work: () => Promise<string>, failText: string) => {
     setBusy(true);
     setNotice(null);
@@ -188,7 +207,10 @@ export function UsersSection({
       // plan is "custom", but one left behind would come back to life if the
       // plan were ever set to "custom" again without a new number.
       const custom = type === "custom" ? analyses : undefined;
-      await updateDoc(doc(db, "users", user.id), { ...updates, customAnalyses: custom ?? deleteField() });
+      // everPaid keeps a paid plan on record after it ends, for promo codes
+      // meant only for new or past buyers (api/_lib/promoRules.ts).
+      const paidNow = monthlyPrice(type, analyses) > 0 && !gift;
+      await updateDoc(doc(db, "users", user.id), { ...updates, customAnalyses: custom ?? deleteField(), ...(paidNow ? { everPaid: true } : {}) });
       patchUser(user.id, { ...updates, customAnalyses: custom });
       setPlanChoice(null);
       const label = PLANS.find((p) => p.id === type)!.label;
@@ -209,9 +231,9 @@ export function UsersSection({
   const renewPlan = (user: UserRow) =>
     save(async () => {
       const expiresAt = monthAfter(user.expiresAt);
-      await updateDoc(doc(db, "users", user.id), { expiresAt });
-      patchUser(user.id, { expiresAt });
       const price = monthlyPrice(planOf(user), customAnalysesOf(user));
+      await updateDoc(doc(db, "users", user.id), { expiresAt, ...(price > 0 && !gift ? { everPaid: true } : {}) });
+      patchUser(user.id, { expiresAt });
       const warn = await log(user, {
         kind: "plan_renew",
         summary: `${planLabel(user)} renewed: ${formatDate(user.expiresAt) ?? "no end date"} → ${formatDate(expiresAt)}${price && gift ? ", free gift" : ""}`,
@@ -262,7 +284,7 @@ export function UsersSection({
     setBusy(true);
     setNotice(null);
     try {
-      await updateDoc(doc(db, "users", user.id), { bonusAnalyses: increment(pack.analyses) });
+      await updateDoc(doc(db, "users", user.id), { bonusAnalyses: increment(pack.analyses), everPaid: true });
       const next = (user.bonusAnalyses ?? 0) + pack.analyses;
       patchUser(user.id, { bonusAnalyses: next });
       try {
@@ -480,6 +502,15 @@ export function UsersSection({
           meta={<span className={cn(expired && "text-red-600 dark:text-red-400")}>{planStatus(selected)}</span>}
         />
         {notice && <Notice tone={notice.tone} className="mt-5">{notice.text}</Notice>}
+        {selected.promoDiscount && (
+          <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-100">
+            <p className="m-0">
+              <span className="font-semibold">{selected.promoDiscount.percent}% off</span> their next payment, from code{" "}
+              <span className="font-mono font-semibold">{selected.promoDiscount.code}</span>. Take it off the price, then mark it used.
+            </p>
+            <Button size="sm" variant="outline" disabled={busy} onClick={() => clearDiscount(selected)}>Mark discount used</Button>
+          </div>
+        )}
 
         <StudentBands reports={reports} />
 
@@ -715,6 +746,10 @@ export function UsersSection({
               { label: "User ID", value: <span className="font-mono text-xs">{selected.id}</span> },
             ]}
           />
+        </DetailSection>
+
+        <DetailSection title="Telegram message" description="Write to them from the WriteReady bot. It reaches them only if they connected Telegram to this account.">
+          <DirectMessageForm key={selected.id} to={{ uid: selected.id }} who={selected.email || "this user"} />
         </DetailSection>
 
         <UserHistory uid={selected.id} reports={reports} />

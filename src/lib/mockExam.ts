@@ -1,6 +1,5 @@
 // The Mock Exam's clock and the time a student gave each part. Kept apart from
-// the screen (src/pages/writing/Mock.tsx) so it can be checked offline:
-// scripts/test-mock-exam.ts.
+// the screen (src/pages/writing/Mock.tsx).
 
 export const EXAM_SECONDS = 3600;
 

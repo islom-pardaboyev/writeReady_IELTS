@@ -29,7 +29,7 @@ The center invite link, center portal insights, the AI feedback loader, the long
 
 | # | Task | Done when |
 |---|------|-----------|
-| 2.1 | Pick the calibration set: Cambridge samples with published per-criterion bands, mixed Task 1 and 2 | Set written in `scripts/test-essays.ts` format, with sources; owner reviews it |
+| 2.1 | Pick the calibration set: Cambridge samples with published per-criterion bands, mixed Task 1 and 2 | Set written in `scripts/calibration-essays.ts` format, with sources; owner reviews it |
 | 2.2 | Run `scripts/compare-band-scores.ts --dry` to show the cost (last estimate: about 18 calls, about $1) | Owner says yes |
 | 2.3 | Run the real comparison | Per-criterion error table saved |
 | 2.4 | Accept the spread, or change the prompt ladders | A written decision, with the numbers |
@@ -42,7 +42,7 @@ The center invite link, center portal insights, the AI feedback loader, the long
 | # | Task | Priority | Notes |
 |---|------|----------|-------|
 | 3.1 | Hash center and teacher passwords (stored in plaintext and shown in the admin panel); add a reset flow | High | Migration in schema section 6; test sign-in for each role; then rotate the old passwords |
-| 3.2 | Rate-limit anonymous `/api/chat` and `/api/email-code` per IP and per address (today they can be run up from many IPs) | High | Add cases to `scripts/test-security-fixes.ts` |
+| 3.2 | Rate-limit anonymous `/api/chat` and `/api/email-code` per IP and per address (today they can be run up from many IPs) | High | |
 | 3.3 | Enforce the CSP (now Report-Only) after browsing every page signed in and out | Medium | Rename the header in `vercel.json`, then watch for reports |
 | 3.4 | Clean up center deletion: deleted centers still leave students attached | Medium | Detach students, end invites; test with the fake Firestore |
 

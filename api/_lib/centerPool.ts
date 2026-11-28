@@ -17,8 +17,7 @@ import { type CenterData, centerSeatPlans } from './centerPlan.js';
  *   learningCenters/{id}.pool = { cycleKey, used }
  *
  * `cycleKey` is the students' plan month (planCycle in ./planCycle.ts), so the
- * pool starts again on the day their allowances do. No database in this file:
- * scripts/test-center-pool.ts runs it offline.
+ * pool starts again on the day their allowances do. No database in this file.
  */
 
 /**

@@ -1,3 +1,4 @@
+import { readDiscount } from '@shared/promoRules';
 import {
   doc,
   getDoc,
@@ -64,6 +65,7 @@ export async function getUserProfile(uid: string): Promise<UserProfile | null> {
     studentLogin: typeof d.studentLogin === 'string' ? d.studentLogin : undefined,
     balanceUZS: typeof d.balanceUZS === 'number' ? d.balanceUZS : 0,
     photoVersion: typeof d.photoVersion === 'number' ? d.photoVersion : undefined,
+    promoDiscount: readDiscount(d.promoDiscount) ?? undefined,
     usage: usageOf(uid, d),
   };
 }

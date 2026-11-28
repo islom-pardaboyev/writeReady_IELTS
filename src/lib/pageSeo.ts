@@ -4,8 +4,7 @@ import { LEVEL_TEST_DESCRIPTION, LEVEL_TEST_PATH, LEVEL_TEST_TITLE } from './lev
  * The search-facing title and description of each public page. The build
  * writes them into each page's HTML (scripts/lib/questionSite.tsx), and the app
  * sets the same values when a visitor moves between pages
- * (src/components/layout/RouteTitle.tsx). Plain data, so scripts/test-seo.ts
- * can check it offline.
+ * (src/components/layout/RouteTitle.tsx). Plain data.
  */
 
 export interface PageSeo {

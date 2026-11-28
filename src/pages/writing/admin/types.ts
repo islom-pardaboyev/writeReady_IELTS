@@ -9,6 +9,7 @@ export type AdminSection =
   | "telegram"
   | "samples"
   | "users"
+  | "promo"
   | "leaderboard"
   | "centers"
   | "teachers"
@@ -55,6 +56,8 @@ export interface UserRow {
   centerId?: string;
   /** The free plan's one-report-a-week allowance — see src/lib/weeklyFree.ts. */
   freeUsage?: { weekKey: string; count: number };
+  /** A discount from a promo code, waiting for their next payment (api/_lib/promo.ts). */
+  promoDiscount?: { code: string; percent: number; at: number };
 }
 
 export interface PendingReview {

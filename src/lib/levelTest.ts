@@ -1,8 +1,7 @@
 import { LEVEL_SCALE, QUESTIONS, type LevelQuestion, type LevelStep } from './levelTestQuestions';
 
 /**
- * The level test's rules, with no screen in them (scripts/test-level-test.ts
- * runs them offline). The questions and the score bands are in
+ * The level test's rules, with no screen in them. The questions and the score bands are in
  * src/lib/levelTestQuestions.ts, which the owner writes.
  *
  * A student answers all of the questions; each correct answer is one point;

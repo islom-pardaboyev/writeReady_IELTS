@@ -343,7 +343,7 @@ export function publishedNotice(taskType: SampleTaskType, credited: boolean): st
  * free assessment that sharing reserved (./consent.ts), once per consent
  * action: the first approved essay of a Mock pays it, the second finds it
  * paid. A credit written before payment moved here has no `state` and was
- * paid when it was shared. Exported for scripts/test-samples.ts.
+ * paid when it was shared.
  */
 export async function applyPress(action: Action, sampleId: string): Promise<Outcome> {
   const store = db();

@@ -1,7 +1,6 @@
 /**
  * What a learning center's portal tells its owner, worked out from the scores
- * and activity the portal already has. No database, so
- * scripts/test-center-insights.ts runs every rule offline.
+ * and activity the portal already has. No database.
  *
  * Three questions it answers:
  *   - who needs a nudge          (attentionFor)

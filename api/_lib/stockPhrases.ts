@@ -71,7 +71,7 @@ export function findTemplateHabit(essay: string, question = ''): string[] {
   return found.length >= WATCH_MIN ? found : [];
 }
 
-/** The note sent with the essay, or '' when it has none. Exported for scripts/test-stock-phrases.ts. */
+/** The note sent with the essay, or '' when it has none. */
 export function stockPhraseLine(essay: string, question = ''): string {
   const found = findStockPhrases(essay, question);
   const habit = findTemplateHabit(essay, question);
@@ -90,8 +90,7 @@ export function stockPhraseLine(essay: string, question = ''): string {
 /**
  * A plainer choice for each stock phrase, and one example sentence that uses
  * it. Shown to the student in the report's table (src/components/report/
- * WordsToUpgrade.tsx). Every phrase in STRONG and WATCH needs an entry: a test
- * in scripts/test-stock-phrases.ts checks this. The example is about an
+ * WordsToUpgrade.tsx). Every phrase in STRONG and WATCH needs an entry. The example is about an
  * ordinary topic, so the student can copy the pattern, not the sentence.
  */
 export const STOCK_BETTER: Record<string, { better: string[]; example: string }> = {

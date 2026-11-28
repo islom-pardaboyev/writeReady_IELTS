@@ -1,6 +1,5 @@
 /**
- * Two limits that keep one student from making the AI write for free. No
- * imports, so scripts/test-security-fixes.ts checks them offline.
+ * Two limits that keep one student from making the AI write for free.
  *
  * A full report goes through EVERY sentence of the essay (the prompt says so),
  * and the reply is cut off at the token cap (MAX_TOKENS in api/feedback.ts). A

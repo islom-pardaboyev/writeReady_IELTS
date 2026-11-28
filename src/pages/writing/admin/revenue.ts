@@ -1,8 +1,7 @@
 import type { AdminLogEntry } from "./adminLog";
 
 /**
- * Adds up what came in, month by month. Pure, so the sums can be checked
- * without Firestore (scripts/test-admin-revenue.ts).
+ * Adds up what came in, month by month.
  *
  * Where each kind of money is recorded:
  *   - learning centers: learningCenters/{id}/payments, written when the admin

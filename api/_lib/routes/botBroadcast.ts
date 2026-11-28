@@ -1,7 +1,7 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { initFirebase, readStaffToken, isAdminToken } from '../shared.js';
 import {
-  BroadcastError, audience, readPhoto, readPost, recentBroadcasts, runBroadcast, sendTest, startBroadcast,
+  BroadcastError, audience, readPhoto, readPost, recentBroadcasts, runBroadcast, sendDirect, sendTest, startBroadcast,
 } from '../broadcast.js';
 import { listBotStudents } from '../studentBot.js';
 
@@ -19,6 +19,7 @@ import { listBotStudents } from '../studentBot.js';
  *   send      record the post and send it to everyone, streaming progress
  *   continue  carry on a post that paused, streaming progress
  *   students  the bot's students, newest first ({ before } for the next page)
+ *   direct    a message to one student ({ to: { uid } or { telegramId } }), sent straight away
  */
 /** How long one request sends before pausing; the function may run 300 s (vercel.json). */
 const RUN_MS = 240_000;
@@ -78,6 +79,18 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       }
       case 'continue':
         return streamRun(res, String(body.id ?? ''));
+      case 'direct': {
+        const to = (body.to ?? {}) as { uid?: unknown; telegramId?: unknown };
+        const target = {
+          uid: typeof to.uid === 'string' ? to.uid : undefined,
+          telegramId: typeof to.telegramId === 'string' ? to.telegramId : undefined,
+        };
+        if (!target.uid && !target.telegramId) return res.status(400).json({ error: 'Choose who to write to.' });
+        const upload = readPhoto(body.photo);
+        const post = readPost(body, { photoComing: upload !== null });
+        const actor = typeof body.actor === 'string' && /^[\w.@ -]{1,60}$/.test(body.actor) ? body.actor : 'admin';
+        return res.status(200).json(await sendDirect(target, post, upload, actor));
+      }
       case 'students':
         return res.status(200).json(await listBotStudents({
           before: typeof body.before === 'number' ? body.before : undefined,

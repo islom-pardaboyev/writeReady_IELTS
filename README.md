@@ -119,7 +119,7 @@ Never give a secret a `VITE_` prefix. Vite writes those values into the public J
 
 Other Claude calls: the practice-sentence check (`api/check-practice.ts`) and the help chat (`api/chat.ts`) use `claude-haiku-5-5`. Sample generation uses `SAMPLES_MODEL`. The student Telegram bot marks essays with the same `startMarking` as the web app.
 
-**Calibration.** `scripts/test-essays.ts` holds reference essays with expected bands. `scripts/compare-band-scores.ts` marks them with the live prompt. This **costs money** (see [Tests and checks](#tests-and-checks)). Run it after any prompt change.
+**Calibration.** `scripts/calibration-essays.ts` holds reference essays with expected bands. `scripts/compare-band-scores.ts` marks them with the live prompt. This **costs money** (see [Tests and checks](#tests-and-checks)). Run it after any prompt change.
 
 ---
 
@@ -199,17 +199,6 @@ Two more checks, outside the npm scripts:
 
 - `npx tsc -p tsconfig.api.json --noEmit` type-checks `api/`. The build does not check it.
 - The prerender step needs the `FIREBASE_*` variables. Without them, a local build creates an empty question list. A production build without them fails, unless `QUESTIONS_PRERENDER=skip` is set.
-
-### Offline tests
-
-The `scripts/test-*.ts` files need no network, no emulator and no AI. Each file's first lines give the exact command (some need `--tsconfig tsconfig.scripts.json`), for example:
-
-```bash
-npx tsx scripts/test-seo.ts
-npx tsx --tsconfig tsconfig.scripts.json scripts/test-report-stream.ts
-```
-
-Exceptions: `test-essays.ts` is calibration data, not a test. `test-email-code-auth.ts` (Auth emulator) and `test-staff-rules.ts` (Auth and Firestore emulators, Java 21) need the Firebase emulators; the top of each file says how to start them.
 
 ### Paid checks
 
