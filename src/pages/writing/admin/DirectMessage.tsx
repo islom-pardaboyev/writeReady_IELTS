@@ -1,12 +1,12 @@
-import { useId, useState } from "react";
-import { Send } from "lucide-react";
+import { useEffect, useId, useState } from "react";
+import { ImagePlus, Send, X } from "lucide-react";
 import { adminAuth } from "@/firebase/adminConfig";
 import { useConfirm } from "@/hooks/useConfirm";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Field, Notice } from "@/components/staff/parts";
-import { NAME_TAG, TEXT_LIMIT, postLength, postProblem } from "@shared/telegramText";
+import { Field, FileButton, Notice } from "@/components/staff/parts";
+import { CAPTION_LIMIT, NAME_TAG, TEXT_LIMIT, postLength, postProblem } from "@shared/telegramText";
 import { actorName } from "./adminLog";
 
 /**
@@ -20,16 +20,37 @@ export type DirectTo = { uid: string } | { telegramId: string };
 
 interface Sent { name: string; announcementsOff: boolean }
 
+const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"];
+/** The request carries the picture as base64 (a third bigger), and Vercel takes 4.5 MB a request. */
+const MAX_PHOTO_BYTES = 3 * 1024 * 1024;
+
+const toBase64 = (file: File) =>
+  new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result).split(",")[1] ?? "");
+    reader.onerror = () => reject(new Error("Could not read the picture."));
+    reader.readAsDataURL(file);
+  });
+
 export function DirectMessageForm({ to, who, onSent }: { to: DirectTo; who: string; onSent?: () => void }) {
   const { confirm, dialog } = useConfirm();
   const id = useId();
   const [text, setText] = useState("");
   const [button, setButton] = useState({ text: "", url: "" });
+  const [photo, setPhoto] = useState<{ file: File; url: string } | null>(null);
+  useEffect(() => () => { if (photo) URL.revokeObjectURL(photo.url); }, [photo]);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ tone: "success" | "error" | "warning"; text: string } | null>(null);
 
   const hasButton = Boolean(button.text.trim() || button.url.trim());
-  const problem = postProblem({ text, button: hasButton ? button : null, hasPhoto: false });
+  const problem = postProblem({ text, button: hasButton ? button : null, hasPhoto: photo !== null });
+
+  const choosePhoto = (file: File) => {
+    if (!PHOTO_TYPES.includes(file.type)) return setNotice({ tone: "error", text: "Choose a JPG, PNG or WebP picture." });
+    if (file.size > MAX_PHOTO_BYTES) return setNotice({ tone: "error", text: "The picture is over 3 MB. Choose a smaller one." });
+    setNotice(null);
+    setPhoto({ file, url: URL.createObjectURL(file) });
+  };
   const length = postLength(text.trim());
 
   const send = async () => {
@@ -43,7 +64,10 @@ export function DirectMessageForm({ to, who, onSent }: { to: DirectTo; who: stri
       const res = await fetch("/api/bot-broadcast", {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${idToken}` },
-        body: JSON.stringify({ action: "direct", to, text, button: hasButton ? button : null, actor: actorName() }),
+        body: JSON.stringify({
+          action: "direct", to, text, button: hasButton ? button : null, actor: actorName(),
+          photo: photo ? { name: photo.file.name, type: photo.file.type, base64: await toBase64(photo.file) } : null,
+        }),
       });
       const data = (await res.json().catch(() => ({}))) as Partial<Sent> & { error?: string };
       if (!res.ok) {
@@ -51,6 +75,7 @@ export function DirectMessageForm({ to, who, onSent }: { to: DirectTo; who: stri
       } else {
         setText("");
         setButton({ text: "", url: "" });
+        setPhoto(null);
         setNotice({
           tone: "success",
           text: `Sent to ${data.name || who}.${data.announcementsOff ? " They turned your posts off, but a message to them alone still reaches them." : ""}`,
@@ -70,7 +95,7 @@ export function DirectMessageForm({ to, who, onSent }: { to: DirectTo; who: stri
       <Field
         label="Message"
         htmlFor={`${id}-text`}
-        hint={<>{length.toLocaleString("en-US")} of {TEXT_LIMIT.toLocaleString("en-US")} characters. <code className="font-mono">{NAME_TAG}</code> becomes their first name; *bold* and _italic_ work.</>}
+        hint={<>{length.toLocaleString("en-US")} of {(photo ? CAPTION_LIMIT : TEXT_LIMIT).toLocaleString("en-US")} characters{photo ? " (with a picture)" : ""}. <code className="font-mono">{NAME_TAG}</code> becomes their first name; <code className="font-mono">**bold**</code> and <code className="font-mono">_italic_</code> work.</>}
       >
         <Textarea
           id={`${id}-text`}
@@ -82,6 +107,23 @@ export function DirectMessageForm({ to, who, onSent }: { to: DirectTo; who: stri
           placeholder={`Salom ${NAME_TAG}! …`}
         />
       </Field>
+      <Field label="Picture" optional hint="JPG, PNG or WebP, up to 3 MB. It goes above the text, which can then be up to 1,024 characters.">
+        <div className="flex flex-wrap items-center gap-3">
+          {photo && (
+            <img src={photo.url} alt="Chosen picture" width={96} height={54} className="h-[54px] w-24 rounded-md border border-[var(--border-color)] object-cover" />
+          )}
+          <FileButton accept={PHOTO_TYPES.join(",")} onFile={choosePhoto} disabled={busy}>
+            <ImagePlus size={16} aria-hidden="true" />
+            {photo ? "Change picture" : "Add picture"}
+          </FileButton>
+          {photo && (
+            <Button type="button" variant="ghost" size="sm" onClick={() => setPhoto(null)} disabled={busy}>
+              <X aria-hidden="true" />
+              Remove
+            </Button>
+          )}
+        </div>
+      </Field>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Button text" htmlFor={`${id}-btn`} optional>
           <Input id={`${id}-btn`} name="direct-button" autoComplete="off" value={button.text} onChange={(e) => setButton((b) => ({ ...b, text: e.target.value }))} disabled={busy} placeholder="Open Pricing…" />
@@ -90,7 +132,7 @@ export function DirectMessageForm({ to, who, onSent }: { to: DirectTo; who: stri
           <Input id={`${id}-url`} name="direct-link" type="url" inputMode="url" autoComplete="off" spellCheck={false} value={button.url} onChange={(e) => setButton((b) => ({ ...b, url: e.target.value }))} disabled={busy} placeholder="https://www.writeready.uz/pricing…" />
         </Field>
       </div>
-      {(text.trim() || hasButton) && problem && <Notice tone="warning">{problem}</Notice>}
+      {(text.trim() || hasButton || photo) && problem && <Notice tone="warning">{problem}</Notice>}
       {notice && <Notice tone={notice.tone}>{notice.text}</Notice>}
       <div>
         <Button type="submit" loading={busy} disabled={problem !== null}>
