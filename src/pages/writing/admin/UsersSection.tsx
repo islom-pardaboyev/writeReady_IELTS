@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { addDoc, collection, deleteField, doc, increment, serverTimestamp, updateDoc } from "firebase/firestore";
-import { RefreshCw, Trash2, Users } from "lucide-react";
+import { Download, RefreshCw, Trash2, Users } from "lucide-react";
 import { adminDb as db } from "@/firebase/adminConfig";
 import { deleteUserAccount } from "@/firebase/firestore";
 import { useConfirm } from "@/hooks/useConfirm";
 import { formatDateTime } from "@/lib/duration";
-import { CUSTOM_PLAN_PRICES, REPORT_PACKS, customAnalysesOf, customPriceFor, effectivePlan, monthlyLimitOf, type ReportPack } from "@/lib/plans";
+import { CUSTOM_PLAN_PRICES, PLAN_INFO, REPORT_PACKS, customAnalysesOf, customPriceFor, effectivePlan, monthlyLimitOf, type ReportPack } from "@/lib/plans";
 import { hasFreeReportThisWeek } from "@/lib/weeklyFree";
 import { monthAfter, nextRenewal, planCycle, usedThisCycle } from "@shared/planCycle";
 import { cn } from "@/lib/utils";
@@ -17,12 +17,39 @@ import { ListDetail, ListPane, RowList, ListRow, DetailView, DetailHeader, Detai
 import { EmptyState, Field, FilterChips, Initials, LoadError, Notice, RowSkeletons, SearchField, selectClass } from "@/components/staff/parts";
 import { CenterStudentPlan } from "./CenterStudentPlan";
 import { StudentBands } from "./StudentBands";
+import { UserHistory } from "./UserHistory";
+import { useUserReports } from "./userReports";
+import { logAdminAction, type AdminLogInput } from "./adminLog";
+import { csvName, downloadCsv, toCsv } from "./csv";
 import { PLANS, formatDate, isExpiredPaid, isPaying, joinedToday, lastActiveLabel, planBadge, planLabel, planOf, planStatus, uzs, type PlanId } from "./format";
 import type { SectionProps, SetState, UserRow } from "./types";
 
 type Filter = "all" | "today" | "paying" | "custom" | "expired";
 
 const DEFAULT_CUSTOM_ANALYSES = 10;
+
+/** What one month of a plan costs, for the revenue page. Free and lifetime have no monthly price. */
+function monthlyPrice(type: PlanId, analyses: number | null): number {
+  if (type === "custom") return analyses ? customPriceFor(analyses) : 0;
+  if (type === "basic" || type === "standard" || type === "premium") return PLAN_INFO[type].monthlyPriceUZS;
+  return 0;
+}
+
+/** A checkbox for money that was not paid, so the revenue page leaves it out. */
+function GiftToggle({ checked, onChange, disabled }: { checked: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
+  return (
+    <label className="flex w-full cursor-pointer items-center gap-2 text-xs text-[var(--text-secondary)]">
+      <input
+        type="checkbox"
+        className="h-4 w-4 rounded border-[var(--border-strong)] accent-[var(--ink-blue)]"
+        checked={checked}
+        disabled={disabled}
+        onChange={(e) => onChange(e.target.checked)}
+      />
+      Free gift: they did not pay, so it is not counted as income
+    </label>
+  );
+}
 
 function CustomCountSelect({ value, onChange, disabled }: { value: number; onChange: (n: number) => void; disabled?: boolean }) {
   return (
@@ -72,6 +99,9 @@ export function UsersSection({
   const [planChoice, setPlanChoice] = useState<PlanId | null>(null);
   const [countChoice, setCountChoice] = useState(DEFAULT_CUSTOM_ANALYSES);
   const [deleting, setDeleting] = useState(false);
+  // Two boxes, so ticking one never silently ticks the other section's.
+  const [giftBalance, setGiftBalance] = useState(false);
+  const [gift, setGift] = useState(false);
 
   const select = (id: string | null) => {
     setSelectedId(id);
@@ -80,6 +110,8 @@ export function UsersSection({
     setBonusInput("");
     setUsageAdjust("");
     setPlanChoice(null);
+    setGift(false);
+    setGiftBalance(false);
     const u = id ? users.find((x) => x.id === id) : null;
     setCountChoice((u && customAnalysesOf(u)) ?? DEFAULT_CUSTOM_ANALYSES);
   };
@@ -120,9 +152,17 @@ export function UsersSection({
   }, [users, filter, search]);
 
   const selected = users.find((u) => u.id === selectedId) ?? null;
+  // Read once and shared by the average band and the history below it.
+  const reports = useUserReports(selected?.id ?? null);
 
   const patchUser = (id: string, updates: Partial<UserRow>) =>
     setUsers((p) => p.map((u) => (u.id === id ? { ...u, ...updates } : u)));
+
+  /** Writes the log line; the text to add to the notice when that failed. */
+  const log = async (user: UserRow, input: Omit<AdminLogInput, "uid" | "email">) =>
+    (await logAdminAction(db, { ...input, uid: user.id, email: user.email || undefined }))
+      ? ""
+      : " (It could not be written to the activity log.)";
 
   const save = async (work: () => Promise<string>, failText: string) => {
     setBusy(true);
@@ -152,10 +192,18 @@ export function UsersSection({
       patchUser(user.id, { ...updates, customAnalyses: custom });
       setPlanChoice(null);
       const label = PLANS.find((p) => p.id === type)!.label;
-      return type === "free" ? "Plan removed. This user is on Free now."
+      const price = monthlyPrice(type, analyses);
+      const warn = await log(user, {
+        kind: "plan_change",
+        summary: `${planLabel(user)} → ${type === "custom" ? `Customizable (${analyses} a month)` : label}${updates.expiresAt ? `, until ${formatDate(updates.expiresAt)}` : ""}${price && gift ? ", free gift" : ""}`,
+        amountUZS: price || undefined,
+        income: price > 0 && !gift,
+      });
+      setGift(false);
+      return (type === "free" ? "Plan removed. This user is on Free now."
         : type === "forever" ? "Lifetime access granted."
         : type === "custom" ? `Customizable plan (${analyses} reports a month) active until ${formatDate(expiresAt)}.`
-        : `${label} plan active until ${formatDate(expiresAt)}.`;
+        : `${label} plan active until ${formatDate(expiresAt)}.`) + warn;
     }, "Could not change the plan. Try again.");
 
   const renewPlan = (user: UserRow) =>
@@ -163,14 +211,23 @@ export function UsersSection({
       const expiresAt = monthAfter(user.expiresAt);
       await updateDoc(doc(db, "users", user.id), { expiresAt });
       patchUser(user.id, { expiresAt });
-      return `Renewed until ${formatDate(expiresAt)}.`;
+      const price = monthlyPrice(planOf(user), customAnalysesOf(user));
+      const warn = await log(user, {
+        kind: "plan_renew",
+        summary: `${planLabel(user)} renewed: ${formatDate(user.expiresAt) ?? "no end date"} → ${formatDate(expiresAt)}${price && gift ? ", free gift" : ""}`,
+        amountUZS: price || undefined,
+        income: price > 0 && !gift,
+      });
+      setGift(false);
+      return `Renewed until ${formatDate(expiresAt)}.${warn}`;
     }, "Could not renew the plan. Try again.");
 
   const changeCustomCount = (user: UserRow, analyses: number) =>
     save(async () => {
       await updateDoc(doc(db, "users", user.id), { customAnalyses: analyses });
       patchUser(user.id, { customAnalyses: analyses });
-      return `Now ${analyses} reports a month. The end date stays ${formatDate(user.expiresAt) ?? "the same"}.`;
+      const warn = await log(user, { kind: "custom_count", summary: `Reports a month: ${customAnalysesOf(user) ?? "none"} → ${analyses}` });
+      return `Now ${analyses} reports a month. The end date stays ${formatDate(user.expiresAt) ?? "the same"}.${warn}`;
     }, "Could not change the number of reports. Try again.");
 
   const addBalance = async (user: UserRow) => {
@@ -183,7 +240,14 @@ export function UsersSection({
       const next = (user.balanceUZS ?? 0) + n;
       patchUser(user.id, { balanceUZS: next });
       setAmount("");
-      setNotice({ tone: "success", text: `Added ${uzs(n)}. New balance: ${uzs(next)}.` });
+      const warn = await log(user, {
+        kind: "balance_add",
+        summary: `+${uzs(n)}, balance ${uzs(user.balanceUZS ?? 0)} → ${uzs(next)}${giftBalance ? ", free gift" : ""}`,
+        amountUZS: n,
+        income: !giftBalance,
+      });
+      setGiftBalance(false);
+      setNotice({ tone: "success", text: `Added ${uzs(n)}. New balance: ${uzs(next)}.${warn}` });
     } catch (e) {
       console.error(e);
       setNotice({ tone: "error", text: "Could not add to the balance. Try again." });
@@ -209,7 +273,9 @@ export function UsersSection({
           priceUZS: pack.priceUZS,
           createdAt: serverTimestamp(),
         });
-        setNotice({ tone: "success", text: `Added ${pack.analyses} reports. They now have ${next} bonus reports.` });
+        // The sale itself is counted from pack_orders, so the log line is not income.
+        const warn = await log(user, { kind: "pack_add", summary: `${pack.analyses}-report pack, bonus reports ${user.bonusAnalyses ?? 0} → ${next}`, amountUZS: pack.priceUZS });
+        setNotice({ tone: "success", text: `Added ${pack.analyses} reports. They now have ${next} bonus reports.${warn}` });
       } catch (e) {
         console.error(e);
         setNotice({ tone: "error", text: `The ${pack.analyses} reports were added (${next} bonus reports now), but the sale could not be recorded. Note it down by hand.` });
@@ -230,7 +296,8 @@ export function UsersSection({
       await updateDoc(doc(db, "users", user.id), { bonusAnalyses: n });
       patchUser(user.id, { bonusAnalyses: n });
       setBonusInput("");
-      setNotice({ tone: "success", text: `Bonus reports set to ${n}.` });
+      const warn = await log(user, { kind: "bonus_set", summary: `Bonus reports ${user.bonusAnalyses ?? 0} → ${n}` });
+      setNotice({ tone: "success", text: `Bonus reports set to ${n}.${warn}` });
     } catch (e) {
       console.error(e);
       setNotice({ tone: "error", text: "Could not change the bonus reports. Try again." });
@@ -245,7 +312,8 @@ export function UsersSection({
     try {
       await updateDoc(doc(db, "users", user.id), { balanceUZS: 0 });
       patchUser(user.id, { balanceUZS: 0 });
-      setNotice({ tone: "success", text: "Balance reset to 0 UZS." });
+      const warn = await log(user, { kind: "balance_reset", summary: `Balance ${uzs(user.balanceUZS ?? 0)} → 0`, amountUZS: user.balanceUZS ?? 0 });
+      setNotice({ tone: "success", text: `Balance reset to 0 UZS.${warn}` });
     } catch (e) {
       console.error(e);
       setNotice({ tone: "error", text: "Could not reset the balance. Try again." });
@@ -271,7 +339,8 @@ export function UsersSection({
       await updateDoc(doc(db, "users", user.id), { usage });
       patchUser(user.id, { usage });
       setUsageAdjust("");
-      setNotice({ tone: "success", text: `Now ${limit - nextUsed} of ${limit} analyses left this month.` });
+      const warn = await log(user, { kind: "usage_adjust", summary: `Used this month ${used} → ${nextUsed} of ${limit}` });
+      setNotice({ tone: "success", text: `Now ${limit - nextUsed} of ${limit} analyses left this month.${warn}` });
     } catch (e) {
       console.error(e);
       setNotice({ tone: "error", text: "Could not update this month's usage. Try again." });
@@ -288,6 +357,7 @@ export function UsersSection({
     setDeleting(true);
     try {
       await deleteUserAccount(user.id, db);
+      await log(user, { kind: "user_delete", summary: `Deleted ${user.email || user.id} (${planLabel(user)}, balance ${uzs(user.balanceUZS ?? 0)})` });
       setUsers((p) => p.filter((u) => u.id !== user.id));
       select(null);
     } catch (e) {
@@ -297,14 +367,30 @@ export function UsersSection({
     setDeleting(false);
   };
 
+  // The list as it is shown: the current search and filter.
+  const exportUsers = () => {
+    downloadCsv(csvName(filter === "all" ? "users" : `users-${filter}`), toCsv(
+      ["Email or login", "Plan", "Plan status", "Plan ends", "Balance (UZS)", "Bonus reports", "Joined", "Last active", "Center student", "User ID"],
+      filtered.map((u) => [
+        u.email, planLabel(u), planStatus(u), u.expiresAt || "", u.balanceUZS ?? 0, u.bonusAnalyses ?? 0,
+        u.createdAt ? u.createdAt.slice(0, 10) : "", u.lastActiveAt ? u.lastActiveAt.slice(0, 10) : "", !!u.centerStudent, u.id,
+      ]),
+    ));
+  };
+
   const listPane = (
     <ListPane
       title="Users"
       count={users.length}
       action={
-        <Button variant="ghost" size="icon" className="h-8 w-8" onClick={reload} disabled={loading} aria-label="Reload users" title="Reload users">
-          <RefreshCw className={cn(loading && "animate-spin motion-reduce:animate-none")} aria-hidden="true" />
-        </Button>
+        <>
+          <Button variant="ghost" size="icon" className="h-8 w-8" onClick={exportUsers} disabled={filtered.length === 0} aria-label="Download this list as CSV" title="Download this list as CSV">
+            <Download aria-hidden="true" />
+          </Button>
+          <Button variant="ghost" size="icon" className="h-8 w-8" onClick={reload} disabled={loading} aria-label="Reload users" title="Reload users">
+            <RefreshCw className={cn(loading && "animate-spin motion-reduce:animate-none")} aria-hidden="true" />
+          </Button>
+        </>
       }
       toolbar={
         <>
@@ -395,7 +481,7 @@ export function UsersSection({
         />
         {notice && <Notice tone={notice.tone} className="mt-5">{notice.text}</Notice>}
 
-        <StudentBands uid={selected.id} />
+        <StudentBands reports={reports} />
 
         <DetailSection title="Balance" description="Used to pay for Human Check reviews.">
           <p className="font-mono text-3xl font-semibold tabular-nums text-[var(--text-primary)]">{uzs(selected.balanceUZS ?? 0)}</p>
@@ -410,6 +496,7 @@ export function UsersSection({
             <Button type="button" variant="outline" disabled={busy || (selected.balanceUZS ?? 0) === 0} onClick={() => resetBalance(selected)}>
               Reset to 0
             </Button>
+            <GiftToggle checked={giftBalance} onChange={setGiftBalance} disabled={busy} />
           </form>
         </DetailSection>
 
@@ -500,6 +587,7 @@ export function UsersSection({
                 Check the transfer was {uzs(customPriceFor(countChoice))}.
                 {usedThisMonth > 0 && ` The ${usedThisMonth} already used this month still count.`}
               </p>
+              <GiftToggle checked={gift} onChange={setGift} disabled={busy} />
             </form>
           ))}
 
@@ -509,6 +597,7 @@ export function UsersSection({
                 {planChoice === "free" ? "Remove paid plan" : `Switch to ${PLANS.find((p) => p.id === planChoice)!.label}`}
               </Button>
               <Button variant="ghost" onClick={() => setPlanChoice(null)}>Cancel</Button>
+              {monthlyPrice(planChoice, null) > 0 && <GiftToggle checked={gift} onChange={setGift} disabled={busy} />}
             </div>
           )}
 
@@ -538,6 +627,7 @@ export function UsersSection({
               <p className="text-xs text-[var(--text-secondary)]">
                 {expired || !selected.expiresAt ? "The new month starts today." : "Adds one month to the current end date."}
               </p>
+              <GiftToggle checked={gift} onChange={setGift} disabled={busy} />
             </div>
           )}
           </>)}
@@ -626,6 +716,8 @@ export function UsersSection({
             ]}
           />
         </DetailSection>
+
+        <UserHistory uid={selected.id} reports={reports} />
 
         <DetailSection title="Delete user" description="Removes this person's profile, reports, Human Check requests and notifications. This cannot be undone.">
           <Button variant="dangerOutline" onClick={() => deleteUser(selected)} loading={deleting}>

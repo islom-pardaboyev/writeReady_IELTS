@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/input";
 import { Field, Notice, PageHeading, Switch } from "@/components/staff/parts";
 import { uzs } from "./format";
+import { logAdminAction } from "./adminLog";
 
 export function SettingsSection() {
   const [loading, setLoading] = useState(true);
@@ -49,6 +50,7 @@ export function SettingsSection() {
     setEnabled(next);
     try {
       await setFeatureFlag("humanCheck", next, db);
+      await logAdminAction(db, { kind: "settings", summary: `Human Check turned ${next ? "on" : "off"} for students` });
     } catch (e) {
       console.error(e);
       setEnabled(!next);
@@ -64,6 +66,7 @@ export function SettingsSection() {
     setNotice(null);
     try {
       await setHumanCheckPrice(n, db);
+      await logAdminAction(db, { kind: "settings", summary: `Human Check price ${uzs(savedPrice)} → ${uzs(n)}` });
       setSavedPrice(n);
       setNotice({ tone: "success", text: `Price saved: ${uzs(n)} per review.` });
     } catch (e) {
@@ -81,6 +84,7 @@ export function SettingsSection() {
     setNotice(null);
     try {
       await setHumanCheckPlatformFee(n, db);
+      await logAdminAction(db, { kind: "settings", summary: `Human Check fee ${uzs(savedFee)} → ${uzs(n)}` });
       setSavedFee(n);
       setNotice({ tone: "success", text: `Platform fee saved: ${uzs(n)} per review.` });
     } catch (e) {

@@ -1,16 +1,14 @@
-import { useEffect, useState } from "react";
-import { collection, getDocs, query, where } from "firebase/firestore";
-import { adminDb as db } from "@/firebase/adminConfig";
-import { overallFromTaskAverages, reportBand, toHalfBand, writingBand } from "@shared/bandScore";
+import { overallFromTaskAverages, toHalfBand, writingBand } from "@shared/bandScore";
 import { isTask1 } from "@/lib/dashboardStats";
 import { cn } from "@/lib/utils";
 import { Notice } from "@/components/staff/parts";
 import { DetailSection } from "@/components/staff/ListDetail";
+import type { UserReports } from "./userReports";
 
 /**
  * A student's average AI band, for comparing with the band they report from a
- * real exam. Every report they have is read (one uid filter, so no index) and
- * averaged here: Task 1, Task 2 and all of them together.
+ * real exam. Every report they have is read once by useUserReports (one uid
+ * filter, so no index) and averaged here: Task 1, Task 2 and all of them together.
  */
 
 interface Bands {
@@ -49,32 +47,14 @@ function Tile({ label, values, tone, avgOverride }: { label: string; values: num
   );
 }
 
-export function StudentBands({ uid }: { uid: string }) {
-  const [bands, setBands] = useState<Bands | null>(null);
-  const [failed, setFailed] = useState(false);
-
-  useEffect(() => {
-    let cancelled = false;
-    setBands(null);
-    setFailed(false);
-    getDocs(query(collection(db, "feedback_reports"), where("uid", "==", uid)))
-      .then((snap) => {
-        if (cancelled) return;
-        const next: Bands = { task1: [], task2: [] };
-        snap.docs.forEach((d) => {
-          const data = d.data();
-          const band = reportBand(data.scores);
-          if (band === null) return;
-          (isTask1(data.taskType) ? next.task1 : next.task2).push(band);
-        });
-        setBands(next);
-      })
-      .catch((e) => {
-        console.error(e);
-        if (!cancelled) setFailed(true);
-      });
-    return () => { cancelled = true; };
-  }, [uid]);
+export function StudentBands({ reports }: { reports: UserReports }) {
+  const failed = reports.status === "failed";
+  const bands: Bands | null = reports.status === "ready"
+    ? {
+        task1: reports.items.filter((r) => r.band !== null && isTask1(r.taskType)).map((r) => r.band!),
+        task2: reports.items.filter((r) => r.band !== null && !isTask1(r.taskType)).map((r) => r.band!),
+      }
+    : null;
 
   const t1 = mean(bands?.task1 ?? []);
   const t2 = mean(bands?.task2 ?? []);

@@ -13,6 +13,8 @@ export type AdminSection =
   | "centers"
   | "teachers"
   | "usage"
+  | "revenue"
+  | "log"
   | "settings";
 
 /** A request from another screen, e.g. Home asking Users to open a record. */

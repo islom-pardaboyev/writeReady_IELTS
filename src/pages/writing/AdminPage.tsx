@@ -6,6 +6,7 @@ import {
   Building2,
   FileText,
   GraduationCap,
+  History,
   Image,
   LayoutDashboard,
   Megaphone,
@@ -15,6 +16,7 @@ import {
   Settings,
   Trophy,
   Users,
+  Wallet,
 } from "lucide-react";
 import { adminDb as db, adminAuth, ADMIN_EMAIL, OWNER_EMAIL, endSessionWithoutRole, staffSessionOf } from "@/firebase/adminConfig";
 import { useAuth } from "@/hooks/useAuth";
@@ -34,6 +36,8 @@ import { BlogSection } from "./admin/BlogSection";
 import { SettingsSection } from "./admin/SettingsSection";
 import { UsageSection } from "./admin/UsageSection";
 import { SamplesSection } from "./admin/SamplesSection";
+import { RevenueSection } from "./admin/RevenueSection";
+import { ActivityLogSection } from "./admin/ActivityLogSection";
 import type { AdminSection, Intent, PendingReview, UserRow } from "./admin/types";
 
 /**
@@ -288,6 +292,13 @@ function AdminPanel() {
       ],
     },
     {
+      label: "Money",
+      items: [
+        { id: "revenue", label: "Revenue", icon: Wallet },
+        { id: "log", label: "Activity log", icon: History },
+      ],
+    },
+    {
       label: "Site",
       items: [
         { id: "usage", label: "AI usage", icon: Activity },
@@ -331,6 +342,8 @@ function AdminPanel() {
       {section === "teachers" && <TeachersSection {...common} pending={pending} onCountsChange={loadPending} />}
       {section === "blog" && <BlogSection {...common} />}
       {section === "usage" && <UsageSection />}
+      {section === "revenue" && <RevenueSection />}
+      {section === "log" && <ActivityLogSection onOpenUser={(id) => go("users", { id })} />}
       {section === "settings" && <SettingsSection />}
     </StaffShell>
   );

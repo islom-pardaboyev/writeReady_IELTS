@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { addDoc, collection, deleteDoc, doc, getDocs, query, serverTimestamp, updateDoc, where, writeBatch } from "firebase/firestore";
 import { Building2, Eye, EyeOff, Pencil, Plus, RefreshCw, Trash2, UserPlus } from "lucide-react";
 import { adminDb as db } from "@/firebase/adminConfig";
+import { logAdminAction } from "./adminLog";
 import { useConfirm } from "@/hooks/useConfirm";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/Button";
@@ -250,6 +251,14 @@ export function CentersSection({ intent, clearIntent }: SectionProps) {
         at: serverTimestamp(),
       });
       await updateDoc(doc(db, "learningCenters", c.id), { paymentStatus: "paid" });
+      // The revenue page counts this payment from the payments record, not from the log.
+      await logAdminAction(db, {
+        kind: "center_payment",
+        centerId: c.id,
+        centerName: c.name,
+        summary: `${c.name}: payment recorded${c.contractMonths ? ` for ${c.contractMonths} ${c.contractMonths === 1 ? "month" : "months"}` : ""}${c.expiresAt ? `, contract to ${c.expiresAt}` : ""}`,
+        amountUZS: c.paymentAmount,
+      });
       setCenters((prev) => prev.map((x) => (x.id === c.id ? { ...x, paymentStatus: "paid" } : x)));
       await loadPayments(c.id);
     } catch (e) {
@@ -442,6 +451,7 @@ export function CentersSection({ intent, clearIntent }: SectionProps) {
   const deleteCenter = async (c: Center) => {
     if (!(await confirm(`Delete ${c.name}? The center loses access to its portal. Student accounts are not deleted.`, { title: "Delete learning center?", destructive: true, confirmLabel: "Delete center" }))) return;
     await deleteDoc(doc(db, "learningCenters", c.id));
+    await logAdminAction(db, { kind: "center_delete", centerId: c.id, centerName: c.name, summary: `Deleted ${c.name}` });
     setCenters((prev) => prev.filter((x) => x.id !== c.id));
     select(null);
   };
