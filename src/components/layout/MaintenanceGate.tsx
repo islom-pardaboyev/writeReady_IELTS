@@ -47,7 +47,8 @@ export function MaintenanceGate({ children }: { children: ReactNode }) {
   // "this site is closed" must never read as "this card is fake".
   // The sample-answer pages are static HTML that stays up whatever the
   // switch says, so the app shows them too rather than a spinner over them.
-  if (STAFF_PATHS.has(location.pathname) || /^\/v(\/|$)/i.test(location.pathname) || /^\/questions(\/|$)/.test(location.pathname)) return <>{children}</>;
+  // /admin/<section> counts as /admin (src/pages/writing/AdminPage.tsx).
+  if (STAFF_PATHS.has(location.pathname.replace(/^\/admin\/[^/]+$/, '/admin')) || /^\/v(\/|$)/i.test(location.pathname) || /^\/questions(\/|$)/.test(location.pathname)) return <>{children}</>;
   if (isAdmin) return <>{children}</>;
   if (status?.enabled) return <MaintenancePage startedAt={status.startedAt} endsAt={status.endsAt} />;
   return <>{children}</>;

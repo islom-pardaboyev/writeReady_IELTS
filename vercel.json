@@ -21,7 +21,7 @@
 
     { "source": "/", "destination": "/index.html" },
     { "source": "/(auth|dashboard|pricing|account|admin|center-admin|teacher-portal|blog|privacy|terms|faq)", "destination": "/index.html" },
-    { "source": "/(feedback|human-review|blog|tg|join)/([^/]+)", "destination": "/index.html" },
+    { "source": "/(feedback|human-review|blog|tg|join|admin)/([^/]+)", "destination": "/index.html" },
     { "source": "/writing/(mock|practice|relax|quick|report-quick|report-mock)", "destination": "/index.html" },
     { "source": "/(v|V)", "destination": "/index.html" },
     { "source": "/(v|V)/([^/]+)", "destination": "/index.html" },

@@ -219,6 +219,8 @@ export function SearchField({
       if (e.key !== "/" || e.metaKey || e.ctrlKey || e.altKey) return;
       const t = e.target as HTMLElement | null;
       if (t && (t.closest("input, textarea, select, [contenteditable='true']"))) return;
+      // Admin sections opened before stay mounted but hidden; only the one on screen answers.
+      if (!inputRef.current || inputRef.current.offsetParent === null) return;
       e.preventDefault();
       inputRef.current?.focus();
     };

@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useNavigate, useParams } from "react-router";
 import { collection, getCountFromServer, getDocs, limit, orderBy, query, where } from "firebase/firestore";
 import { onAuthStateChanged, signOut as fbSignOut } from "firebase/auth";
 import {
@@ -74,10 +75,35 @@ export default function Admin() {
   return <AdminPanel />;
 }
 
+/** Every section's address: /admin for the overview, /admin/<id> for the rest. */
+const SECTIONS: AdminSection[] = [
+  "home", "task1", "task2", "blog", "announcements", "telegram", "samples", "users", "promo",
+  "leaderboard", "centers", "teachers", "usage", "revenue", "log", "settings",
+];
+const isSection = (v: string | undefined): v is AdminSection => !!v && (SECTIONS as string[]).includes(v);
+const pathOf = (s: AdminSection) => (s === "home" ? "/admin" : `/admin/${s}`);
+
+/** Sections that show the user list; it is the biggest download, so it waits for one of them. */
+const NEEDS_USERS: AdminSection[] = ["home", "users", "promo"];
+
 function AdminPanel() {
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [adminUser, setAdminUser] = useState("Admin");
-  const [section, setSection] = useState<AdminSection>("home");
+  // The section lives in the address, so a reload or a shared link opens it
+  // again, and Back and Forward move between sections.
+  const { section: param } = useParams();
+  const navigate = useNavigate();
+  const section: AdminSection = isSection(param) ? param : "home";
+  useEffect(() => {
+    if (param !== undefined && (!isSection(param) || param === "home")) navigate("/admin", { replace: true });
+  }, [param, navigate]);
+  // Sections opened once stay mounted (hidden) while another is shown, so
+  // going back to one shows what it had instead of downloading it again.
+  // Each has its own Refresh for fresh data.
+  const [visited, setVisited] = useState<Set<AdminSection>>(() => new Set([section]));
+  useEffect(() => {
+    setVisited((v) => (v.has(section) ? v : new Set(v).add(section)));
+  }, [section]);
   const [intent, setIntent] = useState<Intent | null>(null);
 
   const [users, setUsers] = useState<UserRow[]>([]);
@@ -238,10 +264,17 @@ function AdminPanel() {
 
   useEffect(() => {
     if (!isLoggedIn) return;
-    loadUsers();
     loadPromptCounts();
     loadPending();
-  }, [isLoggedIn, loadUsers, loadPromptCounts, loadPending]);
+  }, [isLoggedIn, loadPromptCounts, loadPending]);
+
+  const [usersRequested, setUsersRequested] = useState(false);
+  const needsUsers = NEEDS_USERS.includes(section);
+  useEffect(() => {
+    if (!isLoggedIn || !needsUsers || usersRequested) return;
+    setUsersRequested(true);
+    loadUsers();
+  }, [isLoggedIn, needsUsers, usersRequested, loadUsers]);
 
   const inPrompts = section === "task1" || section === "task2";
   // The list shows its skeleton from the moment the section opens, not only
@@ -252,9 +285,9 @@ function AdminPanel() {
   }, [isLoggedIn, inPrompts, promptsLoaded, loadPrompts]);
 
   const go = useCallback((next: AdminSection, extra?: Omit<Intent, "section">) => {
-    setSection(next);
     setIntent(extra ? { section: next, ...extra } : null);
-  }, []);
+    navigate(pathOf(next));
+  }, [navigate]);
 
   const clearIntent = useCallback(() => setIntent(null), []);
 
@@ -263,7 +296,9 @@ function AdminPanel() {
     localStorage.removeItem("adminUser");
     await fbSignOut(adminAuth).catch(() => {});
     setIsLoggedIn(false);
-    setSection("home");
+    setUsersRequested(false);
+    setVisited(new Set(["home"]));
+    navigate("/admin", { replace: true });
   };
 
   if (!isLoggedIn) return <AdminLogin onLogin={(u) => { setAdminUser(u); setIsLoggedIn(true); }} />;
@@ -312,8 +347,11 @@ function AdminPanel() {
     },
   ];
 
-  const sectionIntent = intent?.section === section ? intent : null;
-  const common = { intent: sectionIntent, clearIntent };
+  // Each section gets only a request meant for it: hidden sections stay mounted too.
+  const propsFor = (id: AdminSection) => ({ intent: intent?.section === id ? intent : null, clearIntent });
+  /** A section once it has been opened; shown only while it is the current one. */
+  const keep = (id: AdminSection, node: ReactNode) =>
+    visited.has(id) || id === section ? <div key={id} hidden={id !== section}>{node}</div> : null;
 
   return (
     <StaffShell
@@ -324,7 +362,7 @@ function AdminPanel() {
       onNavigate={(id) => go(id)}
       onSignOut={signOut}
     >
-      {section === "home" && (
+      {keep("home", (
         <AdminHome
           users={users}
           usersLoading={usersLoading}
@@ -335,22 +373,22 @@ function AdminPanel() {
           go={go}
           refresh={() => { loadUsers(); if (promptsLoaded) loadPrompts(); else loadPromptCounts(); loadPending(); }}
         />
-      )}
-      {section === "task1" && <PromptsSection key="task1" task={1} list={task1} setList={setTask1} loading={listPending} failed={listFailed} reload={loadPrompts} {...common} />}
-      {section === "task2" && <PromptsSection key="task2" task={2} list={task2} setList={setTask2} loading={listPending} failed={listFailed} reload={loadPrompts} {...common} />}
-      {section === "users" && <UsersSection users={users} setUsers={setUsers} loading={usersLoading} failed={failed.users} reload={loadUsers} {...common} />}
-      {section === "promo" && <PromoSection users={users} onOpenUser={(id) => go("users", { id })} />}
-      {section === "leaderboard" && <LeaderboardSection />}
-      {section === "announcements" && <AnnouncementsSection {...common} />}
-      {section === "telegram" && <TelegramBotSection />}
-      {section === "samples" && <SamplesSection />}
-      {section === "centers" && <CentersSection {...common} />}
-      {section === "teachers" && <TeachersSection {...common} pending={pending} onCountsChange={loadPending} />}
-      {section === "blog" && <BlogSection {...common} />}
-      {section === "usage" && <UsageSection />}
-      {section === "revenue" && <RevenueSection />}
-      {section === "log" && <ActivityLogSection onOpenUser={(id) => go("users", { id })} />}
-      {section === "settings" && <SettingsSection />}
+      ))}
+      {keep("task1", <PromptsSection key="task1" task={1} list={task1} setList={setTask1} loading={listPending} failed={listFailed} reload={loadPrompts} {...propsFor("task1")} />)}
+      {keep("task2", <PromptsSection key="task2" task={2} list={task2} setList={setTask2} loading={listPending} failed={listFailed} reload={loadPrompts} {...propsFor("task2")} />)}
+      {keep("users", <UsersSection users={users} setUsers={setUsers} loading={usersLoading} failed={failed.users} reload={loadUsers} {...propsFor("users")} />)}
+      {keep("promo", <PromoSection users={users} onOpenUser={(id) => go("users", { id })} />)}
+      {keep("leaderboard", <LeaderboardSection />)}
+      {keep("announcements", <AnnouncementsSection {...propsFor("announcements")} />)}
+      {keep("telegram", <TelegramBotSection />)}
+      {keep("samples", <SamplesSection />)}
+      {keep("centers", <CentersSection {...propsFor("centers")} />)}
+      {keep("teachers", <TeachersSection {...propsFor("teachers")} pending={pending} onCountsChange={loadPending} />)}
+      {keep("blog", <BlogSection {...propsFor("blog")} />)}
+      {keep("usage", <UsageSection />)}
+      {keep("revenue", <RevenueSection />)}
+      {keep("log", <ActivityLogSection onOpenUser={(id) => go("users", { id })} />)}
+      {keep("settings", <SettingsSection />)}
     </StaffShell>
   );
 }

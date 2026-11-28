@@ -42,7 +42,7 @@ const ROUTE_TITLES: [RegExp, TitleFor][] = [
   [/^\/blog(\/[^/]+)?$/, 'IELTS Blog'],
   // The pages set their full title themselves once their data is in.
   [/^\/questions(\/[^/]+\/[^/]+)?$/, 'IELTS Writing Sample Answers'],
-  [/^\/admin$/, 'Admin'],
+  [/^\/admin(\/[^/]+)?$/, 'Admin'],
   [/^\/teacher-portal$/, 'Teacher portal'],
   [/^\/center-admin$/, 'Learning center portal'],
 ];

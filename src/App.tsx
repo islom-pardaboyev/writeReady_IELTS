@@ -96,6 +96,7 @@ export default function App() {
             <Route path="/pricing" element={withSuspense(<PricingPage />)} />
             <Route path="/account" element={withSuspense(<AccountPage />)} />
             <Route path="/admin" element={withSuspense(<Admin />)} />
+            <Route path="/admin/:section" element={withSuspense(<Admin />)} />
             <Route path="/center-admin" element={withSuspense(<CenterAdminPage />)} />
             <Route path="/teacher-portal" element={withSuspense(<TeacherPortalPage />)} />
             <Route path="/human-review/:id" element={withSuspense(<HumanReviewPage />)} />
