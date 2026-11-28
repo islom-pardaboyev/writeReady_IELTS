@@ -16,13 +16,29 @@ export function timeAgo(date?: Date | string | null): string {
   if (!date) return "";
   const d = date instanceof Date ? date : new Date(date);
   if (Number.isNaN(d.getTime())) return "";
-  const mins = Math.round((Date.now() - d.getTime()) / 60_000);
+  // Rounded down, never up: 1 h 31 min is "1 hour ago", not "2 hours ago".
+  const mins = Math.floor((Date.now() - d.getTime()) / 60_000);
   if (mins < 60) return rtf.format(-Math.max(mins, 0), "minute");
-  const hrs = Math.round(mins / 60);
+  const hrs = Math.floor(mins / 60);
   if (hrs < 24) return rtf.format(-hrs, "hour");
-  const days = Math.round(hrs / 24);
+  // Calendar days on this computer's clock, so "yesterday" is the day before
+  // today. Counting 24-hour blocks called Saturday 23:00 "yesterday" on Monday.
+  const days = daysAgo(d);
   if (days < 7) return rtf.format(-days, "day");
   return formatDate(d) ?? "";
+}
+
+/** Calendar days from the date to today (0 = today, 1 = yesterday). */
+export function daysAgo(d: Date): number {
+  return -(daysUntil(d.toISOString()) ?? 0);
+}
+
+/** YYYY-MM-DD in this computer's time zone. toISOString() gives the UTC day, which is the day before for anything after midnight in Tashkent until 05:00. */
+export function localDayKey(iso?: string | null): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
 /** Whole days from today to the date (negative when in the past). */
@@ -121,5 +137,6 @@ export function joinedToday(u: UserRow): boolean {
 export function lastActiveLabel(u: Pick<UserRow, "lastActiveAt">): string {
   const ago = timeAgo(u.lastActiveAt);
   if (!ago) return "Not active yet";
-  return Date.now() - new Date(u.lastActiveAt!).getTime() < 7 * DAY ? `Active ${ago}` : `Active on ${ago}`;
+  // Same cut-off as timeAgo(), so "on" goes exactly with a plain date.
+  return daysAgo(new Date(u.lastActiveAt!)) < 7 ? `Active ${ago}` : `Active on ${ago}`;
 }

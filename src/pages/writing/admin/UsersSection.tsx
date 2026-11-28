@@ -21,7 +21,7 @@ import { UserHistory } from "./UserHistory";
 import { useUserReports } from "./userReports";
 import { logAdminAction, type AdminLogInput } from "./adminLog";
 import { csvName, downloadCsv, toCsv } from "./csv";
-import { PLANS, formatDate, isExpiredPaid, isPaying, joinedToday, lastActiveLabel, planBadge, planLabel, planOf, planStatus, uzs, type PlanId } from "./format";
+import { PLANS, formatDate, isExpiredPaid, isPaying, joinedToday, lastActiveLabel, localDayKey, planBadge, planLabel, planOf, planStatus, uzs, type PlanId } from "./format";
 import type { SectionProps, SetState, UserRow } from "./types";
 
 type Filter = "all" | "today" | "paying" | "custom" | "expired";
@@ -373,7 +373,7 @@ export function UsersSection({
       ["Email or login", "Plan", "Plan status", "Plan ends", "Balance (UZS)", "Bonus reports", "Joined", "Last active", "Center student", "User ID"],
       filtered.map((u) => [
         u.email, planLabel(u), planStatus(u), u.expiresAt || "", u.balanceUZS ?? 0, u.bonusAnalyses ?? 0,
-        u.createdAt ? u.createdAt.slice(0, 10) : "", u.lastActiveAt ? u.lastActiveAt.slice(0, 10) : "", !!u.centerStudent, u.id,
+        localDayKey(u.createdAt), localDayKey(u.lastActiveAt), !!u.centerStudent, u.id,
       ]),
     ));
   };
