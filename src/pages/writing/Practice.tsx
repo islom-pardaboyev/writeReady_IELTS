@@ -57,10 +57,12 @@ interface Task2 {
 }
 
 function hasAccess(data: Record<string, unknown>): boolean {
-  // AI feedback for exercises requires an active paid plan — no free weekly
-  // report or bonus credits here (those still work in the other modes). A
-  // learning-center student holds their center's plan until its contract ends.
-  return effectivePlan(data) !== "free";
+  // Practice gives the full report only: an active paid plan, or bonus reports
+  // (a promo code, a pack, an admin's gift), which are full reports too. The
+  // score-only weekly free report is not enough. A learning-center student
+  // holds their center's plan until its contract ends.
+  if (effectivePlan(data) !== "free") return true;
+  return typeof data.bonusAnalyses === "number" && data.bonusAnalyses > 0;
 }
 
 function Practice() {

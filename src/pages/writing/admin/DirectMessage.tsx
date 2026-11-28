@@ -84,10 +84,10 @@ export function DirectMessageForm({ to, who, onSent }: { to: DirectTo; who: stri
       </Field>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Button text" htmlFor={`${id}-btn`} optional>
-          <Input id={`${id}-btn`} name="direct-button" autoComplete="off" value={button.text} onChange={(e) => setButton((b) => ({ ...b, text: e.target.value }))} disabled={busy} placeholder="Open Pricing" />
+          <Input id={`${id}-btn`} name="direct-button" autoComplete="off" value={button.text} onChange={(e) => setButton((b) => ({ ...b, text: e.target.value }))} disabled={busy} placeholder="Open Pricing…" />
         </Field>
         <Field label="Button link" htmlFor={`${id}-url`} optional>
-          <Input id={`${id}-url`} name="direct-link" type="url" inputMode="url" autoComplete="off" spellCheck={false} value={button.url} onChange={(e) => setButton((b) => ({ ...b, url: e.target.value }))} disabled={busy} placeholder="https://www.writeready.uz/pricing" />
+          <Input id={`${id}-url`} name="direct-link" type="url" inputMode="url" autoComplete="off" spellCheck={false} value={button.url} onChange={(e) => setButton((b) => ({ ...b, url: e.target.value }))} disabled={busy} placeholder="https://www.writeready.uz/pricing…" />
         </Field>
       </div>
       {(text.trim() || hasButton) && problem && <Notice tone="warning">{problem}</Notice>}

@@ -101,7 +101,10 @@ async function consumeCredit(uid: string, { fullOnly = false } = {}): Promise<{ 
 
     // Takes the credit and writes down the pending charge api/feedback.ts
     // settles. Everything goes in one write, refunds from the sweep included.
-    const take = (src: CreditSource, fields: Record<string, unknown>) => {
+    const take = (src: CreditSource, rest: Record<string, unknown>) => {
+      // A bonus report is a full report, so its practice exercises can be
+      // checked for a while after (api/check-practice.ts).
+      const fields = src === 'bonus' ? { ...rest, bonusReportAt: at } : rest;
       const token = signToken(uid, src, at);
       const sig = token.slice(token.lastIndexOf('.') + 1);
       const swept = (sweep.fields.pendingCharges ?? {}) as Record<string, unknown>;

@@ -1,4 +1,4 @@
-import { FieldValue, type Firestore } from 'firebase-admin/firestore';
+import { FieldValue, Timestamp, type Firestore } from 'firebase-admin/firestore';
 import { db } from './db.js';
 import {
   MAX_TRIES_PER_DAY, PROMO_CODES, REDEMPTIONS, normalizeCode, paidBefore, promoProblem, readCode, PromoError, type PromoDiscount, type PromoProblem,
@@ -112,7 +112,8 @@ export async function redeemPromo(
         ? `Code ${code}: ${promo.value} full ${promo.value === 1 ? 'report' : 'reports'} added to your account.`
         : `Code ${code}: ${promo.value}% off your next plan or report pack.`,
       read: false,
-      createdAt: now,
+      // A Timestamp like every other notification, so the bell sorts it among them.
+      createdAt: Timestamp.fromMillis(now),
     });
     tx.set(store.collection('admin_log').doc(), {
       kind: 'promo_redeem', summary, uid, email, actor: 'student', at: FieldValue.serverTimestamp(),

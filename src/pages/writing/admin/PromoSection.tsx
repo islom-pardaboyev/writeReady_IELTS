@@ -100,6 +100,7 @@ function CopyButton({ text }: { text: string }) {
       }}
     >
       {done ? <Check aria-hidden="true" className="size-3.5" /> : <Copy aria-hidden="true" className="size-3.5" />}
+      <span className="sr-only" aria-live="polite">{done ? `${text} copied` : ""}</span>
     </Button>
   );
 }
@@ -314,7 +315,7 @@ export function PromoSection({ users, onOpenUser }: { users: UserRow[]; onOpenUs
         >
           <Field label="Code" htmlFor="promo-code" hint="3 to 20 letters and numbers." error={code && !normalized ? "Use only letters and numbers, 3 to 20." : undefined}>
             <div className="flex gap-2">
-              <Input id="promo-code" name="promo-code" autoComplete="off" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} className="font-mono uppercase" />
+              <Input id="promo-code" name="promo-code" autoComplete="off" spellCheck={false} translate="no" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} className="font-mono uppercase" />
               <Button type="button" variant="outline" size="icon" aria-label="Make a random code" title="Random code" onClick={() => setCode(randomCode())}>
                 <Dices aria-hidden="true" />
               </Button>
@@ -336,7 +337,7 @@ export function PromoSection({ users, onOpenUser }: { users: UserRow[]; onOpenUs
             <Input id="promo-ends" name="promo-ends" type="date" value={ends} onChange={(e) => setEnds(e.target.value)} />
           </Field>
           <Field label="Only for this account" htmlFor="promo-for" optional hint={forUser ? `Only ${forUser.email} can use it.` : "Their email. Leave empty for anyone."} error={!forOk ? "No user has this email." : undefined}>
-            <Input id="promo-for" name="promo-for" type="email" autoComplete="off" placeholder="student@email.com" value={forEmail} onChange={(e) => setForEmail(e.target.value)} />
+            <Input id="promo-for" name="promo-for" type="email" autoComplete="off" spellCheck={false} placeholder="student@email.com…" value={forEmail} onChange={(e) => setForEmail(e.target.value)} />
           </Field>
           <Field
             label="Who can use it"
@@ -350,7 +351,7 @@ export function PromoSection({ users, onOpenUser }: { users: UserRow[]; onOpenUs
             </select>
           </Field>
           <Field label="Note for yourself" htmlFor="promo-note" optional>
-            <Input id="promo-note" name="promo-note" autoComplete="off" maxLength={200} placeholder="e.g. For students who keep opening new accounts" value={note} onChange={(e) => setNote(e.target.value)} />
+            <Input id="promo-note" name="promo-note" autoComplete="off" maxLength={200} placeholder="e.g. For students who keep opening new accounts…" value={note} onChange={(e) => setNote(e.target.value)} />
           </Field>
           <div className="flex items-end">
             <Button type="submit" loading={busy} disabled={!ready}>Make code</Button>

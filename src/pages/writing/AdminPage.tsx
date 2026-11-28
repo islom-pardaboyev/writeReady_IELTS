@@ -275,6 +275,8 @@ function AdminPanel() {
     setUsersRequested(true);
     loadUsers();
   }, [isLoggedIn, needsUsers, usersRequested, loadUsers]);
+  // Until the first request goes out the list is empty: show it as loading, not as "no users".
+  const usersPending = usersLoading || !usersRequested;
 
   const inPrompts = section === "task1" || section === "task2";
   // The list shows its skeleton from the moment the section opens, not only
@@ -365,7 +367,7 @@ function AdminPanel() {
       {keep("home", (
         <AdminHome
           users={users}
-          usersLoading={usersLoading}
+          usersLoading={usersPending}
           task1Count={promptsLoaded ? task1.length : promptCounts?.task1 ?? null}
           task2Count={promptsLoaded ? task2.length : promptCounts?.task2 ?? null}
           pending={pending}
@@ -376,7 +378,7 @@ function AdminPanel() {
       ))}
       {keep("task1", <PromptsSection key="task1" task={1} list={task1} setList={setTask1} loading={listPending} failed={listFailed} reload={loadPrompts} {...propsFor("task1")} />)}
       {keep("task2", <PromptsSection key="task2" task={2} list={task2} setList={setTask2} loading={listPending} failed={listFailed} reload={loadPrompts} {...propsFor("task2")} />)}
-      {keep("users", <UsersSection users={users} setUsers={setUsers} loading={usersLoading} failed={failed.users} reload={loadUsers} {...propsFor("users")} />)}
+      {keep("users", <UsersSection users={users} setUsers={setUsers} loading={usersPending} failed={failed.users} reload={loadUsers} {...propsFor("users")} />)}
       {keep("promo", <PromoSection users={users} onOpenUser={(id) => go("users", { id })} />)}
       {keep("leaderboard", <LeaderboardSection />)}
       {keep("announcements", <AnnouncementsSection {...propsFor("announcements")} />)}

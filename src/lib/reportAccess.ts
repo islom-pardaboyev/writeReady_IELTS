@@ -3,8 +3,8 @@ import { hasFreeReportThisWeek, type FreeUsage } from "./weeklyFree";
 
 // Shared by Mock, Quick, and Relax modes: an active paid plan, an
 // admin-granted bonus analysis, or an unused weekly free report grants access
-// to AI feedback. Practice mode intentionally requires a paid plan only (no
-// free/bonus path) and keeps its own local check.
+// to AI feedback. Practice mode takes a paid plan or a bonus report (no weekly
+// free path) and keeps its own local check.
 //
 // A learning-center student holds their center's plan and their center's
 // contract end date, so effectivePlan() covers them: full access while the

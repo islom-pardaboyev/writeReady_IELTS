@@ -15,6 +15,20 @@ const DAILY_PRACTICE_LIMIT = 30;
 const MAX_SENTENCE_CHARS = 600;
 const MAX_ITEM_CHARS = 300;
 
+/** How long after a bonus report its exercises can still be checked. */
+const BONUS_PRACTICE_MS = 14 * 86_400_000;
+
+/**
+ * A paid plan, or full reports from bonuses (a promo code, a pack, an admin's
+ * gift): bonus reports left, or one used in the last two weeks
+ * (bonusReportAt, stamped by api/pre-check.ts).
+ */
+function canCheck(data: Record<string, unknown>): boolean {
+  if (resolvePaidStatus(data).isPaid) return true;
+  if (typeof data.bonusAnalyses === 'number' && data.bonusAnalyses > 0) return true;
+  return typeof data.bonusReportAt === 'number' && Date.now() - data.bonusReportAt < BONUS_PRACTICE_MS;
+}
+
 type PracticeErrorCode = 'USER_NOT_FOUND' | 'NOT_PAID' | 'DAILY_LIMIT';
 class PracticeError extends Error {
   constructor(public code: PracticeErrorCode) { super(code); }
@@ -68,7 +82,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       if (!snap.exists) throw new PracticeError('USER_NOT_FOUND');
 
       const data = snap.data()!;
-      if (!resolvePaidStatus(data).isPaid) throw new PracticeError('NOT_PAID');
+      if (!canCheck(data)) throw new PracticeError('NOT_PAID');
 
       const practice = (data.practiceUsage ?? {}) as { dayKey?: string; count?: number };
       const used = practice.dayKey === dayKey ? (practice.count ?? 0) : 0;
@@ -80,7 +94,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   } catch (e: unknown) {
     if (e instanceof PracticeError) {
       if (e.code === 'USER_NOT_FOUND') return res.status(404).json({ error: 'User profile not found.' });
-      if (e.code === 'NOT_PAID') return res.status(403).json({ error: 'Practice checking is part of a paid plan. Upgrade to Basic, Standard or Premium to use it.' });
+      if (e.code === 'NOT_PAID') return res.status(403).json({ error: 'Practice checking comes with full reports. Get a plan or a report pack on the Pricing page to use it.' });
       return res.status(429).json({ error: `You have used all ${DAILY_PRACTICE_LIMIT} practice checks for today. They reset tomorrow.` });
     }
     console.error('check-practice gate error:', e);

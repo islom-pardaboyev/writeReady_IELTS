@@ -861,13 +861,13 @@ function PromoCodeForm({ discount, onUsed }: { discount: { code: string; percent
   const { user } = useAuth();
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const [error, setError] = useState("");
   const [won, setWon] = useState<PromoResult | null>(null);
 
   const apply = async () => {
     if (!user || !code.trim()) return;
     setBusy(true);
-    setMessage(null);
+    setError("");
     try {
       const res = await fetch("/api/promo", {
         method: "POST",
@@ -876,7 +876,7 @@ function PromoCodeForm({ discount, onUsed }: { discount: { code: string; percent
       });
       const data = (await res.json().catch(() => ({}))) as Partial<PromoResult> & { error?: string };
       if (!res.ok) {
-        setMessage({ ok: false, text: data.error ?? "The code could not be used just now. Please try again." });
+        setError(data.error ?? "The code could not be used just now. Please try again.");
       } else {
         setWon(data as PromoResult);
         setCode("");
@@ -884,7 +884,7 @@ function PromoCodeForm({ discount, onUsed }: { discount: { code: string; percent
         await onUsed();
       }
     } catch {
-      setMessage({ ok: false, text: "Could not reach the server. Check your connection and try again." });
+      setError("Could not reach the server. Check your connection and try again.");
     }
     setBusy(false);
   };
@@ -948,9 +948,11 @@ function PromoCodeForm({ discount, onUsed }: { discount: { code: string; percent
             autoComplete="off"
             autoCapitalize="characters"
             spellCheck={false}
+            translate="no"
             maxLength={24}
             placeholder="e.g. WRK7P2QX…"
-            aria-describedby={message ? "promo-message" : undefined}
+            aria-invalid={error ? true : undefined}
+            aria-describedby={error ? "promo-message" : undefined}
             value={code}
             onChange={(e) => setCode(e.target.value.toUpperCase())}
             className="h-10 min-w-0 flex-1 rounded-md border border-[var(--border-color)] bg-[var(--bg-card)] px-3 font-mono text-sm uppercase tracking-wide text-[var(--text-primary)] placeholder:font-sans placeholder:normal-case placeholder:tracking-normal placeholder:text-[var(--text-secondary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
@@ -960,9 +962,9 @@ function PromoCodeForm({ discount, onUsed }: { discount: { code: string; percent
         <p
           id="promo-message"
           role="status"
-          className={cn("mt-1.5 min-h-[1.25rem] text-xs", message?.ok ? "text-emerald-700 dark:text-emerald-400" : "text-red-600 dark:text-red-400")}
+          className="mt-1.5 min-h-[1.25rem] text-xs text-red-600 dark:text-red-400"
         >
-          {message?.text ?? ""}
+          {error}
         </p>
       </form>
     </section>

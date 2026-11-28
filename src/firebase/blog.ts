@@ -26,6 +26,8 @@ function toDate(val: unknown): Date | null {
   if (!val) return null;
   if (val instanceof Timestamp) return val.toDate();
   if (val instanceof Date) return val;
+  // Milliseconds, in case a notice was ever written that way.
+  if (typeof val === 'number' && Number.isFinite(val)) return new Date(val);
   return null;
 }
 
