@@ -45,6 +45,7 @@ const FaqPage = lazy(() => import('./pages/FaqPage').then(m => ({ default: m.Faq
 const VerifyPage = lazy(() => import('./pages/VerifyPage').then(m => ({ default: m.VerifyPage })));
 const TelegramLinkPage = lazy(() => import('./pages/TelegramLinkPage').then(m => ({ default: m.TelegramLinkPage })));
 const JoinPage = lazy(() => import('./pages/JoinPage').then(m => ({ default: m.JoinPage })));
+const SupportPage = lazy(() => import('./pages/SupportPage').then(m => ({ default: m.SupportPage })));
 const LevelTestPage = lazy(() => import('./pages/LevelTestPage').then(m => ({ default: m.LevelTestPage })));
 
 const PageSpinner = (
@@ -106,6 +107,7 @@ export default function App() {
             <Route path="/writing/report-quick" element={withSuspense(<Quick source="reports" />)} />
             <Route path="/writing/report-mock" element={withSuspense(<Mock source="reports" />)} />
             <Route path="/faq" element={withSuspense(<FaqPage />)} />
+            <Route path="/support" element={withSuspense(<SupportPage />)} />
             <Route path="/v" element={withSuspense(<VerifyPage />)} />
             <Route path="/v/:code" element={withSuspense(<VerifyPage />)} />
             <Route path="/privacy" element={withSuspense(<PrivacyPolicyPage />)} />

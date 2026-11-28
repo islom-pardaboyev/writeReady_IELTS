@@ -16,7 +16,7 @@ import { ProgressSection } from '../components/ui/ProgressSection';
 import { StatusRail } from '../components/dashboard/StatusRail';
 import { NextStepCard } from '../components/dashboard/NextStepCard';
 import { ShortcutKeys } from '../components/shortcuts/ShortcutKeys';
-import { useShortcutBindings, type ShortcutId } from '../lib/shortcuts';
+import { useShortcutBindings, useShortcutHints, type ShortcutId } from '../lib/shortcuts';
 import { HumanReviewRow, ReportRow } from '../components/dashboard/HistoryRows';
 import { dashboardStats, hasProgress, isTask1, nextHalfBand, RECENT } from '../lib/dashboardStats';
 import { profileName } from '../lib/profileInfo';
@@ -59,6 +59,7 @@ export function DashboardPage() {
   const { usage } = useUsage(user?.uid ?? null);
   const navigate = useNavigate();
   const bindings = useShortcutBindings();
+  const showHints = useShortcutHints();
   // The newest 30 reports, oldest first. One download feeds the figures at the
   // top, the progress charts and the recent analyses.
   const [progress, setProgress] = useState<FeedbackReport[]>([]);
@@ -259,7 +260,7 @@ export function DashboardPage() {
                         <span className={`grid size-11 shrink-0 place-items-center rounded-2xl ${m.well}`}>
                           <m.Icon className="size-5" aria-hidden="true" />
                         </span>
-                        {key && (
+                        {key && showHints && (
                           <span className="hidden sm:inline-flex" aria-hidden="true">
                             <ShortcutKeys code={key} compact />
                           </span>

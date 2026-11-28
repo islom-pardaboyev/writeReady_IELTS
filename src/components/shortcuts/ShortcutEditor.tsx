@@ -1,4 +1,4 @@
-import { useEffect, useState, type KeyboardEvent } from "react";
+import { useEffect, useId, useState, type KeyboardEvent } from "react";
 import { X } from "lucide-react";
 import {
   ALT_LABEL,
@@ -8,10 +8,13 @@ import {
   resetShortcuts,
   setRecordingShortcut,
   setShortcut,
+  setShortcutHints,
   SHORTCUT_ACTIONS,
   type ShortcutId,
   useShortcutBindings,
+  useShortcutHints,
 } from "@/lib/shortcuts";
+import { SegmentedControl } from "@/components/appearance/SegmentedControl";
 import { ShortcutKeys } from "./ShortcutKeys";
 
 /**
@@ -21,6 +24,8 @@ import { ShortcutKeys } from "./ShortcutKeys";
  */
 export function ShortcutEditor() {
   const bindings = useShortcutBindings();
+  const hints = useShortcutHints();
+  const hintsId = useId();
   const [recordingId, setRecordingId] = useState<ShortcutId | null>(null);
   const [message, setMessage] = useState<{ id: ShortcutId; text: string; error: boolean } | null>(null);
   const changed = SHORTCUT_ACTIONS.some((a) => bindings[a.id] !== a.defaultCode);
@@ -67,6 +72,26 @@ export function ShortcutEditor() {
         >
           Show list
         </button>
+      </div>
+
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-2.5 border-y border-[var(--border-color)] py-3.5">
+        <div className="min-w-0">
+          <p id={`${hintsId}-label`} className="text-sm font-medium text-[var(--text-primary)]">
+            Show key hints
+          </p>
+          <p className="mt-0.5 text-xs leading-relaxed text-[var(--text-secondary)]">
+            The small keys next to the menu, the dashboard's mode cards and Ask AI. The shortcuts work either way.
+          </p>
+        </div>
+        <SegmentedControl<"off" | "on">
+          labelledBy={`${hintsId}-label`}
+          value={hints ? "on" : "off"}
+          onChange={(v) => setShortcutHints(v === "on")}
+          options={[
+            { value: "off", label: "Off" },
+            { value: "on", label: "On" },
+          ]}
+        />
       </div>
 
       <ul>

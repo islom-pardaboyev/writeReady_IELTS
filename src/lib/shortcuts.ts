@@ -235,3 +235,51 @@ export const openShortcutsHelp = () => window.dispatchEvent(new Event(SHORTCUTS_
 /** Opens or closes the AI assistant. False when this page doesn't have one. */
 export const toggleAssistant = () =>
   !window.dispatchEvent(new Event(TOGGLE_ASSISTANT_EVENT, { cancelable: true }));
+
+// ── Key hints on screen ─────────────────────────────────────────────────────
+// The small keycaps next to the sidebar items, the dashboard's mode cards and
+// the Ask AI button. On by default; a student can hide them in My Account.
+// The shortcuts keep working either way, and the ? list and Ctrl+K palette
+// still show the keys. Saved in this browser only, like the shortcuts.
+
+const HINTS_KEY = "shortcutHints";
+
+function readHints(): boolean {
+  try {
+    return localStorage.getItem(HINTS_KEY) !== "off";
+  } catch {
+    return true;
+  }
+}
+
+let hints = readHints();
+const hintListeners = new Set<() => void>();
+
+export function setShortcutHints(next: boolean) {
+  hints = next;
+  try {
+    if (next) localStorage.removeItem(HINTS_KEY);
+    else localStorage.setItem(HINTS_KEY, "off");
+  } catch {
+    // Private mode or storage blocked: it still applies until reload.
+  }
+  hintListeners.forEach((l) => l());
+}
+
+const onHintsStorage = (e: StorageEvent) => {
+  if (e.key !== HINTS_KEY && e.key !== null) return;
+  hints = readHints();
+  hintListeners.forEach((l) => l());
+};
+
+function subscribeHints(listener: () => void) {
+  hintListeners.add(listener);
+  if (hintListeners.size === 1) window.addEventListener("storage", onHintsStorage);
+  return () => {
+    hintListeners.delete(listener);
+    if (hintListeners.size === 0) window.removeEventListener("storage", onHintsStorage);
+  };
+}
+
+/** Whether to draw the key hints on screen. */
+export const useShortcutHints = () => useSyncExternalStore(subscribeHints, () => hints);

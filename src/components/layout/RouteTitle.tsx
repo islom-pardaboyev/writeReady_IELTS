@@ -30,6 +30,7 @@ const ROUTE_TITLES: [RegExp, TitleFor][] = [
   [/^\/level-test$/, LEVEL_TEST_TITLE],
   [/^\/pricing$/, 'Pricing'],
   [/^\/account$/, 'My Account'],
+  [/^\/support$/, 'Help & support'],
   [/^\/writing\/mock$/, 'Mock Exam'],
   [/^\/writing\/practice$/, 'Practice Mode'],
   [/^\/writing\/relax$/, 'Relax Mode'],

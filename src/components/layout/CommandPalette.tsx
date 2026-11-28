@@ -87,6 +87,7 @@ export function CommandPalette() {
       { id: "blog", label: "Blog", words: "articles tips", run: go("/blog") },
       { id: "pricing", label: "Pricing", words: "plans upgrade pay", run: go("/pricing") },
       { id: "account", label: "My Account", words: "profile password settings appearance", run: go("/account") },
+      { id: "support", label: "Help & support", words: "contact telegram admin problem bug payment", run: go("/support") },
       { id: "home", label: "Home page", shortcut: "goHome", run: go("/") },
       {
         id: "theme",

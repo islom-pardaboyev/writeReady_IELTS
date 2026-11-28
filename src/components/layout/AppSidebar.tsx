@@ -19,6 +19,7 @@ import {
   type LucideIcon,
   Gauge,
   ChevronUp,
+  LifeBuoy,
 } from "lucide-react";
 import { Popover } from "radix-ui";
 import Logo from "/logo.svg";
@@ -45,7 +46,7 @@ import {
   SidebarTrigger,
 } from "@/components/ui/sidebar";
 import { useSidebar } from "@/components/ui/sidebar-context";
-import { IS_MAC, TOGGLE_SIDEBAR_EVENT, compactShortcut, openCommandPalette, useShortcutBindings, type ShortcutId } from "@/lib/shortcuts";
+import { IS_MAC, TOGGLE_SIDEBAR_EVENT, compactShortcut, openCommandPalette, useShortcutBindings, useShortcutHints, type ShortcutId } from "@/lib/shortcuts";
 import { announceOpening } from "./OpeningToast";
 import { forgetLatestReports, syncLatestReport, useLatestReport } from "@/lib/latestReports";
 
@@ -89,6 +90,7 @@ const NAV_GROUPS: { label: string | null; items: NavItem[] }[] = [
     items: [
       { to: "/pricing", label: "Pricing", icon: Wallet },
       { to: "/account", label: "My Account", icon: UserIcon },
+      { to: "/support", label: "Help & support", icon: LifeBuoy },
     ],
   },
 ];
@@ -118,6 +120,7 @@ export function AppSidebar() {
   };
 
   const bindings = useShortcutBindings();
+  const showHints = useShortcutHints();
   const latest = useLatestReport(user?.uid);
 
   // A report made on another device, fetched once per browser session.
@@ -188,9 +191,11 @@ export function AppSidebar() {
             ) : (
               <>
                 <span className="flex-1 truncate text-left">Search or jump to…</span>
+                {showHints && (
                 <kbd className="rounded-md border border-[var(--border-color)] bg-[var(--bg-card)] px-1.5 py-0.5 font-mono text-[0.6875rem] font-semibold">
                   {IS_MAC ? "⌘K" : "Ctrl K"}
                 </kbd>
+                )}
               </>
             )}
           </button>
@@ -208,7 +213,7 @@ export function AppSidebar() {
                 {group.items.map((item) => {
                   const isActive = location.pathname === item.to || location.pathname.startsWith(item.to + "/");
                   const Icon = item.icon;
-                  const code = item.shortcut ? bindings[item.shortcut] : null;
+                  const code = item.shortcut && showHints ? bindings[item.shortcut] : null;
                   return (
                     <SidebarMenuItem key={item.to}>
                       <SidebarMenuButton
