@@ -110,6 +110,10 @@ export function AppSidebar() {
   const limit = usage?.limit ?? 0;
   const usedShare = limit > 0 ? Math.min(100, (used / limit) * 100) : 0;
   const freeLeft = hasFreeReportThisWeek(profile?.freeUsage);
+  // Full reports from a promo code, a pack or an admin's gift. They never
+  // expire and are spent before the weekly free one (api/pre-check.ts).
+  const bonus = profile?.bonusAnalyses ?? 0;
+  const bonusText = `${bonus} full ${bonus === 1 ? "report" : "reports"}`;
 
   const firstName = user?.displayName
     ? user.displayName.split(" ")[0]
@@ -332,7 +336,8 @@ export function AppSidebar() {
                   <p className="mt-0.5 truncate text-xs text-[var(--sidebar-foreground)]/65">
                     {profile
                       ? paid
-                        ? `${Math.max(0, limit - used).toLocaleString()} analyses left`
+                        ? `${Math.max(0, limit - used).toLocaleString()} analyses left${bonus > 0 ? ` · +${bonus} bonus` : ""}`
+                        : bonus > 0 ? `${bonusText} ready`
                         : freeLeft ? "Free analysis available" : "Free analysis used"
                       : "\u00a0"}
                   </p>
@@ -373,6 +378,12 @@ export function AppSidebar() {
                         <dt className="text-[var(--text-secondary)]">Monthly total</dt>
                         <dd className="font-mono font-semibold tabular-nums">{limit.toLocaleString()}</dd>
                       </div>
+                      {bonus > 0 && (
+                        <div className="flex justify-between gap-2">
+                          <dt className="text-[var(--text-secondary)]">Bonus reports</dt>
+                          <dd className="font-mono font-semibold tabular-nums">{bonus.toLocaleString()}</dd>
+                        </div>
+                      )}
                       {usage?.renewsAt && (
                         <div className="flex justify-between gap-2">
                           <dt className="text-[var(--text-secondary)]">Refills</dt>
@@ -385,6 +396,18 @@ export function AppSidebar() {
                   </>
                 ) : (
                   <>
+                    {bonus > 0 && (
+                      <div className="mb-3 border-b border-[var(--border-color)] pb-3">
+                        <p className="text-xs font-semibold text-[var(--text-secondary)]">Full reports</p>
+                        <p className="mt-0.5 font-mono text-2xl font-bold tabular-nums">
+                          {bonus.toLocaleString()}
+                          <span className="ml-1 font-sans text-sm font-medium text-[var(--text-secondary)]">ready</span>
+                        </p>
+                        <p className="mt-1 text-xs leading-snug text-[var(--text-secondary)]">
+                          Every sentence corrected. They never expire and are used before the free one.
+                        </p>
+                      </div>
+                    )}
                     <p className="text-xs font-semibold text-[var(--text-secondary)]">Free weekly analysis</p>
                     <p className={cn("mt-0.5 text-sm font-semibold", freeLeft ? "text-emerald-600 dark:text-emerald-400" : "")}>
                       {freeLeft ? "Available this week" : "Used, comes back next week"}

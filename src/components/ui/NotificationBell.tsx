@@ -14,6 +14,7 @@ import {
   useSeenAnnouncements,
 } from '@/lib/announcements';
 import { TELEGRAM_CHANNEL_URL } from '@/lib/links';
+import { NOTIFICATIONS_CHANGED } from '@/lib/notificationEvents';
 import { cn } from '@/lib/utils';
 
 function relativeTime(d: Date | null): string {
@@ -73,6 +74,9 @@ function describe(n: Notification): Described {
         body: preview,
         href: '/questions',
       };
+    case 'promo':
+      // The server writes the whole sentence (api/_lib/promo.ts).
+      return { icon: Gift, title: <strong className="font-semibold">Promo code used</strong>, body: preview, href: '/pricing' };
     case 'bonus': {
       // Grants made before this line was translated are stored in Uzbek, so the
       // sentence is rebuilt here from the count instead of shown as stored.
@@ -223,17 +227,20 @@ export function NotificationBell({ side = 'bottom', align = 'end' }: Notificatio
   const [sideOffset, setSideOffset] = useState(10);
   const triggerRef = useRef<HTMLButtonElement>(null);
 
-  // Counted once per page view, like the rest of the site's status checks.
+  // Counted once per page view, like the rest of the site's status checks,
+  // and again when this page adds one (a promo code, NOTIFICATIONS_CHANGED).
   useEffect(() => {
     if (!user) return;
     let cancelled = false;
-    getUnreadNotificationCount(user.uid)
-      .then((count) => { if (!cancelled) setUnreadCount(count); })
+    const count = () => getUnreadNotificationCount(user.uid)
+      .then((n) => { if (!cancelled) setUnreadCount(n); })
       .catch(() => {});
+    count();
+    window.addEventListener(NOTIFICATIONS_CHANGED, count);
     loadAnnouncements()
       .then((list) => { if (!cancelled) setAnnouncements(list); })
       .catch(() => {});
-    return () => { cancelled = true; };
+    return () => { cancelled = true; window.removeEventListener(NOTIFICATIONS_CHANGED, count); };
   }, [user]);
 
   const load = async () => {

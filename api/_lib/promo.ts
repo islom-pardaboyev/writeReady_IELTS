@@ -104,6 +104,16 @@ export async function redeemPromo(
     const summary = promo.kind === 'reports'
       ? `Used promo code ${code}: +${promo.value} reports, bonus reports ${bonusBefore} → ${bonusBefore + promo.value}`
       : `Used promo code ${code}: ${promo.value}% off the next payment`;
+    // In the student's bell (src/components/ui/NotificationBell.tsx).
+    tx.set(store.collection('notifications').doc(uid).collection('items').doc(), {
+      type: 'promo',
+      fromUserName: 'WriteReady',
+      preview: promo.kind === 'reports'
+        ? `Code ${code}: ${promo.value} full ${promo.value === 1 ? 'report' : 'reports'} added to your account.`
+        : `Code ${code}: ${promo.value}% off your next plan or report pack.`,
+      read: false,
+      createdAt: now,
+    });
     tx.set(store.collection('admin_log').doc(), {
       kind: 'promo_redeem', summary, uid, email, actor: 'student', at: FieldValue.serverTimestamp(),
     });

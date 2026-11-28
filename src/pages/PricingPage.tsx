@@ -1,6 +1,6 @@
 import { useCallback, useRef, useEffect, useState, useId } from "react";
 import { Link } from "react-router";
-import { X, Copy, Send, Check, CircleCheck, TicketPercent } from "lucide-react";
+import { X, Copy, Send, Check, CircleCheck, Gift, TicketPercent } from "lucide-react";
 import { Layout } from "../components/layout/Layout";
 import { AppShell } from "../components/layout/AppShell";
 import { Button } from "../components/ui/Button";
@@ -11,6 +11,8 @@ import { cn } from "@/lib/utils";
 import { CapacityScale, StudyCalendar } from "../components/pricing/StudyMonth";
 import { PRESETS, presetDays, spanTitle, useStudyMonth, type CoveringPlan } from "../lib/studyMonth";
 import { discounted } from "@shared/promoRules";
+import { ModalCard, ModalDescription, ModalTitle } from "../components/ui/ModalCard";
+import { NOTIFICATIONS_CHANGED } from "@/lib/notificationEvents";
 
 const CARD_NUMBER = "9860 1606 4046 4600";
 const CARDHOLDER = "PI";
@@ -860,6 +862,7 @@ function PromoCodeForm({ discount, onUsed }: { discount: { code: string; percent
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const [won, setWon] = useState<PromoResult | null>(null);
 
   const apply = async () => {
     if (!user || !code.trim()) return;
@@ -875,14 +878,9 @@ function PromoCodeForm({ discount, onUsed }: { discount: { code: string; percent
       if (!res.ok) {
         setMessage({ ok: false, text: data.error ?? "The code could not be used just now. Please try again." });
       } else {
-        const r = data as PromoResult;
-        setMessage({
-          ok: true,
-          text: r.kind === "reports"
-            ? `${r.value} free ${r.value === 1 ? "report" : "reports"} added. You now have ${r.bonusReports} bonus ${r.bonusReports === 1 ? "report" : "reports"}.`
-            : `${r.value}% off your next plan or pack. The order summary shows the new price.`,
-        });
+        setWon(data as PromoResult);
         setCode("");
+        window.dispatchEvent(new Event(NOTIFICATIONS_CHANGED));
         await onUsed();
       }
     } catch {
@@ -892,6 +890,38 @@ function PromoCodeForm({ discount, onUsed }: { discount: { code: string; percent
   };
 
   return (
+    <>
+    <ModalCard open={won !== null} onClose={() => setWon(null)}>
+      {won && (
+        <div className="w-full max-w-[400px] rounded-[18px] bg-[var(--bg-card)] p-6 text-center shadow-xl sm:p-7">
+          <span aria-hidden="true" className="mx-auto flex size-14 items-center justify-center rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300">
+            <Gift size={26} />
+          </span>
+          <ModalTitle className="mt-4 font-display text-2xl font-extrabold tracking-[-0.02em] text-[var(--text-primary)]">
+            {won.kind === "reports"
+              ? `${won.value} full ${won.value === 1 ? "report" : "reports"} added`
+              : `${won.value}% off is yours`}
+          </ModalTitle>
+          <ModalDescription className="mt-2 text-sm leading-relaxed text-[var(--text-secondary)]">
+            {won.kind === "reports"
+              ? <>You now have <strong className="text-[var(--text-primary)]">{won.bonusReports}</strong> full {won.bonusReports === 1 ? "report" : "reports"}, with every sentence corrected. They never expire.</>
+              : "It comes off your next plan or report pack. Open one and the order summary shows the new price."}
+          </ModalDescription>
+          <div className="mt-6 flex flex-col gap-2">
+            {won.kind === "reports" ? (
+              <Button asChild className="h-11 rounded-xl">
+                <Link to="/dashboard" onClick={() => setWon(null)}>Write an essay</Link>
+              </Button>
+            ) : (
+              <Button className="h-11 rounded-xl" onClick={() => setWon(null)}>See the prices</Button>
+            )}
+            {won.kind === "reports" && (
+              <Button variant="ghost" className="h-10 rounded-xl" onClick={() => setWon(null)}>Close</Button>
+            )}
+          </div>
+        </div>
+      )}
+    </ModalCard>
     <section
       aria-labelledby="promo-title"
       className="mt-14 grid gap-5 border-t border-[var(--border-color)] pt-10 md:grid-cols-[minmax(0,1fr)_minmax(0,420px)] md:items-start md:gap-10"
@@ -936,5 +966,6 @@ function PromoCodeForm({ discount, onUsed }: { discount: { code: string; percent
         </p>
       </form>
     </section>
+    </>
   );
 }

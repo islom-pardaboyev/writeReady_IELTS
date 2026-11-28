@@ -30,7 +30,7 @@ export interface BlogComment {
 
 export interface Notification {
   id: string;
-  type: 'like' | 'comment' | 'bonus' | 'new_post' | 'human_feedback' | 'sample_published';
+  type: 'like' | 'comment' | 'bonus' | 'new_post' | 'human_feedback' | 'sample_published' | 'promo';
   fromUserName: string;
   postId?: string;
   postSlug?: string;
