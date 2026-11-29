@@ -24,6 +24,8 @@ export interface ReadPost {
   panels: Panel[];
   /** Anything the admin should check: a value that was hard to read, a cut-off picture. */
   note: string;
+  /** A Task 2 question in the same post as a Task 1 (exam-day posts often list both); empty otherwise. */
+  alsoTask2: string;
 }
 
 const KINDS: PanelKind[] = ['line', 'bar', 'pie', 'table'];
@@ -54,7 +56,9 @@ panels (empty unless canRedraw is true): one per chart or table in the picture, 
 - columns, rows: tables only: the header row, and each body row as text, exactly as printed. Empty for the other kinds.
 - Read every value as precisely as the gridlines and printed labels allow. When a value is printed on the chart, use it exactly. Do not round to make the numbers tidy.
 
-note: one short sentence for the person checking your work when something is uncertain (a value you could not read well, a legend you guessed); otherwise empty.`;
+note: one short sentence for the person checking your work when something is uncertain (a value you could not read well, a legend you guessed); otherwise empty.
+
+alsoTask2: some posts hold both tasks of one exam day, e.g. a Task 1 chart with a caption that lists the Task 1 and the Task 2 question. Then task is "task1", everything above describes Task 1, and alsoTask2 holds the Task 2 question worded as described for Task 2. Otherwise an empty string.`;
 
 const str = { type: 'string' };
 const obj = (properties: Record<string, unknown>) => ({
@@ -85,6 +89,7 @@ export const READ_SCHEMA = obj({
     }),
   },
   note: str,
+  alsoTask2: str,
 });
 
 export interface PostInput {
@@ -193,5 +198,6 @@ export function cleanRead(raw: unknown): ReadPost {
     canRedraw,
     panels: canRedraw ? panels : [],
     note: s(r.note, 300),
+    alsoTask2: task === 'task1' ? s(r.alsoTask2, 2000) : '',
   };
 }

@@ -195,6 +195,24 @@ export async function handleChannelPost(post: TgPost, ask: () => AskModel): Prom
     return;
   }
 
+  await offerQuestion(id, source, read);
+
+  // The same post's Task 2, as an inbox item of its own with its own preview.
+  if (read.alsoTask2) {
+    const id2 = `${id}_t2`;
+    try {
+      await db().collection(INBOX).doc(id2).create({ status: 'reading', source, createdAt: FieldValue.serverTimestamp() });
+    } catch {
+      return;
+    }
+    await offerQuestion(id2, source, { task: 'task2', question: read.alsoTask2, visual: 'none', canRedraw: false, panels: [], note: '', alsoTask2: '' });
+  }
+}
+
+/** Saves one question read from a post (already claimed as `id`) and sends its preview, or says it is a duplicate. */
+async function offerQuestion(id: string, source: InboxItem['source'], read: ReadPost): Promise<void> {
+  if (read.task === 'none') return;
+  const ref = db().collection(INBOX).doc(id);
   const dup = await isDuplicate(read.task, read.question, id);
   if (dup) {
     await ref.set({ status: 'duplicate', task: read.task, question: read.question }, { merge: true });
