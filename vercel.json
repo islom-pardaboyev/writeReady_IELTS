@@ -17,6 +17,7 @@
     { "source": "/api/sample-review", "destination": "/api/combined?route=sample-review" },
     { "source": "/api/center-invite", "destination": "/api/combined?route=center-invite" },
     { "source": "/api/promo", "destination": "/api/combined?route=promo" },
+    { "source": "/api/question-bot", "destination": "/api/combined?route=question-bot" },
     { "source": "/api/(.*)", "destination": "/api/$1" },
 
     { "source": "/", "destination": "/index.html" },
@@ -84,7 +85,8 @@
       "maxDuration": 15
     },
     "api/combined.ts": {
-      "maxDuration": 300
+      "maxDuration": 300,
+      "includeFiles": "api/_lib/questionInbox/fonts/**"
     }
   },
   "crons": [

@@ -23,10 +23,7 @@ export class TelegramError extends Error {
 }
 
 export async function tg<T = unknown>(method: string, body: Record<string, unknown>): Promise<T> {
-  return call<T>(method, {
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  });
+  return studentBot.tg<T>(method, body);
 }
 
 export interface Upload {
@@ -43,26 +40,62 @@ export interface Upload {
  * uploading it again.
  */
 export async function tgUpload<T = unknown>(method: string, fields: Record<string, unknown>, file: Upload): Promise<T> {
-  const form = new FormData();
-  for (const [key, value] of Object.entries(fields)) {
-    if (value !== undefined) form.append(key, typeof value === 'string' ? value : JSON.stringify(value));
-  }
-  form.append(file.field, new Blob([new Uint8Array(file.data)], { type: file.type }), file.name);
-  return call<T>(method, { body: form });
+  return studentBot.tgUpload<T>(method, fields, file);
 }
 
-async function call<T>(method: string, init: { headers?: Record<string, string>; body: string | FormData }): Promise<T> {
-  const token = process.env.TELEGRAM_STUDENT_BOT_TOKEN;
-  if (!token) throw new Error('TELEGRAM_STUDENT_BOT_TOKEN is not set');
-  const res = await fetch(`https://api.telegram.org/bot${token}/${method}`, { method: 'POST', ...init });
-  const data = (await res.json().catch(() => null)) as {
-    ok?: boolean; result?: T; error_code?: number; description?: string; parameters?: { retry_after?: number };
-  } | null;
-  if (!res.ok || !data?.ok) {
-    throw new TelegramError(method, data?.error_code ?? res.status, data?.description ?? 'request failed', data?.parameters?.retry_after);
-  }
-  return data.result as T;
+export interface BotApi {
+  tg<T = unknown>(method: string, body: Record<string, unknown>): Promise<T>;
+  tgUpload<T = unknown>(method: string, fields: Record<string, unknown>, file: Upload): Promise<T>;
+  /** Downloads a file a user sent the bot (getFile, then the file address). */
+  download(fileId: string): Promise<Buffer>;
 }
+
+/**
+ * Calls for one bot, by the name of the variable holding its token. The
+ * student bot (TELEGRAM_STUDENT_BOT_TOKEN) and @writeready_bot
+ * (TELEGRAM_TOKEN, which also sends the crash reports from api/report.ts and
+ * runs the question inbox, api/_lib/questionInbox) each have their own.
+ */
+export function botApi(tokenVar: string): BotApi {
+  const token = () => {
+    const t = process.env[tokenVar];
+    if (!t) throw new Error(`${tokenVar} is not set`);
+    return t;
+  };
+  const call = async <T>(method: string, init: { headers?: Record<string, string>; body: string | FormData }): Promise<T> => {
+    const res = await fetch(`https://api.telegram.org/bot${token()}/${method}`, { method: 'POST', ...init });
+    const data = (await res.json().catch(() => null)) as {
+      ok?: boolean; result?: T; error_code?: number; description?: string; parameters?: { retry_after?: number };
+    } | null;
+    if (!res.ok || !data?.ok) {
+      throw new TelegramError(method, data?.error_code ?? res.status, data?.description ?? 'request failed', data?.parameters?.retry_after);
+    }
+    return data.result as T;
+  };
+  return {
+    tg: <T>(method: string, body: Record<string, unknown>) => call<T>(method, {
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    }),
+    tgUpload: <T>(method: string, fields: Record<string, unknown>, file: Upload) => {
+      const form = new FormData();
+      for (const [key, value] of Object.entries(fields)) {
+        if (value !== undefined) form.append(key, typeof value === 'string' ? value : JSON.stringify(value));
+      }
+      form.append(file.field, new Blob([new Uint8Array(file.data)], { type: file.type }), file.name);
+      return call<T>(method, { body: form });
+    },
+    async download(fileId: string) {
+      const file = await call<{ file_path?: string }>('getFile', { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ file_id: fileId }) });
+      if (!file.file_path) throw new Error('Telegram gave no file path');
+      const res = await fetch(`https://api.telegram.org/file/bot${token()}/${file.file_path}`);
+      if (!res.ok) throw new Error(`file download failed: ${res.status}`);
+      return Buffer.from(await res.arrayBuffer());
+    },
+  };
+}
+
+const studentBot = botApi('TELEGRAM_STUDENT_BOT_TOKEN');
 
 /**
  * The secret Telegram sends with every update (X-Telegram-Bot-Api-Secret-Token),

@@ -20,6 +20,7 @@
   "dependencies": {
     "@anthropic-ai/sdk": "^0.106.0",
     "@gsap/react": "^2.1.2",
+    "@resvg/resvg-js": "^2.6.2",
     "@tailwindcss/vite": "^4.3.1",
     "@tiptap/extension-table": "^3.27.1",
     "@tiptap/extension-table-cell": "^3.27.1",

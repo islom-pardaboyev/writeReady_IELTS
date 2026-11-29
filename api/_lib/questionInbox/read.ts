@@ -1,0 +1,197 @@
+import Anthropic from '@anthropic-ai/sdk';
+import type { Panel, PanelKind } from './chart.js';
+
+/**
+ * Reads one forwarded post (a picture, its caption, or text alone) into a
+ * question for the bank: which task, the question as the site stores it, and
+ * for a Task 1 chart the numbers to redraw it from (./chart.ts).
+ *
+ * One call to Claude Sonnet 5.5 per post, about 2–3 US cents. The model can be
+ * changed with QUESTION_READER_MODEL.
+ */
+
+export const DEFAULT_MODEL = 'claude-sonnet-5-5';
+const model = () => (process.env.QUESTION_READER_MODEL ?? '').trim() || DEFAULT_MODEL;
+
+export type Visual = 'line' | 'bar' | 'pie' | 'table' | 'mixed' | 'diagram' | 'map' | 'process' | 'none';
+
+export interface ReadPost {
+  task: 'task1' | 'task2' | 'none';
+  question: string;
+  visual: Visual;
+  /** False for a diagram, map or process, or a chart too unclear to read. */
+  canRedraw: boolean;
+  panels: Panel[];
+  /** Anything the admin should check: a value that was hard to read, a cut-off picture. */
+  note: string;
+}
+
+const KINDS: PanelKind[] = ['line', 'bar', 'pie', 'table'];
+const VISUALS: Visual[] = ['line', 'bar', 'pie', 'table', 'mixed', 'diagram', 'map', 'process', 'none'];
+
+const SYSTEM = `You turn a post from an IELTS exam-questions Telegram channel into one question for a question bank. The post is a picture of the question, a caption, or both.
+
+Ignore everything that is not the exam question: channel names and @handles, logos, watermarks, "subscribe" or advertising text, dates, hashtags, emojis, and the page header ("WRITING TASK 1", "You should spend about 20 minutes on this task").
+
+task: "task1" for a chart, table, diagram, map or process question; "task2" for an essay question; "none" when the post holds no IELTS Writing question.
+
+question, written exactly as the exam words it (keep the original spelling, fix only obvious typing errors):
+- Task 1: only the sentence or sentences that describe the visual, e.g. "The graph below gives information about sugar production and consumption in India from 2001 to 2011." Leave out "Summarise the information by selecting and reporting the main features, and make comparisons where relevant." and "Write at least 150 words."
+- Task 2: the statement and the question to answer, as paragraphs separated by a blank line. Leave out "Give reasons for your answer and include any relevant examples from your own knowledge or experience." and "Write at least 250 words."
+- "none": an empty string.
+
+visual: what the Task 1 picture shows ("mixed" for two kinds together, e.g. a pie chart and a table); "none" for Task 2 or when there is no picture.
+
+canRedraw: true only for line graphs, bar charts, pie charts and tables (or a mix of these) whose values you can read. False for diagrams, maps, processes, anything else, or when the picture is missing, cut off or too blurry to read.
+
+panels (empty unless canRedraw is true): one per chart or table in the picture, top to bottom.
+- kind: "line", "bar", "pie" or "table".
+- title: the chart's own title, as printed; empty if it has none. Never a channel name.
+- xLabel, yLabel: the axis titles as printed; empty when there is none. unit: the unit of the values, e.g. "%", "million tonnes", "$"; empty when none.
+- horizontal: true only for bar charts whose bars run left to right.
+- categories: line and bar: the x-axis labels in order (for horizontal bars, the labels down the side, top first). pie: the slice names in the chart's order, clockwise from the top.
+- series: line and bar: one entry per line or bar colour, named as in the legend (empty name when there is no legend), with one value per category; use null where a value is missing. pie: exactly one series whose values are the slice values in the same order as categories.
+- columns, rows: tables only: the header row, and each body row as text, exactly as printed. Empty for the other kinds.
+- Read every value as precisely as the gridlines and printed labels allow. When a value is printed on the chart, use it exactly. Do not round to make the numbers tidy.
+
+note: one short sentence for the person checking your work when something is uncertain (a value you could not read well, a legend you guessed); otherwise empty.`;
+
+const str = { type: 'string' };
+const obj = (properties: Record<string, unknown>) => ({
+  type: 'object',
+  properties,
+  required: Object.keys(properties),
+  additionalProperties: false,
+});
+
+export const READ_SCHEMA = obj({
+  task: { type: 'string', enum: ['task1', 'task2', 'none'] },
+  question: str,
+  visual: { type: 'string', enum: VISUALS },
+  canRedraw: { type: 'boolean' },
+  panels: {
+    type: 'array',
+    items: obj({
+      kind: { type: 'string', enum: KINDS },
+      title: str,
+      xLabel: str,
+      yLabel: str,
+      unit: str,
+      horizontal: { type: 'boolean' },
+      categories: { type: 'array', items: str },
+      series: { type: 'array', items: obj({ name: str, values: { type: 'array', items: { anyOf: [{ type: 'number' }, { type: 'null' }] } } }) },
+      columns: { type: 'array', items: str },
+      rows: { type: 'array', items: { type: 'array', items: str } },
+    }),
+  },
+  note: str,
+});
+
+export interface PostInput {
+  image?: { data: Buffer; mime: 'image/jpeg' | 'image/png' | 'image/webp' };
+  text: string;
+}
+
+export function buildReadRequest(post: PostInput) {
+  const content: Anthropic.Beta.BetaContentBlockParam[] = [];
+  if (post.image) {
+    content.push({ type: 'image', source: { type: 'base64', media_type: post.image.mime, data: post.image.data.toString('base64') } });
+  }
+  content.push({
+    type: 'text',
+    text: post.text.trim()
+      ? `The post's ${post.image ? 'caption' : 'text'}:\n<post>\n${post.text.trim().slice(0, 6000)}\n</post>`
+      : 'The post has a picture and no caption.',
+  });
+  return {
+    model: model(),
+    max_tokens: 16000,
+    system: SYSTEM,
+    messages: [{ role: 'user' as const, content }],
+    output_config: { effort: 'medium' as const, format: { type: 'json_schema' as const, schema: READ_SCHEMA } },
+    // If Sonnet 5.5 declines (it should not for a chart), Sonnet 5 answers instead.
+    betas: ['server-side-fallback-2026-06-01'],
+    fallbacks: [{ model: 'claude-sonnet-5' }],
+  };
+}
+
+export type AskModel = (request: ReturnType<typeof buildReadRequest>) => Promise<{ text: string; stopReason: string | null }>;
+
+/** The real call. Checks run with a fake one instead, so they cost nothing. */
+export function claudeReader(apiKey: string): AskModel {
+  const client = new Anthropic({ apiKey });
+  return async (request) => {
+    const message = await client.beta.messages.create(request as unknown as Anthropic.Beta.Messages.MessageCreateParamsNonStreaming);
+    const text = message.content.map((b) => (b.type === 'text' ? b.text : '')).join('');
+    return { text, stopReason: message.stop_reason };
+  };
+}
+
+export class ReadError extends Error {}
+
+export async function readPost(post: PostInput, ask: AskModel): Promise<ReadPost> {
+  const { text, stopReason } = await ask(buildReadRequest(post));
+  if (stopReason === 'refusal') throw new ReadError('the AI declined to read this post');
+  if (stopReason === 'max_tokens') throw new ReadError('the AI reply was cut off');
+  const start = text.indexOf('{');
+  const end = text.lastIndexOf('}');
+  if (start < 0 || end <= start) throw new ReadError('the AI reply had no JSON');
+  let raw: unknown;
+  try {
+    raw = JSON.parse(text.slice(start, end + 1));
+  } catch {
+    throw new ReadError('the AI reply was not valid JSON');
+  }
+  return cleanRead(raw);
+}
+
+// ── Checking what came back ──────────────────────────────────────────────────
+
+const s = (v: unknown, max = 300) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+const arr = (v: unknown, max: number): unknown[] => (Array.isArray(v) ? v.slice(0, max) : []);
+const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+
+/**
+ * Makes the reply safe to draw: every series as long as its categories,
+ * numbers finite, sizes capped. A chart left with nothing to draw is
+ * marked as not redrawable, so it goes to the admin as "needs a picture".
+ */
+export function cleanRead(raw: unknown): ReadPost {
+  const r = (raw ?? {}) as Record<string, unknown>;
+  const task = r.task === 'task1' || r.task === 'task2' ? r.task : 'none';
+  const visual = VISUALS.includes(r.visual as Visual) ? (r.visual as Visual) : 'none';
+  const panels: Panel[] = arr(r.panels, 4).map((p0) => {
+    const p = (p0 ?? {}) as Record<string, unknown>;
+    const kind = KINDS.includes(p.kind as PanelKind) ? (p.kind as PanelKind) : 'bar';
+    const categories = arr(p.categories, 40).map((c) => s(c, 80));
+    const series = arr(p.series, kind === 'pie' ? 1 : 10).map((x0) => {
+      const x = (x0 ?? {}) as Record<string, unknown>;
+      const values = categories.map((_, i) => num(arr(x.values, 40)[i]));
+      return { name: s(x.name, 80), values };
+    });
+    return {
+      kind,
+      title: s(p.title, 200),
+      xLabel: s(p.xLabel, 80),
+      yLabel: s(p.yLabel, 80),
+      unit: s(p.unit, 30),
+      horizontal: p.horizontal === true,
+      categories,
+      series,
+      columns: arr(p.columns, 10).map((c) => s(c, 80)),
+      rows: arr(p.rows, 30).map((row) => arr(row, 10).map((c) => s(c, 80))),
+    };
+  });
+  const drawable = panels.length > 0 && panels.every((p) => (p.kind === 'table'
+    ? p.rows.length > 0
+    : p.categories.length > 0 && p.series.some((x) => x.values.some((v) => v !== null))));
+  const canRedraw = task === 'task1' && r.canRedraw === true && drawable;
+  return {
+    task,
+    question: s(r.question, 2000),
+    visual,
+    canRedraw,
+    panels: canRedraw ? panels : [],
+    note: s(r.note, 300),
+  };
+}
