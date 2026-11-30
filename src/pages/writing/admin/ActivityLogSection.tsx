@@ -47,7 +47,7 @@ export function ActivityLogSection({ onOpenUser }: { onOpenUser: (uid: string) =
 }
 
 /** The log for the entries given. Pure, so the layout can be seen without Firestore. */
-export function ActivityLogView({
+function ActivityLogView({
   entries,
   loading,
   failed,

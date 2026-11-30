@@ -31,9 +31,6 @@ export interface SectionProps {
   clearIntent: () => void;
 }
 
-export interface Task1 { id: string; image: string; report: string; }
-export interface Task2 { id: string; report: string; }
-
 export interface UserRow {
   id: string;
   email: string;

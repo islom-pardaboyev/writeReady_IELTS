@@ -9,7 +9,7 @@
 /** Telegram's limits: a message's text, and a photo's caption. Counted as the student sees it. */
 export const TEXT_LIMIT = 4096;
 export const CAPTION_LIMIT = 1024;
-export const BUTTON_TEXT_LIMIT = 40;
+const BUTTON_TEXT_LIMIT = 40;
 
 /** Where each student's first name goes (withName). */
 export const NAME_TAG = '{name}';
@@ -74,7 +74,7 @@ export interface PostButton {
   url: string;
 }
 
-export interface PostDraft {
+interface PostDraft {
   text: string;
   button?: PostButton | null;
   hasPhoto: boolean;

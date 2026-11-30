@@ -8,9 +8,9 @@ import { auth } from '@/firebase/firebase';
  * not — a crash report from a signed-out visitor is still worth having.
  */
 
-export type ReportType = 'crash' | 'bug' | 'idea' | 'other' | 'rating';
+type ReportType = 'crash' | 'bug' | 'idea' | 'other' | 'rating';
 
-export interface ReportInput {
+interface ReportInput {
   type: ReportType;
   message?: string;
   rating?: 'up' | 'down';

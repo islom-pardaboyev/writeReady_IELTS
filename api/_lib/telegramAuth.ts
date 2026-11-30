@@ -22,8 +22,8 @@ export interface TelegramIdentity {
 }
 
 /** How old a signature may be. The Mini App asks again each time it opens; the widget right before signing in. */
-export const MINI_APP_MAX_AGE_S = 24 * 3600;
-export const LOGIN_MAX_AGE_S = 10 * 60;
+const MINI_APP_MAX_AGE_S = 24 * 3600;
+const LOGIN_MAX_AGE_S = 10 * 60;
 
 function sameHex(a: string, b: string): boolean {
   if (!/^[0-9a-f]{64}$/.test(a) || !/^[0-9a-f]{64}$/.test(b)) return false;

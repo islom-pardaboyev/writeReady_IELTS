@@ -19,7 +19,7 @@ import { FixSteps } from './ResultSheet';
 // moves with the length of the reply and never claims a part is finished
 // before the next one has started.
 
-export interface LoaderCriterion {
+interface LoaderCriterion {
   key: string;
   name: string;
 }

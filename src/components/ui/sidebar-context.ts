@@ -1,6 +1,6 @@
 import { createContext, useContext } from "react"
 
-export interface SidebarContextValue {
+interface SidebarContextValue {
   open: boolean
   setOpen: (v: boolean) => void
   toggle: () => void

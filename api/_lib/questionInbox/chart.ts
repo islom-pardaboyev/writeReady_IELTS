@@ -98,7 +98,7 @@ function fmt(n: number): string {
 }
 
 /** Round axis steps (1, 2, 2.5, 5 × 10^n) covering min..max with about five gridlines. */
-export function niceScale(min: number, max: number): { lo: number; hi: number; step: number } {
+function niceScale(min: number, max: number): { lo: number; hi: number; step: number } {
   const lo0 = Math.min(0, min);
   const hi0 = max <= lo0 ? lo0 + 1 : max;
   const raw = (hi0 - lo0) / 5;
@@ -363,7 +363,7 @@ function tableChart(p: Panel, top: number, w: number): { svg: string; height: nu
 const GAP = 24;
 
 /** How many panels go in a row, and how wide each is drawn. */
-export function layout(panels: Panel[]): { cols: number; w: number } {
+function layout(panels: Panel[]): { cols: number; w: number } {
   const n = panels.length;
   if (n <= 1) return { cols: 1, w: WIDTH };
   if (panels.every((p) => p.kind === 'pie')) return { cols: n === 4 ? 2 : Math.min(n, 3), w: 680 };
@@ -373,7 +373,7 @@ export function layout(panels: Panel[]): { cols: number; w: number } {
 const drawPanel = (p: Panel, top: number, w: number) =>
   p.kind === 'pie' ? pieChart(p, top, w) : p.kind === 'table' ? tableChart(p, top, w) : axisChart(p, top, w);
 
-export function chartSvg(panels: Panel[]): string {
+function chartSvg(panels: Panel[]): string {
   const { cols, w } = layout(panels);
   const width = cols * w + (cols - 1) * GAP;
   let y = PAD - 8;
@@ -399,7 +399,7 @@ export function chartSvg(panels: Panel[]): string {
 const FONT_FILES = ['Inter_400Regular.ttf', 'Inter_600SemiBold.ttf'].map((f) => fileURLToPath(new URL(`./fonts/${f}`, import.meta.url)));
 
 /** `width` in pixels, or `zoom` times the SVG's own size. */
-export function svgToPng(svg: string, size: { width: number } | { zoom: number }): Buffer {
+function svgToPng(svg: string, size: { width: number } | { zoom: number }): Buffer {
   const r = new Resvg(svg, {
     fitTo: 'width' in size ? { mode: 'width', value: size.width } : { mode: 'zoom', value: size.zoom },
     font: { fontFiles: FONT_FILES, loadSystemFonts: false, defaultFontFamily: FONT },

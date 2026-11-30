@@ -10,7 +10,7 @@
  * Response matter, and the other criteria are never lowered for it. Edit the
  * list to add a phrase; a phrase the question itself uses is never flagged.
  */
-export const STRONG = [
+const STRONG = [
   // Never natural in a student essay: flagged whenever they appear.
   'readily apparent', 'clearly discernible', 'undeniable fact', 'universally acknowledged',
   'unequivocally', 'firm conviction', 'firmly of the opinion', 'paramount importance',
@@ -25,7 +25,7 @@ export const STRONG = [
   'it is high time', 'a panacea for', 'indubitably',
 ] as const;
 
-export const WATCH = [
+const WATCH = [
   // Fine once; a habit when several appear. Flagged together only at WATCH_MIN or more.
   'it is worth noting', 'it is worth mentioning', 'it is interesting to observe',
   'it is imperative to', 'it is crucial to bear in mind', 'it cannot be denied',
@@ -43,7 +43,7 @@ export const WATCH = [
 const WATCH_MIN = 3;
 
 /** At most this many are counted as errors, so one habit cannot sink a criterion on its own. */
-export const MAX_COUNTED = 3;
+const MAX_COUNTED = 3;
 
 const norm = (t: string) =>
   t.toLowerCase().replace(/[‘’]/g, "'").replace(/[^a-z0-9' -]+/g, ' ').replace(/\s+/g, ' ').trim();
@@ -61,12 +61,12 @@ const hits = (list: readonly string[], text: string, asked: string): string[] =>
 };
 
 /** The always-flagged stock phrases in the essay that are not in the question, each once. */
-export function findStockPhrases(essay: string, question = ''): string[] {
+function findStockPhrases(essay: string, question = ''): string[] {
   return hits(STRONG, ` ${norm(essay)} `, ` ${norm(question)} `);
 }
 
 /** The "watch" phrases, only when there are enough of them to be a habit; [] otherwise. */
-export function findTemplateHabit(essay: string, question = ''): string[] {
+function findTemplateHabit(essay: string, question = ''): string[] {
   const found = hits(WATCH, ` ${norm(essay)} `, ` ${norm(question)} `);
   return found.length >= WATCH_MIN ? found : [];
 }
@@ -93,7 +93,7 @@ export function stockPhraseLine(essay: string, question = ''): string {
  * WordsToUpgrade.tsx). Every phrase in STRONG and WATCH needs an entry. The example is about an
  * ordinary topic, so the student can copy the pattern, not the sentence.
  */
-export const STOCK_BETTER: Record<string, { better: string[]; example: string }> = {
+const STOCK_BETTER: Record<string, { better: string[]; example: string }> = {
   'readily apparent': { better: ['clear', 'obvious', 'easy to see'], example: 'The benefits of rail travel are clear to anyone who has used it.' },
   'clearly discernible': { better: ['visible', 'noticeable'], example: 'The gap between rich and poor areas is visible in the figures.' },
   'undeniable fact': { better: ['a proven fact', 'the evidence shows'], example: 'The evidence shows that screen time affects sleep.' },
@@ -167,7 +167,7 @@ export const STOCK_BETTER: Record<string, { better: string[]; example: string }>
   'it is evident from': { better: ['the data shows', 'we can see from'], example: 'The data shows that most students use buses.' },
 };
 
-export interface StockHit {
+interface StockHit {
   /** The phrase as listed in STRONG or WATCH. */
   phrase: string;
   /** 'stock' is always flagged; 'habit' is a watch phrase, shown only when it forms a template. */

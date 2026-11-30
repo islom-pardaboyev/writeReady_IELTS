@@ -60,15 +60,15 @@ export interface OutFile {
   content: string | Buffer;
 }
 
-export const INDEX_TITLE = 'Band 7+ IELTS Writing Sample Answers | WriteReady IELTS';
-export const INDEX_DESCRIPTION =
+const INDEX_TITLE = 'Band 7+ IELTS Writing Sample Answers | WriteReady IELTS';
+const INDEX_DESCRIPTION =
   'Band 7+ IELTS Writing Task 1 and Task 2 sample answers to real exam questions, with outlines, vocabulary in Uzbek and grammar notes.';
 const DEFAULT_OG = { url: `${SITE_URL}/og-image.jpg`, width: 1200, height: 630, alt: 'WriteReady IELTS — practice IELTS Writing with instant AI feedback.' };
 
 // ── Images ───────────────────────────────────────────────────────────────────
 
 /** Width and height of a JPEG, PNG or WebP, read from its header. Null when it cannot tell. */
-export function imageSize(bytes: Buffer): { width: number; height: number } | null {
+function imageSize(bytes: Buffer): { width: number; height: number } | null {
   if (bytes.length > 24 && bytes.readUInt32BE(0) === 0x89504e47) {
     return { width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20) };
   }
@@ -100,7 +100,7 @@ export function imageSize(bytes: Buffer): { width: number; height: number } | nu
   return null;
 }
 
-export function decodeChart(dataUrl: string | null): { bytes: Buffer; ext: 'jpg' | 'png' | 'webp' | 'pdf' } | null {
+function decodeChart(dataUrl: string | null): { bytes: Buffer; ext: 'jpg' | 'png' | 'webp' | 'pdf' } | null {
   const m = dataUrl ? /^data:([a-z]+\/[a-z0-9.+-]+);base64,(.+)$/is.exec(dataUrl.trim()) : null;
   if (!m) return null;
   const type = m[1].toLowerCase();
@@ -251,7 +251,7 @@ interface Head {
  * replaced, never duplicated; everything else (styles, scripts, the theme
  * script) stays as Vite built it.
  */
-export function pageHtml(template: string, head: Head, appHtml: string): string {
+function pageHtml(template: string, head: Head, appHtml: string): string {
   let html = template
     .replace(/<title>[\s\S]*?<\/title>/i, '')
     .replace(/<meta\s+name="(?:description|keywords)"[\s\S]*?\/?>/gi, '')

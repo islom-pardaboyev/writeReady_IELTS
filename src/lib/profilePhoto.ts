@@ -8,7 +8,7 @@ import { db } from "@/firebase/config";
 // profile_photos/{uid}.
 
 /** The most a chosen file may weigh. */
-export const MAX_PHOTO_BYTES = 2 * 1024 * 1024;
+const MAX_PHOTO_BYTES = 2 * 1024 * 1024;
 export const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
 /** The saved square, in pixels: sharp at the largest size the site shows (112px) on a 3x screen. */

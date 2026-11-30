@@ -9,7 +9,7 @@ export type TextSize = "s" | "m" | "l" | "xl";
 export type WritingFont = "sans" | "serif" | "exam";
 export type LineSpacing = "compact" | "normal" | "relaxed";
 
-export interface WritingSettings {
+interface WritingSettings {
   size: TextSize;
   font: WritingFont;
   spacing: LineSpacing;

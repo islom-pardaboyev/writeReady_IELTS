@@ -7,7 +7,7 @@
  * user could do that). Such cells get a leading apostrophe, which Excel hides.
  */
 
-export type CsvCell = string | number | boolean | null | undefined | Date;
+type CsvCell = string | number | boolean | null | undefined | Date;
 
 function cellText(v: CsvCell): string {
   if (v === null || v === undefined) return "";

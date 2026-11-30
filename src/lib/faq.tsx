@@ -20,7 +20,7 @@ export interface Qa {
   a: ReactNode;
 }
 
-export interface Group {
+interface Group {
   title: string;
   items: Qa[];
 }

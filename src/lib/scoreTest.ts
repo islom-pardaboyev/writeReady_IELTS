@@ -13,7 +13,7 @@ import { CRITERIA, normalizeScores, type BandScores, type Criterion } from "@sha
 // email, and every signed-in student can read that document).
 // api/feedback.ts (runScoreTest) checks both again on every request.
 
-export interface ScoreTestSettings {
+interface ScoreTestSettings {
   enabled: boolean;
   uid: string | null;
 }

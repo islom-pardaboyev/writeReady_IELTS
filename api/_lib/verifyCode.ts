@@ -4,10 +4,10 @@
  */
 
 /** Where a verification lives. The QR code and the printed line both point here. */
-export const VERIFY_BASE = 'https://writeready.uz/v/';
+const VERIFY_BASE = 'https://writeready.uz/v/';
 
 /** When a student leaves the name empty. */
-export const DEFAULT_CARD_NAME = 'IELTS candidate';
+const DEFAULT_CARD_NAME = 'IELTS candidate';
 
 export const MAX_CARD_NAME = 40;
 

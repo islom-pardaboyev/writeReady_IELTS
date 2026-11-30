@@ -4,7 +4,6 @@ import { createHash } from 'crypto';
  * Calls to the Telegram Bot API for the student bot (with its own token,
  * TELEGRAM_STUDENT_BOT_TOKEN). The admin bot in api/report.ts is separate.
  */
-export type TelegramCall = (method: string, body: Record<string, unknown>) => Promise<unknown>;
 
 export class TelegramError extends Error {
   constructor(
@@ -43,7 +42,7 @@ export async function tgUpload<T = unknown>(method: string, fields: Record<strin
   return studentBot.tgUpload<T>(method, fields, file);
 }
 
-export interface BotApi {
+interface BotApi {
   tg<T = unknown>(method: string, body: Record<string, unknown>): Promise<T>;
   tgUpload<T = unknown>(method: string, fields: Record<string, unknown>, file: Upload): Promise<T>;
   /** Downloads a file a user sent the bot (getFile, then the file address). */

@@ -11,7 +11,7 @@ import type { Plan } from '../types';
  * The marketing copy on src/pages/PricingPage.tsx also spells the prices out
  * by hand; keep it in step when a price changes.
  */
-export interface PlanInfo {
+interface PlanInfo {
   id: Plan;
   label: string;
   /** Retail price for one student for one month. */
@@ -60,8 +60,8 @@ export function planBadgeVariant(plan: Plan): 'secondary' | 'info' | 'purple' {
  * The Customizable plan: a student picks any number of reports a month in
  * this range. api/_lib/shared.ts keeps the same two numbers.
  */
-export const CUSTOM_MIN_ANALYSES = 5;
-export const CUSTOM_MAX_ANALYSES = 20;
+const CUSTOM_MIN_ANALYSES = 5;
+const CUSTOM_MAX_ANALYSES = 20;
 
 /**
  * The price for each count. A straight line between the three fixed plans
@@ -122,7 +122,7 @@ export function customAnalysesOf(data: { customAnalyses?: unknown }): number | n
  * accounts keep exactly what they have until an admin saves their center,
  * which stamps the center's real plan onto every student.
  */
-export const LEGACY_CENTER_PLAN: Plan = 'premium';
+const LEGACY_CENTER_PLAN: Plan = 'premium';
 
 export function normalizePlan(plan?: string | null): Plan {
   if (plan === 'pro') return LEGACY_CENTER_PLAN;
@@ -131,7 +131,7 @@ export function normalizePlan(plan?: string | null): Plan {
 }
 
 /** A paid plan past its end date is over. Lifetime plans never expire. */
-export function planExpired(plan: Plan, expiresAt?: string | null): boolean {
+function planExpired(plan: Plan, expiresAt?: string | null): boolean {
   if (plan === 'forever' || !expiresAt) return false;
   const end = new Date(expiresAt);
   if (Number.isNaN(end.getTime())) return false;

@@ -51,7 +51,7 @@ const INVISIBLE = /[\u0000-\u0020\u007f-\u009f\u00ad\u200b-\u200f\u2028\u2029\uf
  * an address on this site, and a #fragment. Never `javascript:`, `data:` or a
  * `//host` that would leave the site while looking local.
  */
-export function safeHref(value: string): string | null {
+function safeHref(value: string): string | null {
   const compact = value.replace(INVISIBLE, '');
   if (/^(https?:|mailto:|tel:)/i.test(compact)) return value.trim();
   if (compact.startsWith('#')) return value.trim();

@@ -14,8 +14,8 @@ import type { FeedbackScores } from '../types';
 // Instagram and Telegram cover about the top and bottom 220px of a story
 // with their own buttons, so everything that matters sits between the two.
 
-export const CARD_WIDTH = 1080;
-export const CARD_HEIGHT = 1920;
+const CARD_WIDTH = 1080;
+const CARD_HEIGHT = 1920;
 
 // DESIGN.md colours. The card is a printed thing, so it keeps the light
 // "paper" palette whatever theme the student has on.

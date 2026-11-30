@@ -3,7 +3,7 @@ import { useState } from "react"
 import { Eye, EyeOff } from "lucide-react"
 import { cn } from "@/lib/utils"
 
-export interface PasswordInputProps extends Omit<React.ComponentProps<"input">, "type"> {}
+interface PasswordInputProps extends Omit<React.ComponentProps<"input">, "type"> {}
 
 function PasswordInput({ className, ...props }: PasswordInputProps) {
   const [show, setShow] = useState(false)

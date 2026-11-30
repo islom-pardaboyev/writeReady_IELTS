@@ -6,9 +6,9 @@ import { adminAuth } from "@/firebase/adminConfig";
 // from the site's own address, cached for a year. A 4 MB camera photo ends up
 // around 40 to 90 KB.
 
-export const COVER_TYPES = ["image/jpeg", "image/png", "image/webp"];
+const COVER_TYPES = ["image/jpeg", "image/png", "image/webp"];
 /** The file the admin may choose. It is shrunk right away, so this is only a sanity limit. */
-export const MAX_COVER_FILE_BYTES = 15 * 1024 * 1024;
+const MAX_COVER_FILE_BYTES = 15 * 1024 * 1024;
 /** Widest side of the stored cover: sharp at the page's 680px on a 2x screen. */
 const MAX_SIDE = 1200;
 /** What the server accepts is 450 KB; aim well under it. */
@@ -24,7 +24,7 @@ export interface Cover {
   after: number;
 }
 
-export const coverFileProblem = (file: File): string | null =>
+const coverFileProblem = (file: File): string | null =>
   !COVER_TYPES.includes(file.type)
     ? "Choose a JPG, PNG or WebP picture."
     : file.size > MAX_COVER_FILE_BYTES

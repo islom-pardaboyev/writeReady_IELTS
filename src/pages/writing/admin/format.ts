@@ -29,7 +29,7 @@ export function timeAgo(date?: Date | string | null): string {
 }
 
 /** Calendar days from the date to today (0 = today, 1 = yesterday). */
-export function daysAgo(d: Date): number {
+function daysAgo(d: Date): number {
   return -(daysUntil(d.toISOString()) ?? 0);
 }
 
@@ -61,7 +61,7 @@ export function inDays(n: number): string {
 
 export const uzs = (n: number) => `${n.toLocaleString("en-US")} UZS`;
 
-export const todayKey = () => new Date().toISOString().slice(0, 10);
+const todayKey = () => new Date().toISOString().slice(0, 10);
 
 // ── Plans ────────────────────────────────────────────────────────────────────
 export type PlanId = "free" | "basic" | "standard" | "premium" | "custom" | "forever";

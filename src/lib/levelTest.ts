@@ -40,7 +40,7 @@ export function shuffledOrders(random: () => number = Math.random, questions: Le
 }
 
 /** True when `raw` holds, for every question, a permutation of that question's option indexes. */
-export function validOrders(raw: unknown, questions: LevelQuestion[] = QUESTIONS): raw is OptionOrders {
+function validOrders(raw: unknown, questions: LevelQuestion[] = QUESTIONS): raw is OptionOrders {
   if (!Array.isArray(raw) || raw.length !== questions.length) return false;
   return raw.every((order, q) => {
     const n = questions[q].options.length;
@@ -62,10 +62,6 @@ export function levelIndexOf(score: number, scale: LevelStep[] = LEVEL_SCALE): n
   return found;
 }
 
-export function levelOf(score: number, scale: LevelStep[] = LEVEL_SCALE): LevelStep {
-  return scale[levelIndexOf(score, scale)];
-}
-
 /** Index in LEVEL_SCALE of the level a question belongs to. */
 export function questionLevelIndex(question: LevelQuestion, scale: LevelStep[] = LEVEL_SCALE): number {
   return Math.max(0, scale.findIndex((s) => s.code === question.level));
@@ -82,7 +78,7 @@ export function clockOf(seconds: number): string {
 // sessionStorage, so it ends with the tab, and is dropped once the result is shown.
 const KEY = 'wr_level_test';
 
-export interface Progress {
+interface Progress {
   answers: Answers;
   /** How each question's options were laid out, so a reload shows them in the same places. */
   orders: OptionOrders;

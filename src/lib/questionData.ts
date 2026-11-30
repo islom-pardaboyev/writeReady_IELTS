@@ -176,7 +176,7 @@ export function essayTypeOf(text: string): string | undefined {
 }
 
 /** The Quick Write address that opens this question, chart and all. */
-export const writeItPath = (taskType: QuestionTask, questionId: string) =>
+const writeItPath = (taskType: QuestionTask, questionId: string) =>
   `/writing/quick?task=${taskType === 'task1' ? 1 : 2}&q=${encodeURIComponent(questionId)}`;
 
 /**

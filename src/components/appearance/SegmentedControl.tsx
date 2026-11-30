@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { RadioGroup } from "radix-ui";
 import { cn } from "@/lib/utils";
 
-export interface SegmentOption<T extends string> {
+interface SegmentOption<T extends string> {
   value: T;
   label: ReactNode;
   /** What a screen reader says, when the visible label is only a glyph. */

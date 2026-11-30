@@ -41,7 +41,7 @@ async function hasPaid(
 }
 
 /** Tashkent's calendar day, for the daily try limit. */
-export function tryDay(now: number): string {
+function tryDay(now: number): string {
   return new Date(now + 5 * 3_600_000).toISOString().slice(0, 10);
 }
 
@@ -50,7 +50,7 @@ function triesToday(account: Record<string, unknown>, day: string): number {
   return t && t.day === day && typeof t.count === 'number' ? t.count : 0;
 }
 
-export type Redeemed =
+type Redeemed =
   | { kind: 'reports'; value: number; bonusReports: number }
   | { kind: 'percent'; value: number };
 

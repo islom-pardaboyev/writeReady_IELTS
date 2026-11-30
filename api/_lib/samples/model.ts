@@ -46,7 +46,7 @@ export const isCustomQuestionId = (id: string) => id.startsWith('cq_');
 /** A Relax chart travels in the report link at up to ~150 KB (src/lib/task1Chart.ts); this leaves room. */
 export const MAX_CUSTOM_CHART_CHARS = 400_000;
 
-export const SITE = 'https://www.writeready.uz';
+const SITE = 'https://www.writeready.uz';
 
 /**
  * Credit for the question bank's sources, the same line the writing modes show
@@ -73,7 +73,6 @@ export function chartExt(dataUrl: string): 'jpg' | 'png' | 'webp' | 'pdf' | null
 
 export type SampleTaskType = 'task1' | 'task2';
 export type SampleMode = 'mock' | 'practice' | 'quickwrite' | 'relax';
-export type SampleSource = 'student' | 'ai';
 export type SampleStatus = 'pending' | 'published' | 'rejected' | 'needs_manual';
 
 /**
@@ -127,40 +126,11 @@ export interface SampleVocab {
   example: string;
 }
 
-export interface Sample {
-  questionId: string;
-  /** Empty until the question has metadata (./slug.ts); the page needs it, the review does not. */
-  slug: string;
-  taskType: SampleTaskType;
-  questionText: string;
-  /** Task 1: the chart's public address, https://www.writeready.uz/question-images/<slug>.jpg. */
-  imageUrl?: string;
-  imageAlt?: string;
-  sourceType: SampleSource;
-  sampleAnswer: string;
-  band: number;
-  /** A student's marked bands. Null for an AI draft, which is not assessed. */
-  criteria: Criteria | null;
-  wordCount: number;
-  outline: string[];
-  vocabulary: SampleVocab[];
-  grammarHighlights: string[];
-  /** Student samples only. */
-  mode?: SampleMode;
-  /** 'custom': a question the student typed in Relax (CUSTOM_QUESTIONS). Absent for the bank. */
-  questionSource?: 'bank' | 'custom';
-  status: SampleStatus;
-  sourceCredit?: string;
-  createdAt: unknown;
-  updatedAt: unknown;
-  publishedAt?: unknown;
-}
-
 // ── Topics ───────────────────────────────────────────────────────────────────
 // A fixed list, so the topic filter and "related questions" group questions
 // the same way every time. The model must pick one of these.
 
-export const TOPICS = [
+const TOPICS = [
   'Education',
   'Technology',
   'Environment',
@@ -185,9 +155,8 @@ export const TOPICS = [
   'Language',
   'Other',
 ] as const;
-export type Topic = (typeof TOPICS)[number];
 
-export const CHART_TYPES = ['Line graph', 'Bar chart', 'Pie chart', 'Table', 'Map', 'Process', 'Mixed charts'] as const;
+const CHART_TYPES = ['Line graph', 'Bar chart', 'Pie chart', 'Table', 'Map', 'Process', 'Mixed charts'] as const;
 export type ChartType = (typeof CHART_TYPES)[number];
 
 // ── Word counts ──────────────────────────────────────────────────────────────

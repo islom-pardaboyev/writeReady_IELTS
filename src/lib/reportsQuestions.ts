@@ -12,7 +12,7 @@
 const PROJECT = "writeready-reports";
 const DOCS = `https://firestore.googleapis.com/v1/projects/${PROJECT}/databases/(default)/documents`;
 
-export const REPORTS_ID_PREFIX = "rq_";
+const REPORTS_ID_PREFIX = "rq_";
 
 /** Where students go back to: the reports site itself. */
 export const REPORTS_SITE_URL = "https://reports.writeready.uz";

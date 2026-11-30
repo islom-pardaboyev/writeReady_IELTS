@@ -9,7 +9,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 
-export type WritingMode = "mock" | "practice" | "quick" | "relax";
+type WritingMode = "mock" | "practice" | "quick" | "relax";
 
 const DESTINATIONS: { mode?: WritingMode; to: string; label: string }[] = [
   { mode: "mock", to: "/writing/mock", label: "Mock Exam" },

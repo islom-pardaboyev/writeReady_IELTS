@@ -12,21 +12,21 @@ import { TESTER_EMAIL, isTesterEmail } from './testerAccount.js';
 // The logic here only talks to the small `Deps` below; api/_lib/routes/emailCode.ts wires it
 // to Firestore, Firebase Auth and the email sender.
 
-export const CODE_TTL_MS = 10 * 60 * 1000;
-export const MAX_ATTEMPTS = 5;
+const CODE_TTL_MS = 10 * 60 * 1000;
+const MAX_ATTEMPTS = 5;
 /** Shortest wait between two codes for one address. */
-export const RESEND_GAP_MS = 60 * 1000;
+const RESEND_GAP_MS = 60 * 1000;
 /** Codes one address can be sent in an hour: a wrong address cannot be flooded. */
-export const SENDS_PER_HOUR = 5;
+const SENDS_PER_HOUR = 5;
 /** Codes one network can ask for in an hour: a whole class on one connection still fits. */
-export const IP_SENDS_PER_HOUR = 30;
+const IP_SENDS_PER_HOUR = 30;
 /**
  * Wrong codes one address may have in a day, across all its codes. Without
  * it, five codes an hour with five tries each let a stranger make 600 guesses
  * a day at someone's account; with it, 20, about a 1-in-50,000 chance a day.
  * A student who mistypes a few times never gets near it.
  */
-export const WRONG_CODES_PER_DAY = 20;
+const WRONG_CODES_PER_DAY = 20;
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
 
@@ -80,7 +80,7 @@ export class CodeError extends Error {
 }
 
 /** Document ids are hashes, so no email address or network address is stored as a key. */
-export const keyFor = (value: string) => createHash('sha256').update(value).digest('hex').slice(0, 40);
+const keyFor = (value: string) => createHash('sha256').update(value).digest('hex').slice(0, 40);
 
 const hashCode = (salt: string, code: string) => createHash('sha256').update(`${salt}:${code}`).digest('hex');
 
@@ -90,7 +90,7 @@ function sameHash(a: string, b: string): boolean {
   return x.length === y.length && x.length > 0 && timingSafeEqual(x, y);
 }
 
-export function normalizeEmail(raw: unknown): string {
+function normalizeEmail(raw: unknown): string {
   const email = typeof raw === 'string' ? raw.trim().toLowerCase() : '';
   if (!email || email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     throw new CodeError(400, 'Enter a valid email address.');
@@ -155,7 +155,7 @@ export async function sendCode(deps: Deps, rawEmail: unknown, ip: string): Promi
   }
 }
 
-export const MIN_PASSWORD = 6;
+const MIN_PASSWORD = 6;
 const MAX_PASSWORD = 128;
 
 /**
@@ -246,9 +246,9 @@ export async function verifyCode(
  * deployment or a preview has no back door. It used to be a fixed word in this
  * file, which let anyone who guessed it sign in on the live site with no code.
  */
-export const MIN_TESTER_PASSWORD = 12;
+const MIN_TESTER_PASSWORD = 12;
 /** Wrong test-account passwords one network may try in an hour. */
-export const TESTER_FAILS_PER_HOUR = 5;
+const TESTER_FAILS_PER_HOUR = 5;
 
 function testerPassword(): string {
   const secret = process.env.TESTER_PASSWORD ?? '';

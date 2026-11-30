@@ -14,7 +14,7 @@ import { MAX_CARD_NAME, cleanCardName } from '@shared/verifyCode';
 import type { FeedbackScores } from '@/types';
 
 /** One marked task: its bands, and the history entry it is saved as (needed to verify it). */
-export interface TaskReport {
+interface TaskReport {
   scores: FeedbackScores;
   reportId?: string;
 }
@@ -24,7 +24,7 @@ export interface TaskReport {
  * image or a PDF. A full test (both tasks) gets a three-page PDF only:
  * Task 1, Task 2, and the Writing band from both.
  */
-export type ScoreCardSource =
+type ScoreCardSource =
   | { kind: 'task'; taskType: 'Task 1' | 'Task 2'; report: TaskReport }
   | { kind: 'full'; task1: TaskReport | null; task2: TaskReport | null };
 

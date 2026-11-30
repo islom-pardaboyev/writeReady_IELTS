@@ -22,7 +22,7 @@ export type ShortcutId =
   | "toggleAssistant"
   | "toggleSidebar";
 
-export interface ShortcutAction {
+interface ShortcutAction {
   id: ShortcutId;
   label: string;
   /** Where the shortcut navigates, for the navigation shortcuts. */
@@ -44,7 +44,7 @@ export const SHORTCUT_ACTIONS: ShortcutAction[] = [
   { id: "toggleSidebar", label: "Collapse or expand the sidebar", defaultCode: "BracketLeft" },
 ];
 
-export type ShortcutBindings = Record<ShortcutId, string | null>;
+type ShortcutBindings = Record<ShortcutId, string | null>;
 
 // ── Keys ────────────────────────────────────────────────────────────────────
 
@@ -107,7 +107,7 @@ export function matchShortcut(e: KeyboardEvent, bindings: ShortcutBindings): Sho
   return code ? SHORTCUT_ACTIONS.find((a) => bindings[a.id] === code) : undefined;
 }
 
-export type RecordResult =
+type RecordResult =
   | { status: "waiting" }
   | { status: "error"; message: string }
   | { status: "ok"; code: string };

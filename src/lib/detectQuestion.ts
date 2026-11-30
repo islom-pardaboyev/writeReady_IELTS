@@ -31,7 +31,7 @@ function isProseLine(line: string): boolean {
  * kept, table rows, labels and the "You should spend about 20 minutes"
  * boilerplate are dropped, and it stops after "Write at least 150 words.".
  */
-export function extractQuestion(ocrText: string): string {
+function extractQuestion(ocrText: string): string {
   const runs: string[][] = [[]];
   for (const raw of ocrText.replace(/\r/g, "").replace(/-\n(?=[a-z])/g, "").split("\n")) {
     const line = cleanLine(raw.trim());

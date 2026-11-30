@@ -16,7 +16,7 @@ import { actorName } from "./adminLog";
  * Sent straight away, with no test first: it reaches one person.
  */
 
-export type DirectTo = { uid: string } | { telegramId: string };
+type DirectTo = { uid: string } | { telegramId: string };
 
 interface Sent { name: string; announcementsOff: boolean }
 

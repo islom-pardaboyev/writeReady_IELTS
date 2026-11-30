@@ -12,6 +12,6 @@ const pick = <R>(mod: unknown, name: string): R => {
 };
 
 export const gsap = pick<typeof import('gsap').gsap>(GsapModule, 'gsap');
-export const ScrollTrigger = pick<typeof import('gsap/ScrollTrigger').ScrollTrigger>(ScrollTriggerModule, 'ScrollTrigger');
+const ScrollTrigger = pick<typeof import('gsap/ScrollTrigger').ScrollTrigger>(ScrollTriggerModule, 'ScrollTrigger');
 export const useGSAP = pick<typeof import('@gsap/react').useGSAP>(GsapReact, 'useGSAP');
 gsap.registerPlugin(useGSAP, ScrollTrigger);

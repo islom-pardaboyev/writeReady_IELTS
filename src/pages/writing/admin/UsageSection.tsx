@@ -70,7 +70,7 @@ export function UsageSection() {
 }
 
 /** The usage figures for the days given. Pure, so the layout can be seen without Firestore. */
-export function UsageView({ days, loading, failed, onRefresh }: { days: AiUsageDay[]; loading: boolean; failed: boolean; onRefresh: () => void }) {
+function UsageView({ days, loading, failed, onRefresh }: { days: AiUsageDay[]; loading: boolean; failed: boolean; onRefresh: () => void }) {
   const reports = useMemo(() => sumBuckets(days, "report_"), [days]);
   const byBucket = useMemo(
     () => Object.keys(LABELS).map((key) => ({ key, total: sumBuckets(days, key) })),

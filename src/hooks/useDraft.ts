@@ -90,7 +90,7 @@ async function readCloud<T>(db: Firestore, uid: string, page: string): Promise<S
   return { v: 1, savedAt, value: entry.value as T };
 }
 
-export interface DraftOptions<T> {
+interface DraftOptions<T> {
   /** Which writing page, e.g. 'mock'. */
   page: string;
   /** The signed-in student, so two accounts on one computer never see each other's drafts. */

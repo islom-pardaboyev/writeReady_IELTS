@@ -23,7 +23,7 @@ import { NAME_TAG, postProblem, postToHtml, withName, type PostButton } from './
  * student's own first name goes in as their message is sent.
  */
 
-export const BROADCASTS = 'bot_broadcasts';
+const BROADCASTS = 'bot_broadcasts';
 
 const PAGE = 50;
 /** Progress is saved this often, so a send cut short repeats at most this many messages. */
@@ -31,13 +31,13 @@ const SAVE_EVERY = 10;
 const LEASE_MS = 60_000;
 /** Telegram allows about 30 messages a second to different chats; this stays under it. */
 const GAP_MS = 40;
-export const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
+const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
 const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
 /** A problem the admin can fix, shown to them as it is. */
 export class BroadcastError extends Error {}
 
-export interface Post {
+interface Post {
   text: string;
   html: string;
   button: PostButton | null;
@@ -45,7 +45,7 @@ export interface Post {
   photoFileId: string | null;
 }
 
-export interface Progress {
+interface Progress {
   status: 'sending' | 'done';
   /** Students who could receive it when it started. */
   total: number;
@@ -69,7 +69,7 @@ interface StoredBroadcast extends Progress {
   leaseUntil: number;
 }
 
-export interface BroadcastSummary extends Progress {
+interface BroadcastSummary extends Progress {
   id: string;
   text: string;
   hasPhoto: boolean;
@@ -221,10 +221,10 @@ async function deliverTo(user: BotUser, post: Post): Promise<'sent' | 'blocked' 
 // ── Sending to one student ───────────────────────────────────────────────────
 
 /** Every message the admin sent one student, newest last. Admin only (the catch-all rule). */
-export const DIRECT_MESSAGES = 'bot_direct_messages';
+const DIRECT_MESSAGES = 'bot_direct_messages';
 
 /** Who to write to: a bot student by Telegram id, or the bot student connected to a site account. */
-export interface DirectTarget {
+interface DirectTarget {
   telegramId?: string;
   uid?: string;
 }
@@ -234,7 +234,7 @@ export interface DirectTarget {
  * more than one Telegram account; the one used most recently that has not
  * blocked the bot gets it.
  */
-export async function findDirectTarget(target: DirectTarget): Promise<BotUser | null> {
+async function findDirectTarget(target: DirectTarget): Promise<BotUser | null> {
   const bots = db().collection(BOT_USERS);
   if (target.telegramId) {
     if (!/^\d{1,20}$/.test(target.telegramId)) return null;
@@ -248,7 +248,7 @@ export async function findDirectTarget(target: DirectTarget): Promise<BotUser | 
   return users[0] ?? null;
 }
 
-export interface DirectResult {
+interface DirectResult {
   telegramId: string;
   name: string;
   /** They turned the admin's posts off. A message of its own still reaches them. */

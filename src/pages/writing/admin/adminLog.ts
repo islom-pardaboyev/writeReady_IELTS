@@ -75,7 +75,7 @@ export interface AdminLogEntry extends AdminLogInput {
 }
 
 /** Firestore refuses `undefined` values, so they are left out. */
-export function cleanEntry(input: AdminLogInput, actor: string): Record<string, unknown> {
+function cleanEntry(input: AdminLogInput, actor: string): Record<string, unknown> {
   const out: Record<string, unknown> = { actor };
   for (const [k, v] of Object.entries(input)) if (v !== undefined) out[k] = v;
   return out;

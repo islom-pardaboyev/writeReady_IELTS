@@ -18,7 +18,7 @@ function words(text: unknown): string {
   return `${n} ${n === 1 ? 'word' : 'words'}`;
 }
 
-export interface TeacherNoticeInput {
+interface TeacherNoticeInput {
   teacherName: string;
   /** "@username" saved on the teacher, if any. */
   telegram?: unknown;

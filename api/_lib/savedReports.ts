@@ -34,7 +34,7 @@ export type Tier = 'full' | 'limited';
  * api/feedback.ts changes on purpose and old bands should stop applying.
  * Saved reports are not affected: a student's own report always reopens.
  */
-export const SCORING_VERSION = '2026-09-24';
+const SCORING_VERSION = '2026-09-24';
 
 /** Real IELTS answers are 150-400 words; these stop a book going through a paid model. */
 export const LIMITS = { essayWords: 1000, essayChars: 10_000, questionChars: 3_000 } as const;
@@ -86,7 +86,7 @@ export function essayKeys(taskType: TaskType, question: string, essay: string): 
 export const SIGNATURE_VERSION = 1;
 const SIGNATURE_SIZE = 128;
 /** Share of three-word phrases two versions must share to count as "nearly the same". */
-export const NEAR_DUPLICATE = 0.8;
+const NEAR_DUPLICATE = 0.8;
 /** Below this many words there is too little text to compare fairly. */
 const MIN_WORDS = 40;
 
@@ -122,7 +122,7 @@ export function essaySignature(essay: string): number[] | null {
   return signature;
 }
 
-export function signatureSimilarity(a: number[], b: number[]): number {
+function signatureSimilarity(a: number[], b: number[]): number {
   if (a.length !== SIGNATURE_SIZE || b.length !== SIGNATURE_SIZE) return 0;
   let same = 0;
   for (let k = 0; k < SIGNATURE_SIZE; k++) if (a[k] === b[k]) same++;

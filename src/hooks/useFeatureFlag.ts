@@ -3,7 +3,7 @@ import type { Firestore } from 'firebase/firestore';
 import { db } from '../firebase/config';
 import { loadFlags, writeFlags } from '../lib/flags';
 
-export type FeatureFlagKey = 'humanCheck' | 'showTelegramBot' | 'botChecksPaused';
+type FeatureFlagKey = 'humanCheck' | 'showTelegramBot' | 'botChecksPaused';
 
 export async function getFeatureFlag(key: FeatureFlagKey, dbInstance: Firestore = db): Promise<boolean> {
   return (await loadFlags(dbInstance))[key] === true;

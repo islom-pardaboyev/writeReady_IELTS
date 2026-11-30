@@ -11,7 +11,7 @@ import { traceFor, type WritingTrace } from './writingTrace';
 
 export type SampleTask = 'task1' | 'task2';
 
-export interface SessionTask {
+interface SessionTask {
   taskType: 'Task 1' | 'Task 2';
   questionId?: string;
   question: string;

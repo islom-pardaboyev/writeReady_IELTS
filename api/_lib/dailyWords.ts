@@ -8,7 +8,7 @@
  * no reading- or listening-only vocabulary. Each student moves through the
  * list in order. Only add at the end: a word's position is its question id.
  */
-export interface DailyWord {
+interface DailyWord {
   word: string;
   uzbek: string;
   /** Short, precise English definition - what the word actually means. */

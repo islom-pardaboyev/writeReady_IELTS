@@ -26,10 +26,8 @@ import { LINKERS } from './practice/linkers.js';
 import { TASK1 } from './practice/task1.js';
 import type { PracticeItem } from './practice/types.js';
 
-export type { PracticeItem } from './practice/types.js';
-
 export type PracticeKind = 'word' | 'error' | 'paraphrase' | 'linker' | 'task1';
-export type DayPlan = PracticeKind | 'review' | 'summary';
+type DayPlan = PracticeKind | 'review' | 'summary';
 
 /** Sunday is 0, as in Date.getUTCDay(). */
 const WEEK: DayPlan[] = ['summary', 'word', 'error', 'paraphrase', 'linker', 'task1', 'review'];
@@ -47,7 +45,7 @@ export function weekOf(day: string): string {
 }
 
 /** The day before a Tashkent day (yyyy-mm-dd). */
-export function dayBefore(day: string): string {
+function dayBefore(day: string): string {
   const d = new Date(`${day}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() - 1);
   return d.toISOString().slice(0, 10);
@@ -69,11 +67,11 @@ const KIND_TITLE: Record<PracticeKind, string> = {
 };
 
 /** How many questions a kind has. */
-export function kindSize(kind: PracticeKind): number {
+function kindSize(kind: PracticeKind): number {
   return kind === 'word' ? DAILY_WORDS.length : LISTS[kind].length;
 }
 
-export const questionId = (kind: PracticeKind, index: number) => `${kind}-${index}`;
+const questionId = (kind: PracticeKind, index: number) => `${kind}-${index}`;
 
 /** A small, stable hash, so a question always shows its options in the same order. */
 function hash(text: string): number {
@@ -120,7 +118,7 @@ export function questionById(id: string): { kind: PracticeKind; index: number; i
 }
 
 /** The order the three options are shown in: order[k] is the option shown as letter k. Option 0 is always the right one. */
-export function optionOrder(id: string): [number, number, number] {
+function optionOrder(id: string): [number, number, number] {
   const orders: [number, number, number][] = [[0, 1, 2], [1, 0, 2], [1, 2, 0], [2, 1, 0], [0, 2, 1], [2, 0, 1]];
   return orders[hash(id) % orders.length];
 }
@@ -137,7 +135,7 @@ function html(text: string): string {
     .replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
 }
 
-export interface Rendered {
+interface Rendered {
   text: string;
   /** One button per option: its letter, and the callback data that answers with it. */
   buttons: { text: string; data: string }[];
@@ -182,7 +180,7 @@ export function nextQuestion(kind: PracticeKind, index: PracticeIndex): { id: st
 }
 
 /** The most questions kept in a student's "got it wrong" list. */
-export const MAX_MISSED = 30;
+const MAX_MISSED = 30;
 
 /**
  * A question to look at again: the oldest one the student got wrong, else
@@ -212,7 +210,7 @@ export function updateMissed(missed: string[], id: string, right: boolean): stri
   return right ? rest : [...rest, id].slice(-MAX_MISSED);
 }
 
-export interface Streak { streak: number; lastAnswerDay: string | null }
+interface Streak { streak: number; lastAnswerDay: string | null }
 
 /** The streak after answering on `today`: only the first answer of a day counts. */
 export function updateStreak(s: Streak, today: string): Streak {

@@ -34,7 +34,7 @@ import { readPost, ReadError, type AskModel, type ReadPost, type Visual } from '
  * the question. A new preview follows.
  */
 
-export const INBOX = 'question_inbox';
+const INBOX = 'question_inbox';
 const TASK1 = 'task1_reports';
 const TASK2 = 'task2_reports';
 const CHARTS = 'task1_images';
@@ -104,7 +104,7 @@ const same = (a: string, b: string) => {
  * in a private chat with the bot that is the chat itself; in a group, someone
  * in TELEGRAM_ADMIN_IDS.
  */
-export function inboxAllowed(chatId: number | string | undefined, fromId: number | string | undefined): boolean {
+function inboxAllowed(chatId: number | string | undefined, fromId: number | string | undefined): boolean {
   const chat = reviewChatId();
   if (!chat || chatId === undefined || fromId === undefined || !same(String(chatId), chat)) return false;
   const admins = (process.env.TELEGRAM_ADMIN_IDS ?? '').split(',').map((id) => id.trim()).filter(Boolean);
@@ -112,7 +112,7 @@ export function inboxAllowed(chatId: number | string | undefined, fromId: number
 }
 
 /** For finding the same question again: letters and digits only, lower case. */
-export function sameKey(text: string): string {
+function sameKey(text: string): string {
   return text.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 }
 
@@ -173,7 +173,7 @@ const COMMON = new Set((
 ).split(' '));
 
 /** The words that make a question this question, with a plural "s" taken off. */
-export function contentWords(text: string): Set<string> {
+function contentWords(text: string): Set<string> {
   let t = text.toLowerCase();
   for (const sentence of BOILERPLATE) t = t.replace(sentence, ' ');
   const words = t.replace(/[^a-z0-9]+/g, ' ').split(' ')
@@ -183,7 +183,7 @@ export function contentWords(text: string): Set<string> {
 }
 
 /** How alike two questions are, 0 to 1: the share of their own words they have in common. */
-export function likeness(a: Set<string>, b: Set<string>): number {
+function likeness(a: Set<string>, b: Set<string>): number {
   if (!a.size || !b.size) return 0;
   let shared = 0;
   for (const w of a) if (b.has(w)) shared++;
@@ -191,7 +191,7 @@ export function likeness(a: Set<string>, b: Set<string>): number {
 }
 
 /** From this likeness on, a question is shown to the admin as alike. */
-export const ALIKE = 0.6;
+const ALIKE = 0.6;
 
 type Match = { where: 'bank' | 'inbox'; exact: boolean; question: string; score: number };
 
@@ -226,7 +226,7 @@ const toSimilar = (m: Match | null): Similar | null =>
 
 // ── A post in the channel ────────────────────────────────────────────────────
 
-export async function handleChannelPost(post: TgPost, ask: () => AskModel): Promise<void> {
+async function handleChannelPost(post: TgPost, ask: () => AskModel): Promise<void> {
   const expected = channelId();
   if (!expected) {
     // Not set up yet: tell the admin which id to use, so they need not look it up.
@@ -322,7 +322,7 @@ const buttons = (id: string, canPublish: boolean) => ({
   ]],
 });
 
-export function previewHtml(item: InboxItem): string {
+function previewHtml(item: InboxItem): string {
   const lines: string[] = [];
   if (item.task === 'task2') {
     lines.push('<b>📥 New Task 2 question</b>');
@@ -399,7 +399,7 @@ async function closePreview(chatId: number | string, messageId: number, html: st
 
 // ── Publish / Skip ───────────────────────────────────────────────────────────
 
-export function readInboxPress(data: string | undefined): { action: 'publish' | 'skip'; id: string } | null {
+function readInboxPress(data: string | undefined): { action: 'publish' | 'skip'; id: string } | null {
   const m = /^qin:([ps]):([\w-]{1,80})$/.exec(data ?? '');
   return m ? { action: m[1] === 'p' ? 'publish' : 'skip', id: m[2] } : null;
 }

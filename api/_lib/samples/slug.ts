@@ -17,7 +17,7 @@ const MAX_CHARS = 60;
 const DROP = new Set(['a', 'an', 'the']);
 
 /** "Energy Consumption in the USA (1980–2030)" -> "energy-consumption-in-usa-1980-2030". */
-export function slugify(text: string, maxWords = MAX_WORDS): string {
+function slugify(text: string, maxWords = MAX_WORDS): string {
   const words = text
     .normalize('NFKD')
     .replace(/[̀-ͯ]/g, '')
@@ -53,7 +53,7 @@ export function baseSlug(taskType: SampleTaskType, title: string, chartType?: st
 }
 
 /** base, base-2, base-3, ... */
-export function slugCandidates(base: string, count = 25): string[] {
+function slugCandidates(base: string, count = 25): string[] {
   return Array.from({ length: count }, (_, i) => (i === 0 ? base : `${base}-${i + 1}`));
 }
 

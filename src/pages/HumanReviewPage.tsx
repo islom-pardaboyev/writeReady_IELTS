@@ -73,7 +73,7 @@ export function HumanReviewPage() {
 }
 
 /** The review itself: who marked it, and the download (or that it is still waiting). */
-export function HumanReviewView({ review, onDownload }: { review: HumanReview; onDownload: () => void }) {
+function HumanReviewView({ review, onDownload }: { review: HumanReview; onDownload: () => void }) {
   // Task 1 and Task 2 are labelled the way the dashboard labels them.
   const taskBadges = [
     review.task1 && { label: "Task 1", variant: "purple" as const },

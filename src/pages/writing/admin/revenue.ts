@@ -81,7 +81,7 @@ export function incomeFromLog(entries: AdminLogEntry[]): IncomeItem[] {
   return out;
 }
 
-export type SourceTotals = Record<IncomeSource, number> & { total: number };
+type SourceTotals = Record<IncomeSource, number> & { total: number };
 
 export function totalsFor(items: IncomeItem[], month: string): SourceTotals {
   const t: SourceTotals = { centers: 0, plans: 0, packs: 0, balance: 0, total: 0 };
@@ -93,7 +93,7 @@ export function totalsFor(items: IncomeItem[], month: string): SourceTotals {
   return t;
 }
 
-export interface HumanCheckTotals {
+interface HumanCheckTotals {
   checked: number;
   waiting: number;
   /** What the students paid for the reviews checked this month. */

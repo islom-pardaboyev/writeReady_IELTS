@@ -163,28 +163,6 @@ export function SidebarGroup({
   )
 }
 
-// ── SidebarGroupLabel ─────────────────────────────────────────────────
-export function SidebarGroupLabel({
-  children,
-  className,
-}: {
-  children: React.ReactNode
-  className?: string
-}) {
-  const { open, isMobile } = useSidebar()
-  if (!open && !isMobile) return null
-  return (
-    <p
-      className={cn(
-        "text-[0.6rem] font-bold tracking-widest uppercase text-white/30 px-1 mb-1",
-        className
-      )}
-    >
-      {children}
-    </p>
-  )
-}
-
 // ── SidebarMenu ───────────────────────────────────────────────────────
 export function SidebarMenu({
   children,

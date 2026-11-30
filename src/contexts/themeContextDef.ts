@@ -2,7 +2,7 @@ import { createContext } from 'react';
 
 export type Theme = 'light' | 'dark' | 'system';
 
-export interface ThemeContextValue {
+interface ThemeContextValue {
   theme: Theme;
   setTheme: (t: Theme) => void;
   resolvedTheme: 'light' | 'dark';

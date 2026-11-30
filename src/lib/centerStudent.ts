@@ -6,7 +6,7 @@ import { adminAuth } from '@/firebase/adminConfig';
  * portal and the admin panel both sign in on adminAuth, so one helper serves
  * both.
  */
-export type CenterStudentResult = { ok: true; login?: string; uid?: string } | { ok: false; error: string };
+type CenterStudentResult = { ok: true; login?: string; uid?: string } | { ok: false; error: string };
 
 async function post(body: Record<string, unknown>): Promise<{ ok: true; data: Record<string, unknown> } | { ok: false; error: string }> {
   try {
@@ -60,7 +60,7 @@ export function removeCenterStudent(centerId: string, studentId: string): Promis
 }
 
 /** One feedback report of a center's student: just what the portal shows. */
-export interface CenterReport {
+interface CenterReport {
   uid: string;
   scores: unknown;
   /** 'Task 1' or 'Task 2'; empty for older reports. */

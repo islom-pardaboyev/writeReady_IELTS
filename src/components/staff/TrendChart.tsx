@@ -1,6 +1,6 @@
 import { useId } from "react";
 
-export interface TrendPoint {
+interface TrendPoint {
   /** The text under the point: a month or a date. */
   label: string;
   /** The band, or null for a gap (a month with no reports). */

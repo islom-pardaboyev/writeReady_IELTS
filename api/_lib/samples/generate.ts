@@ -18,16 +18,16 @@ import { loadChartDataUrl } from './questions.js';
  * checked with zod (./model.ts).
  */
 
-export const DEFAULT_MODEL = 'claude-haiku-5-5';
+const DEFAULT_MODEL = 'claude-haiku-5-5';
 const MAX_TOKENS = 4000;
 
-export function model(): string {
+function model(): string {
   return (process.env.SAMPLES_MODEL ?? '').trim() || DEFAULT_MODEL;
 }
 
 // ── The prompt ───────────────────────────────────────────────────────────────
 
-export function sharedInstructions(): string {
+function sharedInstructions(): string {
   return `You are an experienced IELTS examiner and writing teacher. You write study notes for sample answers to IELTS Academic Writing questions for WriteReady, a site for IELTS students in Uzbekistan.
 
 === STUDY NOTES FOR A STUDENT'S ESSAY ===
@@ -52,7 +52,7 @@ Return ONLY valid JSON in the shape the request asks for.`;
 const label = (t: SampleTaskType) => (t === 'task1' ? 'Task 1' : 'Task 2');
 
 /** The question and essay as the model reads them. Student text goes inside tags so it cannot pass for instructions. */
-export function requestText(taskType: SampleTaskType, question: string, opts: { essay?: string; band?: number; chart: boolean }): string {
+function requestText(taskType: SampleTaskType, question: string, opts: { essay?: string; band?: number; chart: boolean }): string {
   const lines = [
     `Task: IELTS Academic Writing ${label(taskType)}`,
     '',
@@ -71,7 +71,7 @@ export function requestText(taskType: SampleTaskType, question: string, opts: { 
 type ChartBlock = Anthropic.ImageBlockParam | Anthropic.DocumentBlockParam;
 
 /** A stored chart (a data URL) as a block the model can read, or null. */
-export function chartBlock(dataUrl: unknown): { block: ChartBlock; ext: 'jpg' | 'png' | 'webp' | 'pdf' } | null {
+function chartBlock(dataUrl: unknown): { block: ChartBlock; ext: 'jpg' | 'png' | 'webp' | 'pdf' } | null {
   if (typeof dataUrl !== 'string') return null;
   const m = /^data:([a-z]+\/[a-z0-9.+-]+);base64,([A-Za-z0-9+/]+={0,2})$/i.exec(dataUrl.trim());
   if (!m) return null;
@@ -87,7 +87,7 @@ export function chartBlock(dataUrl: unknown): { block: ChartBlock; ext: 'jpg' | 
   return null;
 }
 
-export function buildRequest(
+function buildRequest(
   taskType: SampleTaskType,
   question: string,
   opts: { essay?: string; band?: number; chart: ChartBlock | null },
@@ -121,7 +121,7 @@ function parseReply(text: string): unknown {
   return JSON.parse(text.slice(start, end + 1));
 }
 
-export function checkEnrichment(taskType: SampleTaskType, text: string, stopReason: string | null): { notes: Enrichment } | { problems: string[] } {
+function checkEnrichment(taskType: SampleTaskType, text: string, stopReason: string | null): { notes: Enrichment } | { problems: string[] } {
   if (stopReason === 'max_tokens' || stopReason === 'refusal') return { problems: [`stop_reason ${stopReason}`] };
   let parsed: unknown;
   try {
@@ -138,7 +138,7 @@ export function checkEnrichment(taskType: SampleTaskType, text: string, stopReas
  * and a title never change once set) and gives the question's samples their
  * slug and chart address if they had none yet.
  */
-export async function applyMeta(
+async function applyMeta(
   questionId: string,
   taskType: SampleTaskType,
   // Typed from the schema, not written out: Vercel type-checks api/ without
@@ -211,7 +211,7 @@ const CHART_WORDS = /^(?:the\s+)?(?:(?:line|bar|pie)\s+(?:graph|chart)s?|graphs?
  * "The bar chart below shows the number of cars per 1000 people in five
  * countries" -> "Number of cars per 1000 people in five countries".
  */
-export function fallbackTitle(question: string): string {
+function fallbackTitle(question: string): string {
   let text = question.replace(/\s+/g, ' ').trim().split(/(?<=[.?!])\s/)[0] ?? '';
   text = text
     .replace(CHART_WORDS, '')

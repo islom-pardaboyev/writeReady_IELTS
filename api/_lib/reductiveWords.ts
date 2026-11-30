@@ -34,7 +34,7 @@ const ENTRIES: ReductiveEntry[] = [
   { word: 'go up', forms: ['go up', 'goes up', 'went up', 'going up'], better: ['rise', 'increase', 'climb', 'grow'] },
 ];
 
-export interface ReductiveHit {
+interface ReductiveHit {
   /** The table's word, e.g. "a lot of". */
   word: string;
   /** How often the essay uses it, in any form. */

@@ -113,7 +113,7 @@ export function Switch({
 }
 
 // ── Number tiles (a row of figures, each on its own colour field) ────────────
-export interface StatItem {
+interface StatItem {
   label: string;
   value: ReactNode;
   hint?: ReactNode;

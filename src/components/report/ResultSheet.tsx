@@ -8,7 +8,7 @@ import { CRITERION_LOOK, bandBar } from './criterionLook';
 // needs as the criteria card's foot. The reason behind each band is in the
 // report's "By criterion" tab, and the question is opened from the page header.
 
-export interface SheetCriterion {
+interface SheetCriterion {
   key: string;
   name: string;
   band: number;
@@ -42,7 +42,7 @@ export interface ResultCompare {
 }
 
 /** "+0.5", "-0.5" or "0.0", with a real minus sign so it reads in a screen reader. */
-export function signedBand(delta: number): string {
+function signedBand(delta: number): string {
   if (Math.abs(delta) < 0.01) return '0.0';
   return `${delta > 0 ? '+' : '\u2212'}${Math.abs(delta).toFixed(1)}`;
 }

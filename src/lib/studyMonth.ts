@@ -23,7 +23,7 @@ export const PRESETS: { id: string; label: string; weekdays: number[] }[] = [
 ];
 
 /** Monday = 0. */
-export const weekdayOf = (d: Date) => (d.getDay() + 6) % 7;
+const weekdayOf = (d: Date) => (d.getDay() + 6) % 7;
 
 export interface StudySpan {
   /** The 28 days from today, at local midnight. */
@@ -32,7 +32,7 @@ export interface StudySpan {
   lead: number;
 }
 
-export function studySpan(today = new Date()): StudySpan {
+function studySpan(today = new Date()): StudySpan {
   const start = new Date(today.getFullYear(), today.getMonth(), today.getDate());
   const days = Array.from({ length: STUDY_DAYS }, (_, i) => new Date(start.getFullYear(), start.getMonth(), start.getDate() + i));
   return { days, lead: weekdayOf(start) };
@@ -45,7 +45,7 @@ export function presetDays(span: StudySpan, weekdays: number[]): Set<number> {
 
 const sameSet = (a: Set<number>, b: Set<number>) => a.size === b.size && [...a].every((x) => b.has(x));
 
-export interface Recommendation {
+interface Recommendation {
   count: number;
   /** The most essays marked in any one calendar week (Mon to Sun). */
   busiestWeek: number;
@@ -56,7 +56,7 @@ export interface Recommendation {
   exact: { analyses: number; price: number } | null;
 }
 
-export function recommendPlan(span: StudySpan, selected: Set<number>): Recommendation {
+function recommendPlan(span: StudySpan, selected: Set<number>): Recommendation {
   const count = selected.size;
   const perWeek = new Map<number, number>();
   for (const i of selected) {

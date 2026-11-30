@@ -17,14 +17,14 @@ import { loadFlags, writeFlags } from "./flags";
  * stays out of the browser, and out of the report links built from a prompt.
  */
 
-export interface PromptItem {
+interface PromptItem {
   id: string;
   report: string;
   /** When the admin added it, in ms; the shuffle bags use it to mix old and new prompts. Absent on a prompt that predates the date. */
   createdAt?: number;
 }
 
-export interface PromptLists {
+interface PromptLists {
   task1: PromptItem[];
   task2: PromptItem[];
 }
@@ -65,7 +65,7 @@ function writeSaved(saved: Saved): void {
 }
 
 /** Where the prompts come from. */
-export interface PromptSource {
+interface PromptSource {
   /** The current version: a string, null when none is set, undefined when it could not be read. */
   version(): Promise<string | null | undefined>;
   fetchAll(): Promise<PromptLists>;
@@ -103,7 +103,7 @@ export function loadPrompts(db: Firestore): Promise<PromptLists> {
   return loadPromptsFrom(firestoreSource(db));
 }
 
-export async function loadPromptsFrom(source: PromptSource): Promise<PromptLists> {
+async function loadPromptsFrom(source: PromptSource): Promise<PromptLists> {
   const saved = readSaved();
   const version = await source.version();
   if (saved) {

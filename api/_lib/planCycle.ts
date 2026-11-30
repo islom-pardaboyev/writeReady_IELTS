@@ -14,7 +14,7 @@
 // No imports: the site uses this same file through @shared (see
 // vite.config.ts), so the number a student sees is the number the API counts.
 
-export interface PlanCycle {
+interface PlanCycle {
   /**
    * Written as `usage.monthKey` beside the count: the cycle's first day, e.g.
    * "2026-05-20", or "2026-05" for a calendar month.

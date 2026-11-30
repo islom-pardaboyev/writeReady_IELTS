@@ -47,7 +47,7 @@ export class ConsentError extends Error {
   }
 }
 
-export interface SessionTask {
+interface SessionTask {
   taskType: SampleTaskType;
   /** The bank question the writing page says this is. Checked, never trusted. */
   questionId: string | null;
@@ -61,7 +61,7 @@ export interface SessionTask {
   writing: WritingRecord | null;
 }
 
-export interface Session {
+interface Session {
   mode: SampleMode;
   /** Every task the feedback page holds, shared or not. */
   tasks: SessionTask[];
@@ -206,7 +206,7 @@ async function checkTask(uid: string, t: SessionTask, mode: SampleMode): Promise
 const consentRef = (uid: string, contentKey: string) => db().collection(CONSENTS).doc(`${uid}_${contentKey}`);
 
 /** One key for the whole session: the student and every essay in it. */
-export function sessionKey(uid: string, contentKeys: string[]): string {
+function sessionKey(uid: string, contentKeys: string[]): string {
   return createHash('sha256').update(`${uid}\n${[...contentKeys].sort().join('\n')}`).digest('hex');
 }
 
@@ -246,12 +246,12 @@ async function seenBefore(uid: string, t: CheckedTask, essay: string): Promise<S
 
 // ── Status ───────────────────────────────────────────────────────────────────
 
-export interface OfferedTask {
+interface OfferedTask {
   taskType: SampleTaskType;
   band: number;
 }
 
-export interface Status {
+interface Status {
   /** The session's tasks the student may be asked about now: qualifying, and never answered. */
   offer: OfferedTask[];
   /**
@@ -293,7 +293,7 @@ const str = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice
  * adds "instead of: <the student's word>" to each meaning, which means
  * nothing to a reader of the sample, so it goes. A score-only report has none.
  */
-export function feedbackVocabulary(raw: string): SampleVocab[] {
+function feedbackVocabulary(raw: string): SampleVocab[] {
   let parsed: Record<string, unknown>;
   try {
     parsed = extractJson(raw) as Record<string, unknown>;
@@ -313,7 +313,7 @@ export function feedbackVocabulary(raw: string): SampleVocab[] {
 }
 
 /** The grammar points of the student's report, kept with the submission for the record. */
-export function feedbackGrammar(raw: string): { point: string; explanation: string; example: string; kind: string }[] {
+function feedbackGrammar(raw: string): { point: string; explanation: string; example: string; kind: string }[] {
   try {
     const parsed = extractJson(raw) as Record<string, unknown>;
     if (!Array.isArray(parsed.grammar)) return [];
@@ -337,7 +337,7 @@ function newConsentId(): string {
   return Array.from(randomBytes(6), (b) => alphabet[b % alphabet.length]).join('');
 }
 
-export interface ConsentResult {
+interface ConsentResult {
   decision: 'yes' | 'no';
   /** The new samples, waiting for the admin, in Task 1, Task 2 order. */
   sampleIds: string[];

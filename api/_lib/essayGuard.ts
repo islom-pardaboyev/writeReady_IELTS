@@ -30,9 +30,9 @@ export function countSentences(text: string): number {
 }
 
 /** Reports a day, per student, the AI may start and fail before new ones pause. */
-export const MAX_AI_REFUNDS_PER_DAY = 5;
+const MAX_AI_REFUNDS_PER_DAY = 5;
 
-export interface RefundUsage {
+interface RefundUsage {
   dayKey?: string;
   count?: number;
 }

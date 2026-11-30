@@ -53,7 +53,7 @@ export interface WritingTrace {
 const normalize = (text: string) => text.replace(/\s+/g, ' ').trim();
 
 /** A 53-bit string hash (cyrb53): enough to tell one essay from another, not a secret. */
-export function essayFingerprint(text: string): string {
+function essayFingerprint(text: string): string {
   const s = normalize(text);
   let h1 = 0xdeadbeef;
   let h2 = 0x41c6ce57;

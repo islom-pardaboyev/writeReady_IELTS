@@ -26,7 +26,7 @@ export const MIN_BAND = 7;
 export const DAILY_CONSENT_LIMIT = 3;
 
 /** How many tasks a session in each mode can hold. */
-export const TASKS_PER_MODE: Record<SampleMode, number> = { mock: 2, practice: 2, quickwrite: 1, relax: 1 };
+const TASKS_PER_MODE: Record<SampleMode, number> = { mock: 2, practice: 2, quickwrite: 1, relax: 1 };
 
 /** 'quick' is what the rest of the site calls Quick Write (Human Check, drafts). */
 export function readMode(raw: unknown): SampleMode | null {
@@ -34,7 +34,7 @@ export function readMode(raw: unknown): SampleMode | null {
   return typeof raw === 'string' && (MODES as readonly string[]).includes(raw) ? (raw as SampleMode) : null;
 }
 
-export interface TaskFacts {
+interface TaskFacts {
   taskType: SampleTaskType;
   /** The overall band the server holds for this essay, or null when it holds none. */
   band: number | null;
@@ -44,7 +44,7 @@ export interface TaskFacts {
   custom?: boolean;
 }
 
-export function taskQualifies(t: TaskFacts): boolean {
+function taskQualifies(t: TaskFacts): boolean {
   return t.band !== null && Number.isFinite(t.band) && t.band >= MIN_BAND && (!!t.questionId || t.custom === true);
 }
 

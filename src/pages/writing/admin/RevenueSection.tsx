@@ -134,7 +134,7 @@ export function RevenueSection() {
 }
 
 /** The revenue figures for the records given. Pure, so the layout can be seen without Firestore. */
-export function RevenueView({
+function RevenueView({
   items,
   reviews,
   aiUsd,

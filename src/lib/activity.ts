@@ -10,7 +10,7 @@ import { localDayKey } from "@/lib/dashboardStats";
 // student, activity/{uid}, holding essays finished per local day,
 // { days: { "2026-09-28": 2 } }. The dashboard reads it with the reports.
 
-export interface FinishedTask {
+interface FinishedTask {
   taskNum: 1 | 2;
   answer: string;
 }

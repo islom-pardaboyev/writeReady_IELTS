@@ -34,7 +34,7 @@ export function pdfHistoryLimit(plan: string): number {
 /** A chart that rides inside the document. Stored prompt charts are referenced by id instead. */
 const MAX_INLINE_CHART = 300_000;
 
-export interface ArchivedReport {
+interface ArchivedReport {
   /** The report JSON exactly as the student received it. */
   raw: string;
   essay: string;

@@ -45,7 +45,7 @@ export class VerificationError extends Error {
  * The same student, reports and name always give the same code, so a card
  * can be previewed with its real code before anything is saved.
  */
-export function verificationCode(uid: string, reportIds: string[], name: string): string {
+function verificationCode(uid: string, reportIds: string[], name: string): string {
   const bytes = hmacBytes('verification-code', [uid, [...reportIds].sort().join(','), name].join('|'));
   const bits = [...bytes.subarray(0, 5)].map((b) => b.toString(2).padStart(8, '0')).join('');
   let code = '';
@@ -110,7 +110,7 @@ export async function buildVerification(uid: string, reportIds: unknown, rawName
 }
 
 /** The fields a verification is stored with, signed. */
-export function signedRecord(v: Verification) {
+function signedRecord(v: Verification) {
   return { ...v, sig: sign('verification', payload(v)) };
 }
 
@@ -125,7 +125,7 @@ export async function activateVerification(v: Verification): Promise<void> {
   }, { merge: true });
 }
 
-export type ReadResult =
+type ReadResult =
   | { status: 'valid'; verification: Verification; issuedAt: string }
   | { status: 'revoked' }
   | { status: 'not_found' };
@@ -134,7 +134,7 @@ export type ReadResult =
  * A stored record as a Verification, or null when its signature does not
  * match (forged or edited).
  */
-export function recordFromDoc(code: string, data: Record<string, unknown>): Verification | null {
+function recordFromDoc(code: string, data: Record<string, unknown>): Verification | null {
   const tasks = Array.isArray(data.tasks) ? data.tasks : [];
   const v: Verification = {
     code,

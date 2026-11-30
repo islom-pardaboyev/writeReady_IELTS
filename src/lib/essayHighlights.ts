@@ -51,7 +51,7 @@ const overlaps = (a: { start: number; end: number }, start: number, end: number)
  * overlaps (it is tried first); a note with nothing quoted, or a word the
  * essay never uses, is simply left out.
  */
-export function buildEssayHighlights(text: string, vocabulary: PublicVocab[], grammarHighlights: string[]): EssaySegment[] {
+function buildEssayHighlights(text: string, vocabulary: PublicVocab[], grammarHighlights: string[]): EssaySegment[] {
   const ranges: Range[] = [];
 
   for (const note of grammarHighlights) {

@@ -10,9 +10,9 @@ import { adminAuth } from '@/firebase/adminConfig';
 
 // ── what the server answers ──────────────────────────────────────────────
 
-export type InviteState = 'active' | 'ended' | 'terminated';
+type InviteState = 'active' | 'ended' | 'terminated';
 
-export interface InviteJoined {
+interface InviteJoined {
   uid: string;
   fullName: string;
   /** Milliseconds since the epoch, or null while the server is still stamping it. */
@@ -94,8 +94,8 @@ export interface Joined {
   keptOwnPlan: boolean;
 }
 
-export type Failure = { ok: false; error: string; code: string; status: number; extra: Record<string, unknown> };
-export type Result<T> = ({ ok: true } & T) | Failure;
+type Failure = { ok: false; error: string; code: string; status: number; extra: Record<string, unknown> };
+type Result<T> = ({ ok: true } & T) | Failure;
 
 async function post<T>(body: Record<string, unknown>, idToken?: string): Promise<Result<T>> {
   try {
@@ -159,7 +159,7 @@ export const leaveCenter = (idToken: string) => post<{ left: boolean }>({ action
 // ── the link itself ──────────────────────────────────────────────────────
 
 /** `4KQ7-MX2D-9RVT`: groups of four, as it is shown and typed. */
-export function groupToken(token: string): string {
+function groupToken(token: string): string {
   return token.match(/.{1,4}/g)?.join('-') ?? token;
 }
 

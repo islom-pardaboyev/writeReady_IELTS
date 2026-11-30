@@ -9,7 +9,7 @@
  * a Task 1 answer ("1,200,000", "from 1990 to 2010") must survive it.
  */
 
-export interface Stripped {
+interface Stripped {
   text: string;
   /** How many details were taken out, for the log. */
   removed: number;

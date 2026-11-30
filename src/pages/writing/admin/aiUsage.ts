@@ -15,7 +15,7 @@ export interface AiUsageDay {
   buckets: Record<string, AiUsageBucket>;
 }
 
-export const EMPTY_BUCKET: AiUsageBucket = { calls: 0, input: 0, cacheRead: 0, cacheWrite: 0, output: 0 };
+const EMPTY_BUCKET: AiUsageBucket = { calls: 0, input: 0, cacheRead: 0, cacheWrite: 0, output: 0 };
 
 /** Reads one day's document. Missing or odd fields count as zero. */
 export function dayFromDoc(day: string, data: Record<string, unknown>): AiUsageDay {

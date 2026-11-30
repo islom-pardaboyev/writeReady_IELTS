@@ -28,13 +28,13 @@ import type { PoolRefund } from './centerPool.js';
 
 export type CreditSource = 'paid' | 'bonus' | 'free';
 
-export const CHARGE_TTL_MS = 9 * 60 * 1000;
+const CHARGE_TTL_MS = 9 * 60 * 1000;
 
 /** The pending charge's key, from the signature of the token that carries it. */
 export const chargeIdOf = (tokenSig: string): string =>
   createHash('sha256').update(tokenSig).digest('hex').slice(0, 24);
 
-export interface PendingCharge {
+interface PendingCharge {
   source: CreditSource;
   /** When it was taken, in ms. The same moment the token is signed with. */
   at: number;
@@ -54,7 +54,7 @@ export function newCharge(source: CreditSource, data: UserData, at: number, pool
   return { source, at };
 }
 
-export function readCharge(value: unknown): PendingCharge | null {
+function readCharge(value: unknown): PendingCharge | null {
   if (!value || typeof value !== 'object') return null;
   const c = value as Record<string, unknown>;
   if ((c.source !== 'paid' && c.source !== 'bonus' && c.source !== 'free') || typeof c.at !== 'number') return null;

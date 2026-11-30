@@ -10,7 +10,7 @@ import type { Panel, PanelKind } from './chart.js';
  * changed with QUESTION_READER_MODEL.
  */
 
-export const DEFAULT_MODEL = 'claude-sonnet-5-5';
+const DEFAULT_MODEL = 'claude-sonnet-5-5';
 const model = () => (process.env.QUESTION_READER_MODEL ?? '').trim() || DEFAULT_MODEL;
 
 export type Visual = 'line' | 'bar' | 'pie' | 'table' | 'mixed' | 'diagram' | 'map' | 'process' | 'none';
@@ -68,7 +68,7 @@ const obj = (properties: Record<string, unknown>) => ({
   additionalProperties: false,
 });
 
-export const READ_SCHEMA = obj({
+const READ_SCHEMA = obj({
   task: { type: 'string', enum: ['task1', 'task2', 'none'] },
   question: str,
   visual: { type: 'string', enum: VISUALS },
@@ -92,7 +92,7 @@ export const READ_SCHEMA = obj({
   alsoTask2: str,
 });
 
-export interface PostInput {
+interface PostInput {
   image?: { data: Buffer; mime: 'image/jpeg' | 'image/png' | 'image/webp' };
   text: string;
 }
@@ -161,7 +161,7 @@ const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : n
  * numbers finite, sizes capped. A chart left with nothing to draw is
  * marked as not redrawable, so it goes to the admin as "needs a picture".
  */
-export function cleanRead(raw: unknown): ReadPost {
+function cleanRead(raw: unknown): ReadPost {
   const r = (raw ?? {}) as Record<string, unknown>;
   const task = r.task === 'task1' || r.task === 'task2' ? r.task : 'none';
   const visual = VISUALS.includes(r.visual as Visual) ? (r.visual as Visual) : 'none';

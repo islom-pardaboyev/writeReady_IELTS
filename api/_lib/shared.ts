@@ -52,9 +52,6 @@ export async function getUid(req: VercelRequest): Promise<string> {
   return (await getStudent(req)).uid;
 }
 
-/** The fixed internal email of the admin account. api/staff-login.ts mints its sign-in token. */
-export const ADMIN_EMAIL = 'admin@writeready.internal';
-
 export type StaffRole = 'admin' | 'center' | 'teacher';
 
 /**
@@ -108,7 +105,7 @@ export async function readStaffToken(req: VercelRequest): Promise<StaffToken | n
 }
 
 /** The staff part of a verified ID token, or null when it is not a staff sign-in. */
-export function staffTokenOf(d: { uid: string; email?: string; firebase?: { sign_in_provider?: string }; [claim: string]: unknown }): StaffToken | null {
+function staffTokenOf(d: { uid: string; email?: string; firebase?: { sign_in_provider?: string }; [claim: string]: unknown }): StaffToken | null {
   // Staff only ever sign in with a custom token from api/staff-login.ts.
   const provider = d.firebase?.sign_in_provider ?? '';
   if (provider !== 'custom') return null;
@@ -166,7 +163,7 @@ const CUSTOM_MIN_ANALYSES = 5;
 const CUSTOM_MAX_ANALYSES = 20;
 
 /** A Customizable plan's reports a month, or null when the stored number is missing or out of range. */
-export function customAnalysesOf(data: Record<string, unknown>): number | null {
+function customAnalysesOf(data: Record<string, unknown>): number | null {
   const n = data.customAnalyses;
   return typeof n === 'number' && Number.isInteger(n) && n >= CUSTOM_MIN_ANALYSES && n <= CUSTOM_MAX_ANALYSES ? n : null;
 }
@@ -177,7 +174,7 @@ export function customAnalysesOf(data: Record<string, unknown>): number | null {
 // center's real plan and contract end date onto every student.
 const LEGACY_CENTER_PLAN = 'premium';
 
-export interface PaidStatus {
+interface PaidStatus {
   /** The plan after expiry is applied — 'free' once a paid plan has lapsed. */
   plan: string;
   isCenterStudent: boolean;

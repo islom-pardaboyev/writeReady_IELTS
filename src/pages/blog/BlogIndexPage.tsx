@@ -42,7 +42,7 @@ export function BlogIndexPage() {
 }
 
 /** The blog list for the posts it is given (the page above fetches them; a design preview can pass its own). */
-export function BlogIndexView({ posts, loading }: { posts: BlogPost[]; loading: boolean }) {
+function BlogIndexView({ posts, loading }: { posts: BlogPost[]; loading: boolean }) {
   const { user } = useAuth();
   const [activeCategory, setActiveCategory] = useState<string>('All');
 

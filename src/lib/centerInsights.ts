@@ -15,11 +15,11 @@ const DAY = 86_400_000;
 /** Days without any activity before a student is called inactive. */
 export const INACTIVE_DAYS = 7;
 /** Days a new student gets to open the site before "never started" is raised. */
-export const NEVER_GRACE_DAYS = 3;
+const NEVER_GRACE_DAYS = 3;
 /** A new report this many bands (or more) below the one before it is a drop. */
-export const DROP_BANDS = 0.5;
+const DROP_BANDS = 0.5;
 /** Months the class trend looks back, this one included. */
-export const TREND_MONTHS = 6;
+const TREND_MONTHS = 6;
 
 export interface BandPoint {
   at: Date;
@@ -68,13 +68,13 @@ export interface StudentFacts {
 
 export type AttentionKind = 'inactive' | 'never' | 'dropped' | 'quota';
 
-export interface AttentionFlag {
+interface AttentionFlag {
   kind: AttentionKind;
   /** One sentence for the owner, e.g. "No activity for 12 days". */
   detail: string;
 }
 
-export interface AttentionItem {
+interface AttentionItem {
   id: string;
   name: string;
   /** Most urgent first. */
@@ -140,7 +140,7 @@ export function attentionList(students: StudentFacts[], allowance: number | ((s:
 
 // ── 2. Progress ──────────────────────────────────────────────────────────
 
-export interface Progress {
+interface Progress {
   first: number;
   latest: number;
   /** latest - first, in tenths of a band. */
@@ -163,7 +163,7 @@ export function signed(change: number): string {
   return `${v > 0 ? '+' : '-'}${Math.abs(v).toFixed(1)}`;
 }
 
-export interface MonthPoint {
+interface MonthPoint {
   /** 'YYYY-MM'. */
   key: string;
   /** 'Oct'. */
@@ -203,7 +203,7 @@ export function classTrend(students: StudentFacts[], now: Date, months = TREND_M
   return slots;
 }
 
-export interface ClassSummary {
+interface ClassSummary {
   students: number;
   /** Students with at least one report. */
   withReports: number;
@@ -253,9 +253,9 @@ export function classSummary(students: StudentFacts[]): ClassSummary {
 
 // ── 6. Places and contract ───────────────────────────────────────────────
 
-export type AlertTone = 'error' | 'warning';
+type AlertTone = 'error' | 'warning';
 
-export interface PortalAlert {
+interface PortalAlert {
   id: 'contract' | 'seats';
   tone: AlertTone;
   title: string;
@@ -263,9 +263,9 @@ export interface PortalAlert {
 }
 
 /** Days of the contract left before the owner is warned. */
-export const CONTRACT_WARN_DAYS = 30;
+const CONTRACT_WARN_DAYS = 30;
 /** Days left at which the warning turns urgent. */
-export const CONTRACT_URGENT_DAYS = 7;
+const CONTRACT_URGENT_DAYS = 7;
 
 /**
  * The contract warning, or null when there is nothing to say.
@@ -293,7 +293,7 @@ export function contractAlert(daysLeft: number | null, endDate: string): PortalA
 }
 
 /** Places left at which the owner is told it is running low. */
-export const SEATS_LOW_AT = 3;
+const SEATS_LOW_AT = 3;
 
 /**
  * The places warning, or null. `idle` is how many students have not started

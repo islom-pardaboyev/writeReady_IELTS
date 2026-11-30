@@ -47,7 +47,7 @@ export interface DashboardStats {
  * reports. Null with no scores, or when every criterion averages the same,
  * since then none is the one to work on.
  */
-export function weakestCriterion(reports: StatReport[]): { criterion: Criterion; average: number } | null {
+function weakestCriterion(reports: StatReport[]): { criterion: Criterion; average: number } | null {
   const averages = CRITERIA.flatMap((criterion) => {
     const values = reports.map((r) => r.scores[criterion]).filter((v): v is number => typeof v === 'number');
     return values.length ? [{ criterion, average: values.reduce((a, b) => a + b, 0) / values.length }] : [];

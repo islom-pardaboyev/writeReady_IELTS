@@ -25,14 +25,14 @@ import { loadChartDataUrl } from './questions.js';
  */
 
 /** Room under Telegram's 4096 for the "✅ Published" line a press adds. */
-export const CHUNK_LIMIT = 3900;
+const CHUNK_LIMIT = 3900;
 
 /**
  * Where samples go: ADMIN_TELEGRAM_CHAT_ID, or, when it is not set, the first
  * id in TELEGRAM_ADMIN_IDS (the bot's /admin list). For an admin who chats
  * with the bot privately the two are the same number.
  */
-export function adminChatId(): string {
+function adminChatId(): string {
   const chat = (process.env.ADMIN_TELEGRAM_CHAT_ID ?? '').trim();
   return chat || (adminUserIds()[0] ?? '');
 }
@@ -53,7 +53,7 @@ const same = (a: string, b: string) => {
  * chat, and from the admin. In a private chat with the bot the chat id is the
  * admin's own user id; in a group, the presser must be in TELEGRAM_ADMIN_IDS.
  */
-export function pressAllowed(chatId: number | string | undefined, fromId: number | string | undefined): boolean {
+function pressAllowed(chatId: number | string | undefined, fromId: number | string | undefined): boolean {
   const admin = adminChatId();
   if (!admin || chatId === undefined || fromId === undefined) return false;
   if (!same(String(chatId), admin)) return false;
@@ -88,7 +88,7 @@ const FASTEST_CHARS_PER_SECOND = 4;
  * essay that was pasted in. The student's browser counted them
  * (src/lib/writingTrace.ts), so they are a hint, not proof.
  */
-export function writingLine(w: WritingRecord | undefined): string {
+function writingLine(w: WritingRecord | undefined): string {
   if (!w) return '✍️ No writing record (written in another browser, or the Telegram bot)';
   const pct = Math.round((w.pastedChars / w.chars) * 100);
   const time = w.activeSeconds < 60 ? 'under 1 min' : `${Math.round(w.activeSeconds / 60)} min`;
@@ -106,7 +106,7 @@ const SEEN_LINE: Record<SeenBefore, string> = {
 const fmtBand = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
 
 /** The lines every review message starts with. Plain text: escaped by the caller. */
-export function headerLines(s: ReviewSample): string[] {
+function headerLines(s: ReviewSample): string[] {
   const task = s.taskType === 'task1' ? 'Task 1' : 'Task 2';
   const lines = [
     s.sourceType === 'student' ? `🎓 Student answer — Band ${fmtBand(s.band)}` : `🤖 AI model answer — Band ${fmtBand(s.band)}`,
@@ -140,7 +140,7 @@ export function headerLines(s: ReviewSample): string[] {
  * tags. A line too long on its own (one huge paragraph) is split at spaces
  * as plain text first and escaped after, so an entity is never cut in half.
  */
-export function chunkLines(lines: { html?: string; plain?: string }[], limit = CHUNK_LIMIT): string[] {
+function chunkLines(lines: { html?: string; plain?: string }[], limit = CHUNK_LIMIT): string[] {
   const pieces: string[] = [];
   for (const line of lines) {
     const html = line.html ?? esc(line.plain ?? '');
@@ -174,7 +174,7 @@ export function chunkLines(lines: { html?: string; plain?: string }[], limit = C
   return chunks;
 }
 
-export function reviewMessages(s: ReviewSample, { headerInCaption }: { headerInCaption: boolean }): { caption: string; chunks: string[] } {
+function reviewMessages(s: ReviewSample, { headerInCaption }: { headerInCaption: boolean }): { caption: string; chunks: string[] } {
   const header = headerLines(s);
   const caption = clip(header.map(esc).join('\n'), CAPTION_LIMIT - 10);
   const lines: { html?: string; plain?: string }[] = [];
@@ -198,7 +198,7 @@ function clip(text: string, max: number): string {
   return text.length <= max ? text : `${text.slice(0, max - 1)}…`;
 }
 
-export const buttons = (id: string) => ({
+const buttons = (id: string) => ({
   inline_keyboard: [[
     { text: '✅ Approve', callback_data: `smp:a:${id}` },
     { text: '❌ Reject', callback_data: `smp:r:${id}` },
@@ -299,7 +299,7 @@ export interface ReviewCallback {
 const ACTIONS = { a: 'approve', r: 'reject' } as const;
 type Action = (typeof ACTIONS)[keyof typeof ACTIONS];
 
-export function readPress(data: string | undefined): { action: Action; sampleId: string } | null {
+function readPress(data: string | undefined): { action: Action; sampleId: string } | null {
   const m = /^smp:([ar]):([\w-]{1,40})$/.exec(data ?? '');
   return m ? { action: ACTIONS[m[1] as keyof typeof ACTIONS], sampleId: m[2] } : null;
 }
@@ -313,14 +313,14 @@ type Outcome = { kind: 'done'; label: string } | { kind: 'already'; status: stri
  * Vercel for one through a deploy hook (VERCEL_DEPLOY_HOOK_URL, a secret: whoever
  * has it can start builds). Without it the admin is told the page waits for the next deploy.
  */
-export function rebuildNote(): string {
+function rebuildNote(): string {
   return (process.env.VERCEL_DEPLOY_HOOK_URL ?? '').trim()
     ? ' · the site is rebuilding'
     : ' · ⚠️ VERCEL_DEPLOY_HOOK_URL is not set, so it goes live with the next deploy';
 }
 
 /** Starts the rebuild. Never throws: the approval is already saved, and a failed hook is only logged. */
-export async function requestRebuild(): Promise<void> {
+async function requestRebuild(): Promise<void> {
   const hook = (process.env.VERCEL_DEPLOY_HOOK_URL ?? '').trim();
   if (!hook) return;
   try {
@@ -331,7 +331,7 @@ export async function requestRebuild(): Promise<void> {
   }
 }
 
-export function publishedNotice(taskType: SampleTaskType, credited: boolean): string {
+function publishedNotice(taskType: SampleTaskType, credited: boolean): string {
   const task = taskType === 'task1' ? 'Task 1' : 'Task 2';
   return credited
     ? `🎉 Your ${task} essay is now a sample answer for other students. As a thank-you, 1 free full AI report has been added to your account.`
@@ -345,7 +345,7 @@ export function publishedNotice(taskType: SampleTaskType, credited: boolean): st
  * paid. A credit written before payment moved here has no `state` and was
  * paid when it was shared.
  */
-export async function applyPress(action: Action, sampleId: string): Promise<Outcome> {
+async function applyPress(action: Action, sampleId: string): Promise<Outcome> {
   const store = db();
   const ref = store.collection(SAMPLES).doc(sampleId);
   return store.runTransaction(async (tx): Promise<Outcome> => {

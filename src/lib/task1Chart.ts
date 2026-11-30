@@ -14,7 +14,7 @@ import { fetchReportsChart, isReportsId } from "@/lib/reportsQuestions";
 // chart on every page load. The prompt keeps only a thumbnail, small enough to
 // ride along unnoticed; the full chart is fetched for the prompt on screen.
 
-export const CHART_COLLECTION = "task1_images";
+const CHART_COLLECTION = "task1_images";
 
 /**
  * Budget for a chart that travels inside the report link instead of the
@@ -88,7 +88,7 @@ function render(img: HTMLImageElement, maxDim: number, quality: number): string 
   return webp.startsWith("data:image/webp") ? webp : canvas.toDataURL("image/jpeg", quality);
 }
 
-export interface CompressedChart {
+interface CompressedChart {
   /** Full-size chart, for the writing screen and the PDF report. */
   full: string;
   /** Thumbnail for the admin list. Empty for a PDF, which cannot be drawn. */
@@ -184,7 +184,7 @@ export function forgetTask1Chart(id: string): void {
  */
 export type ChartStatus = "loading" | "ready" | "none" | "error";
 
-export interface ChartState {
+interface ChartState {
   src: string;
   status: ChartStatus;
   /** Tries the fetch again after an "error". */

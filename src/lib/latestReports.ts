@@ -13,9 +13,9 @@ import { decodeReport, encodeReport } from './reportEncoding';
  * (FeedbackPage reopens the saved one).
  */
 
-export type LatestTask = 'task1' | 'task2';
+type LatestTask = 'task1' | 'task2';
 
-export interface LatestReport {
+interface LatestReport {
   /** The encoded report, the part after /feedback/. */
   id: string;
   task: LatestTask;

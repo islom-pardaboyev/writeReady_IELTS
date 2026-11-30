@@ -13,9 +13,9 @@ export type CenterData = Record<string, unknown>;
 // src/lib/centerPricing.ts: anything else, including the old "pro", is the
 // premium allowance every center had before plans existed.
 export const CENTER_PLANS = ['basic', 'standard', 'premium'];
-export const DEFAULT_CENTER_PLAN = 'premium';
+const DEFAULT_CENTER_PLAN = 'premium';
 // Same default as the center portal and the admin panel.
-export const DEFAULT_STUDENT_LIMIT = 30;
+const DEFAULT_STUDENT_LIMIT = 30;
 
 export function centerPlan(c: CenterData): string {
   return typeof c.plan === 'string' && CENTER_PLANS.includes(c.plan) ? c.plan : DEFAULT_CENTER_PLAN;
@@ -59,10 +59,10 @@ export function studentLimit(c: CenterData): number {
 
 export type SeatPlans = Record<'basic' | 'standard' | 'premium', number>;
 
-export const emptySeatPlans = (): SeatPlans => ({ basic: 0, standard: 0, premium: 0 });
+const emptySeatPlans = (): SeatPlans => ({ basic: 0, standard: 0, premium: 0 });
 
 /** `seatPlans` as stored, or null when it is missing, junk, or holds no seat. */
-export function readSeatPlans(raw: unknown): SeatPlans | null {
+function readSeatPlans(raw: unknown): SeatPlans | null {
   if (!raw || typeof raw !== 'object') return null;
   const src = raw as Record<string, unknown>;
   const out = emptySeatPlans();
@@ -73,7 +73,7 @@ export function readSeatPlans(raw: unknown): SeatPlans | null {
   return seatTotal(out) > 0 ? out : null;
 }
 
-export const seatTotal = (s: SeatPlans): number => s.basic + s.standard + s.premium;
+const seatTotal = (s: SeatPlans): number => s.basic + s.standard + s.premium;
 
 /** The places a center holds on each tier. */
 export function centerSeatPlans(c: CenterData): SeatPlans {
@@ -98,7 +98,7 @@ export function tierUsage(records: CenterData[], c: CenterData): SeatPlans {
   return out;
 }
 
-export function freeSeats(c: CenterData, used: SeatPlans): SeatPlans {
+function freeSeats(c: CenterData, used: SeatPlans): SeatPlans {
   const bought = centerSeatPlans(c);
   return {
     basic: Math.max(0, bought.basic - used.basic),
@@ -125,7 +125,7 @@ export function pickJoinTier(c: CenterData, used: SeatPlans): keyof SeatPlans | 
   return best;
 }
 
-export type MoveVerdict = { ok: true } | { ok: false; reason: 'none' | 'full'; bought: number };
+type MoveVerdict = { ok: true } | { ok: false; reason: 'none' | 'full'; bought: number };
 
 /**
  * May a student take a place on `tier`? `others` are the center's other

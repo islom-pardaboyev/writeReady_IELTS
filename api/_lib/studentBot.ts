@@ -31,24 +31,24 @@ import { WRITING_TIPS } from './writingTips.js';
  */
 
 export const BOT_USERS = 'bot_users';
-export const BOT_LINKS = 'bot_links';
+const BOT_LINKS = 'bot_links';
 /** Checks per Tashkent day (yyyy-mm-dd), and in 'all', for /admin. */
-export const BOT_STATS = 'bot_stats';
+const BOT_STATS = 'bot_stats';
 
 /** A Telegram account that is not connected to the site gets one free check this often. */
-export const FREE_CHECK_DAYS = 14;
+const FREE_CHECK_DAYS = 14;
 /** A connected account: the site's weekly free report (api/pre-check.ts), shared with the site. */
-export const FREE_CHECKS_PER_WEEK = 1;
+const FREE_CHECKS_PER_WEEK = 1;
 /** The most extra checks one student can earn from invites in a month. */
-export const MAX_INVITE_REWARDS_PER_MONTH = 5;
+const MAX_INVITE_REWARDS_PER_MONTH = 5;
 /** Below this the bands would say little; the site's minimum for Task 2 is 250. */
-export const MIN_WORDS = 50;
+const MIN_WORDS = 50;
 /** Hours (Tashkent time) a student can pick for the daily practice. vercel.json has one cron job per hour. */
 export const WORD_HOURS = Array.from({ length: 18 }, (_, i) => i + 6);
 
 const SITE = 'https://www.writeready.uz';
 /** The WriteReady team on Telegram, the same contact the site gives (src/lib/legal.ts). */
-export const CONTACT_URL = 'https://t.me/writeready_admin';
+const CONTACT_URL = 'https://t.me/writeready_admin';
 const DAY_MS = 24 * 3600 * 1000;
 const LINK_DAYS = 7;
 /** A "Connect my account" link is opened straight away, so it lives for an hour. */
@@ -204,13 +204,13 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 const pad = (n: number) => String(n).padStart(2, '0');
 
 /** A moment in Tashkent time, like "9 Oct, 14:30". */
-export function tashkentTime(ms: number): string {
+function tashkentTime(ms: number): string {
   const d = new Date(ms + 5 * 3600 * 1000);
   return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}, ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`;
 }
 
 /** Monday 00:00 UTC of a week key like 2026-W39 (currentWeekKey): when that week's free report starts. */
-export function weekStartMs(weekKey: string): number {
+function weekStartMs(weekKey: string): number {
   const m = /^(\d{4})-W(\d{2})$/.exec(weekKey);
   if (!m) return 0;
   // ISO week 1 is the week with 4 January in it.
@@ -705,7 +705,7 @@ let checksFlag: { paused: boolean; at: number } | null = null;
  * reads it about twice a minute at most. If it cannot be read, checks go on:
  * the switch is for saving money, not for safety.
  */
-export async function checksOpen(now = Date.now()): Promise<boolean> {
+async function checksOpen(now = Date.now()): Promise<boolean> {
   if (checksFlag && Math.abs(now - checksFlag.at) < FLAGS_TTL_MS) return !checksFlag.paused;
   try {
     const flags = await db().collection('config').doc('featureFlags').get();
@@ -921,7 +921,7 @@ async function rewardInvite(telegramId: string): Promise<void> {
 // ── Connecting the site account ──────────────────────────────────────────────
 
 /** What a link opens on the site: an essay, or only the account connected. */
-export type OpenedLink =
+type OpenedLink =
   | { kind: 'essay'; taskType: 'Task 2'; question: string; essay: string }
   | { kind: 'connect' };
 
@@ -1020,7 +1020,7 @@ export async function openLink(
 // ── Admin ────────────────────────────────────────────────────────────────────
 
 /** One student in the admin panel's list (src/pages/writing/admin/TelegramBotSection.tsx). */
-export interface BotStudent {
+interface BotStudent {
   telegramId: string;
   name: string;
   username: string;
@@ -1106,9 +1106,9 @@ export function adminIds(): string[] {
   return (process.env.TELEGRAM_ADMIN_IDS ?? '').split(',').map((id) => id.trim()).filter((id) => /^\d{1,20}$/.test(id));
 }
 
-export const isAdmin = (telegramId: string) => adminIds().includes(telegramId);
+const isAdmin = (telegramId: string) => adminIds().includes(telegramId);
 
-export interface AdminStats {
+interface AdminStats {
   students: number;
   newToday: number;
   newWeek: number;
@@ -1133,7 +1133,7 @@ export interface AdminStats {
  * The numbers /admin shows. Counts are Firestore count queries: one read per
  * thousand documents counted, so a look costs a few dozen reads at most.
  */
-export async function adminStats(now = new Date()): Promise<AdminStats> {
+async function adminStats(now = new Date()): Promise<AdminStats> {
   const store = db();
   const count = async (q: Query) => (await q.count().get()).data().count;
   const orNull = (p: Promise<number>) => p.catch((e) => { console.error('bot: an admin count failed:', e); return null; });
@@ -1196,9 +1196,9 @@ async function adminPanel(user: BotUser): Promise<void> {
 // ── Connecting the bot to Telegram ───────────────────────────────────────────
 
 /** Telegram does not follow redirects, so this is the address the site answers on directly. */
-export const WEBHOOK_URL = `${SITE}/api/telegram`;
+const WEBHOOK_URL = `${SITE}/api/telegram`;
 
-export const COMMANDS = [
+const COMMANDS = [
   { command: 'check', description: 'Check a Task 2 essay' },
   { command: 'account', description: 'Your free checks and site account' },
   { command: 'invite', description: 'Get free checks for inviting friends' },
@@ -1209,7 +1209,7 @@ export const COMMANDS = [
   { command: 'contact', description: 'Write to the WriteReady team' },
 ];
 /** The button left of the message box: opens the Mini App (src/pages/TelegramAppPage.tsx) instead of the command list. */
-export const MINI_APP_URL = `${SITE}/app`;
+const MINI_APP_URL = `${SITE}/app`;
 const MENU_BUTTON = { type: 'web_app', text: 'Open WriteReady', web_app: { url: MINI_APP_URL } };
 
 /** Shown in the menu of the admins' own chats only. */
@@ -1384,7 +1384,7 @@ async function sendPractice(user: BotUser, today: string): Promise<void> {
   await userRef(user.telegramId).set({ lastWordDay: today }, { merge: true });
 }
 
-export interface AnswerResult { id: string; chosen: number; right: boolean; counted: boolean }
+interface AnswerResult { id: string; chosen: number; right: boolean; counted: boolean }
 
 /**
  * Keeps the score for one answer, from the bot or the Mini App: the streak,

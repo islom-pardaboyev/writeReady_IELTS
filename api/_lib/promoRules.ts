@@ -6,7 +6,7 @@
 export const PROMO_CODES = 'promo_codes';
 export const REDEMPTIONS = 'redemptions';
 
-export const CODE_PATTERN = /^[A-Z0-9]{3,20}$/;
+const CODE_PATTERN = /^[A-Z0-9]{3,20}$/;
 export const MAX_PROMO_REPORTS = 20;
 export const MAX_PROMO_PERCENT = 90;
 /** Wrong codes a student may try in a day, so codes cannot be guessed. */
@@ -20,7 +20,7 @@ export type PromoKind = 'reports' | 'percent';
  */
 export type PromoAudience = 'anyone' | 'new' | 'paid';
 
-export interface PromoCode {
+interface PromoCode {
   kind: PromoKind;
   value: number;
   /** Uses allowed in all; null for no cap. */
@@ -55,7 +55,7 @@ export type PromoProblem =
   | 'no-account';
 
 /** What the student is told, plainly. */
-export const PROBLEM_TEXT: Record<PromoProblem, string> = {
+const PROBLEM_TEXT: Record<PromoProblem, string> = {
   'bad-code': 'Codes are 3 to 20 letters and numbers.',
   'not-found': 'That code does not exist. Check the spelling.',
   off: 'That code is no longer active.',

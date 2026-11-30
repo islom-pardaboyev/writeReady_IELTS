@@ -11,7 +11,7 @@ import { useLocation } from "react-router";
 
 export type AccentId = "indigo" | "ocean" | "teal" | "violet" | "berry" | "graphite";
 
-export interface Accent {
+interface Accent {
   id: AccentId;
   label: string;
   /**
@@ -33,7 +33,7 @@ export const ACCENTS: Accent[] = [
   { id: "graphite", label: "Graphite", swatch: "#1d293d", swatchDark: "#d4d4d4" },
 ];
 
-export const DEFAULT_ACCENT: AccentId = "indigo";
+const DEFAULT_ACCENT: AccentId = "indigo";
 
 const STORAGE_KEY = "accent";
 

@@ -10,27 +10,15 @@ import type Anthropic from '@anthropic-ai/sdk';
 // task type has its own bucket, e.g. `report_task1`. Only api/ writes these,
 // with the Admin SDK, so no client rule is needed.
 
-export const AI_USAGE_SHARDS = 10;
+const AI_USAGE_SHARDS = 10;
 
 // 'report_free' is the free weekly score-only report; 'report_paid' is the full
 // report (paid plan or admin bonus). Days before this split kept both under
 // the old `report` feature, which the admin panel still shows as "before split".
-export type AiFeature = 'report_free' | 'report_paid' | 'score_test';
+type AiFeature = 'report_free' | 'report_paid' | 'score_test';
 
-export function aiUsageBucket(feature: AiFeature, taskType: string): string {
+function aiUsageBucket(feature: AiFeature, taskType: string): string {
   return `${feature}_${taskType === 'Task 1' ? 'task1' : 'task2'}`;
-}
-
-/** The counts one bucket keeps. Field names match the stored document. */
-export interface AiUsageBucket {
-  calls: number;
-  /** Input tokens after the last cache breakpoint, billed at full price. */
-  input: number;
-  /** Input tokens read from the prompt cache, billed at about a tenth. */
-  cacheRead: number;
-  /** Input tokens written to the prompt cache, billed at about 1.25x. */
-  cacheWrite: number;
-  output: number;
 }
 
 /**

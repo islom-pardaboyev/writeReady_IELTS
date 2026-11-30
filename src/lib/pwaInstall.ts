@@ -38,11 +38,11 @@ export function isStandalone(): boolean {
  * touchscreen still points with its trackpad, so it reports a fine pointer and
  * is correctly left out, while a phone or an iPad reports a coarse one.
  */
-export function isHandheld(): boolean {
+function isHandheld(): boolean {
   return window.matchMedia("(pointer: coarse)").matches;
 }
 
-export function isIOSSafari(): boolean {
+function isIOSSafari(): boolean {
   const ua = navigator.userAgent;
   const ios =
     /iPad|iPhone|iPod/.test(ua) ||

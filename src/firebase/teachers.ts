@@ -93,7 +93,7 @@ export async function secureLegacyTeacherLogins(dbInstance: Firestore = db): Pro
   return legacy.length;
 }
 
-export interface CreateTeacherInput {
+interface CreateTeacherInput {
   name: string;
   photoBase64?: string;
   certificateBase64?: string;
@@ -196,7 +196,7 @@ export async function getHumanReview(reviewId: string, dbInstance: Firestore = d
   return mapReview(snap.id, snap.data());
 }
 
-export interface CreateHumanReviewInput {
+interface CreateHumanReviewInput {
   uid: string;
   studentName: string;
   studentEmail: string;

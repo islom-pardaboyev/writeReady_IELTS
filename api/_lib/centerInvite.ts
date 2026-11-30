@@ -17,11 +17,11 @@ import {
 
 export const INVITE_MS = 10 * 60_000;
 /** How long after opening a link in time a student has to finish joining. */
-export const CLAIM_GRACE_MS = 15 * 60_000;
+const CLAIM_GRACE_MS = 15 * 60_000;
 
 // No I, L, O, 0 or 1: a link read out in a class or typed from a screen.
 const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
-export const TOKEN_LENGTH = 12;
+const TOKEN_LENGTH = 12;
 
 /** A new link's secret: 12 characters (about 59 bits), picked with the system's random source. */
 export function makeToken(pick: (max: number) => number = (max) => randomInt(max)): string {
@@ -37,11 +37,6 @@ export function normalizeToken(raw: unknown): string | null {
   if (t.length !== TOKEN_LENGTH) return null;
   for (const ch of t) if (!ALPHABET.includes(ch)) return null;
   return t;
-}
-
-/** `4KQ7-MX2D-9RVT`: how a token is shown and put in the link. */
-export function groupToken(token: string): string {
-  return token.match(/.{1,4}/g)?.join('-') ?? token;
 }
 
 // ── claims: "this browser opened the link in time" ───────────────────────
@@ -75,7 +70,7 @@ export interface InviteRecord {
   terminatedAt: number | null;
 }
 
-export type InviteState = 'active' | 'ended' | 'terminated';
+type InviteState = 'active' | 'ended' | 'terminated';
 
 export function inviteState(inv: InviteRecord, now: number): InviteState {
   if (inv.terminatedAt !== null) return 'terminated';
@@ -84,11 +79,11 @@ export function inviteState(inv: InviteRecord, now: number): InviteState {
 
 // ── what a student is offered ────────────────────────────────────────────
 
-export const PLAN_LABEL: Record<string, string> = {
+const PLAN_LABEL: Record<string, string> = {
   free: 'Free', basic: 'Basic', standard: 'Standard', premium: 'Premium', custom: 'Customizable', forever: 'Lifetime',
 };
 
-export interface PlanFacts {
+interface PlanFacts {
   id: string;
   label: string;
   monthlyAnalyses: number;
@@ -108,7 +103,7 @@ export interface OwnPlan extends PlanFacts {
   replaces: boolean;
 }
 
-export interface MemberContext {
+interface MemberContext {
   /** Already a student of this very center. */
   alreadyHere: boolean;
   /** The name of the other center they belong to, or null. */
@@ -149,7 +144,7 @@ export function memberContext(user: Record<string, unknown> | null, centerId: st
 /** Why a link cannot be used. 'stopped' is the center terminating it or making a new one. */
 export type Block = 'ended' | 'stopped' | 'full' | 'contract';
 
-export type Verdict =
+type Verdict =
   | { ok: true; /** Seconds the link, or this student's claim, has left. */ secondsLeft: number; /** Running on a claim, past the link's own 10 minutes. */ grace: boolean }
   | { ok: false; block: Block };
 

@@ -6,7 +6,7 @@
 // import from src/.
 export const FREE_WEEKLY_LIMIT = 1;
 
-export function currentWeekKey(): string {
+function currentWeekKey(): string {
   const now = new Date();
   const d = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
   const dayNum = (d.getUTCDay() + 6) % 7; // Mon=0 .. Sun=6

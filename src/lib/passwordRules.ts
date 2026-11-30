@@ -14,7 +14,7 @@ export const PASSWORD_RULES = [
   { id: 'symbol', label: 'A symbol, like ! @ # ?', pattern: /[^A-Za-z0-9\s]/ },
 ] as const;
 
-export type PasswordRule = (typeof PASSWORD_RULES)[number];
+type PasswordRule = (typeof PASSWORD_RULES)[number];
 
 /** The rules `password` does not meet yet, in the order they are shown. */
 export function unmetPasswordRules(password: string): PasswordRule[] {

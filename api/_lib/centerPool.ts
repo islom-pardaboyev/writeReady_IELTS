@@ -25,7 +25,7 @@ import { type CenterData, centerSeatPlans } from './centerPlan.js';
  * admin beyond the places, or a student moved to a higher tier mid-month, are
  * never refused over rounding. It is the most seat recycling can still cost.
  */
-export const POOL_HEADROOM = 1.1;
+const POOL_HEADROOM = 1.1;
 
 /** The reports a center's seats are priced for in one month, with the headroom. */
 export function poolCap(center: CenterData): number {

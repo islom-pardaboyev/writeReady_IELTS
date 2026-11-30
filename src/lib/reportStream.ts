@@ -25,7 +25,7 @@ import { normalizeScores, type BandScores } from "@shared/bandScore";
 // up in the report. A reply that does not read this way simply shows no early
 // bands, and the finished report is read by the usual, more forgiving path.
 
-export interface ReportStep {
+interface ReportStep {
   key: string;
   /** The headline while this step is being written. */
   label: string;

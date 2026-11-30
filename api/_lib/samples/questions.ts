@@ -23,7 +23,7 @@ export async function loadChartDataUrl(questionId: string): Promise<string | nul
   return typeof data === 'string' && data ? data : null;
 }
 
-export interface CustomQuestion {
+interface CustomQuestion {
   id: string;
   text: string;
   hasChart: boolean;

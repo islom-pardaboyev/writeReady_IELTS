@@ -13,7 +13,7 @@ const MIN_SECONDS_FOR_ADVICE = 10 * 60;
 /** Seconds spent with each part on screen. */
 export type PartSeconds = Record<1 | 2, number>;
 
-export type TimerAlert = "none" | "ten" | "five" | "up";
+type TimerAlert = "none" | "ten" | "five" | "up";
 
 const pad = (n: number) => n.toString().padStart(2, "0");
 

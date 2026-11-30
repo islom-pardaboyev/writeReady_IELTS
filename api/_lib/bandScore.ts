@@ -36,7 +36,7 @@ export function cleanBand(value: unknown): number | null {
  * Official IELTS rounding: the mean of the four criteria to the nearest half
  * band, with the exact .25 and .75 cases rounded up (6.25 -> 6.5, 6.75 -> 7.0).
  */
-export function overallBand(ta: number, cc: number, lr: number, gra: number): number {
+function overallBand(ta: number, cc: number, lr: number, gra: number): number {
   // Each band as a whole number of half bands, so the maths stays exact.
   const sum = [ta, cc, lr, gra].map((s) => Math.round(s * 2)).reduce((a, b) => a + b, 0);
   const r = sum % 4;
