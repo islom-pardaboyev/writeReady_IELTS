@@ -105,18 +105,43 @@ function CopyButton({ text }: { text: string }) {
   );
 }
 
-function Redemptions({ list, onOpenUser }: { list: Redemption[] | undefined; onOpenUser: (uid: string) => void }) {
-  if (!list) return <p className="text-sm text-[var(--text-secondary)]">Loading…</p>;
-  if (!list.length) return <p className="text-sm text-[var(--text-secondary)]">Nobody has used it yet.</p>;
+const usedId = (code: string) => `promo-used-${code}`;
+
+/** One code and the students who used it, newest first. */
+function CodeUses({ p, list, onOpenUser }: { p: PromoRow; list: Redemption[] | undefined; onOpenUser: (uid: string) => void }) {
+  const count = list?.length ?? p.uses;
   return (
-    <ul className="space-y-1 text-sm">
-      {list.map((r) => (
-        <li key={r.uid} className="flex flex-wrap gap-x-3">
-          <UserLink r={r} onOpenUser={onOpenUser} />
-          <span className="text-[var(--text-secondary)] tabular-nums">{r.at ? formatDateTime(r.at) : ""}</span>
-        </li>
-      ))}
-    </ul>
+    <section id={usedId(p.code)} tabIndex={-1} className="scroll-mt-6 rounded-2xl border border-[var(--border-color)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]">
+      <header className="flex flex-wrap items-baseline gap-x-3 gap-y-1 px-4 pt-3 pb-2">
+        <h3 className="font-mono text-sm font-semibold text-[var(--text-primary)]">{p.code}</h3>
+        <span className="text-sm text-[var(--text-secondary)]">{givesText(p.kind, p.value)}</span>
+        <span className="ml-auto text-sm tabular-nums text-[var(--text-secondary)]">
+          {count} {count === 1 ? "person" : "people"}
+        </span>
+      </header>
+      {!list ? (
+        <p className="px-4 pb-3 text-sm text-[var(--text-secondary)]">Loading…</p>
+      ) : !list.length ? (
+        <p className="px-4 pb-3 text-sm text-[var(--text-secondary)]">Nobody has used it yet.</p>
+      ) : (
+        <Table className="[&_td]:px-4 [&_td]:py-2.5 [&_th]:h-9 [&_th]:px-4">
+          <TableHeader>
+            <TableRow className="hover:bg-transparent [&>th]:whitespace-nowrap">
+              <TableHead>Student</TableHead>
+              <TableHead className="text-right">When</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {list.map((r) => (
+              <TableRow key={r.uid}>
+                <TableCell><UserLink r={r} onOpenUser={onOpenUser} /></TableCell>
+                <TableCell className="whitespace-nowrap text-right tabular-nums text-[var(--text-secondary)]">{r.at ? formatDateTime(r.at) : "—"}</TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      )}
+    </section>
   );
 }
 
@@ -137,7 +162,6 @@ export function PromoSection({ users, onOpenUser }: { users: UserRow[]; onOpenUs
   const [codes, setCodes] = useState<PromoRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
-  const [open, setOpen] = useState<string | null>(null);
   // Who used each code, read for every code at once (a few small sub-collections).
   const [used, setUsed] = useState<Record<string, Redemption[]> | null>(null);
   const [usedFailed, setUsedFailed] = useState(false);
@@ -282,7 +306,6 @@ export function PromoSection({ users, onOpenUser }: { users: UserRow[]; onOpenUs
         const { [p.code]: _gone, ...rest } = u;
         return rest;
       });
-      if (open === p.code) setOpen(null);
       await logAdminAction(db, { kind: "promo_change", summary: `${p.code} deleted (${givesText(p.kind, p.value)}, used ${p.uses} times)` });
       setNotice({ tone: "success", text: `${p.code} is deleted.` });
     } catch (e) {
@@ -292,7 +315,12 @@ export function PromoSection({ users, onOpenUser }: { users: UserRow[]; onOpenUs
   };
 
   const now = Date.now();
-  const allUses = useMemo(() => Object.values(used ?? {}).flat().sort((a, b) => b.at - a.at), [used]);
+  const showUses = (c: string) => {
+    const el = document.getElementById(usedId(c));
+    if (!el) return;
+    el.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+    el.focus({ preventScroll: true });
+  };
 
   return (
     <div className="mx-auto w-full max-w-[1240px] px-4 py-8 sm:px-6 lg:px-10">
@@ -381,7 +409,7 @@ export function PromoSection({ users, onOpenUser }: { users: UserRow[]; onOpenUs
             <TableBody>
               {codes.map((p) => {
                 const status = statusOf(p, now);
-                return [
+                return (
                   <TableRow key={p.code} className="align-top">
                     <TableCell>
                       <div className="flex items-center gap-1">
@@ -398,8 +426,8 @@ export function PromoSection({ users, onOpenUser }: { users: UserRow[]; onOpenUs
                       <button
                         type="button"
                         className="text-[var(--text-primary)] underline-offset-2 hover:underline focus-visible:underline focus-visible:outline-none"
-                        aria-expanded={open === p.code}
-                        onClick={() => setOpen(open === p.code ? null : p.code)}
+                        title="See who used it"
+                        onClick={() => showUses(p.code)}
                       >
                         {p.uses}{p.maxUses !== null ? ` of ${p.maxUses}` : ""} {p.maxUses === 1 ? "person" : "people"}
                       </button>
@@ -413,16 +441,8 @@ export function PromoSection({ users, onOpenUser }: { users: UserRow[]; onOpenUs
                         <Trash2 aria-hidden="true" className="size-4" />
                       </Button>
                     </TableCell>
-                  </TableRow>,
-                  open === p.code && (
-                    <TableRow key={`${p.code}-who`} className="hover:bg-transparent">
-                      <TableCell colSpan={7} className="bg-[var(--bg-subtle)]">
-                        <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-[var(--text-secondary)]">Who used it</p>
-                        <Redemptions list={used?.[p.code]} onOpenUser={onOpenUser} />
-                      </TableCell>
-                    </TableRow>
-                  ),
-                ];
+                  </TableRow>
+                );
               })}
             </TableBody>
           </Table>
@@ -431,37 +451,19 @@ export function PromoSection({ users, onOpenUser }: { users: UserRow[]; onOpenUs
 
       {codes.length > 0 && (
         <Panel
-          title="Who used codes"
-          description="Every student who used a code, newest first. Times are your computer's time."
+          title="Who used each code"
+          description="Each code with the students who used it, newest first. Times are your computer's time."
           className="mt-6"
-          bodyClassName="px-0 pb-2"
         >
-          {usedFailed && <LoadError what="who used the codes" onRetry={load} className="mx-5 mb-3" />}
+          {usedFailed && <LoadError what="who used the codes" onRetry={load} className="mb-3" />}
           {used === null ? (
-            <div className="px-5"><RowSkeletons rows={3} /></div>
-          ) : !allUses.length ? (
-            !usedFailed && <p className="px-5 pb-3 text-sm text-[var(--text-secondary)]">Nobody has used a code yet.</p>
-          ) : (
-            <Table className="[&_td]:px-4 [&_td]:py-3 [&_th]:px-4">
-              <TableHeader>
-                <TableRow className="hover:bg-transparent [&>th]:whitespace-nowrap">
-                  <TableHead>Student</TableHead>
-                  <TableHead>Code</TableHead>
-                  <TableHead>Got</TableHead>
-                  <TableHead>When</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {allUses.map((r) => (
-                  <TableRow key={`${r.code}-${r.uid}`}>
-                    <TableCell><UserLink r={r} onOpenUser={onOpenUser} /></TableCell>
-                    <TableCell className="font-mono font-semibold text-[var(--text-primary)]">{r.code}</TableCell>
-                    <TableCell className="text-[var(--text-primary)]">{givesText(r.kind, r.value)}</TableCell>
-                    <TableCell className="whitespace-nowrap tabular-nums text-[var(--text-secondary)]">{r.at ? formatDateTime(r.at) : "—"}</TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+            <RowSkeletons rows={3} />
+          ) : usedFailed ? null : (
+            <div className="space-y-3">
+              {codes.map((p) => (
+                <CodeUses key={p.code} p={p} list={used[p.code]} onOpenUser={onOpenUser} />
+              ))}
+            </div>
           )}
         </Panel>
       )}
