@@ -28,6 +28,25 @@ import { fetchProfilePhoto, rememberProfilePhoto } from '../lib/profilePhoto';
  * for a code, or straight through Firebase) does not get in. The server
  * refuses it too (api/_lib/shared.ts).
  */
+/**
+ * Asks the server for the welcome email after a new profile is made. The
+ * server sends it once, only to a new account's own confirmed address
+ * (api/_lib/routes/emailCode.ts, action 'welcome'). A failure is not shown:
+ * the student is signed in either way.
+ */
+async function requestWelcomeEmail(u: User): Promise<void> {
+  try {
+    const token = await u.getIdToken();
+    await fetch('/api/email-code', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ action: 'welcome' }),
+    });
+  } catch {
+    /* no welcome email this time; nothing else depends on it */
+  }
+}
+
 async function mustConfirm(u: User): Promise<boolean> {
   // Most accounts never need the token read below.
   if (u.emailVerified || !u.providerData.some((p) => p.providerId === 'password')) return false;
@@ -70,6 +89,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!p) {
       await createUserProfile(u.uid, u.email ?? '');
       p = await getUserProfile(u.uid);
+      if (u.email) void requestWelcomeEmail(u);
     }
     setProfile(p);
   };

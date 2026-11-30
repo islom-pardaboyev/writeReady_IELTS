@@ -1,4 +1,32 @@
-<!doctype html>
+/**
+ * The welcome email (design 1a, "Indigo hero"), sent once to a new account by
+ * api/_lib/routes/emailCode.ts (action 'welcome'). Table layout and inline
+ * styles only, so Gmail, Outlook and Apple Mail show it the same.
+ *
+ * It is the only email besides the sign-in code, so it has no unsubscribe
+ * link: there is nothing further to unsubscribe from.
+ */
+export const WELCOME_EMAIL_SUBJECT = 'Welcome to WriteReady IELTS';
+
+export const WELCOME_EMAIL_TEXT = [
+  'Welcome!',
+  '',
+  'Your first IELTS attempt should not be the real one. Your account is ready.',
+  'Practise here first, so test day feels familiar.',
+  '',
+  '1. Take the free level test',
+  '2. Write an essay in a real exam-style screen (timer, split screen, word count)',
+  '3. Get your estimated band, with every sentence marked and explained',
+  '',
+  'Take the free level test: https://writeready.uz/level-test',
+  '',
+  'You get one free AI report every week.',
+  '',
+  'writeready.uz · Telegram: https://t.me/writeready_ielts',
+  'You received this because you registered on writeready.uz.',
+].join('\n');
+
+export const WELCOME_EMAIL_HTML = `<!doctype html>
 <html lang="en">
   <head>
     <meta charset="utf-8" />
@@ -6,11 +34,6 @@
     <meta name="color-scheme" content="light only" />
     <meta name="supported-color-schemes" content="light only" />
     <title>Welcome to WriteReady IELTS</title>
-    <!--
-  Welcome email (design 1a, "Indigo hero"). Table layout and inline styles only,
-  so Gmail, Outlook and Apple Mail show it the same.
-  Placeholders to fill in when sending: {{unsubscribe_url}}, {{contact_address}}.
--->
     <style>
       body {
         margin: 0;
@@ -642,13 +665,7 @@
                 <a href="https://t.me/writeready_ielts" style="color: #c8f31d"
                   >Telegram</a
                 ><br />
-                You received this because you registered on writeready.uz.<br />
-                <a
-                  href="{{unsubscribe_url}}"
-                  style="color: #c8f31d; text-decoration: underline"
-                  >Unsubscribe</a
-                ><br />
-                <span style="color: #8d85cf">{{contact_address}}</span>
+                You received this because you registered on writeready.uz.
               </td>
             </tr>
           </table>
@@ -657,3 +674,4 @@
     </table>
   </body>
 </html>
+`;

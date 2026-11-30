@@ -1,10 +1,12 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { randomBytes } from 'crypto';
 import { getAuth } from 'firebase-admin/auth';
-import { initFirebase } from '../shared.js';
+import { FieldValue, Timestamp } from 'firebase-admin/firestore';
+import { getStudent, initFirebase } from '../shared.js';
 import { db } from '../db.js';
 import { CodeError, sendCode, testerSignIn, verifyCode, type Deps } from '../emailCode.js';
 import { codeEmailHtml } from '../codeEmailHtml.js';
+import { WELCOME_EMAIL_HTML, WELCOME_EMAIL_SUBJECT, WELCOME_EMAIL_TEXT } from '../welcomeEmailHtml.js';
 
 /**
  * POST /api/email-code
@@ -12,6 +14,8 @@ import { codeEmailHtml } from '../codeEmailHtml.js';
  *   { action: 'verify', email, code }              returns { customToken, created } for signInWithCustomToken
  *   { action: 'verify', email, code, password }    the same, for sign-up (a new account gets this password)
  *                                                  and for confirming the email of an existing password account
+ *   { action: 'welcome' } + Authorization: Bearer <ID token>
+ *                                                  the welcome email, once, to a new account's own confirmed address
  *   { action: 'tester', email, password }          the shared test account (api/_lib/testerAccount.ts), on only when TESTER_PASSWORD is set in Vercel,
  *                                                  signed in, and made the first time, with no code
  *
@@ -32,6 +36,20 @@ function sender(): string {
   return raw || DEFAULT_FROM;
 }
 
+/** One email through Resend. Throws when Resend refuses it. */
+async function resend(key: string, email: { to: string; subject: string; text: string; html: string }): Promise<void> {
+  const res = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ from: sender(), to: [email.to], subject: email.subject, text: email.text, html: email.html }),
+  });
+  if (!res.ok) {
+    // Resend's own message says what is wrong (an unverified domain, a bad key).
+    console.error(`email: Resend refused (${res.status}):`, await res.text().catch(() => ''));
+    throw new Error(`Resend ${res.status}`);
+  }
+}
+
 async function sendWithResend(email: string, code: string): Promise<void> {
   const key = process.env.RESEND_API_KEY?.trim();
   if (!key) {
@@ -49,23 +67,48 @@ async function sendWithResend(email: string, code: string): Promise<void> {
     '',
     `WriteReady kirish kodingiz: ${code}. Kod 10 daqiqa amal qiladi.`,
   ].join('\n');
-  const html = codeEmailHtml(code);
+  await resend(key, { to: email, subject: `${code} is your WriteReady sign-in code`, text, html: codeEmailHtml(code) });
+}
 
-  const res = await fetch('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      from: sender(),
-      to: [email],
-      subject: `${code} is your WriteReady sign-in code`,
-      text,
-      html,
-    }),
+/** A profile older than this gets no welcome email: it is for new accounts only. */
+const WELCOME_WINDOW_MS = 2 * 24 * 60 * 60 * 1000;
+
+/**
+ * The welcome email, sent once per account to the signed-in student's own
+ * confirmed address. The site asks for it right after it makes a new profile
+ * (src/contexts/AuthContext.tsx). `welcomeEmailAt` on the profile is taken in a
+ * transaction before sending, so two tabs cannot send it twice; a failed send
+ * gives it back, so the next try can send it. Accounts made by a learning
+ * centre, staff, and accounts with no email (Telegram) get none.
+ */
+async function sendWelcome(req: VercelRequest): Promise<boolean> {
+  const student = await getStudent(req);
+  if (student.isStaff || !student.email) return false;
+  if (!(await getAuth().getUser(student.uid)).emailVerified) return false;
+
+  const ref = db().collection('users').doc(student.uid);
+  const claimed = await db().runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    const d = snap.data();
+    if (!d || d.welcomeEmailAt || d.centerId || d.studentLogin) return false;
+    const created = d.createdAt instanceof Timestamp ? d.createdAt.toMillis() : 0;
+    if (!created || Date.now() - created > WELCOME_WINDOW_MS) return false;
+    tx.update(ref, { welcomeEmailAt: FieldValue.serverTimestamp() });
+    return true;
   });
-  if (!res.ok) {
-    // Resend's own message says what is wrong (an unverified domain, a bad key).
-    console.error(`email-code: Resend refused (${res.status}):`, await res.text().catch(() => ''));
-    throw new Error(`Resend ${res.status}`);
+  if (!claimed) return false;
+
+  const key = process.env.RESEND_API_KEY?.trim();
+  if (!key) {
+    console.log(`email-code: no RESEND_API_KEY, so the welcome email to ${student.email} was not sent.`);
+    return false;
+  }
+  try {
+    await resend(key, { to: student.email, subject: WELCOME_EMAIL_SUBJECT, text: WELCOME_EMAIL_TEXT, html: WELCOME_EMAIL_HTML });
+    return true;
+  } catch (e) {
+    await ref.update({ welcomeEmailAt: FieldValue.delete() }).catch(() => {});
+    throw e;
   }
 }
 
@@ -123,7 +166,7 @@ function firestoreDeps(): Deps {
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
 
   if (req.method === 'OPTIONS') return res.status(200).end();
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
@@ -144,6 +187,17 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       // A password means sign-up: the account is made with it once the code checks out.
       const { token, created } = await verifyCode(deps, email, code, password);
       return res.status(200).json({ customToken: token, created });
+    }
+    if (action === 'welcome') {
+      try {
+        return res.status(200).json({ sent: await sendWelcome(req) });
+      } catch (e) {
+        const m = e instanceof Error ? e.message : '';
+        if (m === 'MISSING_TOKEN' || m === 'EMAIL_NOT_CONFIRMED' || (e as { code?: string }).code?.startsWith('auth/')) {
+          return res.status(401).json({ error: 'Sign in first.' });
+        }
+        throw e;
+      }
     }
     if (action === 'tester') {
       const { token, created } = await testerSignIn(deps, email, password, clientIp(req));

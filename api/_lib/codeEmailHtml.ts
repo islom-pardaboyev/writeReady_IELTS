@@ -1,6 +1,6 @@
 /**
  * The sign-in code email (design 2a, "Tint box"): same indigo header, logo and
- * footer as the welcome email. Tables and inline styles only, so Gmail,
+ * footer as the welcome email (api/_lib/welcomeEmailHtml.ts). Tables and inline styles only, so Gmail,
  * Outlook and Apple Mail show it the same. The code is one unbroken word, so a
  * double tap or click selects all six digits.
  */
