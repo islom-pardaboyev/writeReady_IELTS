@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { doc, deleteDoc, getDoc, setDoc, type Firestore } from "firebase/firestore";
+import { getAuth } from "firebase/auth";
 import { fetchReportsChart, isReportsId } from "@/lib/reportsQuestions";
 
 // Task 1 charts, stored in Firestore as compressed data URLs, the same way
@@ -145,18 +146,48 @@ export interface ChartPrompt {
 // reopen the same prompt — so remember what we fetched for this page view.
 const cache = new Map<string, string>();
 
-// Throws when the fetch fails, so the writing screens can offer a retry instead
-// of showing a prompt that looks like it never had a chart.
+/** Past this the chart counts as failed and the student gets "Try again", not a spinner for ever. */
+const CHART_TIMEOUT_MS = 20_000;
+
+/**
+ * One chart from task1_images over Firestore's REST API, as the signed-in
+ * student. A single plain request: the SDK's getDoc goes through its live
+ * connection, which can stall for good on a phone network or inside Telegram's
+ * in-app browser, and cannot be cancelled. This one is stopped after
+ * CHART_TIMEOUT_MS. The same rules apply (task1_images needs a signed-in user).
+ */
+async function fetchBankChart(db: Firestore, id: string, signal: AbortSignal): Promise<string> {
+  const user = getAuth(db.app).currentUser;
+  if (!user) {
+    // No one signed in (the rules would refuse REST): the SDK path, as before.
+    const snap = await getDoc(doc(db, CHART_COLLECTION, id));
+    return snap.exists() ? ((snap.data().data as string) ?? "") : "";
+  }
+  const token = await user.getIdToken();
+  const url = `https://firestore.googleapis.com/v1/projects/${db.app.options.projectId}/databases/(default)/documents/${CHART_COLLECTION}/${encodeURIComponent(id)}`;
+  const res = await fetch(url, { headers: { Authorization: `Bearer ${token}` }, signal });
+  if (res.status === 404) return "";
+  if (!res.ok) throw new Error(`Chart request failed: ${res.status}`);
+  const body = (await res.json()) as { fields?: { data?: { stringValue?: string } } };
+  return body.fields?.data?.stringValue ?? "";
+}
+
+// Throws when the fetch fails or takes too long, so the writing screens can
+// offer a retry instead of showing a prompt that looks like it never had a chart.
 async function fetchChart(db: Firestore, id: string): Promise<string> {
   const cached = cache.get(id);
   if (cached !== undefined) return cached;
 
-  // A question from WriteReady Reports keeps its chart in that project.
-  const data = isReportsId(id)
-    ? await fetchReportsChart(id)
-    : await getDoc(doc(db, CHART_COLLECTION, id)).then((snap) => (snap.exists() ? ((snap.data().data as string) ?? "") : ""));
-  cache.set(id, data);
-  return data;
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), CHART_TIMEOUT_MS);
+  try {
+    // A question from WriteReady Reports keeps its chart in that project.
+    const data = isReportsId(id) ? await fetchReportsChart(id, controller.signal) : await fetchBankChart(db, id, controller.signal);
+    cache.set(id, data);
+    return data;
+  } finally {
+    window.clearTimeout(timer);
+  }
 }
 
 /** Resolves the chart for a prompt. Empty when the prompt has none. */
@@ -221,9 +252,11 @@ export function useTask1ChartState(db: Firestore, prompt: ChartPrompt | null): C
   }, [db, id, attempt]);
 
   const retry = useCallback(() => {
+    // Also after a chart that arrived but would not draw: fetch it afresh.
+    if (id) cache.delete(id);
     setSettled(null);
     setAttempt((n) => n + 1);
-  }, []);
+  }, [id]);
 
   if (!id) return { src: "", status: "none", retry };
   const cached = cache.get(id);

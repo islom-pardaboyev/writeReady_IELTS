@@ -126,10 +126,10 @@ export async function fetchReportsExam(rawId: string, signal?: AbortSignal): Pro
 }
 
 /** The question's full-size chart as a data URL, or "" when it has none. Throws on a network failure. */
-export async function fetchReportsChart(id: string): Promise<string> {
+export async function fetchReportsChart(id: string, signal?: AbortSignal): Promise<string> {
   const docId = isReportsId(id) ? reportsDocId(id) : id;
   if (!DOC_ID.test(docId)) return "";
-  const snap = await getDocument(`question_images/${encodeURIComponent(docId)}`);
+  const snap = await getDocument(`question_images/${encodeURIComponent(docId)}`, signal);
   const data = snap?.fields?.data?.stringValue ?? "";
   return data.startsWith("data:image/") ? data : "";
 }

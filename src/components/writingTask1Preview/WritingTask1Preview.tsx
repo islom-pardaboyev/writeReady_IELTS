@@ -34,7 +34,7 @@ const drawn = new Set<string>();
 // The frame is the same box before, during and after the picture arrives, so
 // the question text above it never jumps. 3:2 is the shape the <img> already
 // reserves through its width and height.
-function ChartFrame({ src, zoomable }: { src: string; zoomable: boolean }) {
+function ChartFrame({ src, zoomable, onBroken }: { src: string; zoomable: boolean; onBroken: () => void }) {
   const pdf = src !== "" && isPdf(src);
   // A PDF has no load event to wait for; once it is in hand it shows.
   const [painted, setPaintedState] = useState(() => pdf || drawn.has(src));
@@ -64,8 +64,7 @@ function ChartFrame({ src, zoomable }: { src: string; zoomable: boolean }) {
           <iframe src={src} className="w-full h-[520px] border-0" title="Task 1 chart" />
         </object>
       ) : (
-        // An error also clears the loader: a chart that cannot be drawn should show the
-        // browser's own broken-image mark, not spin for ever.
+        // A chart that cannot be drawn swaps the frame for "Try again", not a spinner for ever.
         <img
           ref={imgRef}
           src={src}
@@ -74,7 +73,7 @@ function ChartFrame({ src, zoomable }: { src: string; zoomable: boolean }) {
           height={800}
           decoding="async"
           onLoad={markPainted}
-          onError={markPainted}
+          onError={onBroken}
           className="w-full h-auto object-contain"
         />
       )}
@@ -149,7 +148,13 @@ function ChartError({ onRetry }: { onRetry?: () => void }) {
 }
 
 export default function WritingTask1Preview({ task1, chartStatus, onRetryChart, paper = false, zoomable = false }: Props) {
-  const status: ChartStatus = chartStatus ?? (task1.image ? "ready" : "none");
+  // The picture that arrived but would not draw (a damaged file). Trying again fetches it afresh.
+  const [broken, setBroken] = useState<string | null>(null);
+  const status: ChartStatus = broken !== null && broken === task1.image ? "error" : (chartStatus ?? (task1.image ? "ready" : "none"));
+  const retry = onRetryChart && (() => {
+    setBroken(null);
+    onRetryChart();
+  });
   return (
     <div className={cn("space-y-4", paper ? "text-[15px]" : "text-sm")}>
       <div className={cn("font-bold text-gray-900 dark:text-neutral-100 leading-relaxed", !paper && "border border-gray-200 dark:border-neutral-800 p-4")}>
@@ -157,10 +162,10 @@ export default function WritingTask1Preview({ task1, chartStatus, onRetryChart, 
         <p>Summarise the information by selecting and reporting the main features, and make comparisons where relevant.</p>
       </div>
       {status === "error" ? (
-        <ChartError onRetry={onRetryChart} />
+        <ChartError onRetry={retry} />
       ) : status !== "none" ? (
         // Keyed by the picture, so a new chart starts with the loader up again.
-        <ChartFrame key={task1.image} src={task1.image} zoomable={zoomable} />
+        <ChartFrame key={task1.image} src={task1.image} zoomable={zoomable} onBroken={() => setBroken(task1.image)} />
       ) : null}
     </div>
   );
