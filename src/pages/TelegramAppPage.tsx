@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { signInWithCustomToken } from 'firebase/auth';
-import { BookOpen, Check, ChevronRight, Flame, LayoutDashboard, Link2, PenLine, Send, Timer, X } from 'lucide-react';
+import { BookOpen, Check, Flame, RotateCcw, LayoutDashboard, Link2, PenLine, Send, Timer, X } from 'lucide-react';
 import { auth } from '@/firebase/config';
 import { useAuth } from '@/hooks/useAuth';
+import { useTheme } from '@/hooks/useTheme';
 import { LogoLoader } from '@/components/ui/LogoLoader';
 import { Button } from '@/components/ui/Button';
 import { sanitizeHtml } from '@/lib/sanitizeHtml';
@@ -74,11 +75,14 @@ function Html({ html, className }: { html: string; className?: string }) {
 
 function QuestionCard({
   question,
+  label,
   answered,
   busy,
   onAnswer,
 }: {
   question: Question;
+  /** "Today", "One more"...; left out in the mistakes list. */
+  label?: string;
   answered: Answered | null;
   busy: boolean;
   onAnswer: (value: number) => void;
@@ -86,8 +90,10 @@ function QuestionCard({
   const rightValue = question.options.find((o) => o.letter === question.rightLetter)?.value;
   return (
     <div>
-      <p className="text-xs font-semibold uppercase tracking-wide text-[var(--ink-blue)]">{plainTitle(question.title)}</p>
-      <p className="mt-2 whitespace-pre-line text-pretty text-[15px] leading-relaxed">
+      <p className="inline-flex rounded-full bg-[color-mix(in_srgb,var(--ink-blue)_10%,var(--bg-card))] px-3 py-1 text-xs font-semibold uppercase tracking-wide text-[var(--ink-blue)]">
+        {label ? `${label} · ${plainTitle(question.title)}` : plainTitle(question.title)}
+      </p>
+      <p className="mt-3 whitespace-pre-line text-pretty text-[15px] leading-relaxed">
         <Html html={question.prompt} />
       </p>
       <div className="mt-4 grid gap-2" role="group" aria-label="Answers">
@@ -137,33 +143,81 @@ function QuestionCard({
   );
 }
 
-function Week({ state }: { state: AppState }) {
+const card = 'rounded-2xl border border-[var(--border-color)] bg-[var(--bg-card)] p-4';
+
+/** The home screen's blue band: its top colour also paints Telegram's own top bar. */
+const HERO_TOP = { light: '#4338ca', dark: '#312e81' } as const;
+
+type TgUser = NonNullable<NonNullable<TelegramWebApp['initDataUnsafe']>['user']>;
+
+/** The student's Telegram photo, or their initials when they hide it or it will not load. */
+function Avatar({ user, name }: { user: TgUser | undefined; name: string }) {
+  const [broken, setBroken] = useState(false);
+  const initials = name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join('') || 'W';
+  const box = 'size-12 shrink-0 rounded-full border-2 border-white/60';
+  if (user?.photo_url && !broken) {
+    return <img src={user.photo_url} alt="" width={48} height={48} referrerPolicy="no-referrer" onError={() => setBroken(true)} className={cn(box, 'object-cover')} />;
+  }
   return (
-    <div className="mt-4 flex justify-between" aria-label={`This week: ${state.week.answered} answered, ${state.week.right} right`}>
-      {state.days.map((d) => (
-        <div key={d.label} className="flex flex-col items-center gap-1.5">
-          <span
-            className={cn(
-              'flex size-8 items-center justify-center rounded-full border text-xs',
-              d.answered
-                ? 'border-transparent bg-[var(--ink-blue)] text-white'
-                : d.today
-                  ? 'border-[var(--ink-blue)] text-[var(--ink-blue)]'
-                  : 'border-[var(--border-color)] text-[var(--text-secondary)]',
-              d.future && 'opacity-50',
-            )}
-            aria-hidden
-          >
-            {d.answered ? <Check className="size-4" /> : ''}
-          </span>
-          <span className={cn('text-[11px]', d.today ? 'font-semibold text-[var(--text-primary)]' : 'text-[var(--text-secondary)]')}>{d.label}</span>
-        </div>
-      ))}
-    </div>
+    <span aria-hidden className={cn(box, 'flex items-center justify-center bg-gradient-to-br from-amber-400 to-rose-500 text-lg font-extrabold text-white')}>
+      {initials}
+    </span>
   );
 }
 
-const card = 'rounded-2xl border border-[var(--border-color)] bg-[var(--bg-card)] p-4';
+/** The blue top of the home screen: who is signed in, the streak and the week. */
+function Hero({ state, tgUser }: { state: AppState; tgUser: TgUser | undefined }) {
+  const fullName = [tgUser?.first_name, tgUser?.last_name].filter(Boolean).join(' ') || state.name || 'WriteReady';
+  const handle = tgUser?.username ? `@${tgUser.username}` : tgUser?.id ? `ID ${tgUser.id}` : null;
+  const next = state.dailyHour !== null ? `next question at ${String(state.dailyHour).padStart(2, '0')}:00` : null;
+  return (
+    <section
+      aria-label="Your streak"
+      // Under Telegram's floating buttons in fullscreen, so the blue reaches the top of the screen.
+      className="-mt-[var(--tg-top,0px)] bg-gradient-to-br from-[#4338ca] via-[#3b2fd0] to-[#2e24a8] pt-[calc(var(--tg-top,0px)+20px)] pb-16 text-white dark:from-[#312e81] dark:via-[#2b2775] dark:to-[#1e1b4b]"
+    >
+      <div className="mx-auto w-full max-w-[480px] px-4">
+        <div className="flex items-center gap-3">
+          <Avatar user={tgUser} name={fullName} />
+          <div className="min-w-0 flex-1">
+            <h1 className="truncate font-[family-name:var(--font-display)] text-lg font-bold">{fullName}</h1>
+            {handle && <p className="truncate text-sm text-white/75">{handle}</p>}
+          </div>
+          <div className="text-right">
+            <p className="flex items-center justify-end gap-1 text-2xl font-extrabold leading-none tabular-nums">
+              <Flame className="size-6 fill-amber-400 text-amber-300" aria-hidden />
+              {state.streak}
+            </p>
+            <p className="mt-1 text-[11px] text-white/75">day streak</p>
+          </div>
+        </div>
+        <div className="mt-5 flex justify-between" aria-label={`This week: ${state.week.answered} answered, ${state.week.right} right`}>
+          {state.days.map((d) => (
+            <div key={d.label} className="flex flex-col items-center gap-1.5">
+              <span
+                aria-hidden
+                className={cn(
+                  'flex size-8 items-center justify-center rounded-full border text-xs',
+                  d.answered
+                    ? 'border-white bg-white text-[#3b2fd0] dark:text-[#312e81]'
+                    : d.today
+                      ? 'border-2 border-white'
+                      : 'border-white/30',
+                )}
+              >
+                {d.answered ? <Check className="size-4" strokeWidth={3} /> : ''}
+              </span>
+              <span className={cn('text-[11px]', d.today ? 'font-bold text-white' : 'text-white/70')}>{d.label}</span>
+            </div>
+          ))}
+        </div>
+        <p className="mt-4 text-[13px] text-white/85">
+          This week: {state.week.right} of {state.week.answered} right{next ? ` · ${next}` : ''}
+        </p>
+      </div>
+    </section>
+  );
+}
 
 const SITE_LINKS = [
   { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
@@ -259,6 +313,17 @@ export function TelegramAppPage() {
       app.BackButton.hide();
     };
   }, [app, view]);
+
+  // Telegram's own top bar (outside fullscreen) takes the hero's blue on the home screen, the page's colour elsewhere.
+  const { resolvedTheme } = useTheme();
+  const onHome = phase === 'ready' && view === 'home';
+  useEffect(() => {
+    if (!app) return;
+    if (!onHome) return matchTelegramColours(app);
+    try {
+      app.setHeaderColor(HERO_TOP[resolvedTheme]);
+    } catch { /* older Telegram versions: their own colour stays */ }
+  }, [app, onHome, resolvedTheme]);
 
   const run = async <T,>(fn: () => Promise<T>): Promise<T | undefined> => {
     setBusy(true);
@@ -405,42 +470,15 @@ export function TelegramAppPage() {
       : null);
   const signedIn = !!signInUid && user?.uid === signInUid;
 
-  return shell(
-    <>
-      <header className="flex items-center gap-2.5">
-        <img src={Logo} width={32} height={32} className="size-8" alt="" />
-        <div className="min-w-0">
-          <h1 className="truncate text-lg font-bold">{state.name ? `Hi, ${state.name}` : 'WriteReady'}</h1>
-          <p className="text-xs text-[var(--text-secondary)]">
-            {state.dailyHour !== null ? `Daily question at ${String(state.dailyHour).padStart(2, '0')}:00` : 'Your daily IELTS practice'}
-          </p>
-        </div>
-      </header>
-
-      {errorLine}
-
-      <section className={cn(card, 'mt-5')} aria-label="Your streak">
-        <div className="flex items-center gap-3">
-          <span className="flex size-11 items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--gold)_18%,var(--bg-card))]">
-            <Flame className="size-6 text-[var(--gold)]" aria-hidden />
-          </span>
-          <div>
-            <p className="text-2xl font-bold leading-none tabular-nums">
-              {state.streak} <span className="text-base font-semibold">{state.streak === 1 ? 'day' : 'days'}</span>
-            </p>
-            <p className="mt-1 text-xs text-[var(--text-secondary)]">
-              This week: {state.week.answered} answered, {state.week.right} right
-            </p>
-          </div>
-        </div>
-        <Week state={state} />
-      </section>
-
-      <section className={cn(card, 'mt-3')} aria-label="Today's question">
-        <h2 className="mb-3 text-sm font-semibold text-[var(--text-secondary)]">{today?.review ? "Today's review" : "Today's question"}</h2>
+  return (
+    <div className="min-h-dvh bg-[var(--bg-base)] text-[var(--text-primary)]">
+      <Hero state={state} tgUser={app?.initDataUnsafe?.user} />
+      <main className="relative mx-auto -mt-12 w-full max-w-[480px] px-4 pb-10">
+      <section className="rounded-2xl bg-[var(--bg-card)] p-5 shadow-[0_12px_32px_rgba(30,20,90,0.14)] dark:shadow-[0_12px_32px_rgba(0,0,0,0.4)]" aria-label="Today's question">
         {today ? (
           <QuestionCard
             question={today.question}
+            label={today.review ? "Today's review" : 'Today'}
             answered={todayAnswered}
             busy={busy}
             onAnswer={(v) => answer(today.question.id, v, false)}
@@ -453,10 +491,13 @@ export function TelegramAppPage() {
         )}
       </section>
 
+      {errorLine}
+
       {extra && (
-        <section className={cn(card, 'mt-3')} aria-label="One more question">
+        <section className={cn(card, 'mt-3 p-5')} aria-label="One more question">
           <QuestionCard
             question={extra.question}
+            label="One more"
             answered={extra.answered}
             busy={busy}
             onAnswer={(v) => answer(extra.question.id, v, true)}
@@ -467,29 +508,28 @@ export function TelegramAppPage() {
         </section>
       )}
 
-      <div className="mt-3 grid gap-2">
+      <div className="mt-3 grid grid-cols-2 gap-3">
         <button
           type="button"
           onClick={showMistakes}
           disabled={busy}
-          className={cn(card, 'flex w-full items-center gap-3 text-left transition-colors hover:bg-[var(--bg-subtle)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]')}
+          className={cn(card, 'flex flex-col items-start gap-1 text-left transition-colors hover:bg-[var(--bg-subtle)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]')}
         >
-          <span className="flex-1 font-semibold">My mistakes</span>
-          <span className="rounded-full bg-[var(--bg-subtle)] px-2.5 py-0.5 text-sm tabular-nums text-[var(--text-secondary)]">{state.mistakes}</span>
-          <ChevronRight className="size-4 text-[var(--text-secondary)]" aria-hidden />
+          <RotateCcw className="mb-1 size-5 text-[var(--ink-blue)]" aria-hidden />
+          <span className="font-semibold">My mistakes</span>
+          <span className="text-sm text-[var(--text-secondary)]">
+            {state.mistakes === 0 ? 'Nothing to review' : `${state.mistakes} to review`}
+          </span>
         </button>
         <button
           type="button"
           onClick={checkEssay}
           disabled={busy}
-          className={cn(card, 'flex w-full items-center gap-3 text-left transition-colors hover:bg-[var(--bg-subtle)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]')}
+          className={cn(card, 'flex flex-col items-start gap-1 text-left transition-colors hover:bg-[var(--bg-subtle)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]')}
         >
-          <Send className="size-4 text-[var(--ink-blue)]" aria-hidden />
-          <span className="flex-1">
-            <span className="block font-semibold">Check an essay</span>
-            <span className="block text-xs text-[var(--text-secondary)]">The bot asks for your Task 2 question and essay in the chat</span>
-          </span>
-          <ChevronRight className="size-4 text-[var(--text-secondary)]" aria-hidden />
+          <Send className="mb-1 size-5 text-[var(--ink-blue)]" aria-hidden />
+          <span className="font-semibold">Check an essay</span>
+          <span className="text-sm text-[var(--text-secondary)]">The bot asks for it in the chat</span>
         </button>
       </div>
 
@@ -532,6 +572,7 @@ export function TelegramAppPage() {
           <Button className="mt-4 w-full" size="lg" disabled={busy} onClick={connect}>Connect account</Button>
         </section>
       )}
-    </>,
+      </main>
+    </div>
   );
 }

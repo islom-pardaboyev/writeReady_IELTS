@@ -23,7 +23,8 @@ export function TelegramChrome() {
   }, []);
 
   useEffect(() => {
-    if (app) requestAnimationFrame(() => matchTelegramColours(app));
+    // The home screen (/app) paints the bar itself: blue to match its top band.
+    if (app && pathname !== '/app') requestAnimationFrame(() => matchTelegramColours(app));
   }, [app, resolvedTheme, pathname]);
 
   useEffect(() => {

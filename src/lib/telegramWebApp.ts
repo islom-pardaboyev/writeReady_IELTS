@@ -25,6 +25,10 @@ interface TelegramButton {
 
 export interface TelegramWebApp {
   initData: string;
+  /** The same data, parsed but not checked: fine for showing the student's own name and photo, never for trust. */
+  initDataUnsafe?: {
+    user?: { id: number; first_name?: string; last_name?: string; username?: string; photo_url?: string };
+  };
   colorScheme: 'light' | 'dark';
   /** 'ios', 'android', 'android_x', 'tdesktop', 'macos', 'weba', 'webk', ... */
   platform: string;
