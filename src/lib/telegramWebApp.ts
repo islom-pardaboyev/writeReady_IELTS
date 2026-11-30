@@ -39,6 +39,8 @@ export interface TelegramWebApp {
   expand(): void;
   close(): void;
   openLink(url: string): void;
+  /** Telegram's own message box (Bot API 6.2+). */
+  showAlert?(message: string, cb?: () => void): void;
   openTelegramLink(url: string): void;
   setHeaderColor(color: string): void;
   setBackgroundColor(color: string): void;

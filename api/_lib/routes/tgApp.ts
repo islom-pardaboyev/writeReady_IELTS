@@ -7,6 +7,7 @@ import {
   BOT_USERS, tashkentDay, pickToday, recordAnswer, nextExtra, createConnectUrl, startCheck, type BotUser,
 } from '../studentBot.js';
 import { questionView, liveStreak, weekOf, planFor, type QuestionView } from '../dailyPractice.js';
+import { tgUpload, TelegramError } from '../telegramApi.js';
 
 /**
  * POST /api/tg-app: the Telegram Mini App (src/pages/TelegramAppPage.tsx)
@@ -18,6 +19,7 @@ import { questionView, liveStreak, weekOf, planFor, type QuestionView } from '..
  *   { action: 'mistakes', initData }              the questions still to get right
  *   { action: 'connect', initData }               a one-hour "connect my account" link on the site
  *   { action: 'check', initData }                 the bot asks for an essay in the chat
+ *   { action: 'pdf', initData, fileName, data }   the bot sends a PDF (base64) the page made to the student's chat
  *   { action: 'login-config' }                    the bot's public id, which the sign-in page's Telegram popup needs
  *   { action: 'login', widget }                   the login widget's data: a customToken for a connected account
  *
@@ -26,7 +28,10 @@ import { questionView, liveStreak, weekOf, planFor, type QuestionView } from '..
  * (bot_users), so the chat and the app always show the same streak and week.
  */
 
-const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+/** A PDF from the writing screens; base64 keeps the request under Vercel's 4.5 MB body limit. */
+const PDF_MAX_BYTES = 3 * 1024 * 1024;
+
+const WEEKDAYS =['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 class AppError extends Error {
   constructor(public status: number, message: string) { super(message); }
@@ -162,9 +167,24 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return res.status(200).json({ ok: true });
     }
 
+    if (action === 'pdf') {
+      // Telegram's in-app window cannot save a file the page made, so the
+      // bot sends it to the student's own chat instead.
+      const data = Buffer.from(String(body.data ?? ''), 'base64');
+      if (data.length > PDF_MAX_BYTES) throw new AppError(413, 'This PDF is too large to send.');
+      if (data.subarray(0, 5).toString('latin1') !== '%PDF-') throw new AppError(400, 'That is not a PDF.');
+      const raw = String(body.fileName ?? '');
+      const name = /^[\w.-]{1,80}\.pdf$/.test(raw) ? raw : 'WriteReady.pdf';
+      await tgUpload('sendDocument', { chat_id: user.chatId }, { field: 'document', name, type: 'application/pdf', data });
+      return res.status(200).json({ ok: true });
+    }
+
     throw new AppError(400, 'Unknown action.');
   } catch (e) {
     if (e instanceof AppError) return res.status(e.status).json({ error: e.message });
+    if (e instanceof TelegramError && e.unreachable) {
+      return res.status(409).json({ error: 'The bot cannot write to you. Open the bot chat, tap Start, then try again.' });
+    }
     console.error('tg-app: failed:', e);
     return res.status(500).json({ error: 'Something went wrong. Please try again.' });
   }

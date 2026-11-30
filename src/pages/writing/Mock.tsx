@@ -52,6 +52,7 @@ import { ModeMenu } from "@/components/writing/ModeMenu";
 import { PromptSource } from "@/components/writing/PromptSource";
 import { useWritingTrace } from "@/lib/writingTrace";
 import { useFullscreen } from "@/hooks/useFullscreen";
+import { inTelegram } from "@/lib/telegramWebApp";
 import { MockTour } from "@/components/writing/mock/MockTour";
 import { shouldShowMockTour } from "@/lib/mockTour";
 import { countWords, MIN_WORDS } from "@/lib/wordCount";
@@ -703,7 +704,7 @@ function Mock({ source = "bank" }: { source?: MockSource }) {
                 {autoSubmittedByTimer ? "Time is up. Exam finished." : "Exam finished"}
               </ModalTitle>
               <ModalDescription className="mt-2 text-sm leading-6 text-center text-slate-500 dark:text-neutral-400">
-                Your answers are locked and saved as a PDF.{" "}
+                {inTelegram() ? "Your answers are locked, and the bot is sending them to your chat as a PDF." : "Your answers are locked and saved as a PDF."}{" "}
                 {emptyTask ? (
                   <>
                     You left <strong className="text-slate-700 dark:text-neutral-200">Part {emptyTask}</strong> empty,

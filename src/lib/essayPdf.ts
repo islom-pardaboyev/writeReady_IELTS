@@ -1,4 +1,5 @@
 import jsPDF from "jspdf";
+import { deliverPdf } from "@/lib/pdfDeliver";
 import { isPdfSrc, loadImageForPdf } from "@/lib/loadImageForPdf";
 import {
   BRAND,
@@ -216,5 +217,5 @@ export async function downloadEssayPdf({ mode, tasks, fileName }: EssayPdfOption
   // Running header on later pages and a footer on every page.
   drawPageChrome(doc, X, W, `WriteReady IELTS \u00B7 ${title}`, (p) => `Task ${pageTask[p] ?? currentTask}`);
 
-  doc.save(fileName);
+  await deliverPdf(doc, fileName);
 }

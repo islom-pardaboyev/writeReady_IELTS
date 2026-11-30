@@ -1,4 +1,5 @@
 import jsPDF from "jspdf";
+import { deliverPdf } from "@/lib/pdfDeliver";
 import type { CategoryFeedback, EnhancedFeedbackResult, SentenceIssueType } from "@/types";
 import { isPdfSrc, loadImageForPdf } from "@/lib/loadImageForPdf";
 // The same official band names the feedback page shows.
@@ -943,7 +944,7 @@ export async function downloadFeedbackPdf({
     `WriteReady IELTS \u00B7 AI Feedback Report \u00B7 Task ${taskNum}`,
     (p) => pageSection[p] ?? currentSection,
   );
-  doc.save(fileName);
+  await deliverPdf(doc, fileName);
 
   function drawToc() {
     doc.setPage(1);
