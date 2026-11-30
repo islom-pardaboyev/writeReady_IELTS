@@ -15,6 +15,8 @@ import { CookieNotice } from './components/ui/CookieNotice';
 import { InstallPrompt } from './components/ui/InstallPrompt';
 import { AppUpdater } from './components/ui/AppUpdater';
 import { OfflineGate } from './components/layout/OfflineGate';
+import { TelegramChrome } from './components/layout/TelegramChrome';
+import { inTelegram } from './lib/telegramWebApp';
 import { HomeRoute } from './components/layout/HomeRoute';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { AuthPage } from './pages/AuthPage';
@@ -46,6 +48,7 @@ const VerifyPage = lazy(() => import('./pages/VerifyPage').then(m => ({ default:
 const TelegramLinkPage = lazy(() => import('./pages/TelegramLinkPage').then(m => ({ default: m.TelegramLinkPage })));
 const JoinPage = lazy(() => import('./pages/JoinPage').then(m => ({ default: m.JoinPage })));
 const SupportPage = lazy(() => import('./pages/SupportPage').then(m => ({ default: m.SupportPage })));
+const TelegramAppPage = lazy(() => import('./pages/TelegramAppPage').then(m => ({ default: m.TelegramAppPage })));
 const LevelTestPage = lazy(() => import('./pages/LevelTestPage').then(m => ({ default: m.LevelTestPage })));
 
 const PageSpinner = (
@@ -80,7 +83,9 @@ export default function App() {
           <CommandPalette />
           <AnnouncementCard />
           <CookieNotice />
-          <InstallPrompt />
+          {/* Inside Telegram the bot is already the app: no "install" offer. */}
+          {!inTelegram() && <InstallPrompt />}
+          <TelegramChrome />
           <AppUpdater />
           <OfflineGate />
           {/* vercel.json lists these same paths, so unknown addresses can be
@@ -90,6 +95,7 @@ export default function App() {
             <Route path="/auth" element={<AuthPage />} />
             <Route path="/dashboard" element={withSuspense(<DashboardPage />)} />
             <Route path="/feedback/:id" element={withSuspense(<FeedbackPage />)} />
+            <Route path="/app" element={withSuspense(<TelegramAppPage />)} />
             <Route path="/tg/:code" element={withSuspense(<TelegramLinkPage />)} />
             <Route path="/join/:token" element={withSuspense(<JoinPage />)} />
             <Route path="/level-test" element={withSuspense(<LevelTestPage />)} />

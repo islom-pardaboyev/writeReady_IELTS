@@ -248,3 +248,35 @@ export function summaryText(w: WeekScore | undefined, streak: number, today: str
   lines.push('', 'Here is one to review:');
   return lines.join('\n');
 }
+
+/** A question laid out for the Mini App page: the same text as the bot's message, as safe HTML (only <b> and <i>). */
+export interface QuestionView {
+  id: string;
+  kind: PracticeKind;
+  title: string;
+  prompt: string;
+  /** In the order shown; `value` is what to send back as the answer. */
+  options: { letter: string; text: string; value: number }[];
+  rightLetter: string;
+  explain: string;
+}
+
+export function questionView(id: string): QuestionView | null {
+  const q = questionById(id);
+  if (!q) return null;
+  const order = optionOrder(id);
+  return {
+    id,
+    kind: q.kind,
+    title: KIND_TITLE[q.kind],
+    prompt: html(q.item.prompt),
+    options: order.map((opt, k) => ({ letter: LETTERS[k], text: html(q.item.options[opt]), value: opt })),
+    rightLetter: LETTERS[order.indexOf(0)],
+    explain: html(q.item.explain),
+  };
+}
+
+/** The days answered, newest last, kept to the last two weeks: enough to draw this week. */
+export function updateAnsweredDays(days: string[], today: string): string[] {
+  return days.includes(today) ? days : [...days, today].slice(-14);
+}

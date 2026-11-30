@@ -13,6 +13,8 @@ import { isTesterEmail } from '@shared/testerAccount';
 import { AuthAside } from '../components/auth/AuthAside';
 import { AuthNotice } from '../components/auth/AuthNotice';
 import { EmailCodeSignIn } from '../components/auth/EmailCodeSignIn';
+import { TelegramSignIn } from '../components/auth/TelegramSignIn';
+import { inTelegram } from '../lib/telegramWebApp';
 import { PasswordRequirements } from '../components/auth/PasswordRequirements';
 import { unmetPasswordRules } from '../lib/passwordRules';
 import { peekInvite, tokenFromPath } from '../lib/centerInvite';
@@ -320,10 +322,23 @@ export function AuthPage() {
                 />
               ) : (
                 <>
-                  <Button type="button" variant="outline" onClick={handleGoogle} disabled={loading} className={BIG_BUTTON}>
-                    <GoogleIcon />
-                    Continue with Google
-                  </Button>
+                  <div className="flex flex-col gap-2.5">
+                    <Button type="button" variant="outline" onClick={handleGoogle} disabled={loading} className={BIG_BUTTON}>
+                      <GoogleIcon />
+                      Continue with Google
+                    </Button>
+                    {/* Only for an account already connected in the bot, so not on sign-up;
+                        and not inside Telegram, where /app signs in by itself. */}
+                    {mode === 'login' && !inTelegram() && (
+                      <TelegramSignIn
+                        className={BIG_BUTTON}
+                        disabled={loading}
+                        onBusy={setLoading}
+                        onError={setError}
+                        onSignedIn={() => navigate(next)}
+                      />
+                    )}
+                  </div>
 
                   <div className="my-[var(--auth-gap)] flex items-center gap-3" aria-hidden="true">
                     <div className="h-px flex-1 bg-[var(--border-color)]" />

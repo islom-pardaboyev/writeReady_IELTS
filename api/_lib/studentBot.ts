@@ -7,8 +7,8 @@ import { LIMITS, essayKeys, loadScoreLock, saveScoreLock, type EssayKeys, type S
 import type { BandScores } from './bandScore.js';
 import { tg, esc, botUsername, webhookSecret, TelegramError } from './telegramApi.js';
 import {
-  planFor, nextQuestion, reviewQuestion, renderQuestion, renderAnswer, parseAnswer,
-  updateMissed, updateStreak, liveStreak, updateWeek, summaryText,
+  planFor, nextQuestion, reviewQuestion, renderQuestion, renderAnswer, parseAnswer, questionById,
+  updateMissed, updateStreak, liveStreak, updateWeek, updateAnsweredDays, summaryText,
   type PracticeIndex, type WeekScore,
 } from './dailyPractice.js';
 import { WRITING_TIPS } from './writingTips.js';
@@ -111,8 +111,14 @@ export interface BotUser {
   /** The last daily question answered, so "One more" does not ask it again straight away. */
   lastAnswerId?: string;
   /** The message that answer was given under, so a double tap on it counts once. */
-  lastAnswerMessage?: number;
+  lastAnswerMessage?: number | null;
   practiceWeek?: WeekScore;
+  /** Today's daily question once picked (by the daily message or the Mini App), and the answer once given. */
+  todayQuestion?: { day: string; id: string; chosen: number | null };
+  /** Tashkent days with an answer, the last two weeks, for the Mini App's week. */
+  answeredDays?: string[];
+  /** The "one more" question the Mini App is showing, the only other one it may answer. */
+  extraId?: string | null;
   /** How far through WRITING_TIPS this student is; wraps around once they have had them all. */
   tipIndex?: number;
   checks?: number;
@@ -636,7 +642,8 @@ async function account(user: BotUser): Promise<void> {
  * A "Connect my account" link: the site connects this Telegram to whichever
  * account signs in (openLink). One at a time, like the full-feedback link.
  */
-async function connectLink(user: BotUser): Promise<void> {
+/** A fresh one-hour "Connect my account" link on the site (/tg/<code>); the previous one stops working. Also used by the Mini App. */
+export async function createConnectUrl(user: BotUser): Promise<string> {
   if (user.connectCode) {
     await db().collection(BOT_LINKS).doc(user.connectCode).delete()
       .catch((e) => console.error('bot: could not delete the previous connect link:', e));
@@ -645,12 +652,18 @@ async function connectLink(user: BotUser): Promise<void> {
   const link: StoredLink = { telegramId: user.telegramId, kind: 'connect', createdAt: Date.now(), expiresAt: Date.now() + CONNECT_LINK_MS };
   await db().collection(BOT_LINKS).doc(code).set({ ...link });
   await userRef(user.telegramId).set({ connectCode: code }, { merge: true });
+  user.connectCode = code;
+  return `${SITE}/tg/${code}`;
+}
+
+async function connectLink(user: BotUser): Promise<void> {
+  const url = await createConnectUrl(user);
   await send(
     user.chatId,
     (user.uid ? 'To connect a different WriteReady account' : 'To connect your WriteReady account') +
       ', tap the button and sign in. The link works once, within the next hour.\n\n' +
       'Connected, you get 1 free check every week (shared with the site), and the essays you check here are saved in your history on the site.',
-    [[{ text: '🔗 Connect on writeready.uz', url: `${SITE}/tg/${code}` }]],
+    [[{ text: '🔗 Connect on writeready.uz', url }]],
   );
 }
 
@@ -714,7 +727,7 @@ async function checksPaused(user: BotUser): Promise<void> {
   );
 }
 
-async function startCheck(user: BotUser): Promise<void> {
+export async function startCheck(user: BotUser): Promise<void> {
   if (!(await checksOpen())) return checksPaused(user);
   const left = await allowance(user);
   if (left.free + left.bonus === 0) return noChecksLeft(user, left);
@@ -1195,6 +1208,10 @@ export const COMMANDS = [
   { command: 'cancel', description: 'Stop the current check' },
   { command: 'contact', description: 'Write to the WriteReady team' },
 ];
+/** The button left of the message box: opens the Mini App (src/pages/TelegramAppPage.tsx) instead of the command list. */
+export const MINI_APP_URL = `${SITE}/app`;
+const MENU_BUTTON = { type: 'web_app', text: 'Open WriteReady', web_app: { url: MINI_APP_URL } };
+
 /** Shown in the menu of the admins' own chats only. */
 const ADMIN_COMMAND = { command: 'admin', description: 'Numbers for the bot and the site' };
 
@@ -1211,6 +1228,7 @@ const adminScope = (id: string) => ({ type: 'chat', chat_id: Number(id) });
 /** The command menus (everyone's, and each admin's with /admin) and the bot's descriptions, as Telegram shows them. */
 async function setBotProfile(): Promise<void> {
   await tg('setMyCommands', { commands: COMMANDS });
+  await tg('setChatMenuButton', { menu_button: MENU_BUTTON });
   for (const id of adminIds()) {
     // Fails for an admin who has not started the bot yet; the command works anyway.
     await tg('setMyCommands', { commands: [...COMMANDS, ADMIN_COMMAND], scope: adminScope(id) })
@@ -1234,7 +1252,9 @@ export async function syncBotProfile(): Promise<boolean> {
     tg<{ description?: string }>('getMyDescription', {}),
   ]);
   let changed = false;
-  if (!sameCommands(commands ?? [], COMMANDS) || short?.short_description !== SHORT_DESCRIPTION || long?.description !== DESCRIPTION) {
+  const menu = await tg<{ type?: string; text?: string; web_app?: { url?: string } }>('getChatMenuButton', {}).catch(() => null);
+  const menuSet = menu?.type === 'web_app' && menu.text === MENU_BUTTON.text && menu.web_app?.url === MENU_BUTTON.web_app.url;
+  if (!menuSet || !sameCommands(commands ?? [], COMMANDS) || short?.short_description !== SHORT_DESCRIPTION || long?.description !== DESCRIPTION) {
     await setBotProfile();
     return true;
   }
@@ -1331,30 +1351,72 @@ async function sendQuestion(user: BotUser, id: string): Promise<void> {
   await send(user.chatId, q.text, [q.buttons]);
 }
 
-/** Today's daily message: a new question, a review on Saturday, the week's score on Sunday. */
-async function sendPractice(user: BotUser, today: string): Promise<void> {
+/**
+ * Today's question for this student: the one already picked today (by the
+ * daily message or the Mini App), else a new one, stored so both show the
+ * same. A new question of today's kind; on Saturday and Sunday one to
+ * review, or a new word for a student with nothing to review yet.
+ */
+export async function pickToday(user: BotUser, today: string): Promise<string> {
+  if (user.todayQuestion?.day === today && questionById(user.todayQuestion.id)) return user.todayQuestion.id;
   const plan = planFor(today);
   let index = practiceIndexOf(user);
-  if (plan === 'summary') {
-    const streak = liveStreak({ streak: user.streak ?? 0, lastAnswerDay: user.lastAnswerDay ?? null }, today);
-    await send(user.chatId, summaryText(user.practiceWeek, streak, today));
-  }
   let id = plan === 'review' || plan === 'summary' ? reviewQuestion(user.missed ?? [], index, today) : null;
   if (!id) {
-    // A new question of today's kind; on a review day with nothing to review yet, a new word.
     const next = nextQuestion(plan === 'review' || plan === 'summary' ? 'word' : plan, index);
     id = next.id;
     index = next.next;
   }
-  await sendQuestion(user, id);
-  await userRef(user.telegramId).set({ practiceIndex: index, lastWordDay: today }, { merge: true });
+  const todayQuestion = { day: today, id, chosen: null };
+  await userRef(user.telegramId).set({ practiceIndex: index, todayQuestion }, { merge: true });
+  user.practiceIndex = index;
+  user.todayQuestion = todayQuestion;
+  return id;
 }
 
-/** A button under a daily question: marks the answer, explains it, and keeps the score. */
+/** Today's daily message: the question, after the week's score on Sunday. */
+async function sendPractice(user: BotUser, today: string): Promise<void> {
+  if (planFor(today) === 'summary') {
+    const streak = liveStreak({ streak: user.streak ?? 0, lastAnswerDay: user.lastAnswerDay ?? null }, today);
+    await send(user.chatId, summaryText(user.practiceWeek, streak, today));
+  }
+  await sendQuestion(user, await pickToday(user, today));
+  await userRef(user.telegramId).set({ lastWordDay: today }, { merge: true });
+}
+
+export interface AnswerResult { id: string; chosen: number; right: boolean; counted: boolean }
+
+/**
+ * Keeps the score for one answer, from the bot or the Mini App: the streak,
+ * the week, the days answered, the "got it wrong" list and /admin's count.
+ * An answer to today's question that was already given is not counted again.
+ */
+export async function recordAnswer(user: BotUser, id: string, chosen: number, extra: Partial<BotUser> = {}): Promise<AnswerResult> {
+  const today = tashkentDay();
+  const right = chosen === 0;
+  const isToday = user.todayQuestion?.day === today && user.todayQuestion.id === id;
+  if (isToday && typeof user.todayQuestion?.chosen === 'number') return { id, chosen, right, counted: false };
+  const streak = updateStreak({ streak: user.streak ?? 0, lastAnswerDay: user.lastAnswerDay ?? null }, today);
+  const update: Partial<BotUser> = {
+    ...extra,
+    lastAnswerId: id,
+    missed: updateMissed(user.missed ?? [], id, right),
+    streak: streak.streak,
+    lastAnswerDay: streak.lastAnswerDay,
+    practiceWeek: updateWeek(user.practiceWeek, today, right),
+    answeredDays: updateAnsweredDays(user.answeredDays ?? [], today),
+    ...(isToday ? { todayQuestion: { day: today, id, chosen } } : {}),
+  };
+  await userRef(user.telegramId).set(update, { merge: true });
+  Object.assign(user, update);
+  await countPractice(right);
+  return { id, chosen, right, counted: true };
+}
+
+/** A button under a daily question in the chat: marks the answer, explains it, and keeps the score. */
 async function answerPractice(user: BotUser, data: string, messageId?: number): Promise<void> {
   const answer = parseAnswer(data);
   if (!answer || (messageId !== undefined && messageId === user.lastAnswerMessage)) return;
-  const right = answer.chosen === 0;
   const text = renderAnswer(answer.id, answer.chosen);
   if (!text) return;
   const more = keyboard([[{ text: '➕ One more', data: 'px:more' }]]);
@@ -1364,31 +1426,26 @@ async function answerPractice(user: BotUser, data: string, messageId?: number): 
     }).then(() => true, (e) => { console.error('bot: could not mark a practice answer:', e); return false; })
     : false;
   if (!shown) await tg('sendMessage', { chat_id: user.chatId, text, parse_mode: 'HTML', disable_web_page_preview: true, reply_markup: more });
-
-  const today = tashkentDay();
-  const streak = updateStreak({ streak: user.streak ?? 0, lastAnswerDay: user.lastAnswerDay ?? null }, today);
-  await userRef(user.telegramId).set({
-    lastAnswerId: answer.id,
-    lastAnswerMessage: messageId ?? null,
-    missed: updateMissed(user.missed ?? [], answer.id, right),
-    streak: streak.streak,
-    lastAnswerDay: streak.lastAnswerDay,
-    practiceWeek: updateWeek(user.practiceWeek, today, right),
-  }, { merge: true });
-  await countPractice(right);
+  await recordAnswer(user, answer.id, answer.chosen, { lastAnswerMessage: messageId ?? null });
 }
 
 /** "One more": a question to look at again, or the next new word for a student with nothing to review. */
-async function oneMore(user: BotUser): Promise<void> {
+export async function nextExtra(user: BotUser): Promise<string> {
   let index = practiceIndexOf(user);
-  let id = reviewQuestion(user.missed ?? [], index, `${tashkentDay()}-${Date.now()}`, user.lastAnswerId ? [user.lastAnswerId] : []);
+  const skip = [user.lastAnswerId, user.todayQuestion?.id].filter((x): x is string => !!x);
+  let id = reviewQuestion(user.missed ?? [], index, `${tashkentDay()}-${Date.now()}`, skip);
   if (!id) {
     const next = nextQuestion('word', index);
     id = next.id;
     index = next.next;
     await userRef(user.telegramId).set({ practiceIndex: index }, { merge: true });
+    user.practiceIndex = index;
   }
-  await sendQuestion(user, id);
+  return id;
+}
+
+async function oneMore(user: BotUser): Promise<void> {
+  await sendQuestion(user, await nextExtra(user));
 }
 
 /** Adds one to today's practice answers for /admin. Never stops an answer. */
@@ -1423,7 +1480,8 @@ export async function sendDailyPractice(hour: number, now = new Date()): Promise
   let stopped = 0;
   for (const doc of snap.docs) {
     const user = doc.data() as BotUser;
-    if (user.lastWordDay === today) continue;
+    // Sent already, or answered in the Mini App before the message went out.
+    if (user.lastWordDay === today || (user.todayQuestion?.day === today && typeof user.todayQuestion.chosen === 'number')) continue;
     try {
       await sendPractice(user, today);
       sent++;

@@ -1,5 +1,6 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { ThemeContext, type Theme } from './themeContextDef';
+import { subscribeTelegramScheme, telegramScheme } from '@/lib/telegramWebApp';
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const [theme, setThemeState] = useState<Theme>(() => {
@@ -21,8 +22,12 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     return () => mq.removeEventListener('change', handler);
   }, []);
 
+  // Inside Telegram (the Mini App) the site follows Telegram's own light or
+  // dark mode, whatever this browser's setting says (src/lib/telegramWebApp.ts).
+  const tgScheme = useSyncExternalStore(subscribeTelegramScheme, telegramScheme, () => null);
+
   const resolvedTheme: 'light' | 'dark' =
-    theme === 'system' ? (systemDark ? 'dark' : 'light') : theme;
+    tgScheme ?? (theme === 'system' ? (systemDark ? 'dark' : 'light') : theme);
 
   useEffect(() => {
     const root = document.documentElement;

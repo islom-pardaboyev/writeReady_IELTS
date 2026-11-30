@@ -1,0 +1,171 @@
+import type { VercelRequest, VercelResponse } from '@vercel/node';
+import { getAuth } from 'firebase-admin/auth';
+import { initFirebase } from '../shared.js';
+import { db } from '../db.js';
+import { verifyInitData, verifyLoginWidget, type TelegramIdentity } from '../telegramAuth.js';
+import {
+  BOT_USERS, tashkentDay, pickToday, recordAnswer, nextExtra, createConnectUrl, startCheck, type BotUser,
+} from '../studentBot.js';
+import { questionView, liveStreak, weekOf, planFor, type QuestionView } from '../dailyPractice.js';
+
+/**
+ * POST /api/tg-app: the Telegram Mini App (src/pages/TelegramAppPage.tsx)
+ * and "Log in with Telegram" on the sign-in page.
+ *
+ *   { action: 'open', initData }                  the home screen; a connected student also gets a customToken
+ *   { action: 'answer', initData, id, option }    answers today's question (or the "one more" one)
+ *   { action: 'more', initData }                  one more question, to review
+ *   { action: 'mistakes', initData }              the questions still to get right
+ *   { action: 'connect', initData }               a one-hour "connect my account" link on the site
+ *   { action: 'check', initData }                 the bot asks for an essay in the chat
+ *   { action: 'login-config' }                    the bot's public id, which the sign-in page's Telegram popup needs
+ *   { action: 'login', widget }                   the login widget's data: a customToken for a connected account
+ *
+ * Every request carries what Telegram signed (api/_lib/telegramAuth.ts), so
+ * nobody can act as another Telegram account. The practice state is the bot's
+ * (bot_users), so the chat and the app always show the same streak and week.
+ */
+
+const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+class AppError extends Error {
+  constructor(public status: number, message: string) { super(message); }
+}
+
+/** The student's bot record, made on the spot for someone who opened the app before writing to the bot. */
+async function loadUser(who: TelegramIdentity): Promise<BotUser> {
+  const ref = db().collection(BOT_USERS).doc(who.id);
+  const snap = await ref.get();
+  if (snap.exists) return snap.data() as BotUser;
+  const user: BotUser = {
+    telegramId: who.id, chatId: Number(who.id), firstName: who.firstName, username: who.username,
+    createdAt: Date.now(), lastSeenAt: Date.now(), lastUpdateId: 0, step: 'idle',
+  };
+  await ref.set(user);
+  return user;
+}
+
+/** A sign-in token for the site account connected to this Telegram account, or null when there is none to sign in to. */
+async function tokenFor(user: BotUser): Promise<string | null> {
+  if (!user.uid) return null;
+  const auth = getAuth();
+  const account = await auth.getUser(user.uid).catch(() => null);
+  if (!account || account.disabled) return null;
+  return auth.createCustomToken(user.uid);
+}
+
+export interface AppState {
+  name: string;
+  connected: boolean;
+  streak: number;
+  week: { answered: number; right: number };
+  /** Monday to Sunday of this week. */
+  days: { label: string; answered: boolean; today: boolean; future: boolean }[];
+  today: { question: QuestionView; chosen: number | null; review: boolean } | null;
+  mistakes: number;
+  dailyHour: number | null;
+}
+
+async function state(user: BotUser): Promise<AppState> {
+  const today = tashkentDay();
+  const id = await pickToday(user, today);
+  const question = questionView(id);
+  const monday = weekOf(today);
+  const answered = new Set(user.answeredDays ?? []);
+  const days = WEEKDAYS.map((label, i) => {
+    const d = new Date(`${monday}T00:00:00Z`);
+    d.setUTCDate(d.getUTCDate() + i);
+    const day = d.toISOString().slice(0, 10);
+    return { label, answered: answered.has(day), today: day === today, future: day > today };
+  });
+  const week = user.practiceWeek?.week === monday ? user.practiceWeek : { answered: 0, right: 0 };
+  const plan = planFor(today);
+  return {
+    name: user.firstName ?? '',
+    connected: !!user.uid,
+    streak: liveStreak({ streak: user.streak ?? 0, lastAnswerDay: user.lastAnswerDay ?? null }, today),
+    week: { answered: week.answered, right: week.right },
+    days,
+    today: question
+      ? { question, chosen: user.todayQuestion?.day === today && user.todayQuestion.id === id ? user.todayQuestion.chosen : null, review: plan === 'review' || plan === 'summary' }
+      : null,
+    mistakes: (user.missed ?? []).filter((m) => questionView(m)).length,
+    dailyHour: typeof user.wordHour === 'number' ? user.wordHour : null,
+  };
+}
+
+export default async function handler(req: VercelRequest, res: VercelResponse) {
+  if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
+  const token = process.env.TELEGRAM_STUDENT_BOT_TOKEN;
+  if (!token) {
+    console.error('tg-app: TELEGRAM_STUDENT_BOT_TOKEN is not set');
+    return res.status(500).json({ error: 'The Telegram app is not set up.' });
+  }
+  const body = (typeof req.body === 'string' ? JSON.parse(req.body || '{}') : req.body ?? {}) as Record<string, unknown>;
+  const action = String(body.action ?? '');
+
+  try {
+    initFirebase();
+
+    if (action === 'login-config') {
+      // The part of the token before ":" is the bot's public id, not the secret.
+      return res.status(200).json({ botId: Number(token.split(':')[0]) || null });
+    }
+
+    if (action === 'login') {
+      const who = verifyLoginWidget((body.widget ?? {}) as Record<string, unknown>, token);
+      if (!who) throw new AppError(401, 'Telegram could not confirm this sign-in. Please try again.');
+      const snap = await db().collection(BOT_USERS).doc(who.id).get();
+      const customToken = snap.exists ? await tokenFor(snap.data() as BotUser) : null;
+      if (!customToken) {
+        throw new AppError(404, 'This Telegram account is not connected to a WriteReady account yet. Open @writeready_student_bot, tap /account, then "Connect my account".');
+      }
+      return res.status(200).json({ customToken });
+    }
+
+    const who = verifyInitData(String(body.initData ?? ''), token);
+    if (!who) throw new AppError(401, 'Please open WriteReady from the Telegram bot.');
+    const user = await loadUser(who);
+
+    if (action === 'open') {
+      const [s, customToken] = await Promise.all([state(user), tokenFor(user)]);
+      return res.status(200).json({ ...s, customToken });
+    }
+
+    if (action === 'answer') {
+      const id = String(body.id ?? '');
+      const option = Number(body.option);
+      const view = questionView(id);
+      const allowed = id === user.todayQuestion?.id || id === user.extraId;
+      if (!view || !allowed || ![0, 1, 2].includes(option)) throw new AppError(400, 'That question has changed. Please reload.');
+      const result = await recordAnswer(user, id, option, id === user.extraId ? { extraId: null } : {});
+      return res.status(200).json({ right: result.right, rightLetter: view.rightLetter, explain: view.explain, state: await state(user) });
+    }
+
+    if (action === 'more') {
+      const id = await nextExtra(user);
+      await db().collection(BOT_USERS).doc(user.telegramId).set({ extraId: id }, { merge: true });
+      return res.status(200).json({ question: questionView(id) });
+    }
+
+    if (action === 'mistakes') {
+      const list = [...(user.missed ?? [])].reverse().map((m) => questionView(m)).filter((v): v is QuestionView => !!v);
+      return res.status(200).json({ mistakes: list });
+    }
+
+    if (action === 'connect') {
+      return res.status(200).json({ url: await createConnectUrl(user) });
+    }
+
+    if (action === 'check') {
+      await startCheck(user);
+      return res.status(200).json({ ok: true });
+    }
+
+    throw new AppError(400, 'Unknown action.');
+  } catch (e) {
+    if (e instanceof AppError) return res.status(e.status).json({ error: e.message });
+    console.error('tg-app: failed:', e);
+    return res.status(500).json({ error: 'Something went wrong. Please try again.' });
+  }
+}
