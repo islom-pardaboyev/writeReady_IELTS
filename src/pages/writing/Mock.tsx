@@ -52,6 +52,8 @@ import { ModeMenu } from "@/components/writing/ModeMenu";
 import { PromptSource } from "@/components/writing/PromptSource";
 import { useWritingTrace } from "@/lib/writingTrace";
 import { useFullscreen } from "@/hooks/useFullscreen";
+import { MockTour } from "@/components/writing/mock/MockTour";
+import { shouldShowMockTour } from "@/lib/mockTour";
 import { countWords, MIN_WORDS } from "@/lib/wordCount";
 import {
   EXAM_SECONDS,
@@ -80,7 +82,8 @@ interface Task2 {
 
 // "ready" is the start screen: no clock, no questions. "ended" is after the
 // student finished or the time ran out: the answers are locked.
-type Phase = "ready" | "running" | "ended";
+/** "tour": the exam screen is up but the clock waits while the first-time guide (MockTour) is open. */
+type Phase = "ready" | "tour" | "running" | "ended";
 
 /**
  * Where the two questions come from. "bank" is WriteReady's own question bank
@@ -274,7 +277,7 @@ function Mock({ source = "bank" }: { source?: MockSource }) {
   };
 
   const startExam = (fullscreen: boolean) => {
-    setPhase("running");
+    setPhase(shouldShowMockTour() ? "tour" : "running");
     if (fullscreen && !isFullscreen) toggleFullscreen();
   };
 
@@ -487,6 +490,7 @@ function Mock({ source = "bank" }: { source?: MockSource }) {
 
           {/* Centre: the countdown, ticking every second. Tabular digits keep it from jiggling. */}
           <div
+            data-tour="timer"
             className={`flex items-center gap-2 whitespace-nowrap rounded-md px-3 py-1.5 text-[15px] font-bold transition-colors duration-500 ${
               alert === "five" || alert === "up"
                 ? "bg-red-50 text-red-700 dark:bg-red-950/50 dark:text-red-300"
@@ -535,7 +539,7 @@ function Mock({ source = "bank" }: { source?: MockSource }) {
         style={split.containerStyle}
       >
         {/* Question panel */}
-        <div className="mock-question-scroll max-h-[42vh] w-full overflow-y-auto border-b border-slate-200 px-3 pb-5 pt-1 text-slate-900 sm:px-5 md:max-h-none md:w-[calc(var(--split)*100%)] md:border-b-0 md:pb-6 dark:border-neutral-800 dark:text-neutral-100">
+        <div data-tour="question" className="mock-question-scroll max-h-[42vh] w-full overflow-y-auto border-b border-slate-200 px-3 pb-5 pt-1 text-slate-900 sm:px-5 md:max-h-none md:w-[calc(var(--split)*100%)] md:border-b-0 md:pb-6 dark:border-neutral-800 dark:text-neutral-100">
           {activeTask === 1 && task1 ? (
             <WritingTask1Preview paper task1={{ image: task1Chart, report: task1.report }} chartStatus={chartStatus} onRetryChart={retryChart} />
           ) : activeTask === 2 && task2 ? (
@@ -562,6 +566,7 @@ function Mock({ source = "bank" }: { source?: MockSource }) {
         {/* Drag handle */}
         <div
           {...split.handleProps}
+          data-tour="divider"
           className="group relative z-10 hidden w-2 shrink-0 cursor-col-resize touch-none select-none items-center justify-center bg-neutral-300 transition-colors hover:bg-neutral-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue-500 md:flex dark:bg-neutral-700 dark:hover:bg-neutral-600"
         >
           <span className="absolute flex size-7 items-center justify-center border border-neutral-500 bg-white text-neutral-900 dark:border-neutral-500 dark:bg-neutral-900 dark:text-neutral-100">
@@ -605,7 +610,7 @@ function Mock({ source = "bank" }: { source?: MockSource }) {
                 <DraftSavedStatus pending={draft.pending} savedAt={draft.savedAt} />
               ) : null}
             </span>
-            <span>Words: {words[activeTask]}</span>
+            <span data-tour="words">Words: {words[activeTask]}</span>
           </div>
 
           {/* Previous / next part */}
@@ -638,6 +643,7 @@ function Mock({ source = "bank" }: { source?: MockSource }) {
           <button
             key={part}
             type="button"
+            data-tour="parts"
             onClick={() => setActiveTask(part)}
             aria-current={activeTask === part ? "true" : undefined}
             className={`-mt-px flex min-w-0 flex-1 items-center gap-3 border-t-[3px] px-5 text-left text-[15px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-blue-500 ${
@@ -660,12 +666,15 @@ function Mock({ source = "bank" }: { source?: MockSource }) {
           disabled={finishing}
           aria-busy={finishing}
           aria-label={ended ? "Show your result" : "Finish exam"}
+          data-tour="finish"
           title={ended ? "Show your result" : "Finish exam"}
           className="flex w-16 shrink-0 items-center justify-center border-l border-neutral-300 bg-neutral-100 text-neutral-900 transition-colors hover:bg-neutral-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-blue-500 disabled:opacity-60 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100 dark:hover:bg-neutral-700"
         >
           <CheckIcon aria-hidden="true" strokeWidth={3} className="size-5" />
         </button>
       </nav>
+
+      {phase === "tour" && <MockTour onDone={() => setPhase("running")} />}
 
       <MockFinishConfirm
         open={showFinishConfirm}
