@@ -7,13 +7,13 @@ import {
   BOT_USERS, tashkentDay, pickToday, recordAnswer, nextExtra, createConnectUrl, startCheck, type BotUser,
 } from '../studentBot.js';
 import { questionView, liveStreak, weekOf, planFor, type QuestionView } from '../dailyPractice.js';
-import { tgUpload, TelegramError } from '../telegramApi.js';
+import { tg, tgUpload, TelegramError } from '../telegramApi.js';
 
 /**
  * POST /api/tg-app: the Telegram Mini App (src/pages/TelegramAppPage.tsx)
  * and "Log in with Telegram" on the sign-in page.
  *
- *   { action: 'open', initData }                  the home screen; a connected student also gets a customToken
+ *   { action: 'open', initData }                  the home screen (and whether they follow the channel); a connected student also gets a customToken
  *   { action: 'answer', initData, id, option }    answers today's question (or the "one more" one)
  *   { action: 'more', initData }                  one more question, to review
  *   { action: 'mistakes', initData }              the questions still to get right
@@ -30,6 +30,28 @@ import { tgUpload, TelegramError } from '../telegramApi.js';
 
 /** A PDF from the writing screens; base64 keeps the request under Vercel's 4.5 MB body limit. */
 const PDF_MAX_BYTES = 3 * 1024 * 1024;
+
+/** The WriteReady news channel the app asks students to follow (src/lib/links.ts has its link). */
+const CHANNEL = '@writeready_ielts';
+
+/**
+ * Whether the student follows the channel: true or false, or null when
+ * Telegram won't say (the bot must be an admin of the channel to ask), so
+ * the app falls back to a reminder the student can close.
+ */
+async function followsChannel(telegramId: string): Promise<boolean | null> {
+  try {
+    const m = await Promise.race([
+      tg<{ status: string; is_member?: boolean }>('getChatMember', { chat_id: CHANNEL, user_id: Number(telegramId) }),
+      new Promise<never>((_, reject) => setTimeout(() => reject(new Error('timed out')), 3000)),
+    ]);
+    if (m.status === 'restricted') return m.is_member === true;
+    return ['creator', 'administrator', 'member'].includes(m.status);
+  } catch (e) {
+    console.warn('tg-app: could not check the channel:', e instanceof Error ? e.message : e);
+    return null;
+  }
+}
 
 const WEEKDAYS =['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
@@ -133,8 +155,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const user = await loadUser(who);
 
     if (action === 'open') {
-      const [s, customToken] = await Promise.all([state(user), tokenFor(user)]);
-      return res.status(200).json({ ...s, customToken });
+      const [s, customToken, follows] = await Promise.all([state(user), tokenFor(user), followsChannel(user.telegramId)]);
+      return res.status(200).json({ ...s, customToken, followsChannel: follows });
     }
 
     if (action === 'answer') {

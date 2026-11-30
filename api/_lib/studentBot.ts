@@ -351,7 +351,8 @@ async function welcome(user: BotUser, payload: string, isNew: boolean): Promise<
     user.chatId,
     `Hi${name}! 👋\n\nSend me an IELTS Writing Task 2 essay and I'll estimate your band in about 20 seconds.\n\n` +
       `You get <b>1 free check every 2 weeks</b>, or every week once you connect your WriteReady account (/account). Invite friends to get more.` +
-      (invited ? '\n\n🎁 A friend invited you. After your first check, you both get 1 extra free check.' : ''),
+      (invited ? '\n\n🎁 A friend invited you. After your first check, you both get 1 extra free check.' : '') +
+      '\n\n📢 To get the most from the bot, follow our channel @writeready_ielts: new questions, tips and features come there first.',
     MENU,
   );
 }
