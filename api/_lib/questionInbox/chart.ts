@@ -343,7 +343,7 @@ function tableChart(p: Panel, top: number, w: number): { svg: string; height: nu
       const lines = cellLines(c, i, bold);
       const anchor = i === 0 ? 'start' : 'middle';
       const tx = i === 0 ? colX(0) + 14 : colX(i) + colW(i) / 2;
-      lines.forEach((l, li) => { svg += text(tx, y + 32 + li * 24 - (lines.length - 1) * 0, l, 18, { anchor, bold }); });
+      lines.forEach((l, li) => { svg += text(tx, y + 32 + li * 24, l, 18, { anchor, bold }); });
     });
     svg += `<line x1="${PAD}" y1="${y + h}" x2="${PAD + tableW}" y2="${y + h}" stroke="${GRID}" stroke-width="1.5"/>`;
     y += h;
