@@ -6,7 +6,11 @@ import { usedThisCycle } from './planCycle.js';
 import { LIMITS, essayKeys, loadScoreLock, saveScoreLock, type EssayKeys, type ScoreLock } from './savedReports.js';
 import type { BandScores } from './bandScore.js';
 import { tg, esc, botUsername, webhookSecret, TelegramError } from './telegramApi.js';
-import { DAILY_WORDS } from './dailyWords.js';
+import {
+  planFor, nextQuestion, reviewQuestion, renderQuestion, renderAnswer, parseAnswer,
+  updateMissed, updateStreak, liveStreak, updateWeek, summaryText,
+  type PracticeIndex, type WeekScore,
+} from './dailyPractice.js';
 import { WRITING_TIPS } from './writingTips.js';
 
 /**
@@ -39,7 +43,7 @@ export const FREE_CHECKS_PER_WEEK = 1;
 export const MAX_INVITE_REWARDS_PER_MONTH = 5;
 /** Below this the bands would say little; the site's minimum for Task 2 is 250. */
 export const MIN_WORDS = 50;
-/** Hours (Tashkent time) a student can pick for the daily word. vercel.json has one cron job per hour. */
+/** Hours (Tashkent time) a student can pick for the daily practice. vercel.json has one cron job per hour. */
 export const WORD_HOURS = Array.from({ length: 18 }, (_, i) => i + 6);
 
 const SITE = 'https://www.writeready.uz';
@@ -91,10 +95,24 @@ export interface BotUser {
   referredBy?: string;
   referralRewarded?: boolean;
   referralMonth?: { monthKey: string; count: number };
-  /** Tashkent hour for the daily word, or null when it is off. */
+  /** Tashkent hour for the daily practice (api/_lib/dailyPractice.ts), or null when it is off. */
   wordHour?: number | null;
+  /** How far through the word list, from before the daily practice; practiceIndex.word takes over. */
   wordIndex?: number;
+  /** The Tashkent day the last daily question went out, so the hourly job sends one a day. */
   lastWordDay?: string;
+  /** How far through each kind of daily question this student is. */
+  practiceIndex?: PracticeIndex;
+  /** Daily questions they got wrong and have not yet got right, oldest first. */
+  missed?: string[];
+  /** Days in a row with an answer, and the last such day. */
+  streak?: number;
+  lastAnswerDay?: string | null;
+  /** The last daily question answered, so "One more" does not ask it again straight away. */
+  lastAnswerId?: string;
+  /** The message that answer was given under, so a double tap on it counts once. */
+  lastAnswerMessage?: number;
+  practiceWeek?: WeekScore;
   /** How far through WRITING_TIPS this student is; wraps around once they have had them all. */
   tipIndex?: number;
   checks?: number;
@@ -202,7 +220,7 @@ const userRef = (telegramId: string) => db().collection(BOT_USERS).doc(telegramI
 
 const MENU: Button[][] = [
   [{ text: '✍️ Check my essay', data: 'check' }],
-  [{ text: '🎁 Invite friends', data: 'invite' }, { text: '📚 Daily word', data: 'word' }],
+  [{ text: '🎁 Invite friends', data: 'invite' }, { text: '📚 Daily practice', data: 'word' }],
   [{ text: '💡 Writing tips', data: 'tips' }],
   [{ text: '👤 My account', data: 'account' }, { text: '🌐 Open WriteReady', url: SITE }],
   [{ text: '💬 Contact us', url: CONTACT_URL }],
@@ -213,7 +231,7 @@ const CANCEL: Button[][] = [[{ text: 'Cancel', data: 'cancel' }]];
 
 interface TgUser { id: number; is_bot?: boolean; first_name?: string; username?: string }
 interface TgMessage { chat: { id: number; type: string }; from?: TgUser; text?: string }
-interface TgCallback { id: string; from: TgUser; data?: string; message?: { chat: { id: number } } }
+interface TgCallback { id: string; from: TgUser; data?: string; message?: { message_id?: number; chat: { id: number } } }
 export interface TgUpdate { update_id: number; message?: TgMessage; callback_query?: TgCallback }
 
 /**
@@ -254,7 +272,7 @@ export async function handleUpdate(update: TgUpdate, deps: BotDeps): Promise<voi
 
   if (callback) {
     await tg('answerCallbackQuery', { callback_query_id: callback.id }).catch(() => {});
-    await onButton(user, callback.data ?? '', deps);
+    await onButton(user, callback.data ?? '', deps, callback.message?.message_id);
     return;
   }
   const text = message?.text?.trim();
@@ -286,7 +304,9 @@ async function onText(user: BotUser, text: string, isNew: boolean): Promise<void
   return send(user.chatId, 'To check an essay, tap the button below.', MENU);
 }
 
-async function onButton(user: BotUser, data: string, deps: BotDeps): Promise<void> {
+async function onButton(user: BotUser, data: string, deps: BotDeps, messageId?: number): Promise<void> {
+  if (data === 'px:more') return oneMore(user);
+  if (data.startsWith('px:')) return answerPractice(user, data, messageId);
   if (data === 'check') return startCheck(user);
   if (data === 'go') return runCheck(user, deps);
   if (data === 'invite') return invite(user);
@@ -337,7 +357,7 @@ async function help(user: BotUser): Promise<void> {
       '2. Send the Task 2 question, then your essay.\n' +
       '3. You get your estimated band and a band for each criterion. The button under it opens the full report on the site.\n\n' +
       '<b>Free checks</b>: 1 every 2 weeks. Connect your WriteReady account in /account to get 1 every week, shared with the site.\n\n' +
-      '/check: check an essay\n/account: your free checks and site account\n/invite: get free checks for inviting friends\n/word: your daily IELTS word\n/tips: a tip for a higher writing band\n/cancel: stop the current check\n/contact: write to the WriteReady team\n\n' +
+      '/check: check an essay\n/account: your free checks and site account\n/invite: get free checks for inviting friends\n/word: your 30-second daily practice\n/tips: a tip for a higher writing band\n/cancel: stop the current check\n/contact: write to the WriteReady team\n\n' +
       'Questions about the bot, your account or paying for a plan? Write to @writeready_admin.',
     MENU,
   );
@@ -592,7 +612,7 @@ async function account(user: BotUser): Promise<void> {
       : `Free check: ${freeNow} (1 every 2 weeks; connect your account for 1 a week)`);
   lines.push(`Extra checks from invites: <b>${a.bonus}</b>`);
   lines.push(`Essays checked here: <b>${user.checks ?? 0}</b>`);
-  lines.push(`Daily word: <b>${typeof user.wordHour === 'number' ? `${pad(user.wordHour)}:00` : 'off'}</b>`);
+  lines.push(`Daily practice: <b>${typeof user.wordHour === 'number' ? `${pad(user.wordHour)}:00` : 'off'}</b>`);
   lines.push(`Message when a free check is back: <b>${user.remindersOff ? 'off' : 'on'}</b>`);
   lines.push(`Announcements from WriteReady: <b>${user.announcementsOff ? 'off' : 'on'}</b>`);
   lines.push('', `Telegram ID: <code>${esc(user.telegramId)}</code>`);
@@ -601,7 +621,7 @@ async function account(user: BotUser): Promise<void> {
   if (!profile) rows.push([{ text: '🔗 Connect my WriteReady account', data: 'connect' }]);
   rows.push([
     user.remindersOff ? { text: '🔔 Turn messages on', data: 'remind:on' } : { text: '🔕 Turn messages off', data: 'remind:off' },
-    { text: '📚 Daily word', data: 'word' },
+    { text: '📚 Daily practice', data: 'word' },
   ]);
   rows.push([
     user.announcementsOff ? { text: '📣 Turn announcements on', data: 'news:on' } : { text: '🔕 Turn announcements off', data: 'news:off' },
@@ -652,7 +672,7 @@ async function setAnnouncements(user: BotUser, on: boolean): Promise<void> {
     user.chatId,
     on
       ? '📣 Done. You will get announcements from WriteReady again.'
-      : '🔕 Done. No more announcements from WriteReady. Your daily word and essay checks work as before. Turn announcements back on in /account.',
+      : '🔕 Done. No more announcements from WriteReady. Your daily practice and essay checks work as before. Turn announcements back on in /account.',
     [[{ text: '⬅️ Menu', data: 'menu' }]],
   );
 }
@@ -688,8 +708,8 @@ async function checksPaused(user: BotUser): Promise<void> {
     user.chatId,
     '⏸ <b>Essay checks are paused for now.</b>\n\n' +
       'The WriteReady team has turned them off for a while. Nothing was taken from your free checks, and anything you already sent is kept.\n\n' +
-      'Your daily word, /account and invites work as usual.',
-    [[{ text: '📚 Daily word', data: 'word' }], [{ text: '💬 Contact us', url: CONTACT_URL }]],
+      'Your daily practice, /account and invites work as usual.',
+    [[{ text: '📚 Daily practice', data: 'word' }], [{ text: '💬 Contact us', url: CONTACT_URL }]],
   );
 }
 
@@ -1080,6 +1100,9 @@ export interface AdminStats {
   newWeek: number;
   connected: number;
   wordOn: number;
+  /** Daily practice answers in the last 7 days, and how many were right. */
+  practiceWeek: number;
+  practiceRightWeek: number;
   linksWaiting: number;
   checksToday: number;
   failedToday: number;
@@ -1125,6 +1148,8 @@ export async function adminStats(now = new Date()): Promise<AdminStats> {
     checksToday: stat(0, 'checks'),
     failedToday: stat(0, 'failed'),
     checksWeek: days.reduce((sum, _, i) => sum + stat(i, 'checks'), 0),
+    practiceWeek: days.reduce((sum, _, i) => sum + stat(i, 'practice'), 0),
+    practiceRightWeek: days.reduce((sum, _, i) => sum + stat(i, 'practiceRight'), 0),
     checksAll: stat(days.length, 'checks'),
     accounts, accountsToday, reportsToday, reviewsWaiting,
   };
@@ -1142,7 +1167,8 @@ async function adminPanel(user: BotUser): Promise<void> {
       `Essays checked: <b>${num(n.checksToday)}</b> today, ${num(n.checksWeek)} in 7 days, ${num(n.checksAll)} in all\n` +
       `Failed checks today: ${num(n.failedToday)}\n` +
       `AI cost of checks: about ${num(n.checksToday * CHECK_COST_SOM)} so'm today, ${num(n.checksWeek * CHECK_COST_SOM)} so'm in 7 days\n` +
-      `Daily word on: ${num(n.wordOn)}\n` +
+      `Daily practice on: ${num(n.wordOn)}\n` +
+      `Practice answers: ${num(n.practiceWeek)} in 7 days${n.practiceWeek ? ` (${Math.round((n.practiceRightWeek / n.practiceWeek) * 100)}% right)` : ''}\n` +
       `Unopened links: ${num(n.linksWaiting)}\n` +
       `Essay checks: <b>${(await checksOpen()) ? 'on' : '⏸ paused'}</b>\n\n` +
       '<b>Site</b>\n' +
@@ -1162,7 +1188,7 @@ export const COMMANDS = [
   { command: 'check', description: 'Check a Task 2 essay' },
   { command: 'account', description: 'Your free checks and site account' },
   { command: 'invite', description: 'Get free checks for inviting friends' },
-  { command: 'word', description: 'Your daily IELTS word' },
+  { command: 'word', description: 'Your 30-second daily practice' },
   { command: 'tips', description: 'A tip for a higher writing band' },
   { command: 'help', description: 'How the bot works' },
   { command: 'cancel', description: 'Stop the current check' },
@@ -1251,7 +1277,7 @@ export async function ensureWebhook(token: string, { force = false } = {}): Prom
   return { changed, pending: info.pending_update_count ?? 0, lastError: info.last_error_message ?? null };
 }
 
-// ── Daily word ───────────────────────────────────────────────────────────────
+// ── Daily practice ───────────────────────────────────────────────────────────
 
 async function wordSettings(user: BotUser): Promise<void> {
   const hours: Button[] = WORD_HOURS.map((h) => ({
@@ -1263,7 +1289,9 @@ async function wordSettings(user: BotUser): Promise<void> {
   if (typeof user.wordHour === 'number') rows.push([{ text: 'Turn off', data: 'hour:off' }]);
   await send(
     user.chatId,
-    '📚 <b>Daily word</b>\n\nPick the hour (Tashkent time) when you want a new IELTS word each day, with its meaning, how to use it in a sentence, and an example. It arrives within that hour.' +
+    '📚 <b>Daily practice</b>\n\nOne 30-second IELTS Writing question a day, answered with a button:\n' +
+      'Mon: a word · Tue: find the mistake · Wed: paraphrase · Thu: linking words · Fri: Task 1 language · Sat: review · Sun: your week\n\n' +
+      'Questions you get wrong come back later, so they stick. Pick the hour (Tashkent time) when you want it. It arrives within that hour.' +
       (typeof user.wordHour === 'number' ? `\n\nNow: every day at ${String(user.wordHour).padStart(2, '0')}:00.` : ''),
     rows,
   );
@@ -1272,28 +1300,91 @@ async function wordSettings(user: BotUser): Promise<void> {
 async function setWordHour(user: BotUser, value: string): Promise<void> {
   if (value === 'off') {
     await userRef(user.telegramId).set({ wordHour: null }, { merge: true });
-    return send(user.chatId, 'Daily word turned off. Turn it back on any time with /word.');
+    return send(user.chatId, 'Daily practice turned off. Turn it back on any time with /word.');
   }
   const hour = Number(value);
   if (!WORD_HOURS.includes(hour)) return;
   await userRef(user.telegramId).set({ wordHour: hour }, { merge: true });
   const at = String(hour).padStart(2, '0');
-  await send(user.chatId, `✅ Done. Your daily word arrives every day between ${at}:00 and ${at}:59. Here is today's:`);
-  await sendWord(user, tashkentDay());
+  await send(user.chatId, `✅ Done. Your daily practice arrives every day between ${at}:00 and ${at}:59. Here is today's:`);
+  await sendPractice(user, tashkentDay());
 }
 
-/** Sends the student their next word and moves them along the list. */
-async function sendWord(user: BotUser, today: string): Promise<void> {
-  const index = (user.wordIndex ?? 0) % DAILY_WORDS.length;
-  const w = DAILY_WORDS[index];
-  await send(
-    user.chatId,
-    `📚 <b>Word of the day</b>\n\n<b>${esc(w.word)}</b> — ${esc(w.uzbek)}\n` +
-      `<b>Meaning:</b> ${esc(w.meaning)}\n` +
-      `<b>How to use it:</b> ${esc(w.usage)}\n` +
-      `<i>${esc(w.example)}</i>`,
-  );
-  await userRef(user.telegramId).set({ wordIndex: index + 1, lastWordDay: today }, { merge: true });
+/** Where the student is in each list. Students from before the daily practice carry on from their place in the word list. */
+const practiceIndexOf = (user: BotUser): PracticeIndex => ({ word: user.wordIndex ?? 0, ...(user.practiceIndex ?? {}) });
+
+/** Sends one question with its A / B / C buttons. */
+async function sendQuestion(user: BotUser, id: string): Promise<void> {
+  const q = renderQuestion(id);
+  if (!q) return;
+  await send(user.chatId, q.text, [q.buttons]);
+}
+
+/** Today's daily message: a new question, a review on Saturday, the week's score on Sunday. */
+async function sendPractice(user: BotUser, today: string): Promise<void> {
+  const plan = planFor(today);
+  let index = practiceIndexOf(user);
+  if (plan === 'summary') {
+    const streak = liveStreak({ streak: user.streak ?? 0, lastAnswerDay: user.lastAnswerDay ?? null }, today);
+    await send(user.chatId, summaryText(user.practiceWeek, streak, today));
+  }
+  let id = plan === 'review' || plan === 'summary' ? reviewQuestion(user.missed ?? [], index, today) : null;
+  if (!id) {
+    // A new question of today's kind; on a review day with nothing to review yet, a new word.
+    const next = nextQuestion(plan === 'review' || plan === 'summary' ? 'word' : plan, index);
+    id = next.id;
+    index = next.next;
+  }
+  await sendQuestion(user, id);
+  await userRef(user.telegramId).set({ practiceIndex: index, lastWordDay: today }, { merge: true });
+}
+
+/** A button under a daily question: marks the answer, explains it, and keeps the score. */
+async function answerPractice(user: BotUser, data: string, messageId?: number): Promise<void> {
+  const answer = parseAnswer(data);
+  if (!answer || (messageId !== undefined && messageId === user.lastAnswerMessage)) return;
+  const right = answer.chosen === 0;
+  const text = renderAnswer(answer.id, answer.chosen);
+  if (!text) return;
+  const more = keyboard([[{ text: '➕ One more', data: 'px:more' }]]);
+  const shown = messageId
+    ? await tg('editMessageText', {
+      chat_id: user.chatId, message_id: messageId, text, parse_mode: 'HTML', disable_web_page_preview: true, reply_markup: more,
+    }).then(() => true, (e) => { console.error('bot: could not mark a practice answer:', e); return false; })
+    : false;
+  if (!shown) await tg('sendMessage', { chat_id: user.chatId, text, parse_mode: 'HTML', disable_web_page_preview: true, reply_markup: more });
+
+  const today = tashkentDay();
+  const streak = updateStreak({ streak: user.streak ?? 0, lastAnswerDay: user.lastAnswerDay ?? null }, today);
+  await userRef(user.telegramId).set({
+    lastAnswerId: answer.id,
+    lastAnswerMessage: messageId ?? null,
+    missed: updateMissed(user.missed ?? [], answer.id, right),
+    streak: streak.streak,
+    lastAnswerDay: streak.lastAnswerDay,
+    practiceWeek: updateWeek(user.practiceWeek, today, right),
+  }, { merge: true });
+  await countPractice(right);
+}
+
+/** "One more": a question to look at again, or the next new word for a student with nothing to review. */
+async function oneMore(user: BotUser): Promise<void> {
+  let index = practiceIndexOf(user);
+  let id = reviewQuestion(user.missed ?? [], index, `${tashkentDay()}-${Date.now()}`, user.lastAnswerId ? [user.lastAnswerId] : []);
+  if (!id) {
+    const next = nextQuestion('word', index);
+    id = next.id;
+    index = next.next;
+    await userRef(user.telegramId).set({ practiceIndex: index }, { merge: true });
+  }
+  await sendQuestion(user, id);
+}
+
+/** Adds one to today's practice answers for /admin. Never stops an answer. */
+async function countPractice(right: boolean): Promise<void> {
+  const one = { practice: FieldValue.increment(1), ...(right ? { practiceRight: FieldValue.increment(1) } : {}) };
+  await db().collection(BOT_STATS).doc(tashkentDay()).set(one, { merge: true })
+    .catch((e) => console.error('bot: could not count a practice answer:', e));
 }
 
 // ── Writing tips ─────────────────────────────────────────────────────────────
@@ -1310,7 +1401,7 @@ async function sendTip(user: BotUser): Promise<void> {
 }
 
 /**
- * Called by the hourly cron job (api/_lib/routes/botDaily.ts): the word for everyone who
+ * Called by the hourly cron job (api/_lib/routes/botDaily.ts): the daily practice for everyone who
  * picked this hour and has not had today's. A student who blocked the bot is
  * switched off, so they are not tried again every day.
  */
@@ -1323,14 +1414,14 @@ export async function sendDailyWords(hour: number, now = new Date()): Promise<{ 
     const user = doc.data() as BotUser;
     if (user.lastWordDay === today) continue;
     try {
-      await sendWord(user, today);
+      await sendPractice(user, today);
       sent++;
     } catch (e) {
       if (e instanceof TelegramError && e.unreachable) {
         await userRef(user.telegramId).set({ wordHour: null, blocked: true }, { merge: true });
         stopped++;
       } else {
-        console.error('bot: daily word failed for one student:', e);
+        console.error('bot: daily practice failed for one student:', e);
       }
     }
     // Telegram allows about 30 messages a second; stay well under it.
@@ -1343,7 +1434,7 @@ export async function sendDailyWords(hour: number, now = new Date()): Promise<{ 
 
 /**
  * Tells students whose free check came back since they spent it in the bot
- * (spendCheck sets remindAt). Run by the same hourly job as the daily word,
+ * (spendCheck sets remindAt). Run by the same hourly job as the daily practice,
  * so it only goes out between 06:00 and 23:59 Tashkent time.
  */
 export async function sendReminders(now = Date.now()): Promise<{ sent: number; stopped: number }> {

@@ -5,7 +5,7 @@ import { continueBroadcasts } from '../broadcast.js';
 import { cronAllowed } from '../cronAuth.js';
 
 /**
- * The Telegram bot's hourly job: the daily word, the "your free check is
+ * The Telegram bot's hourly job: the daily practice question, the "your free check is
  * back" messages, removing links that expired unopened, bringing Telegram's
  * command menu up to date after a deploy (syncBotProfile), and finishing an
  * admin post that paused (continueBroadcasts).
@@ -16,7 +16,7 @@ import { cronAllowed } from '../cronAuth.js';
  *
  * Only Vercel's scheduler may run it: the request has to carry CRON_SECRET
  * (api/_lib/cronAuth.ts). Run by hand with that secret, it serves the current
- * Tashkent hour, whose students are due their word now anyway, and only
+ * Tashkent hour, whose students are due their question now anyway, and only
  * reminders already due, so it can never send anything early.
  */
 export function tashkentHour(schedule: string | undefined, now = new Date()): number {
@@ -56,6 +56,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return res.status(200).json({ hour, words, reminders, linksDeleted, profileUpdated, postsFinished });
   } catch (e) {
     console.error('bot-daily: failed:', e);
-    return res.status(500).json({ error: 'Daily words failed.' });
+    return res.status(500).json({ error: 'Daily practice failed.' });
   }
 }

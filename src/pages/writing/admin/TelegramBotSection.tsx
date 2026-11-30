@@ -328,7 +328,7 @@ function StudentsPanel() {
             { id: "all", label: "All", count: counts.all },
             { id: "connected", label: "Connected", count: counts.connected },
             { id: "not-connected", label: "Not connected", count: counts["not-connected"] },
-            { id: "word", label: "Daily word on", count: counts.word },
+            { id: "word", label: "Daily practice on", count: counts.word },
             { id: "blocked", label: "Blocked the bot", count: counts.blocked },
           ]}
         />
@@ -351,7 +351,7 @@ function StudentsPanel() {
                 <TableHead>Site account</TableHead>
                 <TableHead>Essays</TableHead>
                 <TableHead>Free check</TableHead>
-                <TableHead>Daily word</TableHead>
+                <TableHead>Daily practice</TableHead>
                 <TableHead>Messages</TableHead>
                 <TableHead>Active</TableHead>
               </TableRow>
