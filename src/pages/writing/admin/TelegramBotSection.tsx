@@ -660,7 +660,7 @@ export function TelegramBotSection() {
               {on
                 ? "On: students can check essays in the bot."
                 : "Off: a student who tries is told checks are paused for now. Nothing is taken from their free checks, and the \"your free check is back\" messages wait until checks are on again."}{" "}
-              The daily word, /account, invites and posts keep working. Takes effect within a minute.
+              The daily practice, /account, invites and posts keep working. Takes effect within a minute.
             </>
           )}
         />

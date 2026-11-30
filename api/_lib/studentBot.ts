@@ -289,7 +289,8 @@ async function onText(user: BotUser, text: string, isNew: boolean): Promise<void
   if (command === '/check') return startCheck(user);
   if (command === '/account') return account(user);
   if (command === '/invite') return invite(user);
-  if (command === '/word') return wordSettings(user);
+  // /word was its name before the daily practice; old messages still link to it.
+  if (command === '/practice' || command === '/word') return practiceSettings(user);
   if (command === '/tips') return sendTip(user);
   if (command === '/cancel') return cancel(user);
   if (command === '/contact') return contact(user);
@@ -310,7 +311,7 @@ async function onButton(user: BotUser, data: string, deps: BotDeps, messageId?: 
   if (data === 'check') return startCheck(user);
   if (data === 'go') return runCheck(user, deps);
   if (data === 'invite') return invite(user);
-  if (data === 'word') return wordSettings(user);
+  if (data === 'word') return practiceSettings(user);
   if (data === 'tips') return sendTip(user);
   if (data === 'cancel') return cancel(user);
   if (data === 'menu') return send(user.chatId, 'What would you like to do?', MENU);
@@ -319,7 +320,7 @@ async function onButton(user: BotUser, data: string, deps: BotDeps, messageId?: 
   if (data === 'remind:on' || data === 'remind:off') return setReminders(user, data === 'remind:on');
   if (data === 'news:on' || data === 'news:off') return setAnnouncements(user, data === 'news:on');
   if (data === 'admin' && isAdmin(user.telegramId)) return adminPanel(user);
-  if (data.startsWith('hour:')) return setWordHour(user, data.slice(5));
+  if (data.startsWith('hour:')) return setPracticeHour(user, data.slice(5));
 }
 
 // ── Menu, help, invites ──────────────────────────────────────────────────────
@@ -357,7 +358,7 @@ async function help(user: BotUser): Promise<void> {
       '2. Send the Task 2 question, then your essay.\n' +
       '3. You get your estimated band and a band for each criterion. The button under it opens the full report on the site.\n\n' +
       '<b>Free checks</b>: 1 every 2 weeks. Connect your WriteReady account in /account to get 1 every week, shared with the site.\n\n' +
-      '/check: check an essay\n/account: your free checks and site account\n/invite: get free checks for inviting friends\n/word: your 30-second daily practice\n/tips: a tip for a higher writing band\n/cancel: stop the current check\n/contact: write to the WriteReady team\n\n' +
+      '/check: check an essay\n/account: your free checks and site account\n/invite: get free checks for inviting friends\n/practice: your 30-second daily practice\n/tips: a tip for a higher writing band\n/cancel: stop the current check\n/contact: write to the WriteReady team\n\n' +
       'Questions about the bot, your account or paying for a plan? Write to @writeready_admin.',
     MENU,
   );
@@ -1188,7 +1189,7 @@ export const COMMANDS = [
   { command: 'check', description: 'Check a Task 2 essay' },
   { command: 'account', description: 'Your free checks and site account' },
   { command: 'invite', description: 'Get free checks for inviting friends' },
-  { command: 'word', description: 'Your 30-second daily practice' },
+  { command: 'practice', description: 'Your 30-second daily practice' },
   { command: 'tips', description: 'A tip for a higher writing band' },
   { command: 'help', description: 'How the bot works' },
   { command: 'cancel', description: 'Stop the current check' },
@@ -1279,7 +1280,7 @@ export async function ensureWebhook(token: string, { force = false } = {}): Prom
 
 // ── Daily practice ───────────────────────────────────────────────────────────
 
-async function wordSettings(user: BotUser): Promise<void> {
+async function practiceSettings(user: BotUser): Promise<void> {
   const hours: Button[] = WORD_HOURS.map((h) => ({
     text: `${user.wordHour === h ? '✅ ' : ''}${String(h).padStart(2, '0')}:00`,
     data: `hour:${h}`,
@@ -1289,18 +1290,28 @@ async function wordSettings(user: BotUser): Promise<void> {
   if (typeof user.wordHour === 'number') rows.push([{ text: 'Turn off', data: 'hour:off' }]);
   await send(
     user.chatId,
-    '📚 <b>Daily practice</b>\n\nOne 30-second IELTS Writing question a day, answered with a button:\n' +
-      'Mon: a word · Tue: find the mistake · Wed: paraphrase · Thu: linking words · Fri: Task 1 language · Sat: review · Sun: your week\n\n' +
-      'Questions you get wrong come back later, so they stick. Pick the hour (Tashkent time) when you want it. It arrives within that hour.' +
-      (typeof user.wordHour === 'number' ? `\n\nNow: every day at ${String(user.wordHour).padStart(2, '0')}:00.` : ''),
+    '📚 <b>Daily practice</b>\n' +
+      'One IELTS Writing question a day. It takes 30 seconds: tap A, B or C.\n\n' +
+      '<b>Your week</b>\n' +
+      '<b>Mon</b>  📚 A new word\n' +
+      '<b>Tue</b>  🔍 Find the mistake\n' +
+      '<b>Wed</b>  🔁 Paraphrase\n' +
+      '<b>Thu</b>  🔗 Linking words\n' +
+      '<b>Fri</b>  📊 Task 1 language\n' +
+      '<b>Sat</b>  🔄 Your mistakes again\n' +
+      '<b>Sun</b>  🗓 Your score for the week\n\n' +
+      'Questions you get wrong come back later, so you remember them.\n\n' +
+      (typeof user.wordHour === 'number'
+        ? `⏰ Now: every day at <b>${String(user.wordHour).padStart(2, '0')}:00</b>. Pick another hour or turn it off:`
+        : '⏰ Pick the hour you want it (Tashkent time):'),
     rows,
   );
 }
 
-async function setWordHour(user: BotUser, value: string): Promise<void> {
+async function setPracticeHour(user: BotUser, value: string): Promise<void> {
   if (value === 'off') {
     await userRef(user.telegramId).set({ wordHour: null }, { merge: true });
-    return send(user.chatId, 'Daily practice turned off. Turn it back on any time with /word.');
+    return send(user.chatId, 'Daily practice turned off. Turn it back on any time with /practice.');
   }
   const hour = Number(value);
   if (!WORD_HOURS.includes(hour)) return;
@@ -1405,7 +1416,7 @@ async function sendTip(user: BotUser): Promise<void> {
  * picked this hour and has not had today's. A student who blocked the bot is
  * switched off, so they are not tried again every day.
  */
-export async function sendDailyWords(hour: number, now = new Date()): Promise<{ sent: number; stopped: number }> {
+export async function sendDailyPractice(hour: number, now = new Date()): Promise<{ sent: number; stopped: number }> {
   const today = tashkentDay(now);
   const snap = await db().collection(BOT_USERS).where('wordHour', '==', hour).get();
   let sent = 0;

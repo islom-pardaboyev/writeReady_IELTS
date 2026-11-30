@@ -50,7 +50,7 @@ export function TelegramBotCard({ paidPlan, compact = false }: { paidPlan: boole
         </div>
         <p className="text-pretty text-sm leading-relaxed text-[var(--text-secondary)]">
           Check an essay from your phone{paidPlan ? ', with 1 free check a week on top of your plan' : ''}, and get a
-          new IELTS word every day.
+          30-second IELTS Writing question every day.
         </p>
         <a
           href={TELEGRAM_BOT_URL}
@@ -83,8 +83,8 @@ export function TelegramBotCard({ paidPlan, compact = false }: { paidPlan: boole
         <h2 className="text-lg font-bold text-[var(--text-primary)]">WriteReady is on Telegram</h2>
         <p className="mt-1 text-pretty text-sm leading-relaxed text-[var(--text-secondary)]">
           Check an essay from your phone and get your band in about 20 seconds
-          {paidPlan ? ', with 1 free check a week on top of your plan' : ''}. You also get a new IELTS word every day
-          with its Uzbek meaning. Connect your account in the bot with /account, and the essays you check there are
+          {paidPlan ? ', with 1 free check a week on top of your plan' : ''}. You also get a 30-second Writing question
+          every day: words, common mistakes, paraphrasing, linking words and Task 1 language. Connect your account in the bot with /account, and the essays you check there are
           saved here.
         </p>
       </div>

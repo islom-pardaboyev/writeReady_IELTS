@@ -1,12 +1,12 @@
 /**
- * The Telegram bot's daily word (api/_lib/studentBot.ts): words and phrases
- * that raise an IELTS Writing band. For each one, a student gets the Uzbek
- * meaning, a short precise English definition, a note on how it functions in
- * a sentence (part of speech, what it takes before/after it), and an example
- * in the kind of sentence a Task 1 or Task 2 answer needs. Chosen only for
- * Writing: no reading- or listening-only vocabulary. Each student moves
- * through the list in order, so nobody gets a repeat until they have had
- * every word.
+ * The words for Monday's question in the Telegram bot's daily practice
+ * (api/_lib/dailyPractice.ts): words and phrases that raise an IELTS Writing
+ * band. Each has its Uzbek meaning (the question asks for it, next to two
+ * other words' meanings), a short precise English definition and a note on
+ * how it works in a sentence (shown after the answer), and an example in the
+ * kind of sentence a Task 1 or Task 2 answer needs. Chosen only for Writing:
+ * no reading- or listening-only vocabulary. Each student moves through the
+ * list in order. Only add at the end: a word's position is its question id.
  */
 export interface DailyWord {
   word: string;

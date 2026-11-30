@@ -1,6 +1,6 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { initFirebase } from '../shared.js';
-import { deleteExpiredLinks, sendDailyWords, sendReminders, syncBotProfile, WORD_HOURS } from '../studentBot.js';
+import { deleteExpiredLinks, sendDailyPractice, sendReminders, syncBotProfile, WORD_HOURS } from '../studentBot.js';
 import { continueBroadcasts } from '../broadcast.js';
 import { cronAllowed } from '../cronAuth.js';
 
@@ -46,14 +46,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       console.error('bot-daily: could not delete expired links:', e);
       return 0;
     });
-    const words = await sendDailyWords(hour);
+    const practice = await sendDailyPractice(hour);
     const reminders = await sendReminders();
     // Last, with what is left of the function's 300 s.
     const postsFinished = await continueBroadcasts(Date.now() + 150_000).catch((e) => {
       console.error('bot-daily: could not carry on a post:', e);
       return 0;
     });
-    return res.status(200).json({ hour, words, reminders, linksDeleted, profileUpdated, postsFinished });
+    return res.status(200).json({ hour, practice, reminders, linksDeleted, profileUpdated, postsFinished });
   } catch (e) {
     console.error('bot-daily: failed:', e);
     return res.status(500).json({ error: 'Daily practice failed.' });
