@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import { HAS_NON_ESSENTIAL_STORAGE, readConsent, saveConsent, type ConsentChoice } from "@/lib/consent";
 import { startAnalytics } from "@/lib/analytics";
 import { app } from "@/firebase/config";
+import { inTelegram } from "@/lib/telegramWebApp";
 
 /**
  * Tells a first-time visitor what the site keeps in their browser.
@@ -19,6 +20,10 @@ export function CookieNotice() {
   useEffect(() => {
     // Read after mount: in a private window localStorage can throw, and the
     // first paint should not depend on it.
+    // Inside the Telegram Mini App the banner covered half of today's
+    // question on a phone, so it is not shown there. No answer counts as
+    // "essential only": analytics never starts inside Telegram.
+    if (inTelegram()) return;
     if (readConsent() === null) setOpen(true);
   }, []);
 
