@@ -3,7 +3,7 @@ import { timingSafeEqual } from 'crypto';
 import Anthropic from '@anthropic-ai/sdk';
 import { initFirebase } from '../shared.js';
 import { extractJson, normalizeScores } from '../bandScore.js';
-import { ensureWebhook, handleUpdate, type BotDeps, type Marked, type TgUpdate } from '../studentBot.js';
+import { ensureWebhook, handleUpdate, syncBotProfile, type BotDeps, type Marked, type TgUpdate } from '../studentBot.js';
 import { webhookSecret } from '../telegramApi.js';
 import { saveBotReport } from '../botSave.js';
 import { startMarking } from '../../feedback.js';
@@ -51,6 +51,22 @@ const deps: BotDeps = {
   saveToAccount: saveBotReport,
 };
 
+/**
+ * The menu button, commands and descriptions, checked once by each new server
+ * after a deploy (on its first update from Telegram), so a change shows in
+ * Telegram within seconds instead of at the next hourly job (bot-daily). On
+ * later updates this is a finished promise and costs nothing.
+ */
+let profileChecked: Promise<unknown> | null = null;
+
+function checkProfileOnce(): Promise<unknown> {
+  profileChecked ??= syncBotProfile().catch((e) => {
+    console.error('telegram: could not check the bot menu:', e);
+    profileChecked = null; // the next update tries again
+  });
+  return profileChecked;
+}
+
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   const token = process.env.TELEGRAM_STUDENT_BOT_TOKEN;
   if (!token) {
@@ -78,6 +94,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (got.length !== expected.length || !timingSafeEqual(got, expected)) return res.status(401).end();
 
   const update = req.body as TgUpdate | undefined;
+  // Alongside the update, not before it: the student's reply never waits on it.
+  const profile = checkProfileOnce();
   if (update && typeof update.update_id === 'number') {
     try {
       initFirebase();
@@ -86,6 +104,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       const apiKey = process.env.ANTHROPIC_API_KEY;
       const onApproved = (sampleId: string) => prepareForPage(sampleId, apiKey ? new Anthropic({ apiKey }) : null);
       if (update.callback_query && (await handleReviewPress(update.callback_query as unknown as ReviewCallback, { onApproved }))) {
+        await profile;
         return res.status(200).end();
       }
       await handleUpdate(update, deps);
@@ -93,6 +112,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       console.error('telegram: update failed:', e);
     }
   }
+  // Finished before answering: the server may be frozen once it has replied.
+  await profile;
   // Always 200: Telegram sends an update again until it gets one, so a
   // broken update would otherwise come back forever.
   return res.status(200).end();
