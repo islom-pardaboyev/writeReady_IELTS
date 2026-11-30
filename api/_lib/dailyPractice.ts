@@ -173,10 +173,32 @@ export function parseAnswer(data: string): { id: string; chosen: number } | null
 /** Where a student is in each list. */
 export type PracticeIndex = Partial<Record<PracticeKind, number>>;
 
+const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a);
+
+/**
+ * Where step `step` of a student's way through a kind lands in its list.
+ * Every student has their own fixed shuffle (a start and a stride picked by
+ * their Telegram id), so two students rarely get the same question on the
+ * same day, and one student still meets every question once before any
+ * comes back. Without a student it is the list's own order.
+ *
+ * The shuffle depends on the list's length, so adding questions to a list
+ * reshuffles it: a student may then meet a few questions again early.
+ */
+function positionFor(kind: PracticeKind, step: number, student: string): number {
+  const n = kindSize(kind);
+  if (!student || n < 3) return step % n;
+  const h = hash(`${student}:${kind}`);
+  let stride = 1 + (h % (n - 1));
+  while (gcd(stride, n) !== 1) stride = (stride % (n - 1)) + 1;
+  const start = (h >>> 11) % n;
+  return (stride * (step % n) + start) % n;
+}
+
 /** The next new question of a kind for this student, wrapping round once they have had them all. */
-export function nextQuestion(kind: PracticeKind, index: PracticeIndex): { id: string; next: PracticeIndex } {
+export function nextQuestion(kind: PracticeKind, index: PracticeIndex, student = ''): { id: string; next: PracticeIndex } {
   const at = (index[kind] ?? 0) % kindSize(kind);
-  return { id: questionId(kind, at), next: { ...index, [kind]: at + 1 } };
+  return { id: questionId(kind, positionFor(kind, at, student)), next: { ...index, [kind]: at + 1 } };
 }
 
 /** The most questions kept in a student's "got it wrong" list. */
@@ -184,10 +206,11 @@ const MAX_MISSED = 30;
 
 /**
  * A question to look at again: the oldest one the student got wrong, else
- * one they had a few weeks ago (`seed` picks which, so it varies by day).
+ * one they had a few weeks ago (`seed` picks which, so it varies by day;
+ * `student` is the same as for nextQuestion, so it is one they really had).
  * Null for a student who has not had any question yet.
  */
-export function reviewQuestion(missed: string[], index: PracticeIndex, seed: string, skip: string[] = []): string | null {
+export function reviewQuestion(missed: string[], index: PracticeIndex, seed: string, skip: string[] = [], student = ''): string | null {
   const wrong = missed.find((id) => !skip.includes(id) && questionById(id));
   if (wrong) return wrong;
   const kinds = (Object.keys(index) as PracticeKind[]).filter((k) => (index[k] ?? 0) > 0);
@@ -198,7 +221,7 @@ export function reviewQuestion(missed: string[], index: PracticeIndex, seed: str
     const had = Math.min(index[kind] ?? 0, kindSize(kind));
     // Two to four questions back where possible: old enough to have faded.
     const back = had > 4 ? 2 + ((h >>> 3) + tries) % 3 : 1 + ((h >>> 3) + tries) % had;
-    const id = questionId(kind, (had - back + kindSize(kind)) % kindSize(kind));
+    const id = questionId(kind, positionFor(kind, (had - back + kindSize(kind)) % kindSize(kind), student));
     if (!skip.includes(id) && questionById(id)) return id;
   }
   return null;

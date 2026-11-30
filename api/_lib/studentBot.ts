@@ -1361,9 +1361,9 @@ export async function pickToday(user: BotUser, today: string): Promise<string> {
   if (user.todayQuestion?.day === today && questionById(user.todayQuestion.id)) return user.todayQuestion.id;
   const plan = planFor(today);
   let index = practiceIndexOf(user);
-  let id = plan === 'review' || plan === 'summary' ? reviewQuestion(user.missed ?? [], index, today) : null;
+  let id = plan === 'review' || plan === 'summary' ? reviewQuestion(user.missed ?? [], index, today, [], user.telegramId) : null;
   if (!id) {
-    const next = nextQuestion(plan === 'review' || plan === 'summary' ? 'word' : plan, index);
+    const next = nextQuestion(plan === 'review' || plan === 'summary' ? 'word' : plan, index, user.telegramId);
     id = next.id;
     index = next.next;
   }
@@ -1433,9 +1433,9 @@ async function answerPractice(user: BotUser, data: string, messageId?: number): 
 export async function nextExtra(user: BotUser): Promise<string> {
   let index = practiceIndexOf(user);
   const skip = [user.lastAnswerId, user.todayQuestion?.id].filter((x): x is string => !!x);
-  let id = reviewQuestion(user.missed ?? [], index, `${tashkentDay()}-${Date.now()}`, skip);
+  let id = reviewQuestion(user.missed ?? [], index, `${tashkentDay()}-${Date.now()}`, skip, user.telegramId);
   if (!id) {
-    const next = nextQuestion('word', index);
+    const next = nextQuestion('word', index, user.telegramId);
     id = next.id;
     index = next.next;
     await userRef(user.telegramId).set({ practiceIndex: index }, { merge: true });
