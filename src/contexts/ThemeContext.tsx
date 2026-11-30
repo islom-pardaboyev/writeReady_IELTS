@@ -22,12 +22,13 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     return () => mq.removeEventListener('change', handler);
   }, []);
 
-  // Inside Telegram (the Mini App) the site follows Telegram's own light or
-  // dark mode, whatever this browser's setting says (src/lib/telegramWebApp.ts).
+  // Inside Telegram (the Mini App), "System" means Telegram's own light or
+  // dark mode (src/lib/telegramWebApp.ts). Light or Dark picked in the menu
+  // still wins there, as it does in a browser.
   const tgScheme = useSyncExternalStore(subscribeTelegramScheme, telegramScheme, () => null);
 
   const resolvedTheme: 'light' | 'dark' =
-    tgScheme ?? (theme === 'system' ? (systemDark ? 'dark' : 'light') : theme);
+    theme === 'system' ? (tgScheme ?? (systemDark ? 'dark' : 'light')) : theme;
 
   useEffect(() => {
     const root = document.documentElement;

@@ -26,6 +26,10 @@ interface TelegramButton {
 export interface TelegramWebApp {
   initData: string;
   colorScheme: 'light' | 'dark';
+  /** Bot API 8.0+. Older Telegram apps leave these out. */
+  isFullscreen?: boolean;
+  requestFullscreen?(): void;
+  exitFullscreen?(): void;
   ready(): void;
   expand(): void;
   close(): void;
@@ -113,6 +117,11 @@ export function telegramWebApp(): Promise<TelegramWebApp | null> {
         };
         follow();
         app.onEvent('themeChanged', follow);
+        // In fullscreen Telegram's own buttons float over the top of the page;
+        // index.css moves the page down below them while this class is on.
+        const fullscreen = () => document.documentElement.classList.toggle('tg-fullscreen', Boolean(app.isFullscreen));
+        fullscreen();
+        app.onEvent('fullscreenChanged', fullscreen);
       }
       return app;
     });
