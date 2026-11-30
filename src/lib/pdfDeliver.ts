@@ -1,6 +1,9 @@
 import type jsPDF from "jspdf";
 import { inTelegram, telegramWebApp } from "@/lib/telegramWebApp";
 
+/** Past this a PDF counts as not sent, and the student is told to try again. */
+const SEND_TIMEOUT_MS = 30_000;
+
 /**
  * Hands a finished PDF to the student.
  *
@@ -29,12 +32,17 @@ export async function deliverPdf(doc: jsPDF, fileName: string): Promise<void> {
     say("Could not send the PDF. Please open WriteReady from the Telegram bot and try again.");
     return;
   }
+  // A slow or stalled network must not hold the screen that made the PDF (Mock
+  // shows its feedback step only after this returns).
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), SEND_TIMEOUT_MS);
   try {
     const data = doc.output("datauristring").split(",")[1] ?? "";
     const res = await fetch("/api/tg-app", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ action: "pdf", initData: app.initData, fileName, data }),
+      signal: controller.signal,
     });
     if (!res.ok) {
       const body = (await res.json().catch(() => ({}))) as { error?: string };
@@ -43,6 +51,8 @@ export async function deliverPdf(doc: jsPDF, fileName: string): Promise<void> {
     }
     say("Your PDF is in your chat with the bot.");
   } catch {
-    say("No connection. The PDF was not sent. Please try again.");
+    say("The PDF was not sent: the connection is slow or down. Please try again.");
+  } finally {
+    window.clearTimeout(timer);
   }
 }

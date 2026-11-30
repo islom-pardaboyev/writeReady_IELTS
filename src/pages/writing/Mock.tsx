@@ -339,17 +339,26 @@ function Mock({ source = "bank" }: { source?: MockSource }) {
     handleDownloadPDF();
   };
 
+  const examTasks = (): EssayPdfTask[] => [
+    { taskNum: 1, question: task1?.report, imageSrc: task1Chart, answer: userText1 },
+    { taskNum: 2, question: task2?.report, answer: userText2 },
+  ];
+  const saveExamPdf = async (tasks: EssayPdfTask[]) =>
+    (await loadEssayPdf()).downloadEssayPdf({ mode: "Mock Exam", fileName: "WriteReady_Mock.pdf", tasks });
+
   const handleDownloadPDF = () => {
     return runFinish(async () => {
-      const tasks: EssayPdfTask[] = [
-        { taskNum: 1, question: task1?.report, imageSrc: task1Chart, answer: userText1 },
-        { taskNum: 2, question: task2?.report, answer: userText2 },
-      ];
-      await (await loadEssayPdf()).downloadEssayPdf({ mode: "Mock Exam", fileName: "WriteReady_Mock.pdf", tasks });
+      const tasks = examTasks();
+      await saveExamPdf(tasks);
       recordFinishedEssays(user?.uid, tasks);
       setShowFeedbackModal(true);
     });
   };
+
+  // The PDF saves by itself once; this is for when that did not reach the
+  // student (inside Telegram it travels over the network to the bot chat).
+  const { busy: savingAgain, run: runSaveAgain } = useSingleRun();
+  const savePdfAgain = () => runSaveAgain(() => saveExamPdf(examTasks()));
 
   const handleAcceptFeedback = async () => {
     setCheckingAccess(true);
@@ -717,6 +726,14 @@ function Mock({ source = "bank" }: { source?: MockSource }) {
                   </>
                 )}
               </ModalDescription>
+              <button
+                type="button"
+                onClick={savePdfAgain}
+                disabled={savingAgain}
+                className="mx-auto mt-2 block rounded text-sm font-medium text-brand-blue-600 underline underline-offset-2 hover:no-underline disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue-500 dark:text-brand-blue-400"
+              >
+                {savingAgain ? "Sending…" : inTelegram() ? "Send the PDF again" : "Download the PDF again"}
+              </button>
 
               {part1Minutes + part2Minutes > 0 && (
                 <div className="mt-5 text-left">
