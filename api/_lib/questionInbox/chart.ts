@@ -6,8 +6,10 @@ import { Resvg } from '@resvg/resvg-js';
  * (./read.ts), so the bank holds WriteReady's own picture instead of another
  * channel's image with its name and watermark on it.
  *
- * A chart is one or more panels stacked top to bottom: a line graph, a bar
- * chart, a pie chart or a table (a "pie and a table" question is two panels).
+ * A chart is one or more panels: a line graph, a bar chart, a pie chart or a
+ * table (a "pie and a table" question is two panels). Several panels sit side
+ * by side in rows (three pies to a row, two of anything else), as an exam
+ * paper prints them, so a student need not scroll through a tall picture.
  * Diagrams, maps and processes are not drawn here: the AI says it cannot
  * redraw them and the admin sends a picture instead (./inbox.ts).
  *
@@ -43,6 +45,7 @@ export interface Panel {
 
 // ── Look ─────────────────────────────────────────────────────────────────────
 
+/** A picture with one panel; panels side by side are narrower (layout()). */
 const WIDTH = 1200;
 const PAD = 48;
 const FONT = 'Inter';
@@ -114,42 +117,42 @@ function marker(kind: (typeof MARKERS)[number], x: number, y: number, fill: stri
 }
 
 /** A row of legend keys, wrapped to the width. Returns the SVG and its height. */
-function legend(items: { name: string; swatch: (x: number, y: number) => string }[], top: number): { svg: string; height: number } {
+function legend(items: { name: string; swatch: (x: number, y: number) => string }[], top: number, w: number): { svg: string; height: number } {
   if (items.length < 2) return { svg: '', height: 0 };
   const size = 18;
   let x = PAD;
   let y = top + 14;
   let svg = '';
   for (const item of items) {
-    const w = 44 + textWidth(item.name, size) + 28;
-    if (x + w > WIDTH - PAD && x > PAD) {
+    const itemW = 44 + textWidth(item.name, size) + 28;
+    if (x + itemW > w - PAD && x > PAD) {
       x = PAD;
       y += 32;
     }
     svg += item.swatch(x, y - 6) + text(x + 44, y, item.name, size, { fill: INK_2 });
-    x += w;
+    x += itemW;
   }
   return { svg, height: y - top + 22 };
 }
 
-function titleBlock(title: string, top: number): { svg: string; height: number } {
+function titleBlock(title: string, top: number, w: number): { svg: string; height: number } {
   if (!title.trim()) return { svg: '', height: 0 };
-  const lines = wrap(title, 24, WIDTH - 2 * PAD, true);
-  const svg = lines.map((l, i) => text(WIDTH / 2, top + 26 + i * 32, l, 24, { anchor: 'middle', bold: true })).join('');
+  const lines = wrap(title, 24, w - 2 * PAD, true);
+  const svg = lines.map((l, i) => text(w / 2, top + 26 + i * 32, l, 24, { anchor: 'middle', bold: true })).join('');
   return { svg, height: lines.length * 32 + 12 };
 }
 
 // ── Line and bar ─────────────────────────────────────────────────────────────
 
-function axisChart(p: Panel, top: number): { svg: string; height: number } {
-  const t = titleBlock(p.title, top);
+function axisChart(p: Panel, top: number, w: number): { svg: string; height: number } {
+  const t = titleBlock(p.title, top, w);
   const isLine = p.kind === 'line';
   const lg = legend(p.series.map((s, i) => ({
     name: s.name,
     swatch: isLine
       ? (x, y) => `<line x1="${x}" y1="${y}" x2="${x + 34}" y2="${y}" stroke="${color(i)}" stroke-width="3"${DASHES[i % DASHES.length] ? ` stroke-dasharray="${DASHES[i % DASHES.length]}"` : ''}/>` + marker(MARKERS[i % MARKERS.length], x + 17, y, color(i))
       : (x, y) => `<rect x="${x + 6}" y="${y - 10}" width="22" height="20" rx="4" fill="${color(i)}"/>`,
-  })), top + t.height);
+  })), top + t.height, w);
 
   const values = p.series.flatMap((s) => s.values).filter((v): v is number => typeof v === 'number');
   const { lo, hi, step } = niceScale(Math.min(0, ...values), Math.max(0, ...values));
@@ -158,13 +161,13 @@ function axisChart(p: Panel, top: number): { svg: string; height: number } {
   const yTitle = p.yLabel || p.unit;
   const n = Math.max(p.categories.length, 1);
 
-  if (p.horizontal && !isLine) return horizontalBars(p, top, t, lg, { lo, hi, ticks, n });
+  if (p.horizontal && !isLine) return horizontalBars(p, top, w, t, lg, { lo, hi, ticks, n });
 
   const plotTop = top + t.height + lg.height + 24;
-  const plotH = 420;
+  const plotH = w >= WIDTH ? 420 : 320;
   const tickW = Math.max(...ticks.map((v) => textWidth(fmt(v), 17)));
   const left = PAD + (yTitle ? 40 : 0) + tickW + 14;
-  const right = WIDTH - PAD - 10;
+  const right = w - PAD - 10;
   const plotW = right - left;
   const y = (v: number) => plotTop + plotH - ((v - lo) / (hi - lo)) * plotH;
   let svg = t.svg + lg.svg;
@@ -240,16 +243,16 @@ function axisChart(p: Panel, top: number): { svg: string; height: number } {
 }
 
 function horizontalBars(
-  p: Panel, top: number, t: { svg: string; height: number }, lg: { svg: string; height: number },
+  p: Panel, top: number, w: number, t: { svg: string; height: number }, lg: { svg: string; height: number },
   s: { lo: number; hi: number; ticks: number[]; n: number },
 ): { svg: string; height: number } {
   const groups = p.series.length;
   const rowH = Math.max(40, groups * 26 + 14);
   const plotTop = top + t.height + lg.height + 20;
   const plotH = rowH * s.n;
-  const labelW = Math.min(360, Math.max(...p.categories.map((c) => textWidth(c, 17))) + 16);
+  const labelW = Math.min(w * 0.3, Math.max(...p.categories.map((c) => textWidth(c, 17))) + 16);
   const left = PAD + labelW;
-  const right = WIDTH - PAD - 20;
+  const right = w - PAD - 20;
   const plotW = right - left;
   const x = (v: number) => left + ((v - s.lo) / (s.hi - s.lo)) * plotW;
   let svg = t.svg + lg.svg;
@@ -281,12 +284,12 @@ function horizontalBars(
 
 // ── Pie ──────────────────────────────────────────────────────────────────────
 
-function pieChart(p: Panel, top: number): { svg: string; height: number } {
-  const t = titleBlock(p.title, top);
+function pieChart(p: Panel, top: number, w: number): { svg: string; height: number } {
+  const t = titleBlock(p.title, top, w);
   const values = (p.series[0]?.values ?? []).map((v) => (typeof v === 'number' && v > 0 ? v : 0));
   const total = values.reduce((a, b) => a + b, 0) || 1;
-  const r = 190;
-  const cx = WIDTH / 2;
+  const r = w >= WIDTH ? 190 : 165;
+  const cx = w / 2;
   const cy = top + t.height + 60 + r;
   let svg = t.svg;
   let angle = -Math.PI / 2;
@@ -318,11 +321,11 @@ function pieChart(p: Panel, top: number): { svg: string; height: number } {
 
 // ── Table ────────────────────────────────────────────────────────────────────
 
-function tableChart(p: Panel, top: number): { svg: string; height: number } {
-  const t = titleBlock(p.title, top);
+function tableChart(p: Panel, top: number, w: number): { svg: string; height: number } {
+  const t = titleBlock(p.title, top, w);
   const cols = Math.max(p.columns.length, ...p.rows.map((r) => r.length), 1);
   const head = Array.from({ length: cols }, (_, i) => p.columns[i] ?? '');
-  const tableW = WIDTH - 2 * PAD;
+  const tableW = w - 2 * PAD;
   // The first column holds names, so it gets more room when it needs it.
   const firstW = Math.min(tableW * 0.4, Math.max(tableW / cols, ...[head[0], ...p.rows.map((r) => r[0] ?? '')].map((c) => textWidth(c, 18) + 32)));
   const restW = cols > 1 ? (tableW - firstW) / (cols - 1) : 0;
@@ -356,17 +359,37 @@ function tableChart(p: Panel, top: number): { svg: string; height: number } {
 
 // ── The whole picture ────────────────────────────────────────────────────────
 
+/** Room between panels side by side and between rows. */
+const GAP = 24;
+
+/** How many panels go in a row, and how wide each is drawn. */
+export function layout(panels: Panel[]): { cols: number; w: number } {
+  const n = panels.length;
+  if (n <= 1) return { cols: 1, w: WIDTH };
+  if (panels.every((p) => p.kind === 'pie')) return { cols: n === 4 ? 2 : Math.min(n, 3), w: 680 };
+  return { cols: 2, w: 800 };
+}
+
+const drawPanel = (p: Panel, top: number, w: number) =>
+  p.kind === 'pie' ? pieChart(p, top, w) : p.kind === 'table' ? tableChart(p, top, w) : axisChart(p, top, w);
+
 export function chartSvg(panels: Panel[]): string {
+  const { cols, w } = layout(panels);
+  const width = cols * w + (cols - 1) * GAP;
   let y = PAD - 8;
   let body = '';
-  panels.forEach((p, i) => {
-    if (i) y += 40;
-    const part = p.kind === 'pie' ? pieChart(p, y) : p.kind === 'table' ? tableChart(p, y) : axisChart(p, y);
-    body += part.svg;
-    y += part.height;
-  });
+  for (let start = 0; start < panels.length; start += cols) {
+    const row = panels.slice(start, start + cols).map((p) => drawPanel(p, 0, w));
+    if (start) y += GAP + 16;
+    // A short last row sits in the middle.
+    const x0 = ((cols - row.length) * (w + GAP)) / 2;
+    row.forEach((part, i) => {
+      body += `<g transform="translate(${x0 + i * (w + GAP)} ${y})">${part.svg}</g>`;
+    });
+    y += Math.max(...row.map((part) => part.height));
+  }
   const height = Math.ceil(y + PAD - 16);
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${WIDTH}" height="${height}" viewBox="0 0 ${WIDTH} ${height}"><rect width="100%" height="100%" fill="${SURFACE}"/>${body}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><rect width="100%" height="100%" fill="${SURFACE}"/>${body}</svg>`;
 }
 
 /**
@@ -375,21 +398,25 @@ export function chartSvg(panels: Panel[]): string {
  */
 const FONT_FILES = ['Inter_400Regular.ttf', 'Inter_600SemiBold.ttf'].map((f) => fileURLToPath(new URL(`./fonts/${f}`, import.meta.url)));
 
-export function svgToPng(svg: string, width: number): Buffer {
+/** `width` in pixels, or `zoom` times the SVG's own size. */
+export function svgToPng(svg: string, size: { width: number } | { zoom: number }): Buffer {
   const r = new Resvg(svg, {
-    fitTo: { mode: 'width', value: width },
+    fitTo: 'width' in size ? { mode: 'width', value: size.width } : { mode: 'zoom', value: size.zoom },
     font: { fontFiles: FONT_FILES, loadSystemFonts: false, defaultFontFamily: FONT },
     background: SURFACE,
   });
   return Buffer.from(r.render().asPng());
 }
 
-/** The full chart (1400px wide, sharp in a PDF) and the 96px list thumbnail, as data URLs. */
+/**
+ * The full chart (1400px for each 1200 of SVG width, sharp in a PDF) and the
+ * 96px list thumbnail, as data URLs.
+ */
 export function drawChart(panels: Panel[]): { full: string; thumb: string } {
   const svg = chartSvg(panels);
   return {
-    full: `data:image/png;base64,${svgToPng(svg, 1400).toString('base64')}`,
-    thumb: `data:image/png;base64,${svgToPng(svg, 96).toString('base64')}`,
+    full: `data:image/png;base64,${svgToPng(svg, { zoom: 1400 / WIDTH }).toString('base64')}`,
+    thumb: `data:image/png;base64,${svgToPng(svg, { width: 96 }).toString('base64')}`,
   };
 }
 

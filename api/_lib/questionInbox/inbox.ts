@@ -20,6 +20,8 @@ import { readPost, ReadError, type AskModel, type ReadPost, type Visual } from '
  *   2. A chart is redrawn in WriteReady's style (./chart.ts), so the bank never
  *      holds another channel's picture with its name and watermark on it.
  *   3. A question already in the bank, or already waiting here, is skipped.
+ *      One that is only alike (other years, a word changed) still gets a
+ *      preview, with the alike question shown above the buttons.
  *   4. It waits in question_inbox and a preview goes to the admin's chat
  *      with @writeready_bot (reviewChatId) with ✅ Publish / ⏭ Skip.
  *
@@ -54,7 +56,11 @@ interface InboxItem {
   source: { chatId: string; messageId: number; link: string };
   review?: { chatId: string; buttonMessageId: number; buttonHtml: string };
   bankId?: string;
+  /** The closest question already in the bank or the inbox, when it is alike but not the same. */
+  similar?: Similar | null;
 }
+
+interface Similar { where: 'bank' | 'inbox'; question: string; percent: number }
 
 // ── Telegram shapes (only what is read here) ────────────────────────────────
 
@@ -142,16 +148,81 @@ const VISUAL_LABEL: Record<Visual, string> = {
 
 // ── Duplicates ───────────────────────────────────────────────────────────────
 
-/** Whether the question is in the bank already, or waiting in the inbox (not counting `except`). */
-async function isDuplicate(task: 'task1' | 'task2', question: string, except?: string): Promise<'bank' | 'inbox' | null> {
+/**
+ * Sentences every question of a kind carries, so they say nothing about which
+ * question it is. Taken out before two questions are compared.
+ */
+const BOILERPLATE = [
+  /you should spend about \d+ minutes on this task\.?/g,
+  /summari[sz]e the information by selecting and reporting the main features,? and make comparisons where relevant\.?/g,
+  /write at least \d+ words\.?/g,
+  /give reasons for your answer and include any relevant examples from your own knowledge or experience\.?/g,
+  /to what extent do you agree or disagree( with this (opinion|statement|view))?\??/g,
+  /discuss both (these )?views and give your (own )?opinion\.?/g,
+  /do (you think )?(the )?advantages outweigh (the )?disadvantages\??/g,
+];
+
+/** Small words and words nearly every question uses. */
+const COMMON = new Set((
+  'the and for are that this with from have has had its their they them these those which what who how why when where ' +
+  'some many more most other than then there into over under about such been being was were will would should could can ' +
+  'not but also any all each very own one two your you our it is in on of to a an as at by or be do does did ' +
+  'below above shows show shown given gives give information graph graphs chart charts table tables diagram diagrams map maps ' +
+  'pie bar line lines figure figures illustrates illustrate compares compare provides provide presents present describes ' +
+  'people person think believe some others opinion view views agree disagree extent reasons answer examples'
+).split(' '));
+
+/** The words that make a question this question, with a plural "s" taken off. */
+export function contentWords(text: string): Set<string> {
+  let t = text.toLowerCase();
+  for (const sentence of BOILERPLATE) t = t.replace(sentence, ' ');
+  const words = t.replace(/[^a-z0-9]+/g, ' ').split(' ')
+    .filter((w) => w.length > 2 && !COMMON.has(w))
+    .map((w) => (w.length > 4 && w.endsWith('s') && !w.endsWith('ss') ? w.slice(0, -1) : w));
+  return new Set(words);
+}
+
+/** How alike two questions are, 0 to 1: the share of their own words they have in common. */
+export function likeness(a: Set<string>, b: Set<string>): number {
+  if (!a.size || !b.size) return 0;
+  let shared = 0;
+  for (const w of a) if (b.has(w)) shared++;
+  return (2 * shared) / (a.size + b.size);
+}
+
+/** From this likeness on, a question is shown to the admin as alike. */
+export const ALIKE = 0.6;
+
+type Match = { where: 'bank' | 'inbox'; exact: boolean; question: string; score: number };
+
+/**
+ * The question closest to this one in the bank or waiting in the inbox (not
+ * counting `except`): the same one, or else the most alike from ALIKE on.
+ * No AI: the words are compared here, on the reads the exact check made anyway.
+ */
+async function findMatch(task: 'task1' | 'task2', question: string, except?: string): Promise<Match | null> {
   const key = sameKey(question);
   if (!key) return null;
+  const words = contentWords(question);
   const bank = await db().collection(task === 'task1' ? TASK1 : TASK2).select('report').get();
-  if (bank.docs.some((d) => sameKey(String(d.get('report') ?? '')) === key)) return 'bank';
   const waiting = await db().collection(INBOX).where('status', 'in', ['pending', 'needs_image']).select('question', 'task').get();
-  if (waiting.docs.some((d) => d.id !== except && d.get('task') === task && sameKey(String(d.get('question') ?? '')) === key)) return 'inbox';
-  return null;
+  const others: { where: 'bank' | 'inbox'; question: string }[] = [
+    ...bank.docs.map((d) => ({ where: 'bank' as const, question: String(d.get('report') ?? '') })),
+    ...waiting.docs
+      .filter((d) => d.id !== except && d.get('task') === task)
+      .map((d) => ({ where: 'inbox' as const, question: String(d.get('question') ?? '') })),
+  ];
+  let best: Match | null = null;
+  for (const other of others) {
+    if (sameKey(other.question) === key) return { ...other, exact: true, score: 1 };
+    const score = likeness(words, contentWords(other.question));
+    if (score >= ALIKE && (!best || score > best.score)) best = { ...other, exact: false, score };
+  }
+  return best;
 }
+
+const toSimilar = (m: Match | null): Similar | null =>
+  m && !m.exact ? { where: m.where, question: m.question, percent: Math.round(m.score * 100) } : null;
 
 // ── A post in the channel ────────────────────────────────────────────────────
 
@@ -213,10 +284,10 @@ export async function handleChannelPost(post: TgPost, ask: () => AskModel): Prom
 async function offerQuestion(id: string, source: InboxItem['source'], read: ReadPost): Promise<void> {
   if (read.task === 'none') return;
   const ref = db().collection(INBOX).doc(id);
-  const dup = await isDuplicate(read.task, read.question, id);
-  if (dup) {
+  const match = await findMatch(read.task, read.question, id);
+  if (match?.exact) {
     await ref.set({ status: 'duplicate', task: read.task, question: read.question }, { merge: true });
-    await say(`♻️ Already ${dup === 'bank' ? 'in the bank' : 'waiting for you above'}, so skipped:\n<i>${esc(read.question.slice(0, 300))}</i>`);
+    await say(`♻️ Already ${match.where === 'bank' ? 'in the bank' : 'waiting for you above'}, so skipped:\n<i>${esc(read.question.slice(0, 300))}</i>`);
     return;
   }
 
@@ -227,6 +298,7 @@ async function offerQuestion(id: string, source: InboxItem['source'], read: Read
     visual: read.visual,
     note: read.note,
     source,
+    similar: toSimilar(match),
   };
   if (read.task === 'task1' && read.canRedraw) {
     try {
@@ -264,6 +336,11 @@ export function previewHtml(item: InboxItem): string {
   }
   lines.push('', esc(item.question));
   if (item.note) lines.push('', `⚠️ <i>${esc(item.note)}</i>`);
+  if (item.similar) {
+    lines.push('', `🔁 <b>Alike question ${item.similar.where === 'bank' ? 'in the bank' : 'waiting in another preview'}</b> (${item.similar.percent}% alike):`);
+    lines.push(`<i>${esc(item.similar.question.slice(0, 400))}</i>`);
+    lines.push('Publish if it is a different question, Skip if it is the same.');
+  }
   lines.push('', `<a href="${item.source.link}">Original post</a>`);
   if (item.status === 'needs_image') {
     lines.push('↩️ Reply to this message with your own picture of it to publish it.');
@@ -428,11 +505,12 @@ async function handleReply(message: TgPost): Promise<boolean> {
       return true;
     }
     update.question = text;
-    const dup = await isDuplicate(item.task as 'task1' | 'task2', text, doc.id);
-    if (dup) {
-      await say(`♻️ That wording is already ${dup === 'bank' ? 'in the bank' : 'waiting in another preview'}.`);
+    const match = await findMatch(item.task as 'task1' | 'task2', text, doc.id);
+    if (match?.exact) {
+      await say(`♻️ That wording is already ${match.where === 'bank' ? 'in the bank' : 'waiting in another preview'}.`);
       return true;
     }
+    update.similar = toSimilar(match);
   }
   if (!Object.keys(update).length) return true;
 
