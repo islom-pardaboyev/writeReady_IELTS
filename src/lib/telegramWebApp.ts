@@ -26,6 +26,11 @@ interface TelegramButton {
 export interface TelegramWebApp {
   initData: string;
   colorScheme: 'light' | 'dark';
+  /** 'ios', 'android', 'android_x', 'tdesktop', 'macos', 'weba', 'webk', ... */
+  platform: string;
+  isVersionAtLeast(version: string): boolean;
+  /** Bot API 7.7+. */
+  disableVerticalSwipes?(): void;
   /** Bot API 8.0+. Older Telegram apps leave these out. */
   isFullscreen?: boolean;
   requestFullscreen?(): void;
@@ -37,8 +42,8 @@ export interface TelegramWebApp {
   openTelegramLink(url: string): void;
   setHeaderColor(color: string): void;
   setBackgroundColor(color: string): void;
-  onEvent(event: string, cb: () => void): void;
-  offEvent(event: string, cb: () => void): void;
+  onEvent(event: string, cb: (payload?: unknown) => void): void;
+  offEvent(event: string, cb: (payload?: unknown) => void): void;
   BackButton: TelegramButton;
 }
 
@@ -122,11 +127,33 @@ export function telegramWebApp(): Promise<TelegramWebApp | null> {
         const fullscreen = () => document.documentElement.classList.toggle('tg-fullscreen', Boolean(app.isFullscreen));
         fullscreen();
         app.onEvent('fullscreenChanged', fullscreen);
+        goFullscreenOnPhone(app);
       }
       return app;
     });
   }
   return loading as Promise<TelegramWebApp | null>;
+}
+
+const PHONES = new Set(['ios', 'android', 'android_x']);
+
+/**
+ * On a phone the Mini App opens in Telegram's sheet, under Telegram's own top
+ * bar, with a page that a swipe down can close. The writing screens need the
+ * whole screen, and their fullscreen button is hidden on a phone, so the app
+ * asks for fullscreen as soon as it opens. Telegram Desktop and the web
+ * versions stay in their window: there fullscreen would cover the monitor.
+ * Telegram before Bot API 8.0 has no fullscreen and stays as it is.
+ */
+function goFullscreenOnPhone(app: TelegramWebApp): void {
+  if (!PHONES.has(app.platform)) return;
+  try {
+    // A swipe down inside the answer box should scroll it, not close the app.
+    if (app.isVersionAtLeast('7.7')) app.disableVerticalSwipes?.();
+    if (app.isVersionAtLeast('8.0') && !app.isFullscreen) app.requestFullscreen?.();
+  } catch {
+    /* an older Telegram app: stays in its sheet */
+  }
 }
 
 /** Telegram's light or dark mode, or null outside Telegram (the site's own setting applies). */

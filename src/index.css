@@ -1095,17 +1095,20 @@ html.dark [data-exam-look] .exam-answer {
 
 /* Telegram Mini App in fullscreen (src/lib/telegramWebApp.ts): Telegram's
    close and menu buttons float over the top of the page, below the phone's
-   status bar. The page starts under them, and full-height screens (the
+   status bar, and the iPhone's home bar sits over the bottom. The page starts
+   under the buttons and ends above the home bar, and full-height screens (the
    writing modes) shrink by the same amount so nothing is pushed off the bottom. */
 html.tg-fullscreen {
   --tg-top: calc(var(--tg-safe-area-inset-top, 0px) + var(--tg-content-safe-area-inset-top, 0px));
+  --tg-bottom: calc(var(--tg-safe-area-inset-bottom, 0px) + var(--tg-content-safe-area-inset-bottom, 0px));
 }
 html.tg-fullscreen body {
   padding-top: var(--tg-top);
+  padding-bottom: var(--tg-bottom);
 }
 html.tg-fullscreen .h-dvh {
-  height: calc(100dvh - var(--tg-top));
+  height: calc(100dvh - var(--tg-top) - var(--tg-bottom));
 }
 html.tg-fullscreen .min-h-screen {
-  min-height: calc(100vh - var(--tg-top));
+  min-height: calc(100vh - var(--tg-top) - var(--tg-bottom));
 }
