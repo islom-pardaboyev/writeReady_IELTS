@@ -12,6 +12,7 @@ import {
   type PracticeIndex, type WeekScore,
 } from './dailyPractice.js';
 import { WRITING_TIPS } from './writingTips.js';
+import { missingChannels, channelUrl } from './channelGate.js';
 
 /**
  * The student Telegram bot: the site's front door inside Telegram.
@@ -126,6 +127,8 @@ export interface BotUser {
   linkCode?: string;
   /** The student's one unused "Connect my account" link, if any. */
   connectCode?: string;
+  /** A /start held back until they joined the channel (channelGate.ts): its invite payload and whether they were new then. */
+  pendingStart?: { payload: string; isNew: boolean } | null;
 }
 
 /**
@@ -276,6 +279,8 @@ export async function handleUpdate(update: TgUpdate, deps: BotDeps): Promise<voi
   if (!claimed) return;
   const { user, isNew } = claimed;
 
+  if (callback && callback.data === 'sub:check') return checkJoined(user, callback.id, callback.message?.message_id);
+
   if (callback) {
     await tg('answerCallbackQuery', { callback_query_id: callback.id }).catch(() => {});
     await onButton(user, callback.data ?? '', deps, callback.message?.message_id);
@@ -291,7 +296,7 @@ export async function handleUpdate(update: TgUpdate, deps: BotDeps): Promise<voi
 
 async function onText(user: BotUser, text: string, isNew: boolean): Promise<void> {
   const command = text.startsWith('/') ? text.split(/\s+/)[0].split('@')[0].toLowerCase() : '';
-  if (command === '/start') return welcome(user, text.split(/\s+/)[1] ?? '', isNew);
+  if (command === '/start') return start(user, text.split(/\s+/)[1] ?? '', isNew);
   if (command === '/check') return startCheck(user);
   if (command === '/account') return account(user);
   if (command === '/invite') return invite(user);
@@ -329,6 +334,47 @@ async function onButton(user: BotUser, data: string, deps: BotDeps, messageId?: 
   if (data.startsWith('hour:')) return setPracticeHour(user, data.slice(5));
 }
 
+// ── Subscribe first ──────────────────────────────────────────────────────────
+
+async function askToJoin(user: BotUser, missing: string[]): Promise<void> {
+  await send(
+    user.chatId,
+    '📢 <b>To use the bot, join our channel first.</b>\n\nNew questions, tips and features come there first. Join, then tap <b>✅ Check</b>.',
+    [...missing.map((c) => [{ text: `➕ Join ${c}`, url: channelUrl(c) }]), [{ text: '✅ Check', data: 'sub:check' }]],
+  );
+}
+
+/**
+ * /start: the welcome for a student in the channel; for anyone else, a
+ * request to join first, keeping this /start (and its invite) for after.
+ * Only /start checks; the bot's other commands work either way.
+ */
+async function start(user: BotUser, payload: string, isNew: boolean): Promise<void> {
+  const missing = isAdmin(user.telegramId) ? [] : await missingChannels(user.telegramId);
+  if (missing.length === 0) return welcome(user, payload, isNew);
+  if (!user.pendingStart) await userRef(user.telegramId).set({ pendingStart: { payload, isNew } }, { merge: true });
+  await askToJoin(user, missing);
+}
+
+/** The "✅ Check" button: let them in, or say what is still missing. */
+async function checkJoined(user: BotUser, callbackId: string, messageId?: number): Promise<void> {
+  const missing = isAdmin(user.telegramId) ? [] : await missingChannels(user.telegramId);
+  if (missing.length > 0) {
+    await tg('answerCallbackQuery', {
+      callback_query_id: callbackId,
+      text: `You haven't joined ${missing.join(', ')} yet. Join, then tap Check again.`,
+      show_alert: true,
+    }).catch(() => {});
+    return;
+  }
+  await tg('answerCallbackQuery', { callback_query_id: callbackId, text: 'Thanks for joining!' }).catch(() => {});
+  if (messageId) await tg('deleteMessage', { chat_id: user.chatId, message_id: messageId }).catch(() => {});
+  const pending = user.pendingStart;
+  await userRef(user.telegramId).set({ pendingStart: null }, { merge: true });
+  if (pending) return welcome(user, pending.payload, pending.isNew);
+  await send(user.chatId, '✅ You are in. What would you like to do?', MENU);
+}
+
 // ── Menu, help, invites ──────────────────────────────────────────────────────
 
 async function welcome(user: BotUser, payload: string, isNew: boolean): Promise<void> {
@@ -351,8 +397,7 @@ async function welcome(user: BotUser, payload: string, isNew: boolean): Promise<
     user.chatId,
     `Hi${name}! 👋\n\nSend me an IELTS Writing Task 2 essay and I'll estimate your band in about 20 seconds.\n\n` +
       `You get <b>1 free check every 2 weeks</b>, or every week once you connect your WriteReady account (/account). Invite friends to get more.` +
-      (invited ? '\n\n🎁 A friend invited you. After your first check, you both get 1 extra free check.' : '') +
-      '\n\n📢 To get the most from the bot, follow our channel @writeready_ielts: new questions, tips and features come there first.',
+      (invited ? '\n\n🎁 A friend invited you. After your first check, you both get 1 extra free check.' : ''),
     MENU,
   );
 }

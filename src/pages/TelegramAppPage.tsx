@@ -8,7 +8,7 @@ import { useTheme } from '@/hooks/useTheme';
 import { LogoLoader } from '@/components/ui/LogoLoader';
 import { Button } from '@/components/ui/Button';
 import { sanitizeHtml } from '@/lib/sanitizeHtml';
-import { TELEGRAM_BOT_URL, TELEGRAM_CHANNEL_URL } from '@/lib/links';
+import { TELEGRAM_BOT_URL } from '@/lib/links';
 import { cn } from '@/lib/utils';
 import { inTelegram, matchTelegramColours, telegramWebApp, type TelegramWebApp } from '@/lib/telegramWebApp';
 import Logo from '/logo.svg';
@@ -33,12 +33,9 @@ interface AppState {
   mistakes: number;
   dailyHour: number | null;
   customToken?: string | null;
-  /** Whether they follow the news channel; null when Telegram wouldn't say. Only 'open' sends it. */
-  followsChannel?: boolean | null;
+  /** Channels to join before the app works (api/_lib/channelGate.ts). Only 'open' sends it. */
+  joinFirst?: { name: string; url: string }[];
 }
-
-/** Set once a student closed the channel reminder (used only when the app can't check). */
-const CHANNEL_DONE_KEY = 'wr-tg-channel-done';
 
 /** One answered question on screen: what was picked and whether it was right. */
 interface Answered { chosen: number; right: boolean }
@@ -260,9 +257,7 @@ export function TelegramAppPage() {
   /** What is on the way: 'answer:<id>:<option>', 'more', 'mistakes', 'check' or 'connect'. */
   const [pending, setPending] = useState<string | null>(null);
   const busy = pending !== null;
-  const [channelDone, setChannelDone] = useState(() => {
-    try { return localStorage.getItem(CHANNEL_DONE_KEY) === '1'; } catch { return false; }
-  });
+  const [checkingJoin, setCheckingJoin] = useState(false);
   const extraRef = useRef<HTMLElement>(null);
   const [signInUid, setSignInUid] = useState<string | null>(null);
   const [todayAnswer, setTodayAnswer] = useState<Answered | null>(null);
@@ -362,7 +357,7 @@ export function TelegramAppPage() {
   const answer = (id: string, option: number, isExtra: boolean) =>
     run(`answer:${id}:${option}`, async () => {
       const r = await call<{ right: boolean; state: AppState }>({ action: 'answer', initData, id, option });
-      setState((s) => ({ ...r.state, customToken: s?.customToken, followsChannel: s?.followsChannel }));
+      setState((s) => ({ ...r.state, customToken: s?.customToken, joinFirst: s?.joinFirst }));
       if (isExtra) setExtra((x) => (x ? { ...x, answered: { chosen: option, right: r.right } } : x));
       else setTodayAnswer({ chosen: option, right: r.right });
       setMistakes(null);
@@ -484,6 +479,35 @@ export function TelegramAppPage() {
     );
   }
 
+  if (state.joinFirst?.length) {
+    const checkAgain = async () => {
+      if (!app) return;
+      setCheckingJoin(true);
+      await open(app);
+      setCheckingJoin(false);
+    };
+    return shell(
+      <div className="flex min-h-[80dvh] flex-col items-center justify-center text-center">
+        <span className="flex size-14 items-center justify-center rounded-2xl bg-[color-mix(in_srgb,var(--ink-blue)_12%,var(--bg-card))]">
+          <Megaphone className="size-7 text-[var(--ink-blue)]" aria-hidden />
+        </span>
+        <h1 className="mt-4 text-xl font-bold">Join our channel first</h1>
+        <p className="mt-2 text-pretty leading-relaxed text-[var(--text-secondary)]">
+          To use WriteReady here, join our Telegram channel. New questions, tips and features come there first.
+        </p>
+        <div className="mt-6 grid w-full gap-2">
+          {state.joinFirst.map((c) => (
+            <Button key={c.name} size="lg" onClick={() => app?.openTelegramLink(c.url)}>Join {c.name}</Button>
+          ))}
+          <Button size="lg" variant="outline" loading={checkingJoin} onClick={checkAgain}>
+            {checkingJoin ? 'Checking…' : "I've joined"}
+          </Button>
+        </div>
+        {error && !checkingJoin && <p role="alert" className="mt-4 text-sm text-[var(--coral)]">{error}</p>}
+      </div>,
+    );
+  }
+
   const today = state.today;
   const chosen = todayAnswer?.chosen ?? today?.chosen ?? null;
   const todayAnswered: Answered | null =
@@ -495,16 +519,6 @@ export function TelegramAppPage() {
   const pendingFor = (id: string) => {
     const m = pending?.startsWith(`answer:${id}:`) ? Number(pending.slice(`answer:${id}:`.length)) : null;
     return m === null || Number.isNaN(m) ? null : m;
-  };
-  // Shown until Telegram says they follow; when it can't say, until they close it.
-  const showChannel = state.followsChannel === false || (state.followsChannel !== true && !channelDone);
-  const closeChannel = () => {
-    setChannelDone(true);
-    try { localStorage.setItem(CHANNEL_DONE_KEY, '1'); } catch { /* private mode: hidden for this visit only */ }
-  };
-  const openChannel = () => {
-    if (app) app.openTelegramLink(TELEGRAM_CHANNEL_URL);
-    else window.open(TELEGRAM_CHANNEL_URL, '_blank', 'noopener');
   };
   const spin = <Loader2 className="mb-1 size-5 animate-spin text-[var(--ink-blue)] motion-reduce:animate-none" aria-hidden />;
 
@@ -585,26 +599,6 @@ export function TelegramAppPage() {
           <span className="text-sm text-[var(--text-secondary)]">The bot asks for it in the chat</span>
         </button>
       </div>
-
-      {showChannel && (
-        <section className={cn(card, 'mt-3')} aria-label="Follow our channel">
-          <div className="flex items-start gap-3">
-            <Megaphone className="mt-0.5 size-5 shrink-0 text-[var(--ink-blue)]" aria-hidden />
-            <div className="flex-1">
-              <h2 className="font-semibold">Follow @writeready_ielts</h2>
-              <p className="mt-1 text-sm leading-relaxed text-[var(--text-secondary)]">
-                To get the most from the bot, follow our Telegram channel. New questions, tips and features come there first.
-              </p>
-            </div>
-          </div>
-          <div className="mt-4 flex gap-2">
-            <Button className="flex-1" onClick={openChannel}>Open the channel</Button>
-            {state.followsChannel !== false && (
-              <Button variant="outline" onClick={closeChannel}>I've joined</Button>
-            )}
-          </div>
-        </section>
-      )}
 
       {state.connected ? (
         <section className="mt-6" aria-label="WriteReady website">
