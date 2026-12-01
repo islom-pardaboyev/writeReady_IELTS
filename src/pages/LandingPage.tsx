@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
@@ -17,6 +17,10 @@ import { VideoPlayer } from '@/components/landing/VideoPlayer';
 import { HOME_QUESTIONS } from '@/lib/faq';
 import type { BlogPost } from '@/types/blog';
 import { ChatBot } from '../components/ui/ChatBot';
+
+// Students' results (admin → Results) load after the page is up: the card's dialog
+// and Firestore stay out of the first download.
+const ResultsStrip = lazy(() => import('@/components/results/ResultsStrip').then((m) => ({ default: m.ResultsStrip })));
 
 // The four bands of the sample report on the first card. The same sample the
 // sign-in page shows (src/components/landing/ReportSample.tsx).
@@ -537,6 +541,9 @@ export function LandingPage() {
             </div>
           </div>
         </section>
+
+        {/* ── Students' results (admin → Results): the real certificates right after the accuracy figures ── */}
+        <Suspense fallback={null}><ResultsStrip /></Suspense>
 
         {/* ── WriteReady Reports: the hero's "New" badge scrolls here ── */}
         <section id="reports" aria-labelledby="reports-title" className="scroll-mt-24 px-4 pb-4 pt-20 sm:px-6 lg:pt-24">

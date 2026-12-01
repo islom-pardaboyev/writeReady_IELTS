@@ -21,6 +21,11 @@
     <priority>0.8</priority>
   </url>
   <url>
+    <loc>https://www.writeready.uz/results</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
     <loc>https://www.writeready.uz/blog</loc>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>

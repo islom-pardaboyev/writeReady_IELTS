@@ -42,6 +42,11 @@ export const PUBLIC_PAGES: PageSeo[] = [
     description: 'Practical IELTS Writing tips, band score explanations and practice advice from WriteReady, written in Uzbek and English.',
   },
   {
+    path: '/results',
+    title: "Our Students' IELTS Results",
+    description: 'Real IELTS certificates from WriteReady students, newest first, with personal details hidden.',
+  },
+  {
     path: '/privacy',
     title: 'Privacy Policy',
     description: 'How WriteReady IELTS uses your data, what it keeps in your browser, and how Google Analytics runs only if you accept it.',

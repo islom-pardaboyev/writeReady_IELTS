@@ -4,6 +4,8 @@ import { collection, getCountFromServer, getDocs, limit, orderBy, query, where }
 import { onAuthStateChanged, signOut as fbSignOut } from "firebase/auth";
 import {
   Activity,
+  Award,
+  BookOpen,
   Building2,
   FileText,
   GraduationCap,
@@ -33,6 +35,7 @@ import { LeaderboardSection } from "./admin/LeaderboardSection";
 import { PromoSection } from "./admin/PromoSection";
 import { readDiscount } from "@shared/promoRules";
 import { AnnouncementsSection } from "./admin/AnnouncementsSection";
+import { ResultsSection } from "./admin/ResultsSection";
 import { TelegramBotSection } from "./admin/TelegramBotSection";
 import { CentersSection } from "./admin/CentersSection";
 import { TeachersSection } from "./admin/TeachersSection";
@@ -40,6 +43,7 @@ import { BlogSection } from "./admin/BlogSection";
 import { SettingsSection } from "./admin/SettingsSection";
 import { UsageSection } from "./admin/UsageSection";
 import { SamplesSection } from "./admin/SamplesSection";
+import { VocabularySection } from "./admin/vocabulary/VocabularySection";
 import { RevenueSection } from "./admin/RevenueSection";
 import { ActivityLogSection } from "./admin/ActivityLogSection";
 import type { AdminSection, Intent, PendingReview, UserRow } from "./admin/types";
@@ -77,7 +81,7 @@ export default function Admin() {
 
 /** Every section's address: /admin for the overview, /admin/<id> for the rest. */
 const SECTIONS: AdminSection[] = [
-  "home", "task1", "task2", "blog", "announcements", "telegram", "samples", "users", "promo",
+  "home", "task1", "task2", "blog", "announcements", "results", "telegram", "samples", "vocabulary", "users", "promo",
   "leaderboard", "centers", "teachers", "usage", "revenue", "log", "settings",
 ];
 const isSection = (v: string | undefined): v is AdminSection => !!v && (SECTIONS as string[]).includes(v);
@@ -91,7 +95,9 @@ function AdminPanel() {
   const [adminUser, setAdminUser] = useState("Admin");
   // The section lives in the address, so a reload or a shared link opens it
   // again, and Back and Forward move between sections.
-  const { section: param } = useParams();
+  const params = useParams();
+  // /admin/vocabulary/<topic> (a topic's editor) has no :section in its route.
+  const param = params.topicId !== undefined ? "vocabulary" : params.section;
   const navigate = useNavigate();
   const section: AdminSection = isSection(param) ? param : "home";
   useEffect(() => {
@@ -314,8 +320,10 @@ function AdminPanel() {
         { id: "task2", label: "Task 2 prompts", icon: FileText },
         { id: "blog", label: "Blog", icon: Newspaper },
         { id: "announcements", label: "Announcements", icon: Megaphone },
+        { id: "results", label: "Results", icon: Award },
         { id: "telegram", label: "Telegram bot", icon: Send },
         { id: "samples", label: "Sample answers", icon: Quote },
+        { id: "vocabulary", label: "Vocabulary", icon: BookOpen },
       ],
     },
     {
@@ -382,8 +390,10 @@ function AdminPanel() {
       {keep("promo", <PromoSection users={users} onOpenUser={(id) => go("users", { id })} />)}
       {keep("leaderboard", <LeaderboardSection />)}
       {keep("announcements", <AnnouncementsSection {...propsFor("announcements")} />)}
+      {keep("results", <ResultsSection {...propsFor("results")} />)}
       {keep("telegram", <TelegramBotSection />)}
       {keep("samples", <SamplesSection />)}
+      {keep("vocabulary", <VocabularySection />)}
       {keep("centers", <CentersSection {...propsFor("centers")} />)}
       {keep("teachers", <TeachersSection {...propsFor("teachers")} pending={pending} onCountsChange={loadPending} />)}
       {keep("blog", <BlogSection {...propsFor("blog")} />)}

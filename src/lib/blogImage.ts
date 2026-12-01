@@ -43,12 +43,16 @@ function loadImage(file: File): Promise<HTMLImageElement> {
 
 const dataUrlBytes = (dataUrl: string) => Math.round(((dataUrl.length - dataUrl.indexOf(",") - 1) * 3) / 4);
 
-/** Shrinks and converts a chosen file. Lowers the quality in steps if the first try is still large. */
-export async function makeCover(file: File): Promise<Cover> {
+/**
+ * Shrinks and converts a chosen file. Lowers the quality in steps if the first try is still large.
+ * `maxSide` and `targetBytes` default to a blog cover's; a certificate (admin → Results)
+ * asks for more pixels so its small print stays readable.
+ */
+export async function makeCover(file: File, { maxSide = MAX_SIDE, targetBytes = TARGET_BYTES } = {}): Promise<Cover> {
   const problem = coverFileProblem(file);
   if (problem) throw new Error(problem);
   const img = await loadImage(file);
-  const scale = Math.min(1, MAX_SIDE / Math.max(img.width, img.height));
+  const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
   const width = Math.max(1, Math.round(img.width * scale));
   const height = Math.max(1, Math.round(img.height * scale));
   const canvas = document.createElement("canvas");
@@ -66,7 +70,7 @@ export async function makeCover(file: File): Promise<Cover> {
     const webp = canvas.toDataURL("image/webp", quality);
     // Safari before 17 hands back a PNG when asked for WebP.
     dataUrl = webp.startsWith("data:image/webp") ? webp : canvas.toDataURL("image/jpeg", quality);
-    if (dataUrlBytes(dataUrl) <= TARGET_BYTES) break;
+    if (dataUrlBytes(dataUrl) <= targetBytes) break;
   }
   return { dataUrl, width, height, before: file.size, after: dataUrlBytes(dataUrl) };
 }
