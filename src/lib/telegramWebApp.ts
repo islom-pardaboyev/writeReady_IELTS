@@ -162,6 +162,47 @@ function goFullscreenOnPhone(app: TelegramWebApp): void {
   }
 }
 
+/** Telegram Desktop (Windows, Mac, Linux) and the native macOS Telegram app. */
+const COMPUTERS = new Set(['tdesktop', 'macos']);
+
+/**
+ * The mock exam takes the whole screen inside Telegram on a computer too:
+ * it asks for fullscreen when Mock opens, and the returned function leaves
+ * fullscreen again when Mock closes (only if this call turned it on, so a
+ * student who was already fullscreen stays so). Phones are fullscreen
+ * already; the web versions would cover the browser, so they stay as they are.
+ * A Telegram app that can't (older than Bot API 8.0, or one that answers
+ * UNSUPPORTED) just stays in its window.
+ */
+export function fullscreenForMock(): () => void {
+  if (!inTelegram()) return () => {};
+  let app: TelegramWebApp | null = null;
+  let entered = false;
+  let left = false;
+  const onFailed = (e?: unknown) => console.warn('Telegram fullscreen failed:', (e as { error?: string } | undefined)?.error);
+  void telegramWebApp().then((a) => {
+    if (left || !a || !COMPUTERS.has(a.platform) || !a.isVersionAtLeast('8.0') || a.isFullscreen) return;
+    app = a;
+    try {
+      a.onEvent('fullscreenFailed', onFailed);
+      a.requestFullscreen?.();
+      entered = true;
+    } catch {
+      /* stays in its window */
+    }
+  });
+  return () => {
+    left = true;
+    if (!app) return;
+    app.offEvent('fullscreenFailed', onFailed);
+    try {
+      if (entered && app.isFullscreen) app.exitFullscreen?.();
+    } catch {
+      /* already left */
+    }
+  };
+}
+
 /** Telegram's light or dark mode, or null outside Telegram (the site's own setting applies). */
 export function telegramScheme(): 'light' | 'dark' | null {
   return scheme;

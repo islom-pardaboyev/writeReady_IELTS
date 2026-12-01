@@ -52,7 +52,7 @@ import { ModeMenu } from "@/components/writing/ModeMenu";
 import { PromptSource } from "@/components/writing/PromptSource";
 import { useWritingTrace } from "@/lib/writingTrace";
 import { useFullscreen } from "@/hooks/useFullscreen";
-import { inTelegram } from "@/lib/telegramWebApp";
+import { fullscreenForMock, inTelegram } from "@/lib/telegramWebApp";
 import { MockTour } from "@/components/writing/mock/MockTour";
 import { shouldShowMockTour } from "@/lib/mockTour";
 import { countWords, MIN_WORDS } from "@/lib/wordCount";
@@ -125,6 +125,8 @@ function Mock({ source = "bank" }: { source?: MockSource }) {
   // The exam saves its PDF by itself when time runs out, so the builder is
   // fetched in the background now rather than at that moment.
   useEffect(() => warmEssayPdf(), []);
+  // Inside Telegram on Windows or Mac the exam takes the whole screen, and gives it back on leaving.
+  useEffect(() => fullscreenForMock(), []);
 
   const { busy: finishing, run: runFinish } = useSingleRun();
   const [activeTask, setActiveTask] = useState<1 | 2>(1);
