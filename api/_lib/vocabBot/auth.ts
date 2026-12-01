@@ -69,15 +69,15 @@ export async function writeSession(fs: Firestore, userId: number, patch: Partial
 
 export const loggedIn = (s: Session, now = Date.now()) => s.stage === 'in' && s.expiresAt > now;
 
-export type PasswordResult =
-  | { ok: true }
-  | { ok: false; locked: boolean; triesLeft: number };
+// One flat shape on purpose: Vercel type-checks api/ without strict mode, where
+// `if (result.ok)` does not narrow a union and the else branch fails to build.
+export type PasswordResult = { ok: boolean; locked: boolean; triesLeft: number };
 
 /** Checks a password sent after /login and records the outcome. */
 export async function tryPassword(fs: Firestore, userId: number, sent: string, now = Date.now()): Promise<PasswordResult> {
   if (passwordMatches(sent)) {
     await writeSession(fs, userId, { stage: 'in', expiresAt: now + SESSION_HOURS * 3600_000, wrongTries: 0, lockedUntil: 0 });
-    return { ok: true };
+    return { ok: true, locked: false, triesLeft: MAX_TRIES };
   }
   const s = await readSession(fs, userId);
   const wrongTries = s.wrongTries + 1;
