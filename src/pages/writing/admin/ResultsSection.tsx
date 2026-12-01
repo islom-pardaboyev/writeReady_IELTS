@@ -34,16 +34,15 @@ interface Draft {
   /** A newly chosen picture, not yet uploaded. */
   newImage: Cover | null;
   /** Ticked: details hidden and the student (and a parent, under 18) agreed. */
-  consent: boolean;
 }
 
 const EMPTY_DRAFT: Draft = {
-  name: "", band: "6.0", skill: "Writing", test: "IELTS Academic", testDate: "", badge: "", imageUrl: "", newImage: null, consent: false,
+  name: "", band: "6.0", skill: "Writing", test: "IELTS Academic", testDate: "", badge: "", imageUrl: "", newImage: null,
 };
 
 const draftOf = (r: StudentResult): Draft => ({
   id: r.id, name: r.name, band: r.band, skill: r.skill, test: r.test, testDate: r.testDate, badge: r.badge,
-  imageUrl: r.imageUrl, newImage: null, consent: true,
+  imageUrl: r.imageUrl, newImage: null,
 });
 
 const sameDraft = (a: Draft, b: Draft) =>
@@ -108,7 +107,7 @@ export function ResultsSection({ intent, clearIntent }: SectionProps) {
     setFormError("");
     try {
       // A new picture has to be checked again for hidden details.
-      set({ newImage: await makeCover(file, CERT_SIZE), consent: false });
+      set({ newImage: await makeCover(file, CERT_SIZE) });
     } catch (e) {
       setFormError(e instanceof Error ? e.message : "That picture could not be used.");
     }
@@ -120,7 +119,6 @@ export function ResultsSection({ intent, clearIntent }: SectionProps) {
     if (!draft.name.trim()) return setFormError("Add the student's name.");
     if (!draft.newImage && !draft.imageUrl) return setFormError("Upload the certificate.");
     if (!/^\d{4}-\d{2}-\d{2}$/.test(draft.testDate)) return setFormError("Add the test date.");
-    if (!draft.consent) return setFormError("Tick the box to confirm the personal details are hidden and the student agreed.");
 
     setSaving(true);
     setFormError("");
@@ -295,19 +293,6 @@ export function ResultsSection({ intent, clearIntent }: SectionProps) {
           <Field label="Label" htmlFor="res-badge" optional hint="A small yellow tag above the name, e.g. First user.">
             <Input id="res-badge" name="res-badge" autoComplete="off" maxLength={24} value={draft.badge} onChange={(e) => set({ badge: e.target.value })} />
           </Field>
-
-          <label className="flex items-start gap-3 rounded-lg border border-[var(--border-color)] px-4 py-3 text-sm text-[var(--text-primary)]">
-            <input
-              type="checkbox"
-              className="mt-0.5 size-4 shrink-0 accent-[var(--ink-blue)]"
-              checked={draft.consent}
-              onChange={(e) => set({ consent: e.target.checked })}
-            />
-            <span>
-              The date of birth and candidate number are hidden on the certificate, and the student agreed to be shown
-              (a parent too, if the student is under 18).
-            </span>
-          </label>
 
           {formError && <Notice tone="error">{formError}</Notice>}
         </div>
