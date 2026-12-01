@@ -1,5 +1,13 @@
 import { initializeApp, getApps } from 'firebase/app';
-import { getAuth, signOut, type User } from 'firebase/auth';
+import {
+  getAuth,
+  initializeAuth,
+  indexedDBLocalPersistence,
+  browserLocalPersistence,
+  browserSessionPersistence,
+  signOut,
+  type User,
+} from 'firebase/auth';
 import { getFirestore } from 'firebase/firestore';
 import { firebaseConfig } from './config';
 
@@ -10,7 +18,20 @@ const adminApp =
   getApps().find((a) => a.name === ADMIN_APP_NAME) ||
   initializeApp(firebaseConfig, ADMIN_APP_NAME);
 
-export const adminAuth = getAuth(adminApp);
+// Without getAuth()'s popup helper: the panels sign in with a token, never a
+// Google popup, and this file loads on every page (MaintenanceGate), where on
+// a phone getAuth() would fetch Google's hidden sign-in frame each time
+// (see src/firebase/config.ts).
+export const adminAuth = (() => {
+  try {
+    return initializeAuth(adminApp, {
+      persistence: [indexedDBLocalPersistence, browserLocalPersistence, browserSessionPersistence],
+    });
+  } catch {
+    // Already made for this app (a hot reload while developing): the same one.
+    return getAuth(adminApp);
+  }
+})();
 export const adminDb = getFirestore(adminApp);
 
 // Fixed internal email the admin role's Firebase Auth account always uses

@@ -12,7 +12,7 @@ import {
   type User,
 } from 'firebase/auth';
 import { mustConfirmEmail } from '@shared/emailGate';
-import { auth } from '../firebase/config';
+import { auth, googlePopup } from '../firebase/config';
 import { createUserProfile, getUserProfile } from '../firebase/firestore';
 import { markSeen, watchSeen } from '../lib/seen';
 import type { UserProfile } from '../types';
@@ -140,7 +140,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signInWithGoogle = async () => {
     const provider = new GoogleAuthProvider();
-    await signInWithPopup(auth, provider);
+    await signInWithPopup(auth, provider, googlePopup);
   };
 
   const logOut = async () => {

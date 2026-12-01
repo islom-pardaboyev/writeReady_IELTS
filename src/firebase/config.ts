@@ -1,5 +1,13 @@
 import { initializeApp } from 'firebase/app';
-import { getAuth } from 'firebase/auth';
+import {
+  initializeAuth,
+  indexedDBLocalPersistence,
+  browserLocalPersistence,
+  browserSessionPersistence,
+  browserPopupRedirectResolver,
+  getRedirectResult,
+  getAuth,
+} from 'firebase/auth';
 import { getFirestore } from 'firebase/firestore';
 import { startAnalytics } from '../lib/analytics';
 
@@ -14,8 +22,39 @@ export const firebaseConfig = {
 };
 
 export const app = initializeApp(firebaseConfig);
-export const auth = getAuth(app);
+/**
+ * The same storage as getAuth() uses, but without its popup helper. On a phone
+ * (Telegram's Mini App included) getAuth() first loads Google's hidden sign-in
+ * frame (apis.google.com and firebaseapp.com/__/auth/iframe) and holds every
+ * sign-in, and the "who is signed in" answer, until it arrives; on a slow
+ * connection that was seconds, and up to a minute. Only the Google button
+ * needs that frame: it gets it from googlePopup below.
+ */
+export const auth = (() => {
+  try {
+    return initializeAuth(app, {
+      persistence: [indexedDBLocalPersistence, browserLocalPersistence, browserSessionPersistence],
+    });
+  } catch (e) {
+    // Only while developing: a hot reload runs this file again on the same app.
+    if (import.meta.env.DEV) return getAuth(app);
+    throw e;
+  }
+})();
 export const db = getFirestore(app);
+
+/** What "Continue with Google" passes to signInWithPopup. */
+export const googlePopup = browserPopupRedirectResolver;
+
+/**
+ * Loads Google's sign-in frame ahead of a click on "Continue with Google".
+ * Phones and Safari block a popup that opens after a wait, and the frame
+ * would otherwise load at the click. Called where that button is shown.
+ */
+export function warmGooglePopup(): void {
+  // With nothing to finish this only loads the frame, and answers null.
+  void getRedirectResult(auth, googlePopup).catch(() => {});
+}
 
 // Google Analytics (Firebase Analytics, GA4) starts only after the visitor
 // accepts it on the cookie notice. It never loads for anyone who declines, and

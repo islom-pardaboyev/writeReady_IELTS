@@ -15,6 +15,7 @@ import { AuthNotice } from '../components/auth/AuthNotice';
 import { EmailCodeSignIn } from '../components/auth/EmailCodeSignIn';
 import { TelegramSignIn } from '../components/auth/TelegramSignIn';
 import { inTelegram } from '../lib/telegramWebApp';
+import { warmGooglePopup } from '../firebase/config';
 import { PasswordRequirements } from '../components/auth/PasswordRequirements';
 import { unmetPasswordRules } from '../lib/passwordRules';
 import { peekInvite, tokenFromPath } from '../lib/centerInvite';
@@ -80,6 +81,8 @@ export function AuthPage() {
     });
     return () => { live = false; };
   }, [joinToken]);
+  // The Google button's popup must open straight from the click (phones and Safari block a late one).
+  useEffect(() => warmGooglePopup(), []);
   // While auth state is loading, show nothing (avoids a flash of the form before the redirect)
   if (authLoading) return null;
   // Already logged in — redirect immediately without rendering the form
