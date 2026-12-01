@@ -284,16 +284,33 @@ function horizontalBars(
 
 // ── Pie ──────────────────────────────────────────────────────────────────────
 
+/** Space between two pie labels on one side, for 18px text. */
+const PIE_LABEL_GAP = 26;
+
+/**
+ * A pie labelled the way exam charts are: each label sits just outside its
+ * own slice with a short line to it. Thin slices side by side (Wind 0.3%,
+ * Hydro 0.2%) would print on top of each other, so the ones near the top
+ * are shared out between the left and right, and labels on one side are
+ * pushed apart until none touch.
+ */
 function pieChart(p: Panel, top: number, w: number): { svg: string; height: number } {
   const t = titleBlock(p.title, top, w);
   const values = (p.series[0]?.values ?? []).map((v) => (typeof v === 'number' && v > 0 ? v : 0));
   const total = values.reduce((a, b) => a + b, 0) || 1;
-  const r = w >= WIDTH ? 190 : 165;
+  const unit = p.unit === '%' ? '%' : p.unit ? ` ${p.unit}` : '';
+  const labelOf = (i: number) => `${p.categories[i] ?? ''} ${fmt(values[i])}${unit}`.trim();
+  const SIZE = 18;
+  // The pie shrinks a little when a long label would not fit beside it.
+  const widest = Math.max(0, ...values.map((v, i) => (v ? textWidth(labelOf(i), SIZE) : 0)));
+  const r = Math.max(120, Math.min(w >= WIDTH ? 190 : 165, w / 2 - widest - 40));
   const cx = w / 2;
-  const cy = top + t.height + 60 + r;
+  const cy = top + t.height + 70 + r;
+
   let svg = t.svg;
+  // Angles run clockwise from 12 o'clock (-90°) to 270°.
   let angle = -Math.PI / 2;
-  const labels: string[] = [];
+  const slices: { i: number; mid: number; right: boolean }[] = [];
   values.forEach((v, i) => {
     if (!v) return;
     const sweep = (v / total) * Math.PI * 2;
@@ -306,17 +323,60 @@ function pieChart(p: Panel, top: number, w: number): { svg: string; height: numb
       // A 2px white edge keeps neighbouring slices apart.
       : `<path d="M${cx} ${cy}L${p1[0].toFixed(1)} ${p1[1].toFixed(1)}A${r} ${r} 0 ${large} 1 ${p2[0].toFixed(1)} ${p2[1].toFixed(1)}Z" fill="${color(i)}" stroke="${SURFACE}" stroke-width="2" stroke-linejoin="round"/>`;
     const mid = angle + sweep / 2;
-    const lx = cx + (r + 22) * Math.cos(mid);
-    const ly = cy + (r + 22) * Math.sin(mid);
-    const anchor = Math.cos(mid) > 0.15 ? 'start' : Math.cos(mid) < -0.15 ? 'end' : 'middle';
-    const unit = p.unit === '%' ? '%' : p.unit ? ` ${p.unit}` : '';
-    const label = `${p.categories[i] ?? ''} ${fmt(v)}${unit}`.trim();
-    labels.push(`<line x1="${cx + (r - 6) * Math.cos(mid)}" y1="${cy + (r - 6) * Math.sin(mid)}" x2="${cx + (r + 14) * Math.cos(mid)}" y2="${cy + (r + 14) * Math.sin(mid)}" stroke="${AXIS}" stroke-width="1.5"/>`);
-    labels.push(text(lx, ly + 6 + (Math.sin(mid) > 0.6 ? 10 : Math.sin(mid) < -0.6 ? -4 : 0), label, 18, { anchor, fill: INK }));
+    slices.push({ i, mid, right: Math.cos(mid) >= 0 });
     angle = a2;
   });
-  svg += labels.join('');
-  return { svg, height: t.height + 60 + 2 * r + 60 };
+
+  // Share the labels in the top part between both sides: the one nearest
+  // 12 o'clock moves across until the two sides are about even. Same for the bottom.
+  for (const upper of [true, false]) {
+    const zone = slices.filter((sl) => (upper ? Math.sin(sl.mid) < -0.6 : Math.sin(sl.mid) > 0.6));
+    const nearCentre = (sl: { mid: number }) => Math.abs(Math.cos(sl.mid));
+    for (;;) {
+      const left = zone.filter((sl) => !sl.right);
+      const right = zone.filter((sl) => sl.right);
+      const heavy = left.length - right.length > 1 ? left : right.length - left.length > 1 ? right : null;
+      if (!heavy) break;
+      const move = heavy.reduce((a, b) => (nearCentre(b) < nearCentre(a) ? b : a));
+      move.right = !move.right;
+    }
+  }
+
+  const lo = top + t.height + 16;
+  let bottom = cy + r;
+  for (const right of [true, false]) {
+    // Top to bottom along the circle's edge, so the lines never cross:
+    // clockwise on the right, anticlockwise on the left.
+    const key = (m: number) => (right ? (m > Math.PI ? m - 2 * Math.PI : m) : -(m < 0 ? m + 2 * Math.PI : m));
+    const side = slices.filter((sl) => sl.right === right).sort((a, b) => key(a.mid) - key(b.mid));
+    let prev = -Infinity;
+    const ys = side.map((sl) => {
+      const y = Math.max(cy + (r + 22) * Math.sin(sl.mid), prev + PIE_LABEL_GAP, lo);
+      prev = y;
+      return y;
+    });
+    // Pushed too far down at the bottom: move the column back up where there is room.
+    const hi = cy + r + 44;
+    for (let k = ys.length - 1; k >= 0; k--) {
+      const cap = k === ys.length - 1 ? hi : ys[k + 1] - PIE_LABEL_GAP;
+      if (ys[k] > cap && cap >= (k ? ys[k - 1] + PIE_LABEL_GAP : lo)) ys[k] = cap;
+    }
+    side.forEach((sl, k) => {
+      const y = ys[k];
+      // Just clear of the circle at this height.
+      const dy = y - 4 - cy;
+      const reach = Math.sqrt(Math.max(0, (r + 16) ** 2 - dy * dy));
+      const lx = right ? cx + Math.max(reach + 10, 22) : cx - Math.max(reach + 10, 22);
+      const ex = cx + (r - 4) * Math.cos(sl.mid);
+      const ey = cy + (r - 4) * Math.sin(sl.mid);
+      const bx = cx + (r + 10) * Math.cos(sl.mid);
+      const by = cy + (r + 10) * Math.sin(sl.mid);
+      svg += `<polyline points="${ex.toFixed(1)},${ey.toFixed(1)} ${bx.toFixed(1)},${by.toFixed(1)} ${(right ? lx - 5 : lx + 5).toFixed(1)},${(y - 6).toFixed(1)}" fill="none" stroke="${INK_2}" stroke-width="1.5" stroke-linejoin="round"/>`;
+      svg += text(lx, y, labelOf(sl.i), SIZE, { anchor: right ? 'start' : 'end', fill: INK });
+      bottom = Math.max(bottom, y + 8);
+    });
+  }
+  return { svg, height: bottom - top + 48 };
 }
 
 // ── Table ────────────────────────────────────────────────────────────────────
