@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { sizedImage } from '@/lib/sizedImage';
@@ -91,7 +91,7 @@ export function OptionRow({
 /** Green or red box after an answer, with a bold first line. */
 export function Feedback({ ok, title, children }: { ok: boolean; title: ReactNode; children?: ReactNode }) {
   return (
-    <div role="status" className={cn('flex flex-col gap-1 rounded-2xl p-3.5', ok ? 'bg-[var(--mx-ok-bg)]' : 'bg-[var(--mx-err-bg)]')}>
+    <div role="status" className={cn('mx-rise flex flex-col gap-1 rounded-2xl p-3.5', ok ? 'bg-[var(--mx-ok-bg)]' : 'bg-[var(--mx-err-bg)]')}>
       <div className={cn('text-[15px] font-extrabold', ok ? 'text-[var(--mx-ok-text)]' : 'text-[var(--mx-err-text)]')}>{title}</div>
       {children && <div className="text-[13px] leading-normal text-[var(--mx-body-2)]">{children}</div>}
     </div>
@@ -171,7 +171,7 @@ export function Segmented<T extends string>({ value, options, onChange, label }:
             aria-selected={on}
             onClick={() => onChange(o.value)}
             className={cn(
-              'rounded-[9px] py-2 text-center text-[13px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--mx-primary)]',
+              'rounded-[9px] py-2 text-center text-[13px] transition-[background-color,color,box-shadow] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--mx-primary)]',
               on ? 'bg-[var(--mx-tab)] font-bold text-[var(--mx-ink)] shadow-[0_1px_2px_rgba(0,0,0,.06)]' : 'font-semibold text-[var(--mx-muted)]',
             )}
           >
@@ -187,7 +187,7 @@ export function Segmented<T extends string>({ value, options, onChange, label }:
 export function Bar({ value, height, track = 'var(--mx-border)', fill = 'var(--mx-primary)', className = 'w-full' }: { value: number; height: number; track?: string; fill?: string; className?: string }) {
   return (
     <div className={cn('shrink-0 rounded-[9px]', className)} style={{ height, background: track }}>
-      <div className="h-full rounded-[9px]" style={{ width: `${Math.round(Math.min(1, Math.max(0, value)) * 100)}%`, background: fill }} />
+      <div className="h-full rounded-[9px] transition-[width] duration-300 ease-out motion-reduce:transition-none" style={{ width: `${Math.round(Math.min(1, Math.max(0, value)) * 100)}%`, background: fill }} />
     </div>
   );
 }
@@ -202,13 +202,19 @@ export function TopicPicture({
   /** At the top of the screen: load it first instead of when it scrolls near. */
   eager?: boolean;
 }) {
+  // The tint shows while the picture loads; the picture fades in over it.
+  const [loaded, setLoaded] = useState(false);
   return (
     <div className={cn('overflow-hidden dark:brightness-[.82]', className)} style={{ background: tint }}>
       {image ? (
         <img
           src={sizedImage(image, width)}
           alt=""
-          className="size-full object-cover"
+          ref={(el) => { if (!loaded && el?.complete && el.naturalWidth) setLoaded(true); }}
+          onLoad={() => setLoaded(true)}
+          onError={() => setLoaded(true)}
+          data-loaded={loaded || undefined}
+          className="mx-img size-full object-cover"
           loading={eager ? 'eager' : 'lazy'}
           decoding="async"
           fetchPriority={eager ? 'high' : 'auto'}
@@ -235,5 +241,35 @@ export function Example({ text }: { text: string }) {
       <strong className="not-italic text-[var(--mx-primary-text)]">{m[2]}</strong>
       {m[3]}”
     </>
+  );
+}
+
+/**
+ * A panel that opens and closes smoothly: its height grows or folds while the
+ * contents fade and slide a little (the .mx-collapse styles in src/index.css;
+ * instant with reduced motion). Closed, the contents stay in the page but
+ * can't be reached by tapping, Tab or a screen reader.
+ */
+export function Collapse({ open, id, children }: { open: boolean; id?: string; children: ReactNode }) {
+  return (
+    <div id={id} className="mx-collapse" data-open={open || undefined} inert={!open} aria-hidden={!open || undefined}>
+      <div>
+        <div className="mx-collapse-inner">{children}</div>
+      </div>
+    </div>
+  );
+}
+
+/** A grey placeholder bar or box while something loads. Put it inside <Skeletons>. */
+export function Skeleton({ className }: { className?: string }) {
+  return <div className={cn('rounded bg-[var(--mx-track)]', className)} />;
+}
+
+/** A pulsing group of <Skeleton> blocks, announced to screen readers as loading. */
+export function Skeletons({ label, className, children }: { label: string; className?: string; children: ReactNode }) {
+  return (
+    <div role="status" aria-busy aria-label={label} className={cn('mx-screen animate-pulse motion-reduce:animate-none', className)}>
+      {children}
+    </div>
   );
 }

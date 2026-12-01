@@ -1207,3 +1207,75 @@ html.tg-fullscreen .min-h-screen {
   font-family: "JetBrains Mono", ui-monospace, monospace;
   font-weight: 500;
 }
+
+/* Mini App motion: quick and small, and none at all with reduced motion.
+   .mx-screen  a new screen fades in (opacity only: a transform would move the
+               fixed bottom buttons while it runs).
+   .mx-rise    one block that appears: fades in and rises 6px.
+   .mx-stagger its children rise one after another (the first eight).
+   .mx-collapse / .mx-collapse-inner  a panel that opens and closes: its
+               height (grid rows 0fr → 1fr) and its contents (fade + slide). */
+@keyframes mx-fade {
+  from { opacity: 0; }
+}
+@keyframes mx-rise {
+  from { opacity: 0; transform: translateY(6px); }
+}
+.mx-collapse {
+  display: grid;
+  grid-template-rows: 0fr;
+}
+.mx-collapse[data-open] {
+  grid-template-rows: 1fr;
+}
+.mx-collapse > * {
+  min-height: 0;
+  overflow: hidden;
+}
+.mx-collapse-inner {
+  opacity: 0;
+  transform: translateY(-6px);
+}
+.mx-collapse[data-open] .mx-collapse-inner {
+  opacity: 1;
+  transform: none;
+}
+.mx-img {
+  opacity: 0;
+}
+.mx-img[data-loaded] {
+  opacity: 1;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .mx-screen {
+    animation: mx-fade 0.2s ease-out backwards;
+  }
+  .mx-rise,
+  .mx-stagger > * {
+    animation: mx-rise 0.28s cubic-bezier(0.215, 0.61, 0.355, 1) backwards;
+  }
+  .mx-stagger > :nth-child(2) { animation-delay: 35ms; }
+  .mx-stagger > :nth-child(3) { animation-delay: 70ms; }
+  .mx-stagger > :nth-child(4) { animation-delay: 105ms; }
+  .mx-stagger > :nth-child(5) { animation-delay: 140ms; }
+  .mx-stagger > :nth-child(6) { animation-delay: 175ms; }
+  .mx-stagger > :nth-child(7) { animation-delay: 210ms; }
+  .mx-stagger > :nth-child(n + 8) { animation-delay: 245ms; }
+  /* Closing: the contents fade first, then the height folds. */
+  .mx-collapse {
+    transition: grid-template-rows 0.24s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  .mx-collapse-inner {
+    transition: opacity 0.14s ease-in, transform 0.14s ease-in;
+  }
+  /* Opening: the height grows, the contents follow a moment later. */
+  .mx-collapse[data-open] {
+    transition-duration: 0.28s;
+  }
+  .mx-collapse[data-open] .mx-collapse-inner {
+    transition: opacity 0.22s ease-out 0.06s, transform 0.26s cubic-bezier(0.215, 0.61, 0.355, 1) 0.04s;
+  }
+  .mx-img {
+    transition: opacity 0.25s ease-out;
+  }
+}

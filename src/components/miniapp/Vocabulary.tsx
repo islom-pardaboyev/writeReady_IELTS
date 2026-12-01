@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
-import { ChevronDown, Search } from 'lucide-react';
+import { ChevronDown, Loader2, Search } from 'lucide-react';
 import { useTheme } from '@/hooks/useTheme';
 import { cn } from '@/lib/utils';
 import type { TelegramWebApp } from '@/lib/telegramWebApp';
 import { call, errorText, wordKey, type TopicSummary, type TopicView } from './api';
-import { Bar, Chip, Example, Feedback, Label, OptionRow, OutlineButton, PrimaryButton, Segmented, TopicPicture, type OptionState } from './ui';
+import { Bar, Chip, Collapse, Example, Feedback, Label, OptionRow, OutlineButton, PrimaryButton, Segmented, Skeleton, Skeletons, TopicPicture, type OptionState } from './ui';
 
 /**
  * Vocabulary in the Telegram Mini App: topics → a topic's words → exercises
@@ -144,7 +144,7 @@ export function Vocabulary({
       />
     );
   } else if (!detail) {
-    body = <Waiting error={error} onBack={back} />;
+    body = <Waiting screen={screen.name} error={error} onBack={back} />;
   } else if (screen.name === 'topic') {
     body = (
       <TopicScreen
@@ -160,21 +160,51 @@ export function Vocabulary({
     body = <ExamScreen topic={detail} initData={initData} signedIn={signedIn} />;
   }
 
-  return <div data-miniapp className="min-h-dvh">{body}</div>;
+  // A new key for each screen (and once its topic has loaded) fades the new one in.
+  const screenKey = `${screen.name}:${topicId ?? ''}:${detail ? 1 : 0}`;
+  return (
+    <div data-miniapp className="min-h-dvh">
+      <div key={screenKey} className="mx-screen">{body}</div>
+    </div>
+  );
 }
 
-function Waiting({ error, onBack }: { error: string | null; onBack: () => void }) {
+/** While a topic loads: the shape of the screen that is coming, or what went wrong. */
+function Waiting({ screen, error, onBack }: { screen: Screen['name']; error: string | null; onBack: () => void }) {
+  if (error) {
+    return (
+      <div className="flex min-h-[70dvh] flex-col items-center justify-center gap-4 px-6 text-center">
+        <p role="alert" className="text-[15px] text-[var(--mx-muted)]">{error}</p>
+        <div className="w-full max-w-[280px]"><OutlineButton onClick={onBack}>Back</OutlineButton></div>
+      </div>
+    );
+  }
+  if (screen === 'topic') {
+    return (
+      <Skeletons label="Opening the topic" className="mx-auto w-full max-w-[480px]">
+        <Skeleton className="-mt-[var(--tg-top,0px)] h-[calc(150px+var(--tg-top,0px))] w-full rounded-none" />
+        <div className="relative -mt-6 flex flex-col gap-4 rounded-t-3xl bg-[var(--mx-page)] px-[18px] pt-5">
+          <div className="flex flex-col gap-2.5">
+            <Skeleton className="h-7 w-1/2 rounded-lg" />
+            <Skeleton className="h-1.5 w-full rounded-full" />
+          </div>
+          <Skeleton className="h-[38px] rounded-xl" />
+          {[0, 1, 2, 3, 4].map((i) => (
+            <Skeleton key={i} className="h-[52px] rounded-2xl" />
+          ))}
+        </div>
+      </Skeletons>
+    );
+  }
   return (
-    <div className="flex min-h-[70dvh] flex-col items-center justify-center gap-4 px-6 text-center">
-      {error ? (
-        <>
-          <p role="alert" className="text-[15px] text-[var(--mx-muted)]">{error}</p>
-          <div className="w-full max-w-[280px]"><OutlineButton onClick={onBack}>Back</OutlineButton></div>
-        </>
-      ) : (
-        <p role="status" className="text-[15px] text-[var(--mx-muted)]">Opening the topic…</p>
-      )}
-    </div>
+    <Skeletons label={screen === 'exam' ? 'Opening the exam questions' : 'Opening the exercises'} className="mx-auto flex w-full max-w-[480px] flex-col gap-4 px-[18px] pt-[22px]">
+      <Skeleton className="h-4 w-1/3" />
+      <Skeleton className="h-[38px] rounded-xl" />
+      <Skeleton className="h-[150px] rounded-[22px]" />
+      {[0, 1, 2].map((i) => (
+        <Skeleton key={i} className="h-[58px] rounded-2xl" />
+      ))}
+    </Skeletons>
   );
 }
 
@@ -228,7 +258,7 @@ function TopicsScreen({
           <button
             type="button"
             onClick={() => onOpen(resume.id)}
-            className="flex items-center gap-3 rounded-[20px] bg-[var(--mx-primary)] p-3.5 text-left text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--mx-primary)] focus-visible:ring-offset-2"
+            className="mx-rise flex items-center gap-3 rounded-[20px] bg-[var(--mx-primary)] p-3.5 text-left text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--mx-primary)] focus-visible:ring-offset-2"
           >
             <TopicPicture name={resume.name} tint="#5A51DE" image={resume.image} width={52} eager className="size-[52px] shrink-0 rounded-[14px]" letterClass="text-xl !text-white/60" />
             <div className="flex flex-1 flex-col gap-1.5">
@@ -250,17 +280,18 @@ function TopicsScreen({
             <OutlineButton onClick={onRetry}>Try again</OutlineButton>
           </div>
         ) : !topics ? (
-          <div className="grid grid-cols-2 gap-3" aria-busy aria-label="Loading topics">
+          <Skeletons label="Loading topics" className="grid grid-cols-2 gap-3">
             {Array.from({ length: 4 }, (_, i) => (
-              <div key={i} className="flex animate-pulse flex-col gap-2.5 rounded-[18px] border border-[var(--mx-border)] bg-[var(--mx-card)] p-2 motion-reduce:animate-none">
-                <div className="h-[104px] rounded-xl bg-[var(--mx-track)]" />
-                <div className="mx-1.5 mb-1.5 h-4 w-2/3 rounded bg-[var(--mx-track)]" />
+              <div key={i} className="flex flex-col gap-2.5 rounded-[18px] border border-[var(--mx-border)] bg-[var(--mx-card)] p-2">
+                <Skeleton className="h-[104px] rounded-xl" />
+                <Skeleton className="mx-1.5 h-4 w-2/3" />
+                <Skeleton className="mx-1.5 mb-1.5 h-1 rounded-full" />
               </div>
             ))}
-          </div>
+          </Skeletons>
         ) : (
           <>
-            <div className="grid grid-cols-[repeat(2,minmax(0,1fr))] gap-3">
+            <div className="mx-stagger grid grid-cols-[repeat(2,minmax(0,1fr))] gap-3">
               {visible.map((t) => (
                 <button
                   key={t.id}
@@ -307,7 +338,14 @@ function TopicScreen({
   onLearned: (learned: string[]) => void;
   onTab: (tab: 'exercises' | 'exam') => void;
 }) {
-  const [open, setOpen] = useState(0);
+  // Each word opens and closes on its own; the first starts open.
+  const [open, setOpen] = useState<Set<string>>(() => new Set(topic.words[0] ? [topic.words[0].word] : []));
+  const toggleOpen = (word: string) =>
+    setOpen((o) => {
+      const n = new Set(o);
+      if (!n.delete(word)) n.add(word);
+      return n;
+    });
   const [saving, setSaving] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const learned = new Set(topic.learned);
@@ -359,18 +397,18 @@ function TopicScreen({
 
         {error && <p role="alert" className="text-[13px] text-[var(--mx-err-text)]">{error}</p>}
 
-        <ul className="flex flex-col gap-2">
+        <ul className="mx-stagger flex flex-col gap-2">
           {topic.words.map((w, i) => {
-            const isOpen = open === i;
+            const isOpen = open.has(w.word);
             const known = learned.has(wordKey(w.word));
             const panel = `word-${i}`;
             return (
-              <li key={w.word} className={cn('rounded-2xl border-[1.5px] bg-[var(--mx-card)]', isOpen ? 'border-[var(--mx-tint-border)]' : 'border-[var(--mx-border)]')}>
+              <li key={w.word} className={cn('rounded-2xl border-[1.5px] bg-[var(--mx-card)] transition-colors duration-200', isOpen ? 'border-[var(--mx-tint-border)]' : 'border-[var(--mx-border)]')}>
                 <button
                   type="button"
                   aria-expanded={isOpen}
                   aria-controls={panel}
-                  onClick={() => setOpen(isOpen ? -1 : i)}
+                  onClick={() => toggleOpen(w.word)}
                   className="flex w-full items-center gap-3 rounded-2xl p-3.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--mx-primary)]"
                 >
                   <span className="flex flex-1 flex-wrap items-baseline gap-2">
@@ -383,8 +421,8 @@ function TopicScreen({
                     aria-hidden
                   />
                 </button>
-                {isOpen && (
-                  <div id={panel} className="flex flex-col gap-3 px-3.5 pb-3.5">
+                <Collapse open={isOpen} id={panel}>
+                  <div className="flex flex-col gap-3 px-3.5 pb-3.5">
                     <div className="flex flex-col gap-1">
                       <Label>MEANING</Label>
                       <div className="text-[14px] leading-normal">{w.meaning}</div>
@@ -410,7 +448,7 @@ function TopicScreen({
                       {known ? '✓ Learned — undo' : 'Mark as learned'}
                     </button>
                   </div>
-                )}
+                </Collapse>
               </li>
             );
           })}
@@ -520,7 +558,7 @@ function ExercisesScreen({
 
       {tab === 'abc' ? (
         <>
-          <div className="flex flex-1 flex-col gap-4 p-[18px]">
+          <div key={`abc:${qIndex}`} className="mx-rise flex flex-1 flex-col gap-4 p-[18px]">
             {!q ? (
               <p className="py-8 text-center text-[14px] text-[var(--mx-muted)]">No questions for this topic yet.</p>
             ) : (
@@ -567,7 +605,7 @@ function ExercisesScreen({
         </>
       ) : (
         <>
-          <div className="flex flex-1 flex-col gap-3.5 p-[18px]">
+          <div key={`story:${storyIndex}`} className="mx-rise flex flex-1 flex-col gap-3.5 p-[18px]">
             {!story ? (
               <p className="py-8 text-center text-[14px] text-[var(--mx-muted)]">No story for this topic yet.</p>
             ) : (
@@ -665,7 +703,7 @@ function ExamScreen({ topic, initData, signedIn }: { topic: TopicView; initData:
           No exam questions for this topic yet.
         </p>
       ) : (
-        <ul className="flex flex-col gap-3">
+        <ul className="mx-stagger flex flex-col gap-3">
           {topic.exam.map((e) => (
             <li key={e.id} className="flex flex-col gap-3 rounded-[20px] border border-[var(--mx-border)] bg-[var(--mx-card)] p-4">
               <div className="flex items-center justify-between gap-2">
@@ -679,17 +717,17 @@ function ExamScreen({ topic, initData, signedIn }: { topic: TopicView; initData:
                   type="button"
                   disabled={!signedIn || !!opening || !e.mock}
                   onClick={() => open(e, 'mock')}
-                  className="flex h-11 items-center justify-center rounded-xl bg-[var(--mx-primary)] text-[14px] font-bold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--mx-primary)] focus-visible:ring-offset-2 active:bg-[var(--mx-primary-dark)] disabled:opacity-50"
+                  className="flex h-11 items-center justify-center gap-2 rounded-xl bg-[var(--mx-primary)] text-[14px] font-bold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--mx-primary)] focus-visible:ring-offset-2 active:bg-[var(--mx-primary-dark)] disabled:opacity-50"
                 >
-                  {opening === `${e.id}:mock` ? 'Opening…' : 'Mock mode'}
+                  {opening === `${e.id}:mock` ? <><Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden />Opening…</> : 'Mock mode'}
                 </button>
                 <button
                   type="button"
                   disabled={!signedIn || !!opening || !e.practice}
                   onClick={() => open(e, 'practice')}
-                  className="flex h-[47px] items-center justify-center rounded-xl border-[1.5px] border-[var(--mx-tint-border)] bg-[var(--mx-card)] text-[14px] font-bold text-[var(--mx-primary-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--mx-primary)] active:bg-[var(--mx-tint-2)] disabled:opacity-50"
+                  className="flex h-[47px] items-center justify-center gap-2 rounded-xl border-[1.5px] border-[var(--mx-tint-border)] bg-[var(--mx-card)] text-[14px] font-bold text-[var(--mx-primary-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--mx-primary)] active:bg-[var(--mx-tint-2)] disabled:opacity-50"
                 >
-                  {opening === `${e.id}:practice` ? 'Opening…' : 'Practice mode'}
+                  {opening === `${e.id}:practice` ? <><Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden />Opening…</> : 'Practice mode'}
                 </button>
               </div>
             </li>

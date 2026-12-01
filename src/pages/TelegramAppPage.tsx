@@ -9,7 +9,7 @@ import { LogoLoader } from '@/components/ui/LogoLoader';
 import { Button } from '@/components/ui/Button';
 import { Vocabulary } from '@/components/miniapp/Vocabulary';
 import { call, ApiError } from '@/components/miniapp/api';
-import { Chip, OptionRow, OutlineButton, PrimaryButton, type OptionState } from '@/components/miniapp/ui';
+import { Chip, OptionRow, OutlineButton, PrimaryButton, Skeleton, Skeletons, type OptionState } from '@/components/miniapp/ui';
 import { PLAN_INFO, effectivePlan } from '@/lib/plans';
 import { sanitizeHtml } from '@/lib/sanitizeHtml';
 import { TELEGRAM_BOT_URL } from '@/lib/links';
@@ -133,7 +133,7 @@ function QuestionCard({
         <div
           role="status"
           className={cn(
-            'rounded-xl px-3 py-2.5 text-[13px] leading-[1.45]',
+            'mx-rise rounded-xl px-3 py-2.5 text-[13px] leading-[1.45]',
             answered.right ? 'bg-[var(--mx-ok-bg)] text-[var(--mx-ok-strong)]' : 'bg-[var(--mx-err-bg)] text-[var(--mx-err-strong)]',
           )}
         >
@@ -182,7 +182,7 @@ function Hero({ state, tgUser }: { state: AppState; tgUser: TgUser | undefined }
     <section
       aria-label="Your streak"
       // Under Telegram's floating buttons in fullscreen, so the colour reaches the top of the screen.
-      className="-mt-[var(--tg-top,0px)] bg-[image:var(--mx-hero)] pt-[calc(var(--tg-top,0px)+20px)] pb-[72px] text-white"
+      className="mx-screen -mt-[var(--tg-top,0px)] bg-[image:var(--mx-hero)] pt-[calc(var(--tg-top,0px)+20px)] pb-[72px] text-white"
     >
       <div className="mx-auto flex w-full max-w-[480px] flex-col gap-[18px] px-5">
         <div className="flex items-center gap-3">
@@ -202,7 +202,7 @@ function Hero({ state, tgUser }: { state: AppState; tgUser: TgUser | undefined }
               <span
                 aria-hidden
                 className={cn(
-                  'box-border flex size-[34px] items-center justify-center rounded-full',
+                  'box-border flex size-[34px] items-center justify-center rounded-full transition-colors duration-300',
                   d.answered ? 'bg-white' : d.today ? 'border-[2.5px] border-white' : 'border-[1.5px] border-white/35',
                 )}
               >
@@ -432,14 +432,16 @@ export function TelegramAppPage() {
       requestAnimationFrame(() => extraRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
     });
 
-  const showMistakes = () =>
-    run('mistakes', async () => {
+  /** Opens the list at once; cards stand in for it until it comes. */
+  const showMistakes = () => {
+    setView('mistakes');
+    window.scrollTo(0, 0);
+    void run('mistakes', async () => {
       await saving.current;
       const r = await call<{ mistakes: Question[] }>({ action: 'mistakes', initData });
       setMistakes(r.mistakes);
-      setView('mistakes');
-      window.scrollTo(0, 0);
     });
+  };
 
   const connect = () =>
     run('connect', async () => {
@@ -453,9 +455,10 @@ export function TelegramAppPage() {
       app?.close();
     });
 
-  const shell = (children: React.ReactNode) => (
+  /** `fade` off for the loading screen, whose logo takes over from the splash without a blink. */
+  const shell = (children: React.ReactNode, fade = true) => (
     <div data-miniapp className="min-h-dvh">
-      <main className="mx-auto w-full max-w-[480px] px-4 pb-10 pt-5">{children}</main>
+      <main className={cn('mx-auto w-full max-w-[480px] px-4 pb-10 pt-5', fade && 'mx-screen')}>{children}</main>
     </div>
   );
 
@@ -485,6 +488,7 @@ export function TelegramAppPage() {
         <LogoLoader />
         <p role="status" className="mt-6 text-[var(--mx-muted)]">Opening WriteReady…</p>
       </div>,
+      false,
     );
   }
 
@@ -522,11 +526,26 @@ export function TelegramAppPage() {
           </p>
         </div>
         {errorLine}
-        {mistakes && mistakes.length === 0 ? (
-          <p className={cn(card, 'p-6 text-center text-[14px] text-[var(--mx-muted)]')}>No mistakes to review. Nice work!</p>
+        {!mistakes ? (
+          pending === 'mistakes' || !error ? (
+            <Skeletons label="Loading your mistakes" className="flex flex-col gap-3">
+              {[0, 1, 2].map((i) => (
+                <div key={i} className={cn(card, 'flex flex-col gap-3 rounded-[20px] p-4')}>
+                  <Skeleton className="h-6 w-32 rounded-full" />
+                  <Skeleton className="h-4 w-full" />
+                  <Skeleton className="h-4 w-2/3" />
+                  <Skeleton className="h-[52px] rounded-[14px]" />
+                </div>
+              ))}
+            </Skeletons>
+          ) : (
+            <OutlineButton onClick={showMistakes}>Try again</OutlineButton>
+          )
+        ) : mistakes.length === 0 ? (
+          <p className={cn(card, 'mx-rise p-6 text-center text-[14px] text-[var(--mx-muted)]')}>No mistakes to review. Nice work!</p>
         ) : (
-          <ol className="flex flex-col gap-3">
-            {mistakes?.map((q) => {
+          <ol className="mx-stagger flex flex-col gap-3">
+            {mistakes.map((q) => {
               const right = q.options.find((o) => o.letter === q.rightLetter);
               return (
                 <li key={q.id} className={cn(card, 'flex flex-col gap-3 rounded-[20px] p-4')}>
@@ -594,7 +613,7 @@ export function TelegramAppPage() {
   return (
     <div data-miniapp className="min-h-dvh">
       <Hero state={state} tgUser={app?.initDataUnsafe?.user} />
-      <main className="relative mx-auto -mt-14 flex w-full max-w-[480px] flex-col gap-3.5 px-4 pb-6">
+      <main className="mx-stagger relative mx-auto -mt-14 flex w-full max-w-[480px] flex-col gap-3.5 px-4 pb-6">
         <section className="flex flex-col gap-3 rounded-[22px] bg-[var(--mx-card)] p-[18px] shadow-[var(--mx-hero-shadow)]" aria-label="Today's question">
           {today ? (
             <QuestionCard
@@ -614,13 +633,13 @@ export function TelegramAppPage() {
         {errorLine}
 
         {!extra && pending === 'more' && (
-          <section className={cn(card, 'rounded-[22px] p-[18px]')} aria-label="Loading one more question" aria-busy>
-            <div className="flex animate-pulse flex-col gap-3 motion-reduce:animate-none">
-              <div className="h-6 w-40 rounded-full bg-[var(--mx-track)]" />
-              <div className="h-4 w-full rounded bg-[var(--mx-track)]" />
-              <div className="h-4 w-3/4 rounded bg-[var(--mx-track)]" />
-              {[0, 1, 2].map((i) => <div key={i} className="h-12 rounded-[14px] bg-[var(--mx-track)]" />)}
-            </div>
+          <section className={cn(card, 'rounded-[22px] p-[18px]')}>
+            <Skeletons label="Loading one more question" className="flex flex-col gap-3">
+              <Skeleton className="h-6 w-40 rounded-full" />
+              <Skeleton className="h-4 w-full" />
+              <Skeleton className="h-4 w-3/4" />
+              {[0, 1, 2].map((i) => <Skeleton key={i} className="h-12 rounded-[14px]" />)}
+            </Skeletons>
           </section>
         )}
 
@@ -682,7 +701,8 @@ export function TelegramAppPage() {
 
         {state.connected ? (
           <section className="flex flex-col gap-2" aria-label="WriteReady website">
-            <h2 className="px-1 pt-1 text-[13px] font-bold text-[var(--mx-muted)]">
+            <h2 className="flex items-center gap-1.5 px-1 pt-1 text-[13px] font-bold text-[var(--mx-muted)]">
+              {!signedIn && signInUid && <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden />}
               {signedIn
                 ? 'Your account'
                 : signInUid
@@ -703,7 +723,11 @@ export function TelegramAppPage() {
                 >
                   <span aria-hidden className="size-2 rounded-full bg-[var(--mx-primary)]" />
                   <span className="flex-1 text-[15px] font-semibold">{label}</span>
-                  {(to === '/pricing' ? planLabel : meta) && <span className="text-[12px] text-[var(--mx-muted)]">{to === '/pricing' ? planLabel : meta}</span>}
+                  {to === '/pricing' && signedIn && !profile ? (
+                    <Skeletons label="Loading your plan"><Skeleton className="h-3 w-10" /></Skeletons>
+                  ) : (
+                    (to === '/pricing' ? planLabel : meta) && <span className="mx-rise text-[12px] text-[var(--mx-muted)]">{to === '/pricing' ? planLabel : meta}</span>
+                  )}
                   <ChevronRight className="size-4 text-[var(--mx-icon)]" aria-hidden />
                 </button>
               ))}
