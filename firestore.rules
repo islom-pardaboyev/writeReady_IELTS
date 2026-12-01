@@ -205,6 +205,21 @@ service cloud.firestore {
       allow read: if isSelf(uid);
     }
 
+    // Vocabulary topics for the Telegram Mini App (api/_lib/vocab/model.ts):
+    // the topic, and its vocab_words, vocab_abc, vocab_stories and vocab_exam.
+    // Students get published topics through api/tg-app (Admin SDK). Every
+    // write goes through api/vocab-admin, which checks the content first, so
+    // even the admin only reads here.
+    match /vocab_topics/{topicId} {
+      allow read: if isAdmin();
+      allow write: if false;
+
+      match /{part}/{itemId} {
+        allow read: if isAdmin() && part in ['vocab_words', 'vocab_abc', 'vocab_stories', 'vocab_exam'];
+        allow write: if false;
+      }
+    }
+
     // ── Telegram student bot ──────────────────────────────────────────────
 
     // Written and read only by api/ with the Admin SDK (api/_lib/studentBot.ts).
@@ -359,6 +374,12 @@ service cloud.firestore {
 
     match /announcements/{id} {
       allow read: if true;
+    }
+
+    // Students' IELTS results (home page and /results). Anyone may read the
+    // ones switched on; the admin writes through the wildcard at the top.
+    match /studentResults/{id} {
+      allow read: if resource.data.get('visible', false) == true;
     }
 
     // The blog is public, but only what has been published. The index and the
