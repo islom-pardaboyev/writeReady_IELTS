@@ -5,11 +5,15 @@ import { cronAllowed } from '../cronAuth.js';
 import { botApi } from '../telegramApi.js';
 import { handleInboxUpdate, reviewChatId, type InboxUpdate } from '../questionInbox/inbox.js';
 import { claudeReader } from '../questionInbox/read.js';
+import { db } from '../db.js';
+import { handleVocabMessage, type VocabMessage } from '../vocabBot/bot.js';
+import { claudeWriter } from '../vocabBot/generate.js';
 
 /**
  * @writeready_bot's webhook (TELEGRAM_TOKEN): posts in the admin's question
  * channel and the Publish / Skip / replies on their previews
- * (api/_lib/questionInbox). The student bot has its own, /api/telegram.
+ * (api/_lib/questionInbox), and in its private chat the vocabulary topic
+ * maker behind a login (api/_lib/vocabBot). The student bot has its own, /api/telegram.
  *
  * Connect it once after deploying (needs the CRON_SECRET):
  *   curl -H "Authorization: Bearer $CRON_SECRET" "https://www.writeready.uz/api/question-bot"
@@ -61,11 +65,18 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (update && typeof update.update_id === 'number') {
     try {
       initFirebase();
-      await handleInboxUpdate(update, () => {
+      const apiKey = () => {
         const key = process.env.ANTHROPIC_API_KEY;
         if (!key) throw new Error('ANTHROPIC_API_KEY is not set');
-        return claudeReader(key);
-      });
+        return key;
+      };
+      const handled = await handleInboxUpdate(update, () => claudeReader(apiKey()));
+      // A private message the inbox did not take: vocabulary topics (api/_lib/vocabBot).
+      if (!handled && update.message) {
+        await handleVocabMessage(update.message as unknown as VocabMessage, {
+          fs: db(), tg: bot.tg, download: bot.download, ask: () => claudeWriter(apiKey()),
+        });
+      }
     } catch (e) {
       console.error('question-bot: update failed:', e);
     }

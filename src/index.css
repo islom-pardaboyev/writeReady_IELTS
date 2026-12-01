@@ -1112,3 +1112,98 @@ html.tg-fullscreen .h-dvh {
 html.tg-fullscreen .min-h-screen {
   min-height: calc(100vh - var(--tg-top) - var(--tg-bottom));
 }
+
+/* ── Telegram Mini App (/app) ─────────────────────────────────────────────
+   The colours of the Mini App design (handoff "Vocabulary Mini App"), used by
+   src/pages/TelegramAppPage.tsx and src/components/miniapp/. Light is the
+   design's exact values; dark is the same roles on the site's slate. */
+[data-miniapp] {
+  --mx-page: #f6f7fb;
+  --mx-card: #ffffff;
+  --mx-ink: #111827;
+  --mx-body: #1f2937;
+  --mx-body-2: #374151;
+  --mx-muted: #5b6172;
+  --mx-subtle: #7a8090;
+  --mx-icon: #9aa0ae;
+  --mx-border: #ecedf3;
+  --mx-border-2: #e3e5ec;
+  --mx-border-3: #e6e8ef;
+  --mx-divider: #f0f1f5;
+  --mx-badge: #f1f2f6;
+  --mx-track: #e9eaf0;
+  --mx-tab: #ffffff;
+  --mx-primary: #3f35c9;
+  --mx-primary-text: #3f35c9;
+  --mx-primary-dark: #2b22a8;
+  --mx-tint: #eeedfd;
+  --mx-tint-2: #f4f3ff;
+  --mx-tint-border: #d8d6fb;
+  --mx-ok: #16a34a;
+  --mx-ok-text: #15803d;
+  --mx-ok-strong: #166534;
+  --mx-ok-bg: #ecfdf3;
+  --mx-err: #dc2626;
+  --mx-err-text: #b42318;
+  --mx-err-strong: #991b1b;
+  --mx-err-bg: #fef3f2;
+  --mx-warn: #f5a524;
+  --mx-warn-text: #7a4a06;
+  --mx-warn-bg: #fff7e6;
+  --mx-yellow: #ffd66b;
+  --mx-dark-card: #111827;
+  --mx-dark-card-text: #c7c9d3;
+  --mx-disabled: #b9bdc9;
+  --mx-hero: linear-gradient(160deg, #4a40dc, #3a2fc4);
+  --mx-hero-shadow: 0 10px 30px -12px rgba(30, 27, 75, 0.25);
+  --mx-cta-shadow: 0 8px 20px -8px rgba(63, 53, 201, 0.6);
+  background: var(--mx-page);
+  color: var(--mx-ink);
+  font-family: "Plus Jakarta Sans", system-ui, sans-serif;
+  /* The design leaves line height to the browser; sizes that need more set it themselves. */
+  line-height: normal;
+  -webkit-font-smoothing: antialiased;
+}
+.dark [data-miniapp] {
+  --mx-page: #0f172a;
+  --mx-card: #1e293b;
+  --mx-ink: #f1f5f9;
+  --mx-body: #e2e8f0;
+  --mx-body-2: #cbd5e1;
+  --mx-muted: #94a3b8;
+  --mx-subtle: #94a3b8;
+  --mx-icon: #64748b;
+  --mx-border: #334155;
+  --mx-border-2: #3b4a60;
+  --mx-border-3: #3b4a60;
+  --mx-divider: #273449;
+  --mx-badge: #273449;
+  --mx-track: #273449;
+  --mx-tab: #334155;
+  --mx-primary: #4f46e5;
+  --mx-primary-text: #a5b4fc;
+  --mx-primary-dark: #4338ca;
+  --mx-tint: rgba(99, 102, 241, 0.18);
+  --mx-tint-2: rgba(99, 102, 241, 0.12);
+  --mx-tint-border: rgba(129, 140, 248, 0.45);
+  --mx-ok: #22c55e;
+  --mx-ok-text: #4ade80;
+  --mx-ok-strong: #86efac;
+  --mx-ok-bg: rgba(34, 197, 94, 0.14);
+  --mx-err: #ef4444;
+  --mx-err-text: #f87171;
+  --mx-err-strong: #fca5a5;
+  --mx-err-bg: rgba(239, 68, 68, 0.14);
+  --mx-warn-text: #fcd34d;
+  --mx-warn-bg: rgba(245, 165, 36, 0.14);
+  --mx-dark-card: #020617;
+  --mx-dark-card-text: #94a3b8;
+  --mx-disabled: #475569;
+  --mx-hero: linear-gradient(160deg, #312e81, #1e1b4b);
+  --mx-hero-shadow: 0 10px 30px -12px rgba(0, 0, 0, 0.6);
+  --mx-cta-shadow: 0 8px 20px -8px rgba(0, 0, 0, 0.6);
+}
+.mx-mono {
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-weight: 500;
+}

@@ -61,11 +61,21 @@ interface Task2 {
 }
 
 /**
- * A question to open with, from a sample-answer page's "Write your own
- * answer" button: /writing/quick?task=2&q=<question id>.
+ * A question to open with:
+ * - from a sample-answer page's "Write your own answer" button:
+ *   /writing/quick?task=2&q=<question id>.
+ * - from the Telegram Mini App's Vocabulary exam questions ("Mock mode"):
+ *   /writing/quick?task=2&text=<the question>. It is not in the bank, so it
+ *   gets an id made from its text, which keeps a draft with its question.
  */
-function readPreload(params: URLSearchParams): { task: 1 | 2; id: string } | null {
+function readPreload(params: URLSearchParams): { task: 1 | 2; id: string; text?: string } | null {
   const task = params.get("task") === "1" ? 1 : params.get("task") === "2" ? 2 : null;
+  const text = (params.get("text") ?? "").trim().slice(0, 2000);
+  if (task && text) {
+    let h = 2166136261;
+    for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
+    return { task, id: `vocab-${(h >>> 0).toString(36)}`, text };
+  }
   const id = params.get("q") ?? "";
   return task && /^[\w-]{1,128}$/.test(id) ? { task, id } : null;
 }
@@ -189,7 +199,7 @@ function Quick({ source = "bank" }: { source?: QuickSource }) {
           // The question a sample-answer page sent the student here to write.
           // A question added since the browser saved its list is read directly.
           const list = preload.task === 1 ? t1Docs : t2Docs;
-          let wanted = list.find((p) => p.id === preload.id) ?? null;
+          let wanted = preload.text ? { id: preload.id, report: preload.text } : (list.find((p) => p.id === preload.id) ?? null);
           if (!wanted) {
             const snap = await getDoc(doc(db, preload.task === 1 ? "task1_reports" : "task2_reports", preload.id)).catch(() => null);
             const report = snap?.exists() ? snap.data().report : undefined;

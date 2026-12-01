@@ -1,0 +1,142 @@
+import type { Timestamp } from 'firebase-admin/firestore';
+
+/**
+ * The Vocabulary data the admin panel edits (Admin -> Vocabulary), as laid out
+ * in the design handoff "WriteReady Admin — Vocabulary Section" (Data model).
+ *
+ * Firestore, not SQL, so each "table" is a collection:
+ *
+ *   vocab_topics/{topicId}                       Topic
+ *   vocab_topics/{topicId}/vocab_words/{id}      Word
+ *   vocab_topics/{topicId}/vocab_abc/{id}        AbcQuestion
+ *   vocab_topics/{topicId}/vocab_stories/{id}    Story, with its StoryBlanks inside as `blanks`
+ *   vocab_topics/{topicId}/vocab_exam/{id}       ExamQuestion
+ *
+ * `topic_id` / `story_id` from the handoff are the parent document, so they are
+ * not stored again. StoryBlanks live in their story: they come from the
+ * story's {1}, {2}, … and are always saved together with it.
+ *
+ * The subcollection names carry a `vocab_` prefix so a collection-group query
+ * (all words of all topics) can never pick up another feature's `words`.
+ *
+ * Every write goes through api/vocab-admin (Admin SDK), which checks the
+ * Validation rules; firestore.rules lets the admin read, never write.
+ * The Mini App reads only topics with status "published".
+ */
+
+export const VOCAB_TOPICS = 'vocab_topics';
+export const VOCAB_WORDS = 'vocab_words';
+export const VOCAB_ABC = 'vocab_abc';
+export const VOCAB_STORIES = 'vocab_stories';
+export const VOCAB_EXAM = 'vocab_exam';
+
+/** Raised by api/_lib/vocab/migrate.ts; topics without it are the old one-document format. */
+export const VOCAB_SCHEMA = 2;
+
+export const LEVELS = ['B1', 'B2–C1', 'C1+'] as const;
+export type Level = (typeof LEVELS)[number];
+
+export const STATUSES = ['draft', 'published'] as const;
+export type TopicStatus = (typeof STATUSES)[number];
+
+export const PARTS_OF_SPEECH = ['verb', 'noun', 'adj', 'adverb', 'phrase', 'collocation'] as const;
+export type PartOfSpeech = (typeof PARTS_OF_SPEECH)[number];
+
+export const TASK_TYPES = ['task1', 'task2'] as const;
+export type TaskType = (typeof TASK_TYPES)[number];
+
+/** How many of each a topic needs before it can be published ("Ready to publish"). */
+export const PUBLISH_MINIMUMS = { words: 10, abc: 5, stories: 1, exam: 1 } as const;
+
+/** A topic id is a short slug, fixed once the topic exists: students' progress is keyed by it. */
+export const TOPIC_ID = /^[a-z0-9-]{1,60}$/;
+
+export interface TopicCounts {
+  words: number;
+  abc: number;
+  stories: number;
+  exam: number;
+}
+
+/** vocab_topics/{id}. The id is the slug. */
+export interface TopicDoc {
+  name: string;
+  slug: string;
+  description: string;
+  level: Level;
+  order: number;
+  /** "/api/blog-image?id=…" (uploaded in the admin panel, same site) or an https:// address. */
+  cover_image_url: string | null;
+  /** Background of the thumbnail, and of the whole tile when there is no cover. "#RRGGBB". */
+  tint: string;
+  status: TopicStatus;
+  /**
+   * How many of each the topic holds. Kept by the API on every write, so the
+   * list page and the publish checklist need no read of the subcollections.
+   */
+  counts: TopicCounts;
+  schema: typeof VOCAB_SCHEMA;
+  updated_at: Timestamp;
+}
+
+/** vocab_topics/{topicId}/vocab_words/{id} */
+export interface WordDoc {
+  word: string;
+  part_of_speech: PartOfSpeech;
+  meaning: string;
+  /** The target word wrapped in *asterisks*, exactly once: "Overfishing has *depleted* stocks." */
+  example: string;
+  warning: string | null;
+  order: number;
+}
+
+/** vocab_topics/{topicId}/vocab_abc/{id} */
+export interface AbcQuestionDoc {
+  /** The word this question tests (a vocab_words id in the same topic), or null. */
+  word_id: string | null;
+  /** Contains "___" where the answer goes. */
+  sentence: string;
+  options: [string, string, string];
+  correct_index: 0 | 1 | 2;
+  /** Shown after the student answers. */
+  explanation: string;
+  order: number;
+}
+
+/** One StoryBlank, inside its story. `index` matches {index} in the story text. */
+export interface StoryBlank {
+  index: number;
+  correct_answer: string;
+  wrong_options: string[];
+}
+
+/** vocab_topics/{topicId}/vocab_stories/{id} */
+export interface StoryDoc {
+  title: string;
+  /** Contains {1}, {2}, … for the blanks. */
+  text: string;
+  blanks: StoryBlank[];
+  order: number;
+}
+
+/** vocab_topics/{topicId}/vocab_exam/{id} */
+export interface ExamQuestionDoc {
+  task_type: TaskType;
+  prompt: string;
+  mock_enabled: boolean;
+  /** Minutes. Must be above 0 while mock_enabled. */
+  time_limit_min: number;
+  practice_enabled: boolean;
+  hint: string | null;
+  /** The words the AI looks for in the student's answer. */
+  target_words: string[];
+  order: number;
+}
+
+/** The documents as the API sends them: each with its id, timestamps as ISO strings. */
+export type WithId<T> = T & { id: string };
+export type Topic = WithId<Omit<TopicDoc, 'updated_at'> & { updated_at: string | null }>;
+export type Word = WithId<WordDoc>;
+export type AbcQuestion = WithId<AbcQuestionDoc>;
+export type Story = WithId<StoryDoc>;
+export type ExamQuestion = WithId<ExamQuestionDoc>;

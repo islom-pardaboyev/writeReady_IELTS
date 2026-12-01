@@ -129,6 +129,12 @@ export interface BotUser {
   connectCode?: string;
   /** A /start held back until they joined the channel (channelGate.ts): its invite payload and whether they were new then. */
   pendingStart?: { payload: string; isNew: boolean } | null;
+  /** Vocabulary (api/_lib/vocab/): the words marked as learned, per topic id. */
+  vocab?: Record<string, string[]>;
+  /** The topic opened last, for the "Continue" card. */
+  vocabLast?: string | null;
+  /** Exam questions opened from a topic in Mock or Practice mode, as "<topic id>:<question id>". */
+  vocabExamOpened?: string[];
 }
 
 /**
@@ -1500,13 +1506,25 @@ async function answerPractice(user: BotUser, data: string, messageId?: number): 
   await recordAnswer(user, answer.id, answer.chosen, { lastAnswerMessage: messageId ?? null });
 }
 
-/** "One more": a question to look at again, or the next new word for a student with nothing to review. */
+/**
+ * "One more". Monday to Friday it keeps to the day's kind (Tuesday gives
+ * another "find the mistake"): first one of that kind the student got wrong,
+ * else the next new one. Saturday and Sunday are review days, so it gives a
+ * question to look at again, or the next new word for a student with nothing
+ * to review.
+ */
 export async function nextExtra(user: BotUser): Promise<string> {
   let index = practiceIndexOf(user);
   const skip = [user.lastAnswerId, user.todayQuestion?.id].filter((x): x is string => !!x);
-  let id = reviewQuestion(user.missed ?? [], index, `${tashkentDay()}-${Date.now()}`, skip, user.telegramId);
+  const plan = planFor(tashkentDay());
+  const kind = plan === 'review' || plan === 'summary' ? null : plan;
+  let id = kind
+    ? (user.missed ?? []).find((m) => m.startsWith(`${kind}-`) && !skip.includes(m) && questionById(m)) ?? null
+    : reviewQuestion(user.missed ?? [], index, `${tashkentDay()}-${Date.now()}`, skip, user.telegramId);
   if (!id) {
-    const next = nextQuestion('word', index, user.telegramId);
+    let next = nextQuestion(kind ?? 'word', index, user.telegramId);
+    // Only after a whole list wraps round can the next one be the question just answered.
+    if (skip.includes(next.id)) next = nextQuestion(kind ?? 'word', next.next, user.telegramId);
     id = next.id;
     index = next.next;
     await userRef(user.telegramId).set({ practiceIndex: index }, { merge: true });

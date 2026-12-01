@@ -54,13 +54,24 @@ import { PlanNotes } from "@/components/writing/PlanNotes";
 import { readPlans, type PlanLines } from "@/lib/planNotes";
 
 /**
- * A question to open with, from a sample-answer page whose question a student
- * wrote in Relax: /writing/relax?from=task2/<slug>. Its text and chart come
- * from that page's public data, not the database.
+ * A question to open with:
+ * - from a sample-answer page whose question a student wrote in Relax:
+ *   /writing/relax?from=task2/<slug>. Its text and chart come from that
+ *   page's public data, not the database.
+ * - from the Telegram Mini App's Vocabulary exam questions ("Practice mode"):
+ *   /writing/relax?task=2&text=<the question>.
  */
-function readFrom(params: URLSearchParams): { task: 1 | 2; slug: string } | null {
+type OpenWith = { task: 1 | 2; slug: string; text?: undefined } | { task: 1 | 2; text: string; slug?: undefined };
+
+/** The longest question text taken from the address. */
+const MAX_TEXT = 2000;
+
+function readFrom(params: URLSearchParams): OpenWith | null {
   const m = /^task([12])\/([a-z0-9-]{1,80})$/.exec(params.get("from") ?? "");
-  return m ? { task: m[1] === "1" ? 1 : 2, slug: m[2] } : null;
+  if (m) return { task: m[1] === "1" ? 1 : 2, slug: m[2] };
+  const task = params.get("task") === "1" ? 1 : params.get("task") === "2" ? 2 : null;
+  const text = (params.get("text") ?? "").trim().slice(0, MAX_TEXT);
+  return task && text ? { task, text } : null;
 }
 
 function Relax() {
@@ -170,13 +181,19 @@ function Relax() {
     let live = true;
     (async () => {
       try {
-        const res = await fetch(questionDataPath(from.task === 1 ? "task1" : "task2", from.slug));
-        if (!res.ok || !(res.headers.get("content-type") ?? "").includes("json")) throw new Error(`no question data (${res.status})`);
-        const data = (await res.json()) as QuestionPageData;
+        let data: { questionText: string };
         let chart: string | null = null;
-        if (from.task === 1 && data.image) {
-          const blob = await (await fetch(data.image.src)).blob();
-          chart = (await compressChartFile(blob, LINK_CHART_MAX_BYTES)).full;
+        if (from.text !== undefined) {
+          data = { questionText: from.text };
+        } else {
+          const res = await fetch(questionDataPath(from.task === 1 ? "task1" : "task2", from.slug ?? ""));
+          if (!res.ok || !(res.headers.get("content-type") ?? "").includes("json")) throw new Error(`no question data (${res.status})`);
+          const page = (await res.json()) as QuestionPageData;
+          data = page;
+          if (from.task === 1 && page.image) {
+            const blob = await (await fetch(page.image.src)).blob();
+            chart = (await compressChartFile(blob, LINK_CHART_MAX_BYTES)).full;
+          }
         }
         if (!live) return;
         setActiveTask(from.task);

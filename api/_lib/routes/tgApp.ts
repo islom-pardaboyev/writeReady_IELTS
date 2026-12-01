@@ -9,6 +9,7 @@ import {
 import { questionView, liveStreak, weekOf, planFor, type QuestionView } from '../dailyPractice.js';
 import { tgUpload, TelegramError } from '../telegramApi.js';
 import { missingChannels, channelUrl } from '../channelGate.js';
+import { vocabHome, vocabTopic, setLearned, markExamOpened } from '../vocab/store.js';
 
 /**
  * POST /api/tg-app: the Telegram Mini App (src/pages/TelegramAppPage.tsx)
@@ -21,6 +22,10 @@ import { missingChannels, channelUrl } from '../channelGate.js';
  *   { action: 'connect', initData }               a one-hour "connect my account" link on the site
  *   { action: 'check', initData }                 the bot asks for an essay in the chat
  *   { action: 'pdf', initData, fileName, data }   the bot sends a PDF (base64) the page made to the student's chat
+ *   { action: 'vocab', initData }                 the Vocabulary topics with the student's progress
+ *   { action: 'vocab-topic', initData, topic }    one topic: words, exercises, exam questions, learned words
+ *   { action: 'vocab-learn', initData, topic, word, learned }   marks a word as learned (or not)
+ *   { action: 'vocab-exam', initData, topic, exam }   notes that an exam question was opened
  *   { action: 'login-config' }                    the bot's public id, which the sign-in page's Telegram popup needs
  *   { action: 'login', widget }                   the login widget's data: a customToken for a connected account
  *
@@ -178,6 +183,27 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       const raw = String(body.fileName ?? '');
       const name = /^[\w.-]{1,80}\.pdf$/.test(raw) ? raw : 'WriteReady.pdf';
       await tgUpload('sendDocument', { chat_id: user.chatId }, { field: 'document', name, type: 'application/pdf', data });
+      return res.status(200).json({ ok: true });
+    }
+
+    if (action === 'vocab') {
+      return res.status(200).json(await vocabHome(user));
+    }
+
+    if (action === 'vocab-topic') {
+      const topic = await vocabTopic(user, String(body.topic ?? ''));
+      if (!topic) throw new AppError(404, 'This topic is no longer here. Go back and pick another.');
+      return res.status(200).json({ topic });
+    }
+
+    if (action === 'vocab-learn') {
+      const learned = await setLearned(user, String(body.topic ?? ''), String(body.word ?? ''), body.learned === true);
+      if (!learned) throw new AppError(404, 'This word is no longer in the topic. Please reload.');
+      return res.status(200).json({ learned });
+    }
+
+    if (action === 'vocab-exam') {
+      await markExamOpened(user, String(body.topic ?? ''), String(body.exam ?? ''));
       return res.status(200).json({ ok: true });
     }
 

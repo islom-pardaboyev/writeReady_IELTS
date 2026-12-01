@@ -1,16 +1,20 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { signInWithCustomToken } from 'firebase/auth';
-import { BookOpen, Check, Flame, Loader2, Megaphone, RotateCcw, LayoutDashboard, Link2, PenLine, Send, Timer, X } from 'lucide-react';
+import { BookOpen, ChevronRight, Loader2, Megaphone, RotateCcw, Link2, Send } from 'lucide-react';
 import { auth } from '@/firebase/config';
 import { useAuth } from '@/hooks/useAuth';
 import { useTheme } from '@/hooks/useTheme';
 import { LogoLoader } from '@/components/ui/LogoLoader';
 import { Button } from '@/components/ui/Button';
+import { Vocabulary } from '@/components/miniapp/Vocabulary';
+import { call, ApiError } from '@/components/miniapp/api';
+import { Chip, OptionRow, OutlineButton, PrimaryButton, type OptionState } from '@/components/miniapp/ui';
+import { PLAN_INFO, effectivePlan } from '@/lib/plans';
 import { sanitizeHtml } from '@/lib/sanitizeHtml';
 import { TELEGRAM_BOT_URL } from '@/lib/links';
 import { cn } from '@/lib/utils';
-import { inTelegram, matchTelegramColours, telegramWebApp, type TelegramWebApp } from '@/lib/telegramWebApp';
+import { initDataFromAddress, inTelegram, matchTelegramColours, takeEarlyOpen, telegramWebApp, telegramWebAppLoaded, type TelegramWebApp } from '@/lib/telegramWebApp';
 import Logo from '/logo.svg';
 
 /** The same shapes api/_lib/routes/tgApp.ts sends. */
@@ -40,24 +44,6 @@ interface AppState {
 /** One answered question on screen: what was picked and whether it was right. */
 interface Answered { chosen: number; right: boolean }
 
-class ApiError extends Error {}
-
-async function call<T>(body: Record<string, unknown>): Promise<T> {
-  let res: Response;
-  try {
-    res = await fetch('/api/tg-app', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-    });
-  } catch {
-    throw new ApiError('No connection. Check your internet and try again.');
-  }
-  const data = (await res.json().catch(() => ({}))) as T & { error?: string };
-  if (!res.ok) throw new ApiError(data.error ?? 'Something went wrong. Please try again.');
-  return data;
-}
-
 /** The uid a Firebase custom token signs in as, read from its payload (the server made it, so no check is needed here). */
 function uidOf(customToken: string): string | null {
   try {
@@ -82,6 +68,7 @@ function QuestionCard({
   busy,
   pendingOption,
   onAnswer,
+  aside,
 }: {
   question: Question;
   /** "Today", "One more"...; left out in the mistakes list. */
@@ -91,74 +78,62 @@ function QuestionCard({
   /** The option just tapped, while its answer is on the way. */
   pendingOption?: number | null;
   onAnswer: (value: number) => void;
+  /** Shown at the right of the label: "4/5 this week". */
+  aside?: string;
 }) {
   const rightValue = question.options.find((o) => o.letter === question.rightLetter)?.value;
+  const stateOf = (value: number): OptionState => {
+    if (!answered) return pendingOption === value ? 'pick' : 'idle';
+    if (value === rightValue) return 'right';
+    return !answered.right && value === answered.chosen ? 'wrong' : 'dim';
+  };
   return (
-    <div>
-      <p className="inline-flex rounded-full bg-[color-mix(in_srgb,var(--ink-blue)_10%,var(--bg-card))] px-3 py-1 text-xs font-semibold uppercase tracking-wide text-[var(--ink-blue)]">
-        {label ? `${label} · ${plainTitle(question.title)}` : plainTitle(question.title)}
-      </p>
-      <p className="mt-3 whitespace-pre-line text-pretty text-[15px] leading-relaxed">
+    <div className="flex flex-col gap-3">
+      <div className="flex items-center justify-between gap-2">
+        <Chip>{label ? `${label} · ${plainTitle(question.title)}` : plainTitle(question.title)}</Chip>
+        {aside && <span className="shrink-0 text-[12px] text-[var(--mx-muted)]">{aside}</span>}
+      </div>
+      <p className="whitespace-pre-line text-pretty text-[16px] font-bold">
         <Html html={question.prompt} />
       </p>
-      <div className="mt-4 grid gap-2" role="group" aria-label="Answers">
-        {question.options.map((o) => {
-          const isRight = answered && o.value === rightValue;
-          const isWrongPick = answered && !answered.right && o.value === answered.chosen;
-          const isPending = !answered && pendingOption === o.value;
-          return (
-            <button
-              key={o.letter}
-              type="button"
-              disabled={!!answered || busy}
-              aria-busy={isPending || undefined}
-              onClick={() => onAnswer(o.value)}
-              className={cn(
-                'flex min-h-12 w-full items-center gap-3 rounded-xl border px-3 py-2.5 text-left text-[15px] transition-colors',
-                'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]',
-                !answered && !isPending && 'border-[var(--border-color)] bg-[var(--bg-card)] hover:bg-[var(--bg-subtle)] active:bg-[var(--bg-subtle)]',
-                !answered && pendingOption != null && !isPending && 'opacity-60',
-                isPending && 'border-[var(--ink-blue)] bg-[color-mix(in_srgb,var(--ink-blue)_8%,var(--bg-card))]',
-                answered && !isRight && !isWrongPick && 'border-[var(--border-color)] bg-[var(--bg-card)] opacity-60',
-                isRight && 'border-[var(--success)] bg-[color-mix(in_srgb,var(--success)_12%,var(--bg-card))]',
-                isWrongPick && 'border-[var(--coral)] bg-[color-mix(in_srgb,var(--coral)_12%,var(--bg-card))]',
-              )}
-            >
-              <span
-                className={cn(
-                  'flex size-7 shrink-0 items-center justify-center rounded-full text-sm font-bold',
-                  isRight ? 'bg-[var(--success)] text-white' : isWrongPick ? 'bg-[var(--coral)] text-white' : isPending ? 'bg-[var(--ink-blue)] text-white' : 'bg-[var(--bg-subtle)] text-[var(--text-secondary)]',
-                )}
-                aria-hidden
-              >
-                {isRight ? <Check className="size-4" /> : isWrongPick ? <X className="size-4" /> : isPending ? <Loader2 className="size-4 animate-spin motion-reduce:animate-none" /> : o.letter}
-              </span>
-              <Html html={o.text} />
-            </button>
-          );
-        })}
+      <div className="flex flex-col gap-2" role="group" aria-label="Answers">
+        {question.options.map((o) => (
+          <OptionRow
+            key={o.letter}
+            letter={o.letter}
+            state={stateOf(o.value)}
+            loading={!answered && pendingOption === o.value}
+            disabled={!!answered || busy}
+            onClick={() => onAnswer(o.value)}
+          >
+            <Html html={o.text} />
+          </OptionRow>
+        ))}
       </div>
       {pendingOption != null && !answered && (
-        <p role="status" className="mt-3 text-sm text-[var(--text-secondary)]">Checking your answer…</p>
+        <p role="status" className="text-[13px] text-[var(--mx-muted)]">Checking your answer…</p>
       )}
       {answered && (
-        <div role="status" className="mt-4 rounded-xl bg-[var(--bg-subtle)] p-3 text-sm leading-relaxed">
-          <p className={cn('font-semibold', answered.right ? 'text-[var(--success)]' : 'text-[var(--coral)]')}>
-            {answered.right ? 'Correct!' : `Not quite. The answer is ${question.rightLetter}.`}
-          </p>
-          <p className="mt-1 text-[var(--text-secondary)]">
-            <Html html={question.explain} />
-          </p>
+        <div
+          role="status"
+          className={cn(
+            'rounded-xl px-3 py-2.5 text-[13px] leading-[1.45]',
+            answered.right ? 'bg-[var(--mx-ok-bg)] text-[var(--mx-ok-strong)]' : 'bg-[var(--mx-err-bg)] text-[var(--mx-err-strong)]',
+          )}
+        >
+          <b>{answered.right ? 'Correct!' : `Not quite. The answer is ${question.rightLetter}.`}</b>{' '}
+          <Html html={question.explain} />
         </div>
       )}
     </div>
   );
 }
 
-const card = 'rounded-2xl border border-[var(--border-color)] bg-[var(--bg-card)] p-4';
+/** A white card of the Mini App design. */
+const card = 'rounded-[18px] border border-[var(--mx-border)] bg-[var(--mx-card)]';
 
-/** The home screen's blue band: its top colour also paints Telegram's own top bar. */
-const HERO_TOP = { light: '#4338ca', dark: '#312e81' } as const;
+/** The home screen's header gradient starts with this colour; Telegram's own top bar takes it. */
+const HERO_TOP = { light: '#4A40DC', dark: '#312e81' } as const;
 
 type TgUser = NonNullable<NonNullable<TelegramWebApp['initDataUnsafe']>['user']>;
 
@@ -166,76 +141,75 @@ type TgUser = NonNullable<NonNullable<TelegramWebApp['initDataUnsafe']>['user']>
 function Avatar({ user, name }: { user: TgUser | undefined; name: string }) {
   const [broken, setBroken] = useState(false);
   const initials = name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join('') || 'W';
-  const box = 'size-12 shrink-0 rounded-full border-2 border-white/60';
+  // 48px picture inside a 2px ring, as in the design.
+  const box = 'size-[52px] shrink-0 rounded-full border-2 border-white/50';
   if (user?.photo_url && !broken) {
-    return <img src={user.photo_url} alt="" width={48} height={48} referrerPolicy="no-referrer" onError={() => setBroken(true)} className={cn(box, 'object-cover')} />;
+    return <img src={user.photo_url} alt="" width={52} height={52} referrerPolicy="no-referrer" onError={() => setBroken(true)} className={cn(box, 'object-cover')} />;
   }
   return (
-    <span aria-hidden className={cn(box, 'flex items-center justify-center bg-gradient-to-br from-amber-400 to-rose-500 text-lg font-extrabold text-white')}>
+    <span aria-hidden className={cn(box, 'flex items-center justify-center bg-gradient-to-br from-amber-400 to-rose-500 text-[18px] font-extrabold text-white')}>
       {initials}
     </span>
   );
 }
 
-/** The blue top of the home screen: who is signed in, the streak and the week. */
+/** "Good morning" by the phone's clock. */
+function greeting(now = new Date()): string {
+  const h = now.getHours();
+  return h < 5 ? 'Good evening' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
+}
+
+/** The indigo top of the home screen: who is signed in, the streak and the week. */
 function Hero({ state, tgUser }: { state: AppState; tgUser: TgUser | undefined }) {
   const fullName = [tgUser?.first_name, tgUser?.last_name].filter(Boolean).join(' ') || state.name || 'WriteReady';
-  const handle = tgUser?.username ? `@${tgUser.username}` : tgUser?.id ? `ID ${tgUser.id}` : null;
-  const next = state.dailyHour !== null ? `next question at ${String(state.dailyHour).padStart(2, '0')}:00` : null;
   return (
     <section
       aria-label="Your streak"
-      // Under Telegram's floating buttons in fullscreen, so the blue reaches the top of the screen.
-      className="-mt-[var(--tg-top,0px)] bg-gradient-to-br from-[#4338ca] via-[#3b2fd0] to-[#2e24a8] pt-[calc(var(--tg-top,0px)+20px)] pb-16 text-white dark:from-[#312e81] dark:via-[#2b2775] dark:to-[#1e1b4b]"
+      // Under Telegram's floating buttons in fullscreen, so the colour reaches the top of the screen.
+      className="-mt-[var(--tg-top,0px)] bg-[image:var(--mx-hero)] pt-[calc(var(--tg-top,0px)+20px)] pb-[72px] text-white"
     >
-      <div className="mx-auto w-full max-w-[480px] px-4">
+      <div className="mx-auto flex w-full max-w-[480px] flex-col gap-[18px] px-5">
         <div className="flex items-center gap-3">
           <Avatar user={tgUser} name={fullName} />
-          <div className="min-w-0 flex-1">
-            <h1 className="truncate font-[family-name:var(--font-display)] text-lg font-bold">{fullName}</h1>
-            {handle && <p className="truncate text-sm text-white/75">{handle}</p>}
+          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <p className="text-[13px] text-[#D9D7FF]">{greeting()}</p>
+            <h1 className="truncate text-[18px] font-extrabold">{fullName}</h1>
           </div>
-          <div className="text-right">
-            <p className="flex items-center justify-end gap-1 text-2xl font-extrabold leading-none tabular-nums">
-              <Flame className="size-6 fill-amber-400 text-amber-300" aria-hidden />
-              {state.streak}
-            </p>
-            <p className="mt-1 text-[11px] text-white/75">day streak</p>
-          </div>
+          <p className="flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-white/[.14] px-3 py-2 text-[15px] font-extrabold" aria-label={`${state.streak} day streak`}>
+            <span>🔥 {state.streak}</span>
+            <span className="text-[12px] font-medium text-[#E4E2FF]">{state.streak === 1 ? 'day' : 'days'}</span>
+          </p>
         </div>
-        <div className="mt-5 flex justify-between" aria-label={`This week: ${state.week.answered} answered, ${state.week.right} right`}>
+        <div className="grid grid-cols-7 gap-1" aria-label={`This week: ${state.week.answered} answered, ${state.week.right} right`}>
           {state.days.map((d) => (
             <div key={d.label} className="flex flex-col items-center gap-1.5">
               <span
                 aria-hidden
                 className={cn(
-                  'flex size-8 items-center justify-center rounded-full border text-xs',
-                  d.answered
-                    ? 'border-white bg-white text-[#3b2fd0] dark:text-[#312e81]'
-                    : d.today
-                      ? 'border-2 border-white'
-                      : 'border-white/30',
+                  'box-border flex size-[34px] items-center justify-center rounded-full',
+                  d.answered ? 'bg-white' : d.today ? 'border-[2.5px] border-white' : 'border-[1.5px] border-white/35',
                 )}
               >
-                {d.answered ? <Check className="size-4" strokeWidth={3} /> : ''}
+                {d.answered && (
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#3F35C9" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M20 6L9 17l-5-5" />
+                  </svg>
+                )}
               </span>
-              <span className={cn('text-[11px]', d.today ? 'font-bold text-white' : 'text-white/70')}>{d.label}</span>
+              <span className={cn('text-[11px]', d.today ? 'font-extrabold' : 'font-medium', d.answered || d.today ? 'text-white' : 'text-[#C9C6FF]')}>{d.label}</span>
             </div>
           ))}
         </div>
-        <p className="mt-4 text-[13px] text-white/85">
-          This week: {state.week.right} of {state.week.answered} right{next ? ` · ${next}` : ''}
-        </p>
       </div>
     </section>
   );
 }
 
 const SITE_LINKS = [
-  { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
-  { to: '/writing/practice', label: 'Practice', icon: PenLine },
-  { to: '/writing/mock', label: 'Mock exam', icon: Timer },
-  { to: '/pricing', label: 'Plans', icon: BookOpen },
+  { to: '/dashboard', label: 'Dashboard' },
+  { to: '/writing/practice', label: 'Practice' },
+  { to: '/writing/mock', label: 'Mock exam', meta: '60 min' },
+  { to: '/pricing', label: 'Plans' },
 ];
 
 /**
@@ -249,7 +223,7 @@ const SITE_LINKS = [
  */
 export function TelegramAppPage() {
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
   const [app, setApp] = useState<TelegramWebApp | null>(null);
   const [phase, setPhase] = useState<'loading' | 'outside' | 'ready' | 'failed'>(inTelegram() ? 'loading' : 'outside');
   const [state, setState] = useState<AppState | null>(null);
@@ -262,16 +236,23 @@ export function TelegramAppPage() {
   const [signInUid, setSignInUid] = useState<string | null>(null);
   const [todayAnswer, setTodayAnswer] = useState<Answered | null>(null);
   const [extra, setExtra] = useState<{ question: Question; answered: Answered | null } | null>(null);
-  const [view, setView] = useState<'home' | 'mistakes'>('home');
+  const [view, setView] = useState<'home' | 'mistakes' | 'vocab'>(() => {
+    // Back from Mock or Practice opened in Vocabulary: straight back there.
+    try { return sessionStorage.getItem('wr-app-vocab') ? 'vocab' : 'home'; } catch { return 'home'; }
+  });
   const [mistakes, setMistakes] = useState<Question[] | null>(null);
-  const initData = app?.initData ?? '';
+  /** What Telegram signed: from the address at once, or from Telegram's script once it loads. */
+  const [initData, setInitData] = useState(() => (inTelegram() ? initDataFromAddress() : ''));
   const opening = useRef(false);
 
-  const open = useCallback(async (tg: TelegramWebApp) => {
+  const open = useCallback(async (data: string) => {
     if (opening.current) return;
     opening.current = true;
     try {
-      const s = await call<AppState>({ action: 'open', initData: tg.initData });
+      // The first time, index.html has usually asked already, while the code was downloading.
+      const early = await takeEarlyOpen(data);
+      if (early && !early.ok) throw new ApiError((early.data as { error?: string }).error ?? 'Something went wrong. Please try again.');
+      const s = early ? (early.data as AppState) : await call<AppState>({ action: 'open', initData: data });
       setState(s);
       setPhase('ready');
       setError(null);
@@ -296,27 +277,41 @@ export function TelegramAppPage() {
   useEffect(() => {
     if (!inTelegram()) return;
     let live = true;
+    // The home screen does not wait for Telegram's script: what Telegram
+    // signed is already in the address, so the request goes out at once.
+    const fromAddress = initDataFromAddress();
+    if (fromAddress) void open(fromAddress);
     telegramWebApp().then((tg) => {
       if (!live) return;
-      if (!tg?.initData) return setPhase('outside');
-      setApp(tg);
+      if (tg) {
+        setApp(tg);
+        matchTelegramColours(tg);
+      }
+      const data = tg?.initData || fromAddress;
+      if (!data) return setPhase('outside');
+      setInitData(data);
+      if (!fromAddress) void open(data);
+    });
+    // telegram.org slower than the wait above: the back button and colours still come once it loads.
+    void telegramWebAppLoaded().then((tg) => {
+      if (!live || !tg) return;
+      setApp((a) => a ?? tg);
       matchTelegramColours(tg);
-      void open(tg);
     });
     return () => { live = false; };
   }, [open]);
 
   // Back from the browser (after "Connect account"): look again, so a fresh connection signs in.
   useEffect(() => {
-    if (!app) return;
-    const again = () => { if (document.visibilityState !== 'hidden') void open(app); };
-    app.onEvent('activated', again);
+    if (!initData) return;
+    const again = () => { if (document.visibilityState !== 'hidden') void open(initData); };
+    app?.onEvent('activated', again);
     document.addEventListener('visibilitychange', again);
     return () => {
-      app.offEvent('activated', again);
+      app?.offEvent('activated', again);
       document.removeEventListener('visibilitychange', again);
     };
-  }, [app, open]);
+  }, [app, initData, open]);
 
   // The mistakes list has the Telegram back button too.
   useEffect(() => {
@@ -330,16 +325,36 @@ export function TelegramAppPage() {
     };
   }, [app, view]);
 
+  // The phone's back (Android's back button and gesture) closes the Mini App
+  // unless Telegram's back button is showing. So on the home screen, when the
+  // student came here from another page of the site, it shows and goes back
+  // to that page, like the browser's back. With nothing behind it, back
+  // closes WriteReady, as Telegram's own close button does.
+  useEffect(() => {
+    if (!app || phase !== 'ready' || view !== 'home') return;
+    const idx = (window.history.state as { idx?: number } | null)?.idx ?? 0;
+    if (idx <= 0) return;
+    const back = () => navigate(-1);
+    app.BackButton.show();
+    app.BackButton.onClick(back);
+    return () => {
+      app.BackButton.offClick(back);
+      app.BackButton.hide();
+    };
+  }, [app, phase, view, navigate]);
+
   // Telegram's own top bar (outside fullscreen) takes the hero's blue on the home screen, the page's colour elsewhere.
   const { resolvedTheme } = useTheme();
   const onHome = phase === 'ready' && view === 'home';
   useEffect(() => {
     if (!app) return;
+    // Vocabulary paints the bar itself (its effect runs before this one).
+    if (view === 'vocab') return;
     if (!onHome) return matchTelegramColours(app);
     try {
       app.setHeaderColor(HERO_TOP[resolvedTheme]);
     } catch { /* older Telegram versions: their own colour stays */ }
-  }, [app, onHome, resolvedTheme]);
+  }, [app, onHome, view, resolvedTheme]);
 
   const run = async <T,>(what: string, fn: () => Promise<T>): Promise<T | undefined> => {
     setPending(what);
@@ -392,7 +407,7 @@ export function TelegramAppPage() {
     });
 
   const shell = (children: React.ReactNode) => (
-    <div className="min-h-dvh bg-[var(--bg-base)] text-[var(--text-primary)]">
+    <div data-miniapp className="min-h-dvh">
       <main className="mx-auto w-full max-w-[480px] px-4 pb-10 pt-5">{children}</main>
     </div>
   );
@@ -401,8 +416,8 @@ export function TelegramAppPage() {
     return shell(
       <div className="flex min-h-[80dvh] flex-col items-center justify-center text-center">
         <img src={Logo} width={48} height={48} className="size-12" alt="" />
-        <h1 className="mt-4 text-xl font-bold">Open this page in Telegram</h1>
-        <p className="mt-2 text-pretty leading-relaxed text-[var(--text-secondary)]">
+        <h1 className="mt-4 text-xl font-extrabold">Open this page in Telegram</h1>
+        <p className="mt-2 text-pretty leading-relaxed text-[var(--mx-muted)]">
           This is WriteReady's Telegram app. Open our bot and tap <b>Open WriteReady</b> next to the message box.
         </p>
         <div className="mt-6 flex flex-col gap-2 sm:flex-row">
@@ -421,89 +436,97 @@ export function TelegramAppPage() {
     return shell(
       <div className="flex min-h-[80dvh] flex-col items-center justify-center">
         <LogoLoader />
-        <p role="status" className="mt-6 text-[var(--text-secondary)]">Opening WriteReady…</p>
+        <p role="status" className="mt-6 text-[var(--mx-muted)]">Opening WriteReady…</p>
       </div>,
     );
   }
 
   if (phase === 'failed' || !state) {
     return shell(
-      <div className="flex min-h-[80dvh] flex-col items-center justify-center text-center">
-        <h1 className="text-xl font-bold">WriteReady didn't open</h1>
-        <p role="alert" className="mt-2 text-pretty text-[var(--text-secondary)]">{error}</p>
-        <Button className="mt-6" size="lg" onClick={() => { if (app) { setPhase('loading'); void open(app); } }}>
-          Try again
-        </Button>
+      <div className="flex min-h-[80dvh] flex-col items-center justify-center gap-6 text-center">
+        <div>
+          <h1 className="text-xl font-extrabold">WriteReady didn't open</h1>
+          <p role="alert" className="mt-2 text-pretty text-[var(--mx-muted)]">{error}</p>
+        </div>
+        <PrimaryButton onClick={() => { if (initData) { setPhase('loading'); void open(initData); } }}>Try again</PrimaryButton>
       </div>,
     );
   }
 
   const errorLine = error && (
-    <p role="alert" className="mt-4 rounded-xl border border-[var(--coral)] bg-[color-mix(in_srgb,var(--coral)_8%,var(--bg-card))] p-3 text-sm">
+    <p role="alert" className="rounded-xl bg-[var(--mx-err-bg)] px-3 py-2.5 text-[13px] text-[var(--mx-err-text)]">
       {error}
     </p>
   );
 
+  const signedIn = !!signInUid && user?.uid === signInUid;
+
+  if (view === 'vocab') {
+    return <Vocabulary app={app} initData={initData} signedIn={signedIn} onExit={() => { setView('home'); window.scrollTo(0, 0); }} />;
+  }
+
   if (view === 'mistakes') {
     return shell(
-      <>
-        <h1 className="text-xl font-bold">My mistakes</h1>
-        <p className="mt-1 text-sm text-[var(--text-secondary)]">
-          The questions you got wrong. Each one comes back in a review day until you get it right.
-        </p>
+      <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-1">
+          <h1 className="text-[26px] font-extrabold tracking-[-.02em]">My mistakes</h1>
+          <p className="text-[14px] leading-normal text-[var(--mx-muted)]">
+            The questions you got wrong. Each one comes back in a review day until you get it right.
+          </p>
+        </div>
         {errorLine}
         {mistakes && mistakes.length === 0 ? (
-          <p className={cn(card, 'mt-5 text-center text-[var(--text-secondary)]')}>No mistakes to review. Nice work!</p>
+          <p className={cn(card, 'p-6 text-center text-[14px] text-[var(--mx-muted)]')}>No mistakes to review. Nice work!</p>
         ) : (
-          <ol className="mt-5 grid gap-3">
+          <ol className="flex flex-col gap-3">
             {mistakes?.map((q) => {
               const right = q.options.find((o) => o.letter === q.rightLetter);
               return (
-                <li key={q.id} className={card}>
-                  <p className="text-xs font-semibold uppercase tracking-wide text-[var(--ink-blue)]">{plainTitle(q.title)}</p>
-                  <p className="mt-2 whitespace-pre-line text-[15px] leading-relaxed"><Html html={q.prompt} /></p>
+                <li key={q.id} className={cn(card, 'flex flex-col gap-3 rounded-[20px] p-4')}>
+                  <Chip>{plainTitle(q.title)}</Chip>
+                  <p className="whitespace-pre-line text-[15px] font-semibold leading-normal"><Html html={q.prompt} /></p>
                   {right && (
-                    <p className="mt-3 flex gap-2 text-[15px] font-medium text-[var(--success)]">
-                      <Check className="mt-0.5 size-4 shrink-0" aria-hidden />
+                    <div className="flex items-center gap-3 rounded-[14px] border-[1.5px] border-[var(--mx-ok)] bg-[var(--mx-ok-bg)] p-3 text-[14px] leading-[1.4]">
+                      <span aria-hidden className="flex size-7 shrink-0 items-center justify-center rounded-full bg-[var(--mx-ok)] text-[13px] font-bold text-white">{right.letter}</span>
                       <Html html={right.text} />
-                    </p>
+                    </div>
                   )}
-                  <p className="mt-2 text-sm leading-relaxed text-[var(--text-secondary)]"><Html html={q.explain} /></p>
+                  <p className="text-[13px] leading-normal text-[var(--mx-body-2)]"><Html html={q.explain} /></p>
                 </li>
               );
             })}
           </ol>
         )}
-        <Button className="mt-5 w-full" size="lg" variant="outline" onClick={() => setView('home')}>Back</Button>
-      </>,
+        <OutlineButton onClick={() => setView('home')}>Back</OutlineButton>
+      </div>,
     );
   }
 
   if (state.joinFirst?.length) {
     const checkAgain = async () => {
-      if (!app) return;
+      if (!initData) return;
       setCheckingJoin(true);
-      await open(app);
+      await open(initData);
       setCheckingJoin(false);
     };
     return shell(
       <div className="flex min-h-[80dvh] flex-col items-center justify-center text-center">
-        <span className="flex size-14 items-center justify-center rounded-2xl bg-[color-mix(in_srgb,var(--ink-blue)_12%,var(--bg-card))]">
-          <Megaphone className="size-7 text-[var(--ink-blue)]" aria-hidden />
+        <span className="flex size-14 items-center justify-center rounded-2xl bg-[var(--mx-tint)]">
+          <Megaphone className="size-7 text-[var(--mx-primary-text)]" aria-hidden />
         </span>
-        <h1 className="mt-4 text-xl font-bold">Join our channel first</h1>
-        <p className="mt-2 text-pretty leading-relaxed text-[var(--text-secondary)]">
+        <h1 className="mt-4 text-xl font-extrabold">Join our channel first</h1>
+        <p className="mt-2 text-pretty leading-relaxed text-[var(--mx-muted)]">
           To use WriteReady here, join our Telegram channel. New questions, tips and features come there first.
         </p>
-        <div className="mt-6 grid w-full gap-2">
+        <div className="mt-6 flex w-full flex-col gap-2">
           {state.joinFirst.map((c) => (
-            <Button key={c.name} size="lg" onClick={() => app?.openTelegramLink(c.url)}>Join {c.name}</Button>
+            <PrimaryButton key={c.name} onClick={() => app?.openTelegramLink(c.url)}>Join {c.name}</PrimaryButton>
           ))}
-          <Button size="lg" variant="outline" loading={checkingJoin} onClick={checkAgain}>
+          <OutlineButton loading={checkingJoin} onClick={checkAgain}>
             {checkingJoin ? 'Checking…' : "I've joined"}
-          </Button>
+          </OutlineButton>
         </div>
-        {error && !checkingJoin && <p role="alert" className="mt-4 text-sm text-[var(--coral)]">{error}</p>}
+        {error && !checkingJoin && <p role="alert" className="mt-4 text-[14px] text-[var(--mx-err-text)]">{error}</p>}
       </div>,
     );
   }
@@ -515,130 +538,156 @@ export function TelegramAppPage() {
     (today && chosen !== null
       ? { chosen, right: today.question.options.find((o) => o.letter === today.question.rightLetter)?.value === chosen }
       : null);
-  const signedIn = !!signInUid && user?.uid === signInUid;
   const pendingFor = (id: string) => {
     const m = pending?.startsWith(`answer:${id}:`) ? Number(pending.slice(`answer:${id}:`.length)) : null;
     return m === null || Number.isNaN(m) ? null : m;
   };
-  const spin = <Loader2 className="mb-1 size-5 animate-spin text-[var(--ink-blue)] motion-reduce:animate-none" aria-hidden />;
+  const spin = <Loader2 className="size-[18px] animate-spin text-[var(--mx-primary-text)] motion-reduce:animate-none" aria-hidden />;
+  const planLabel = signedIn && profile ? PLAN_INFO[effectivePlan(profile)].label : undefined;
+  const tile = cn(card, 'flex flex-col items-start gap-2.5 p-3.5 text-left transition-colors active:bg-[var(--mx-tint-2)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--mx-primary)] disabled:opacity-60');
+  const oneMore = (
+    <OutlineButton disabled={busy} loading={pending === 'more'} onClick={more}>
+      {pending === 'more' ? 'Finding a question…' : 'One more question'}
+    </OutlineButton>
+  );
 
   return (
-    <div className="min-h-dvh bg-[var(--bg-base)] text-[var(--text-primary)]">
+    <div data-miniapp className="min-h-dvh">
       <Hero state={state} tgUser={app?.initDataUnsafe?.user} />
-      <main className="relative mx-auto -mt-12 w-full max-w-[480px] px-4 pb-10">
-      <section className="rounded-2xl bg-[var(--bg-card)] p-5 shadow-[0_12px_32px_rgba(30,20,90,0.14)] dark:shadow-[0_12px_32px_rgba(0,0,0,0.4)]" aria-label="Today's question">
-        {today ? (
-          <QuestionCard
-            question={today.question}
-            label={today.review ? "Today's review" : 'Today'}
-            answered={todayAnswered}
-            busy={busy}
-            pendingOption={pendingFor(today.question.id)}
-            onAnswer={(v) => answer(today.question.id, v, false)}
-          />
-        ) : (
-          <p className="text-[var(--text-secondary)]">No question today. Come back tomorrow!</p>
-        )}
-        {todayAnswered && !extra && (
-          <Button className="mt-4 w-full" variant="outline" disabled={busy} loading={pending === 'more'} onClick={more}>{pending === 'more' ? 'Finding a question…' : 'One more question'}</Button>
-        )}
-      </section>
-
-      {errorLine}
-
-      {!extra && pending === 'more' && (
-        <section className={cn(card, 'mt-3 p-5')} aria-label="Loading one more question" aria-busy>
-          <div className="animate-pulse motion-reduce:animate-none">
-            <div className="h-6 w-40 rounded-full bg-[var(--bg-subtle)]" />
-            <div className="mt-4 h-4 w-full rounded bg-[var(--bg-subtle)]" />
-            <div className="mt-2 h-4 w-3/4 rounded bg-[var(--bg-subtle)]" />
-            <div className="mt-5 grid gap-2">
-              {[0, 1, 2].map((i) => <div key={i} className="h-12 rounded-xl bg-[var(--bg-subtle)]" />)}
-            </div>
-          </div>
-        </section>
-      )}
-
-      {extra && (
-        <section ref={extraRef} className={cn(card, 'mt-3 scroll-mt-4 p-5', pending === 'more' && extra.answered && 'opacity-60')} aria-label="One more question">
-          <QuestionCard
-            question={extra.question}
-            label="One more"
-            answered={extra.answered}
-            busy={busy}
-            pendingOption={pendingFor(extra.question.id)}
-            onAnswer={(v) => answer(extra.question.id, v, true)}
-          />
-          {extra.answered && (
-            <Button className="mt-4 w-full" variant="outline" disabled={busy} loading={pending === 'more'} onClick={more}>{pending === 'more' ? 'Finding a question…' : 'One more question'}</Button>
+      <main className="relative mx-auto -mt-14 flex w-full max-w-[480px] flex-col gap-3.5 px-4 pb-6">
+        <section className="flex flex-col gap-3 rounded-[22px] bg-[var(--mx-card)] p-[18px] shadow-[var(--mx-hero-shadow)]" aria-label="Today's question">
+          {today ? (
+            <QuestionCard
+              question={today.question}
+              label={today.review ? "Today's review" : 'Today'}
+              aside={state.week.answered ? `${state.week.right}/${state.week.answered} this week` : undefined}
+              answered={todayAnswered}
+              busy={busy}
+              pendingOption={pendingFor(today.question.id)}
+              onAnswer={(v) => answer(today.question.id, v, false)}
+            />
+          ) : (
+            <p className="text-[var(--mx-muted)]">No question today. Come back tomorrow!</p>
           )}
+          {todayAnswered && !extra && oneMore}
         </section>
-      )}
 
-      <div className="mt-3 grid grid-cols-2 gap-3">
-        <button
-          type="button"
-          onClick={showMistakes}
-          disabled={busy}
-          className={cn(card, 'flex flex-col items-start gap-1 text-left transition-colors hover:bg-[var(--bg-subtle)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]')}
-        >
-          {pending === 'mistakes' ? spin : <RotateCcw className="mb-1 size-5 text-[var(--ink-blue)]" aria-hidden />}
-          <span className="font-semibold">My mistakes</span>
-          <span className="text-sm text-[var(--text-secondary)]">
-            {state.mistakes === 0 ? 'Nothing to review' : `${state.mistakes} to review`}
-          </span>
-        </button>
-        <button
-          type="button"
-          onClick={checkEssay}
-          disabled={busy}
-          className={cn(card, 'flex flex-col items-start gap-1 text-left transition-colors hover:bg-[var(--bg-subtle)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]')}
-        >
-          {pending === 'check' ? spin : <Send className="mb-1 size-5 text-[var(--ink-blue)]" aria-hidden />}
-          <span className="font-semibold">Check an essay</span>
-          <span className="text-sm text-[var(--text-secondary)]">The bot asks for it in the chat</span>
-        </button>
-      </div>
+        {errorLine}
 
-      {state.connected ? (
-        <section className="mt-6" aria-label="WriteReady website">
-          <h2 className="text-sm font-semibold text-[var(--text-secondary)]">
-            {signedIn
-              ? 'Your WriteReady account'
-              : signInUid
-                ? 'Signing you in…'
-                : "We couldn't sign you in. Close WriteReady and open it again."}
-          </h2>
-          <div className="mt-2 grid grid-cols-2 gap-2">
-            {SITE_LINKS.map(({ to, label, icon: Icon }) => (
-              <button
-                key={to}
-                type="button"
-                disabled={!signedIn}
-                onClick={() => navigate(to)}
-                className={cn(card, 'flex items-center gap-2.5 text-left font-semibold transition-colors hover:bg-[var(--bg-subtle)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] disabled:opacity-50')}
-              >
-                <Icon className="size-4 text-[var(--ink-blue)]" aria-hidden />
-                {label}
-              </button>
-            ))}
-          </div>
-        </section>
-      ) : (
-        <section className={cn(card, 'mt-6')} aria-label="Connect your account">
-          <div className="flex items-start gap-3">
-            <Link2 className="mt-0.5 size-5 shrink-0 text-[var(--ink-blue)]" aria-hidden />
-            <div>
-              <h2 className="font-semibold">Use the full WriteReady here</h2>
-              <p className="mt-1 text-sm leading-relaxed text-[var(--text-secondary)]">
-                Connect your WriteReady account once: sign in or sign up in the browser, then come back. After that,
-                your dashboard, practice, mock exams and reports open right here in Telegram.
-              </p>
+        {!extra && pending === 'more' && (
+          <section className={cn(card, 'rounded-[22px] p-[18px]')} aria-label="Loading one more question" aria-busy>
+            <div className="flex animate-pulse flex-col gap-3 motion-reduce:animate-none">
+              <div className="h-6 w-40 rounded-full bg-[var(--mx-track)]" />
+              <div className="h-4 w-full rounded bg-[var(--mx-track)]" />
+              <div className="h-4 w-3/4 rounded bg-[var(--mx-track)]" />
+              {[0, 1, 2].map((i) => <div key={i} className="h-12 rounded-[14px] bg-[var(--mx-track)]" />)}
             </div>
-          </div>
-          <Button className="mt-4 w-full" size="lg" disabled={busy} loading={pending === 'connect'} onClick={connect}>Connect account</Button>
-        </section>
-      )}
+          </section>
+        )}
+
+        {extra && (
+          <section
+            ref={extraRef}
+            className={cn(card, 'flex scroll-mt-4 flex-col gap-3 rounded-[22px] p-[18px]', pending === 'more' && extra.answered && 'opacity-60')}
+            aria-label="One more question"
+          >
+            <QuestionCard
+              question={extra.question}
+              label="One more"
+              answered={extra.answered}
+              busy={busy}
+              pendingOption={pendingFor(extra.question.id)}
+              onAnswer={(v) => answer(extra.question.id, v, true)}
+            />
+            {extra.answered && oneMore}
+          </section>
+        )}
+
+        <button
+          type="button"
+          onClick={() => { setView('vocab'); window.scrollTo(0, 0); }}
+          className="flex items-center gap-3.5 rounded-[22px] bg-[var(--mx-dark-card)] p-4 text-left text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--mx-primary)] focus-visible:ring-offset-2 dark:ring-1 dark:ring-[var(--mx-border)]"
+        >
+          <span className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-[var(--mx-yellow)]">
+            <BookOpen className="size-[26px] text-[#111827]" strokeWidth={2} aria-hidden />
+          </span>
+          <span className="flex flex-1 flex-col gap-[3px]">
+            <span className="flex items-center gap-2">
+              <span className="text-[16px] font-extrabold">Vocabulary</span>
+              <span className="rounded-full bg-[var(--mx-yellow)] px-[7px] py-0.5 text-[10px] font-extrabold text-[#111827]">NEW</span>
+            </span>
+            <span className="text-[13px] text-[var(--mx-dark-card-text)]">Topic words for your essays</span>
+          </span>
+          <ChevronRight className="size-5 shrink-0" aria-hidden />
+        </button>
+
+        <div className="grid grid-cols-2 gap-2.5">
+          <button type="button" onClick={showMistakes} disabled={busy} className={tile}>
+            <span className="flex size-9 items-center justify-center rounded-xl bg-[var(--mx-err-bg)]">
+              {pending === 'mistakes' ? spin : <RotateCcw className="size-[18px] text-[var(--mx-err-text)]" aria-hidden />}
+            </span>
+            <span className="flex flex-col gap-0.5">
+              <span className="text-[15px] font-bold">My mistakes</span>
+              <span className="text-[12px] text-[var(--mx-muted)]">{state.mistakes === 0 ? 'Nothing to review' : `${state.mistakes} to review`}</span>
+            </span>
+          </button>
+          <button type="button" onClick={checkEssay} disabled={busy} className={tile}>
+            <span className="flex size-9 items-center justify-center rounded-xl bg-[var(--mx-tint)]">
+              {pending === 'check' ? spin : <Send className="size-[18px] text-[var(--mx-primary-text)]" aria-hidden />}
+            </span>
+            <span className="flex flex-col gap-0.5">
+              <span className="text-[15px] font-bold">Check an essay</span>
+              <span className="text-[12px] text-[var(--mx-muted)]">Send it in the chat</span>
+            </span>
+          </button>
+        </div>
+
+        {state.connected ? (
+          <section className="flex flex-col gap-2" aria-label="WriteReady website">
+            <h2 className="px-1 pt-1 text-[13px] font-bold text-[var(--mx-muted)]">
+              {signedIn
+                ? 'Your account'
+                : signInUid
+                  ? 'Signing you in…'
+                  : "We couldn't sign you in. Close WriteReady and open it again."}
+            </h2>
+            <div className={cn(card, 'flex flex-col overflow-hidden')}>
+              {SITE_LINKS.map(({ to, label, meta }, i) => (
+                <button
+                  key={to}
+                  type="button"
+                  disabled={!signedIn}
+                  onClick={() => navigate(to)}
+                  className={cn(
+                    'flex items-center gap-3 px-4 py-3.5 text-left focus-visible:bg-[var(--mx-tint-2)] focus-visible:outline-none active:bg-[var(--mx-tint-2)] disabled:opacity-50',
+                    i > 0 && 'border-t border-[var(--mx-divider)]',
+                  )}
+                >
+                  <span aria-hidden className="size-2 rounded-full bg-[var(--mx-primary)]" />
+                  <span className="flex-1 text-[15px] font-semibold">{label}</span>
+                  {(to === '/pricing' ? planLabel : meta) && <span className="text-[12px] text-[var(--mx-muted)]">{to === '/pricing' ? planLabel : meta}</span>}
+                  <ChevronRight className="size-4 text-[var(--mx-icon)]" aria-hidden />
+                </button>
+              ))}
+            </div>
+          </section>
+        ) : (
+          <section className={cn(card, 'flex flex-col gap-4 p-4')} aria-label="Connect your account">
+            <div className="flex items-start gap-3">
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-[var(--mx-tint)]">
+                <Link2 className="size-[18px] text-[var(--mx-primary-text)]" aria-hidden />
+              </span>
+              <div className="flex flex-col gap-1">
+                <h2 className="text-[15px] font-bold">Use the full WriteReady here</h2>
+                <p className="text-[13px] leading-normal text-[var(--mx-muted)]">
+                  Connect your WriteReady account once: sign in or sign up in the browser, then come back. After that,
+                  your dashboard, practice, mock exams and reports open right here in Telegram.
+                </p>
+              </div>
+            </div>
+            <PrimaryButton disabled={busy} loading={pending === 'connect'} onClick={connect}>Connect account</PrimaryButton>
+          </section>
+        )}
       </main>
     </div>
   );
