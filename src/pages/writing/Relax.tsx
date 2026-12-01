@@ -9,6 +9,8 @@ import type { EssayPdfTask } from "@/lib/essayPdf";
 import { loadEssayPdf } from "@/lib/pdfLoad";
 import { recordFinishedEssays } from "@/lib/activity";
 import { useSingleRun } from "@/hooks/useSingleRun";
+import { PdfAgainButton, PdfSendingOverlay, pdfSentText } from "@/components/writing/PdfDelivery";
+import { fullscreenForWriting } from "@/lib/telegramWebApp";
 import { useNavigate, useSearchParams } from "react-router";
 import { doc, getDoc } from "firebase/firestore";
 import { auth, db } from "@/firebase/firebase";
@@ -83,6 +85,11 @@ function Relax() {
   /** The question text filled in from a sample page, so a draft for another question is not put back over it. */
   const preloaded = useRef<string | null>(null);
   const { busy: finishing, run: runFinish } = useSingleRun();
+  // The PDF saves by itself once; this is for when that did not reach the
+  // student (inside Telegram it travels over the network to the bot chat).
+  const { busy: savingAgain, run: runSaveAgain } = useSingleRun();
+  // Inside Telegram on Windows or Mac the mode takes the whole screen, as Mock does.
+  useEffect(() => fullscreenForWriting(), []);
   const [step, setStep] = useState<"select" | "configure" | "write">("select");
   const [activeTask, setActiveTask] = useState<1 | 2 | null>(null);
   const [prompt, setPrompt] = useState("");
@@ -278,21 +285,31 @@ function Relax() {
     setShowFeedbackModal(false);
   };
 
+  const pdfTasks = (task: 1 | 2): EssayPdfTask[] => [
+    {
+      taskNum: task,
+      question: task === 1 ? prompt : task2Prompt,
+      imageSrc: task === 1 ? imageUrl : null,
+      answer: userText,
+    },
+  ];
+  const savePdf = async (task: 1 | 2, tasks: EssayPdfTask[]) =>
+    (await loadEssayPdf()).downloadEssayPdf({ mode: "Relax Mode", fileName: `WriteReady_Relax_Task${task}.pdf`, tasks });
+
   const handleDownloadPDF = () => {
     if (activeTask === null) return;
+    const task = activeTask;
     return runFinish(async () => {
-      const tasks: EssayPdfTask[] = [
-        {
-          taskNum: activeTask,
-          question: activeTask === 1 ? prompt : task2Prompt,
-          imageSrc: activeTask === 1 ? imageUrl : null,
-          answer: userText,
-        },
-      ];
-      await (await loadEssayPdf()).downloadEssayPdf({ mode: "Relax Mode", fileName: `WriteReady_Relax_Task${activeTask}.pdf`, tasks });
+      const tasks = pdfTasks(task);
+      await savePdf(task, tasks);
       recordFinishedEssays(user?.uid, tasks);
       setShowFeedbackModal(true);
     });
+  };
+  const savePdfAgain = () => {
+    if (activeTask === null) return;
+    const task = activeTask;
+    void runSaveAgain(() => savePdf(task, pdfTasks(task)));
   };
 
   const handleAcceptFeedback = async () => {
@@ -744,6 +761,8 @@ function Relax() {
         </button>
       </nav>
 
+      <PdfSendingOverlay show={finishing && !showFeedbackModal} />
+
       {/* Feedback modal */}
       <ModalCard open={showFeedbackModal} onClose={() => { if (!checkingAccess) setShowFeedbackModal(false); }}>
           <div className="w-full max-w-sm bg-white dark:bg-neutral-900 rounded-2xl shadow-2xl overflow-hidden">
@@ -756,9 +775,11 @@ function Relax() {
                 Session saved
               </ModalTitle>
               <ModalDescription className="mt-2 text-sm leading-6 text-center text-slate-500 dark:text-neutral-400">
+                {pdfSentText()}{" "}
                 Would you like in-depth AI feedback on your writing? We'll
                 analyse grammar, vocabulary, coherence, and task achievement.
               </ModalDescription>
+              <PdfAgainButton busy={savingAgain} onClick={savePdfAgain} />
               <ReportAllowance />
               <div className="flex flex-col gap-2.5 mt-6">
                 <Button

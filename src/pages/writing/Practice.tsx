@@ -11,6 +11,8 @@ import type { EssayPdfTask } from "@/lib/essayPdf";
 import { loadEssayPdf } from "@/lib/pdfLoad";
 import { recordFinishedEssays } from "@/lib/activity";
 import { useSingleRun } from "@/hooks/useSingleRun";
+import { PdfAgainButton, PdfSendingOverlay, pdfSentText } from "@/components/writing/PdfDelivery";
+import { fullscreenForWriting } from "@/lib/telegramWebApp";
 import { LogoLoader } from "@/components/ui/LogoLoader";
 import WritingTask1Preview from "@/components/writingTask1Preview/WritingTask1Preview";
 import { useNavigate } from "react-router";
@@ -74,6 +76,11 @@ function Practice() {
   }, [user, authLoading, navigate]);
 
   const { busy: finishing, run: runFinish } = useSingleRun();
+  // The PDF saves by itself once; this is for when that did not reach the
+  // student (inside Telegram it travels over the network to the bot chat).
+  const { busy: savingAgain, run: runSaveAgain } = useSingleRun();
+  // Inside Telegram on Windows or Mac the mode takes the whole screen, as Mock does.
+  useEffect(() => fullscreenForWriting(), []);
   const [activeTask, setActiveTask] = useState<1 | 2>(1);
   const [userText1, setUserText1] = useState("");
   const [userText2, setUserText2] = useState("");
@@ -212,17 +219,22 @@ function Practice() {
     setSpent((p) => ({ ...p, [activeTask]: 0 }));
   };
 
+  const pdfTasks = (): EssayPdfTask[] => [
+    { taskNum: 1, question: task1?.report, imageSrc: task1Chart, answer: userText1 },
+    { taskNum: 2, question: task2?.report, answer: userText2 },
+  ];
+  const savePdf = async (tasks: EssayPdfTask[]) =>
+    (await loadEssayPdf()).downloadEssayPdf({ mode: "Practice Mode", fileName: "WriteReady_Practice.pdf", tasks });
+
   const handleDownloadPDF = () => {
     return runFinish(async () => {
-      const tasks: EssayPdfTask[] = [
-        { taskNum: 1, question: task1?.report, imageSrc: task1Chart, answer: userText1 },
-        { taskNum: 2, question: task2?.report, answer: userText2 },
-      ];
-      await (await loadEssayPdf()).downloadEssayPdf({ mode: "Practice Mode", fileName: "WriteReady_Practice.pdf", tasks });
+      const tasks = pdfTasks();
+      await savePdf(tasks);
       recordFinishedEssays(user?.uid, tasks);
       setShowFeedbackModal(true);
     });
   };
+  const savePdfAgain = () => runSaveAgain(() => savePdf(pdfTasks()));
 
   const handleAcceptFeedback = async () => {
     setCheckingAccess(true);
@@ -459,6 +471,8 @@ function Practice() {
         </button>
       </nav>
 
+      <PdfSendingOverlay show={finishing && !showFeedbackModal} />
+
       {/* ── Feedback modal ── */}
       <ModalCard open={showFeedbackModal} onClose={() => { if (!checkingAccess) setShowFeedbackModal(false); }}>
           <div className="w-full max-w-sm bg-white dark:bg-neutral-900 rounded-2xl shadow-2xl overflow-hidden">
@@ -471,6 +485,7 @@ function Practice() {
                 Session saved
               </ModalTitle>
               <ModalDescription className="mt-2 text-sm leading-6 text-center text-slate-500 dark:text-neutral-400">
+                {pdfSentText()}{" "}
                 {emptyTask ? (
                   <>
                     You left <strong className="text-slate-700 dark:text-neutral-200">Task {emptyTask}</strong> empty,
@@ -484,6 +499,7 @@ function Practice() {
                   </>
                 )}
               </ModalDescription>
+              <PdfAgainButton busy={savingAgain} onClick={savePdfAgain} />
               <ReportAllowance />
               <div className="flex flex-col gap-2.5 mt-6">
                 {emptyTask && (

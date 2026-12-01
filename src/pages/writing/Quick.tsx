@@ -11,6 +11,8 @@ import type { EssayPdfTask } from "@/lib/essayPdf";
 import { loadEssayPdf } from "@/lib/pdfLoad";
 import { recordFinishedEssays } from "@/lib/activity";
 import { useSingleRun } from "@/hooks/useSingleRun";
+import { PdfAgainButton, PdfSendingOverlay, pdfSentText } from "@/components/writing/PdfDelivery";
+import { fullscreenForWriting } from "@/lib/telegramWebApp";
 import { LogoLoader } from "@/components/ui/LogoLoader";
 import WritingTask1Preview from "@/components/writingTask1Preview/WritingTask1Preview";
 import { NavLink, useLocation, useNavigate, useSearchParams } from "react-router";
@@ -115,6 +117,11 @@ function Quick({ source = "bank" }: { source?: QuickSource }) {
   }, [user, authLoading, navigate, location.pathname, location.search, preload]);
 
   const { busy: finishing, run: runFinish } = useSingleRun();
+  // The PDF saves by itself once; this is for when that did not reach the
+  // student (inside Telegram it travels over the network to the bot chat).
+  const { busy: savingAgain, run: runSaveAgain } = useSingleRun();
+  // Inside Telegram on Windows or Mac the mode takes the whole screen, as Mock does.
+  useEffect(() => fullscreenForWriting(), []);
 
   // Task selection (null = not chosen yet)
   const [selectedTaskType, setSelectedTaskType] = useState<1 | 2 | null>(null);
@@ -317,19 +324,29 @@ function Quick({ source = "bank" }: { source?: QuickSource }) {
   const handleFinish = () => {
     if (selectedTaskType === null) return;
     setShowShortConfirm(false);
+    const task = selectedTaskType;
     return runFinish(async () => {
-      const tasks: EssayPdfTask[] = [
-        {
-          taskNum: selectedTaskType,
-          question: selectedTaskType === 1 ? task1?.report : task2?.report,
-          imageSrc: selectedTaskType === 1 ? task1Chart : null,
-          answer: userText,
-        },
-      ];
-      await (await loadEssayPdf()).downloadEssayPdf({ mode: "Quick Write", fileName: `WriteReady_Quick_Task${selectedTaskType}.pdf`, tasks });
+      const tasks = pdfTasks(task);
+      await savePdf(task, tasks);
       recordFinishedEssays(user?.uid, tasks);
       setShowFeedbackModal(true);
     });
+  };
+
+  const pdfTasks = (task: 1 | 2): EssayPdfTask[] => [
+    {
+      taskNum: task,
+      question: task === 1 ? task1?.report : task2?.report,
+      imageSrc: task === 1 ? task1Chart : null,
+      answer: userText,
+    },
+  ];
+  const savePdf = async (task: 1 | 2, tasks: EssayPdfTask[]) =>
+    (await loadEssayPdf()).downloadEssayPdf({ mode: "Quick Write", fileName: `WriteReady_Quick_Task${task}.pdf`, tasks });
+  const savePdfAgain = () => {
+    if (selectedTaskType === null) return;
+    const task = selectedTaskType;
+    void runSaveAgain(() => savePdf(task, pdfTasks(task)));
   };
 
   const handleAcceptFeedback = async () => {
@@ -687,6 +704,8 @@ function Quick({ source = "bank" }: { source?: QuickSource }) {
         </button>
       </nav>
 
+      <PdfSendingOverlay show={finishing && !showFeedbackModal} />
+
       <ShortAnswerConfirm
         open={showShortConfirm}
         task={selectedTaskType}
@@ -707,8 +726,10 @@ function Quick({ source = "bank" }: { source?: QuickSource }) {
                 Essay saved!
               </ModalTitle>
               <ModalDescription className="mt-2 text-sm leading-6 text-center text-slate-500 dark:text-neutral-400">
+                {pdfSentText()}{" "}
                 AI feedback marks your writing for grammar, vocabulary, coherence and task achievement.
               </ModalDescription>
+              <PdfAgainButton busy={savingAgain} onClick={savePdfAgain} />
               <ReportAllowance />
               <div className="flex flex-col gap-2.5 mt-6">
                 <Button

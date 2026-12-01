@@ -12,6 +12,7 @@ import { loadEssayPdf, warmEssayPdf } from "@/lib/pdfLoad";
 import { recordFinishedEssays } from "@/lib/activity";
 import { useSingleRun } from "@/hooks/useSingleRun";
 import { LogoLoader } from "@/components/ui/LogoLoader";
+import { PdfAgainButton, PdfSendingOverlay } from "@/components/writing/PdfDelivery";
 import WritingTask1Preview from "@/components/writingTask1Preview/WritingTask1Preview";
 import { NavLink, useLocation, useNavigate, useSearchParams } from "react-router";
 import { useAuth } from "@/hooks/useAuth";
@@ -52,7 +53,7 @@ import { ModeMenu } from "@/components/writing/ModeMenu";
 import { PromptSource } from "@/components/writing/PromptSource";
 import { useWritingTrace } from "@/lib/writingTrace";
 import { useFullscreen } from "@/hooks/useFullscreen";
-import { fullscreenForMock, inTelegram } from "@/lib/telegramWebApp";
+import { fullscreenForWriting, inTelegram } from "@/lib/telegramWebApp";
 import { MockTour } from "@/components/writing/mock/MockTour";
 import { shouldShowMockTour } from "@/lib/mockTour";
 import { countWords, MIN_WORDS } from "@/lib/wordCount";
@@ -126,7 +127,7 @@ function Mock({ source = "bank" }: { source?: MockSource }) {
   // fetched in the background now rather than at that moment.
   useEffect(() => warmEssayPdf(), []);
   // Inside Telegram on Windows or Mac the exam takes the whole screen, and gives it back on leaving.
-  useEffect(() => fullscreenForMock(), []);
+  useEffect(() => fullscreenForWriting(), []);
 
   const { busy: finishing, run: runFinish } = useSingleRun();
   const [activeTask, setActiveTask] = useState<1 | 2>(1);
@@ -686,6 +687,8 @@ function Mock({ source = "bank" }: { source?: MockSource }) {
         </button>
       </nav>
 
+      <PdfSendingOverlay show={finishing && !showFeedbackModal} />
+
       {phase === "tour" && <MockTour onDone={() => setPhase("running")} />}
 
       <MockFinishConfirm
@@ -715,7 +718,7 @@ function Mock({ source = "bank" }: { source?: MockSource }) {
                 {autoSubmittedByTimer ? "Time is up. Exam finished." : "Exam finished"}
               </ModalTitle>
               <ModalDescription className="mt-2 text-sm leading-6 text-center text-slate-500 dark:text-neutral-400">
-                {inTelegram() ? "Your answers are locked, and the bot is sending them to your chat as a PDF." : "Your answers are locked and saved as a PDF."}{" "}
+                {inTelegram() ? "Your answers are locked and sent to your chat with the bot as a PDF." : "Your answers are locked and saved as a PDF."}{" "}
                 {emptyTask ? (
                   <>
                     You left <strong className="text-slate-700 dark:text-neutral-200">Part {emptyTask}</strong> empty,
@@ -728,14 +731,7 @@ function Mock({ source = "bank" }: { source?: MockSource }) {
                   </>
                 )}
               </ModalDescription>
-              <button
-                type="button"
-                onClick={savePdfAgain}
-                disabled={savingAgain}
-                className="mx-auto mt-2 block rounded text-sm font-medium text-brand-blue-600 underline underline-offset-2 hover:no-underline disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue-500 dark:text-brand-blue-400"
-              >
-                {savingAgain ? "Sending…" : inTelegram() ? "Send the PDF again" : "Download the PDF again"}
-              </button>
+              <PdfAgainButton busy={savingAgain} onClick={savePdfAgain} />
 
               {part1Minutes + part2Minutes > 0 && (
                 <div className="mt-5 text-left">
