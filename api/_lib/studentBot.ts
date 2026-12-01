@@ -12,7 +12,7 @@ import {
   type PracticeIndex, type WeekScore,
 } from './dailyPractice.js';
 import { WRITING_TIPS } from './writingTips.js';
-import { missingChannels, channelUrl } from './channelGate.js';
+import { channelStatus, channelUrl } from './channelGate.js';
 
 /**
  * The student Telegram bot: the site's front door inside Telegram.
@@ -336,33 +336,36 @@ async function onButton(user: BotUser, data: string, deps: BotDeps, messageId?: 
 
 // ── Subscribe first ──────────────────────────────────────────────────────────
 
-async function askToJoin(user: BotUser, missing: string[]): Promise<void> {
+async function askToJoin(user: BotUser, channels: string[]): Promise<void> {
   await send(
     user.chatId,
-    '📢 <b>To use the bot, join our channel first.</b>\n\nNew questions, tips and features come there first. Join, then tap <b>✅ Check</b>.',
-    [...missing.map((c) => [{ text: `➕ Join ${c}`, url: channelUrl(c) }]), [{ text: '✅ Check', data: 'sub:check' }]],
+    'To use the bot, please join our channel below: 👇',
+    [...channels.map((c) => [{ text: channels.length > 1 ? `Join ${c}` : 'Join', url: channelUrl(c) }]), [{ text: '✅ Confirm', data: 'sub:check' }]],
   );
 }
 
 /**
- * /start: the welcome for a student in the channel; for anyone else, a
- * request to join first, keeping this /start (and its invite) for after.
+ * /start: the welcome for a student in the channel; for anyone else (admins
+ * too), a request to join first, keeping this /start (and its invite) for
+ * after. When Telegram won't say who is in the channel (the bot is not its
+ * admin yet), the request is shown anyway and Confirm lets them through.
  * Only /start checks; the bot's other commands work either way.
  */
 async function start(user: BotUser, payload: string, isNew: boolean): Promise<void> {
-  const missing = isAdmin(user.telegramId) ? [] : await missingChannels(user.telegramId);
-  if (missing.length === 0) return welcome(user, payload, isNew);
+  const { missing, unknown } = await channelStatus(user.telegramId);
+  const ask = [...missing, ...unknown];
+  if (ask.length === 0) return welcome(user, payload, isNew);
   if (!user.pendingStart) await userRef(user.telegramId).set({ pendingStart: { payload, isNew } }, { merge: true });
-  await askToJoin(user, missing);
+  await askToJoin(user, ask);
 }
 
-/** The "✅ Check" button: let them in, or say what is still missing. */
+/** The "✅ Confirm" button: let them in, or say what is still missing. */
 async function checkJoined(user: BotUser, callbackId: string, messageId?: number): Promise<void> {
-  const missing = isAdmin(user.telegramId) ? [] : await missingChannels(user.telegramId);
+  const { missing } = await channelStatus(user.telegramId);
   if (missing.length > 0) {
     await tg('answerCallbackQuery', {
       callback_query_id: callbackId,
-      text: `You haven't joined ${missing.join(', ')} yet. Join, then tap Check again.`,
+      text: `You haven't joined ${missing.join(', ')} yet. Join, then tap Confirm again.`,
       show_alert: true,
     }).catch(() => {});
     return;

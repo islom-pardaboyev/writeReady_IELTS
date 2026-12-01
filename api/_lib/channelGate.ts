@@ -28,10 +28,22 @@ async function isMember(channel: string, telegramId: string): Promise<boolean | 
 }
 
 /**
+ * Where this user stands with each required channel: the ones Telegram says
+ * they have not joined, and the ones it won't answer about (the bot is not an
+ * admin there yet, or Telegram was slow).
+ */
+export async function channelStatus(telegramId: string): Promise<{ missing: string[]; unknown: string[] }> {
+  const results = await Promise.all(REQUIRED_CHANNELS.map((c) => isMember(c, telegramId)));
+  return {
+    missing: REQUIRED_CHANNELS.filter((_, i) => results[i] === false),
+    unknown: REQUIRED_CHANNELS.filter((_, i) => results[i] === null),
+  };
+}
+
+/**
  * The required channels this user has not joined. A channel Telegram won't
  * answer about is left out, so a setup mistake never locks every student out.
  */
 export async function missingChannels(telegramId: string): Promise<string[]> {
-  const results = await Promise.all(REQUIRED_CHANNELS.map((c) => isMember(c, telegramId)));
-  return REQUIRED_CHANNELS.filter((_, i) => results[i] === false);
+  return (await channelStatus(telegramId)).missing;
 }
