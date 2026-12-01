@@ -1283,10 +1283,13 @@ const MENU_BUTTON = { type: 'web_app', text: 'Open WriteReady', web_app: { url: 
 /** Shown in the menu of the admins' own chats only. */
 const ADMIN_COMMAND = { command: 'admin', description: 'Numbers for the bot and the site' };
 
-const SHORT_DESCRIPTION = 'Check your IELTS Writing Task 2 essay: your estimated band in about 20 seconds.';
+const SHORT_DESCRIPTION = 'Your IELTS Writing coach: essay band in about 20 seconds, daily practice and tips.';
 const DESCRIPTION =
-  'Send an IELTS Writing Task 2 essay and get your estimated band, and a band for each criterion, ' +
-  'in about 20 seconds. 1 free check every 2 weeks (every week with a WriteReady account), more for inviting friends. Full reports on writeready.uz.';
+  'Your IELTS Writing coach in Telegram.\n\n' +
+  '✍️ Send a Task 2 essay: your estimated band and a band for each criterion in about 20 seconds.\n' +
+  '🎯 30-second daily practice: words, linkers, paraphrases, common errors and Task 1.\n' +
+  '💡 Tips for a higher writing band.\n\n' +
+  '1 free check every 2 weeks (every week with a WriteReady account), more for inviting friends. Full reports on writeready.uz.';
 
 type Command = { command: string; description: string };
 const sameCommands = (a: Command[], b: Command[]) =>
