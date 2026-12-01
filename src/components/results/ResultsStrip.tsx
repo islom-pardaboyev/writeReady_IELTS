@@ -11,7 +11,7 @@ const IN_GRID = RESULTS_ON_HOME - 1;
 /** Score tile colours, in turn. They follow the theme (index.css). */
 const TINTS = ['bg-field-mint', 'bg-field-amber', 'bg-[var(--field-lilac)]', 'bg-[color-mix(in_srgb,var(--lime)_55%,var(--bg-card))] dark:bg-[color-mix(in_srgb,var(--lime)_22%,var(--bg-card))]'];
 
-const MONO = "font-['JetBrains_Mono',ui-monospace,monospace]";
+const MONO = "font-mono";
 
 /**
  * The home page's "Our students' results": the newest result large on an indigo
@@ -66,7 +66,7 @@ export function ResultsStripView({ results, page = false }: { results: StudentRe
           <div className="flex max-w-[560px] flex-col gap-2.5">
             <p className={`m-0 ${MONO} text-[13px] font-semibold uppercase tracking-[.08em] text-[var(--ink-blue)]`}>Real certificates</p>
             <Title id="results-title" className="m-0 font-display text-[clamp(2rem,4.4vw,3.25rem)] font-black leading-none tracking-[-0.035em] text-[var(--text-primary)]">
-              Our students' <em className="font-accent inline-block text-[1.08em] text-[var(--ink-blue)]">results</em>
+              Our students' <em className="font-accent inline-block text-[var(--ink-blue)]">results</em>
             </Title>
             <p className="m-0 text-[17px] leading-normal text-pretty text-[var(--text-secondary)]">
               They practised on WriteReady, then sat the real exam. Personal details are hidden on every certificate.
@@ -98,7 +98,7 @@ export function ResultsStripView({ results, page = false }: { results: StudentRe
             <Name className="m-0 font-display text-[clamp(1.75rem,3.4vw,2.625rem)] font-black leading-[1.05] tracking-[-0.03em] text-white">{featured.name}</Name>
             <div className="flex flex-wrap items-end gap-7">
               <p className="m-0 flex flex-col gap-1">
-                <span className={`${MONO} text-[clamp(72px,9vw,112px)] font-extrabold leading-[.9] tracking-[-0.06em] text-[var(--lime)]`}>{featured.band}</span>
+                <span className={`${MONO} text-[clamp(72px,9vw,112px)] font-extrabold leading-[.9] tracking-[-0.01em] text-[var(--lime)]`}>{featured.band}</span>
                 <span className="text-base font-bold">IELTS Writing</span>
               </p>
               <button
@@ -125,7 +125,7 @@ export function ResultsStripView({ results, page = false }: { results: StudentRe
                   <span className="grid grid-cols-[88px_1fr] gap-3.5">
                     <img src={r.imageUrl} alt="" loading="lazy" decoding="async" className="block h-[118px] w-full rounded-[10px] border border-[var(--border-color)] bg-white object-cover" />
                     <span className={`flex flex-col justify-end rounded-[14px] px-3.5 py-3 text-field-ink ${TINTS[i % TINTS.length]}`}>
-                      <span className={`${MONO} text-[44px] font-extrabold leading-none tracking-[-0.05em]`}>{r.band}</span>
+                      <span className={`${MONO} text-[44px] font-extrabold leading-none tracking-[-0.01em]`}>{r.band}</span>
                       <span className="mt-1 text-[13px] font-bold">IELTS Writing</span>
                     </span>
                   </span>

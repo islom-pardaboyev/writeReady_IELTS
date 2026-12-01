@@ -34,6 +34,8 @@ const SAMPLE_BANDS: [string, number][] = [
 const MODES = [
   {
     title: 'Mock Exam',
+    badge: '60 min',
+    field: 'bg-field-amber',
     spec: '60 min · Task 1 and 2',
     text: 'Both tasks against one clock, on a screen laid out like the computer-based test.',
     href: '/writing/mock',
@@ -41,6 +43,8 @@ const MODES = [
   },
   {
     title: 'Practice',
+    badge: 'No timer',
+    field: 'bg-field-mint',
     spec: 'No timer · Task 1 and 2',
     text: 'Both tasks at your own pace, with a new question whenever you want one.',
     href: '/writing/practice',
@@ -48,6 +52,8 @@ const MODES = [
   },
   {
     title: 'Quick Write',
+    badge: 'One task',
+    field: 'bg-field-lilac',
     spec: 'No timer · one task',
     text: 'A single Task 1 or Task 2 question for a short session. Easy to fit into every day.',
     href: '/writing/quick',
@@ -55,6 +61,8 @@ const MODES = [
   },
   {
     title: 'Relax',
+    badge: 'Any question',
+    field: 'bg-accent',
     spec: 'Your own question',
     text: 'Paste any question you like, add a chart if you have one, and write.',
     href: '/writing/relax',
@@ -64,7 +72,7 @@ const MODES = [
 
 /** The four criteria of one sample report, each on its own colour field. */
 const SCORE_FIELDS = [
-  { name: 'Task Response', band: SAMPLE_BANDS[0][1], text: 'How fully you answer the question.', field: 'bg-brand-600 text-white' },
+  { name: 'Task Response', band: SAMPLE_BANDS[0][1], text: 'How fully you answer the question.', field: 'bg-accent text-[var(--text-primary)]' },
   { name: 'Coherence and Cohesion', band: SAMPLE_BANDS[1][1], text: 'How clearly your ideas are linked.', field: 'bg-field-amber text-field-ink' },
   { name: 'Lexical Resource', band: SAMPLE_BANDS[2][1], text: 'The range and precision of your words.', field: 'bg-field-mint text-field-ink' },
   { name: 'Grammatical Range', band: SAMPLE_BANDS[3][1], text: 'The range and accuracy of your grammar.', field: 'bg-field-lilac text-field-ink' },
@@ -103,12 +111,15 @@ gsap.registerPlugin(useGSAP, ScrollTrigger);
 
 const MODE_SCREENS = { mock: MockScreen, practice: PracticeScreen, quick: QuickScreen, relax: RelaxScreen } as const;
 
-/** A mode's picture: its real screen drawn small, on a tinted mat. GSAP draws it in (see LandingPage). */
-function ModeScreen({ kind }: { kind: (typeof MODES)[number]['shot'] }) {
+/** A mode's picture: its real screen drawn small, on the mode's own colour field. GSAP draws it in (see LandingPage). */
+function ModeScreen({ kind, field }: { kind: (typeof MODES)[number]['shot']; field: string }) {
   const Screen = MODE_SCREENS[kind];
   return (
-    <div data-mode-frame className="rounded-2xl border border-[var(--border-color)] bg-[var(--bg-subtle)] p-3 sm:p-3.5">
-      <div className="overflow-hidden rounded-xl border border-[var(--border-color)] shadow-[0_18px_34px_-22px_rgb(20_19_43/0.45)] dark:shadow-[0_18px_34px_-22px_rgb(0_0_0/0.9)]">
+    <div className={`px-5 pb-0 pt-6 sm:px-6 ${field}`}>
+      <div
+        data-mode-frame
+        className="overflow-hidden rounded-t-xl border border-b-0 border-[var(--border-color)] shadow-[0_18px_34px_-18px_rgb(20_19_43/0.5)] dark:shadow-[0_18px_34px_-18px_rgb(0_0_0/0.9)]"
+      >
         <Screen />
       </div>
     </div>
@@ -163,23 +174,23 @@ function ScaledExam() {
   );
 }
 
-/** One figure of the first screen: a number in the serif face over a small label. `count` counts up when the page opens. */
-function Figure({ value, count, label, align = 'left', pending = false }: { value?: string; count?: number; label: string; align?: 'left' | 'right'; /** The number is still loading: hold its place with a soft bar. */ pending?: boolean }) {
+/** One figure of the hero's row: a number in Plex Mono over a plain label. `count` counts up when the page opens. */
+function Figure({ value, count, label, pending = false }: { value?: string; count?: number; label: string; /** The number is still loading: hold its place with a soft bar. */ pending?: boolean }) {
   return (
-    <div data-figure data-from={align === 'right' ? 'right' : 'left'} className={align === 'right' ? 'text-right' : ''}>
+    <div data-figure className="text-left">
       {pending ? (
-        <p className="m-0 flex h-14 items-center" aria-hidden="true">
-          <span className={`h-9 w-24 animate-pulse rounded-lg bg-white/20 motion-reduce:animate-none ${align === 'right' ? 'ml-auto' : ''}`} />
+        <p className="m-0 flex h-12 items-center" aria-hidden="true">
+          <span className="h-8 w-20 animate-pulse rounded-lg bg-white/20 motion-reduce:animate-none" />
         </p>
       ) : (
         <p
-          className="font-accent m-0 text-[3.5rem] leading-none tracking-[-0.02em] tabular-nums"
+          className="m-0 font-mono text-[clamp(2.25rem,4vw,3rem)] font-semibold leading-none tracking-[-0.02em] tabular-nums"
           {...(count !== undefined ? { 'data-count': count } : {})}
         >
           {value ?? count?.toLocaleString('en-US')}
         </p>
       )}
-      <p className="m-0 mt-1.5 text-[0.6875rem] font-semibold uppercase tracking-[0.12em] text-white/75">{label}</p>
+      <p className="m-0 mt-2 text-sm text-white/75">{label}</p>
     </div>
   );
 }
@@ -226,30 +237,27 @@ export function LandingPage() {
         const once = (trigger: Element | string, start = 'top 88%') => ({ trigger, start, once: true });
 
         gsap.to('[data-progress]', { scaleX: 1, ease: 'none', scrollTrigger: { start: 0, end: 'max', scrub: 0.3 } });
-        // The first screen arrives from five directions, each piece its own way.
+        // The first screen arrives piece by piece, each its own way.
         const intro = gsap.timeline({ defaults: { ease: 'power3.out' } });
         intro
           .from('[data-site-header]', { y: -60, opacity: 0, duration: 0.8, clearProps: 'transform,opacity' }, 0) // from above
           .from('#hero-title', { scale: 0.88, y: 24, opacity: 0.02, duration: 0.6, transformOrigin: '50% 60%', clearProps: 'transform,opacity' }, 0) // small to big
           .from('#hero-title em', { scale: 0.4, opacity: 0, rotate: -4, duration: 0.6, stagger: 0.15, transformOrigin: '50% 60%', ease: 'back.out(1.7)', clearProps: 'transform,opacity' }, 0.35) // from the middle of the word
           .from('[data-hero]:not(#hero-title)', { y: 36, opacity: 0.02, duration: 0.55, stagger: 0.08, clearProps: 'transform,opacity' }, 0.1) // from below
-          .from('[data-from="left"]', { x: -80, opacity: 0, duration: 0.7, stagger: 0.08, clearProps: 'transform,opacity' }, 0.15) // from the left
-          .from('[data-from="right"]', { x: 80, opacity: 0, duration: 0.7, stagger: 0.08, clearProps: 'transform,opacity' }, 0.15) // from the right
+          .from('[data-figure]', { y: 30, opacity: 0, duration: 0.6, stagger: 0.08, clearProps: 'transform,opacity' }, 0.3) // the figure row rises
           .from('[data-card]', { y: 80, opacity: 0, scale: 0.92, duration: 0.8, stagger: 0.1, transformOrigin: '50% 100%', clearProps: 'transform,opacity' }, 0.35) // rising and growing
           .from('[data-glow]', { opacity: 0, scale: 0.7, duration: 1.2, transformOrigin: '50% 100%' }, 0.2); // the glow swells up from nothing
         gsap.to('[data-glow]', { opacity: 0.55, duration: 4.5, delay: 1.6, ease: 'sine.inOut', yoyo: true, repeat: -1 });
 
         gsap.from('[data-score]', { y: 44, opacity: 0, duration: 0.7, ease: 'power3.out', stagger: 0.1, scrollTrigger: once('[data-score-list]', 'top 92%') });
-        gsap.from('[data-score-note]', { y: 20, opacity: 0, duration: 0.6, ease: 'power3.out', scrollTrigger: once('[data-score-note]', 'top 95%') });
 
         // Every block of the sections after the hero rises in as it is reached.
         gsap.utils
           .toArray<HTMLElement>('main > section:not(:first-child) > *:not([data-mode-list])')
           .forEach((el) => gsap.from(el, { y: 36, opacity: 0, duration: 0.7, ease: 'power3.out', scrollTrigger: once(el) }));
 
-        // The accuracy section: the two figures rise, then the 18 essays light up one by one.
-        gsap.from('[data-accuracy]', { y: 40, opacity: 0, duration: 0.7, ease: 'power3.out', stagger: 0.12, scrollTrigger: once('#accuracy-title', 'top 80%') });
-        gsap.from('[data-dot]', { scale: 0, opacity: 0, duration: 0.4, ease: 'back.out(2)', stagger: 0.04, scrollTrigger: once('[data-dot]', 'top 92%') });
+        // How close the band is: the two figures and the note rise one after the other.
+        gsap.from('[data-accuracy]', { y: 40, opacity: 0, duration: 0.7, ease: 'power3.out', stagger: 0.12, scrollTrigger: once('[data-accuracy]', 'top 92%') });
 
         // Each mode: the card rises, then its screen is drawn: controls pop, chart bars
         // grow, answer lines are written, the typed prompt wipes in, the cursor blinks.
@@ -299,7 +307,7 @@ export function LandingPage() {
       <main id="main-content" tabIndex={-1} className="outline-none">
         {/* ── Hero: centred, with the Mock Exam screen marking a sample answer ── */}
         <section aria-labelledby="hero-title">
-          <div className="relative isolate overflow-hidden bg-brand-700 text-white dark:bg-brand-900">
+          <div id="hero" className="relative isolate overflow-hidden bg-brand-700 text-white dark:bg-brand-900">
             {/* A lime glow rising behind the cards, with fine vertical lines fading out above it */}
             <div
               aria-hidden="true"
@@ -318,13 +326,8 @@ export function LandingPage() {
             />
 
             <div className="mx-auto max-w-[1280px] px-4 pb-16 pt-12 sm:px-6 sm:pt-16 lg:pb-20">
-              <div className="grid gap-10 xl:grid-cols-[190px_minmax(0,1fr)_190px] xl:gap-8">
-                {/* Left figures (wide screens) */}
-                <div className="hidden flex-col justify-between py-6 xl:flex">
-                  <Figure value="94%" label="within half a band" />
-                  {(stats.loading || stats.students !== null) && <Figure count={stats.students ?? undefined} pending={stats.students === null} label="students signed up" />}
-                </div>
-
+              {/* min-w-0: the "New" pill truncates instead of widening the column past a phone screen */}
+              <div className="min-w-0">
                 <div className="text-center">
                   <a
                     href="#reports"
@@ -338,10 +341,10 @@ export function LandingPage() {
                   <h1
                     id="hero-title"
                     data-hero
-                    className="mx-auto max-w-[20ch] font-display text-[clamp(2.375rem,5.4vw,4.375rem)] font-extrabold leading-[1.03] tracking-[-0.04em] text-balance"
+                    className="mx-auto max-w-[24ch] font-display text-[clamp(2.375rem,5.4vw,4.375rem)] font-extrabold leading-[1.03] tracking-[-0.04em] text-balance"
                   >
-                    Your <em className="font-accent inline-block text-[1.08em] text-[var(--lime)]">first</em> IELTS attempt should not be{' '}
-                    <em className="font-accent inline-block text-[1.08em] text-[var(--lime)]">the real one</em>.
+                    Your <em className="font-accent inline-block text-[var(--lime)]">first</em> IELTS attempt should not be{' '}
+                    <em className="font-accent inline-block text-[var(--lime)]">the real one</em>.
                   </h1>
                   <p data-hero className="mx-auto mt-6 max-w-[48ch] text-lg leading-relaxed text-pretty text-white/85 sm:text-[1.1875rem]">
                     You practise on Word. The exam isn&apos;t Word. Get the real split screen, timer and word count, then your band and a note on every sentence.
@@ -368,20 +371,14 @@ export function LandingPage() {
                     </a>
                   </p>
                 </div>
-
-                {/* Right figures (wide screens): the four modes, then the real question count */}
-                <div className="hidden flex-col justify-between py-6 text-right xl:flex">
-                  <Figure value="4" label="ways to practise" align="right" />
-                  {(stats.loading || stats.questions !== null) && <Figure count={stats.questions ?? undefined} pending={stats.questions === null} label="real exam questions" align="right" />}
-                </div>
               </div>
 
-              {/* The same figures, in a row, where there is no room for the corners */}
-              <div className="mt-10 grid grid-cols-2 gap-6 sm:grid-cols-4 xl:hidden">
-                <Figure value="94%" label="within half a band" />
-                <Figure value="4" label="ways to practise" />
-                {(stats.loading || stats.students !== null) && <Figure count={stats.students ?? undefined} pending={stats.students === null} label="students signed up" />}
-                {(stats.loading || stats.questions !== null) && <Figure count={stats.questions ?? undefined} pending={stats.questions === null} label="real exam questions" />}
+              {/* The four figures in one row under a hairline. A figure that cannot be read is left out. */}
+              <div className="mx-auto mt-12 grid max-w-[1040px] grid-cols-2 gap-x-6 gap-y-8 border-t border-white/20 pt-8 sm:grid-cols-4">
+                <Figure value="94%" label="Within half a band" />
+                {(stats.loading || stats.students !== null) && <Figure count={stats.students ?? undefined} pending={stats.students === null} label="Students signed up" />}
+                {(stats.loading || stats.questions !== null) && <Figure count={stats.questions ?? undefined} pending={stats.questions === null} label="Real exam questions" />}
+                <Figure value="4" label="Ways to practise" />
               </div>
 
               {/* Three cards of one size: the modes, the exam screen, a sample answer. Below 1280px the exam screen
@@ -433,36 +430,62 @@ export function LandingPage() {
               </div>
             </div>
           </div>
-        <div className="bg-[var(--bg-card)] dark:bg-[var(--bg-base)]">
-          <h2 id="report-title" className="sr-only">Everything an examiner marks, in one report</h2>
-          <div className="grid lg:grid-cols-[minmax(0,5fr)_minmax(0,12fr)]">
-            <div data-score className="bg-[#14122e] px-6 py-10 text-white sm:px-8 lg:px-12 lg:py-12">
-              <p className="m-0 font-mono text-[clamp(5rem,9vw,8.5rem)] font-semibold leading-none tracking-[-0.06em] tabular-nums">{SAMPLE_OVERALL.toFixed(1)}</p>
-              <p className="m-0 mt-3 font-display text-2xl font-extrabold tracking-[-0.01em]">Overall band</p>
-              <p className="m-0 mt-3 max-w-[30ch] text-base leading-relaxed text-white/75">
-                A sample report: an essay marked on the four IELTS criteria. Each gets a band and the reason.
+        </section>
+
+        {/* ── A band you can trust: one sample report, then how close the AI band came to the real one ── */}
+        <section aria-labelledby="trust-title" className={`${WRAP} pt-20 lg:pt-24`}>
+          <div className="grid gap-4 lg:grid-cols-2 lg:items-end lg:gap-12">
+            <h2 id="trust-title" className={`${H2} m-0`}>
+              A band you can <em className="font-accent inline-block text-[var(--ink-blue)]">trust</em>
+            </h2>
+            <p className="m-0 max-w-[44ch] text-lg leading-relaxed text-[var(--text-secondary)]">
+              We marked 18 essays whose real band was already known and compared the two.
+            </p>
+          </div>
+          <div>
+            <div className="mt-10 grid overflow-hidden rounded-3xl lg:grid-cols-[minmax(0,5fr)_minmax(0,8fr)] dark:ring-1 dark:ring-[var(--border-color)]">
+              <div data-score className="flex flex-col bg-[#14122e] px-6 py-8 text-white sm:px-8 lg:p-10">
+                <p className="m-0 text-sm font-semibold text-white/70">Sample report</p>
+                <p className="m-0 mt-auto pt-10 font-mono text-[clamp(4.5rem,8vw,7rem)] font-semibold leading-none tracking-[-0.04em] tabular-nums">
+                  {SAMPLE_OVERALL.toFixed(1)}
+                </p>
+                <p className="m-0 mt-3 font-display text-xl font-extrabold tracking-[-0.01em]">Overall band</p>
+                <p className="m-0 mt-2 max-w-[32ch] text-[0.9375rem] leading-relaxed text-white/75">
+                  A sample report: an essay marked on the four IELTS criteria.
+                </p>
+              </div>
+              <ul data-score-list className="m-0 grid list-none p-0 sm:grid-cols-2">
+                {SCORE_FIELDS.map(({ name, band, text, field }) => (
+                  <li key={name} data-score className={`px-6 py-8 sm:px-8 ${field}`}>
+                    <h3 className="m-0 flex flex-col-reverse">
+                      <span className="mt-3 font-display text-base font-extrabold tracking-[-0.01em]">{name}</span>
+                      <span className="font-mono text-[clamp(2.5rem,4vw,3.25rem)] font-semibold leading-none tracking-[-0.02em] tabular-nums">{band.toFixed(1)}</span>
+                    </h3>
+                    <p className="m-0 mt-1 max-w-[26ch] text-sm leading-relaxed opacity-80">{text}</p>
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <div className="mt-10 grid gap-8 sm:grid-cols-2 lg:grid-cols-[auto_auto_minmax(0,1fr)] lg:items-end lg:gap-16">
+              <div data-accuracy>
+                <p className="m-0 font-display text-[clamp(3rem,6vw,4rem)] font-extrabold leading-none tracking-[-0.04em] text-[var(--ink-blue)]">94%</p>
+                <p className="m-0 mt-2 font-display text-lg font-extrabold tracking-[-0.01em]">Within half a band</p>
+                <p className="m-0 text-sm text-[var(--text-secondary)]">17 of 18 essays</p>
+              </div>
+              <div data-accuracy>
+                <p className="m-0 font-display text-[clamp(3rem,6vw,4rem)] font-extrabold leading-none tracking-[-0.04em] text-[var(--ink-blue)]">56%</p>
+                <p className="m-0 mt-2 font-display text-lg font-extrabold tracking-[-0.01em]">The exact same band</p>
+                <p className="m-0 text-sm text-[var(--text-secondary)]">10 of 18 essays</p>
+              </div>
+              <p data-accuracy className="m-0 max-w-[50ch] text-sm leading-relaxed text-[var(--text-secondary)] sm:col-span-2 lg:col-span-1">
+                18 essays is a small test, so treat it as a guide. The score is an estimate, not an official IELTS result. Free: all
+                four bands; paid plans add a note on every sentence.{' '}
+                <Link to="/pricing" className={TEXT_LINK}>
+                  See the plans
+                </Link>
               </p>
             </div>
-            <ul data-score-list className="m-0 grid list-none p-0 sm:grid-cols-2">
-              {SCORE_FIELDS.map(({ name, band, text, field }) => (
-                <li key={name} data-score className={`px-6 py-10 sm:px-8 lg:px-12 lg:py-12 ${field}`}>
-                  <h3 className="m-0 flex flex-col-reverse">
-                    <span className="mt-3 font-display text-lg font-extrabold tracking-[-0.01em]">{name}</span>
-                    <span className="font-mono text-[clamp(3.5rem,6vw,5.5rem)] font-semibold leading-none tracking-[-0.04em] tabular-nums">{band.toFixed(1)}</span>
-                  </h3>
-                  <p className="mt-2 max-w-[22ch] text-[0.9375rem] leading-relaxed opacity-85">{text}</p>
-                </li>
-              ))}
-            </ul>
           </div>
-          <p data-score-note className="mx-auto max-w-[78ch] px-4 py-8 text-center text-sm leading-relaxed text-[var(--text-secondary)] sm:px-6">
-            Free: all four bands. Paid plans add a note on every sentence.{' '}
-            <Link to="/pricing" className={TEXT_LINK}>
-              See the plans
-            </Link>
-          </p>
-        </div>
-
         </section>
 
         {/* ── Modes ── */}
@@ -473,8 +496,8 @@ export function LandingPage() {
               All four use the same marking. Pick the one that fits the time you have today.
             </p>
           </div>
-          <ul data-mode-list className="m-0 mt-10 grid list-none gap-6 p-0 sm:grid-cols-2 xl:grid-cols-4">
-            {MODES.map(({ title, spec, text, href, shot }) => (
+          <ul data-mode-list className="m-0 mt-10 grid list-none gap-5 p-0 sm:grid-cols-2 xl:grid-cols-4">
+            {MODES.map(({ title, badge, field, text, href, shot }) => (
               <li key={title} data-mode>
                 <Link
                   to={href}
@@ -482,64 +505,24 @@ export function LandingPage() {
                   onMouseLeave={(e) => lift(e.currentTarget.closest('[data-mode]') as HTMLElement, false)}
                   onFocus={(e) => lift(e.currentTarget.closest('[data-mode]') as HTMLElement, true)}
                   onBlur={(e) => lift(e.currentTarget.closest('[data-mode]') as HTMLElement, false)}
-                  className="group flex h-full flex-col rounded-2xl no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg-card)]"
+                  className="group flex h-full flex-col overflow-hidden rounded-[22px] border border-[var(--border-color)] bg-[var(--bg-card)] no-underline transition-shadow duration-200 hover:shadow-[0_4px_16px_rgba(15,23,42,0.1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg-card)] dark:hover:shadow-[0_4px_16px_rgba(0,0,0,0.4)]"
                 >
-                  <ModeScreen kind={shot} />
-                  <h3 className="mt-5 font-display text-2xl font-extrabold tracking-[-0.02em] text-[var(--text-primary)]">{title}</h3>
-                  <p className="mt-1 text-sm font-semibold text-[var(--text-secondary)]">{spec}</p>
-                  <p className="mt-3 text-[0.9375rem] leading-relaxed text-[var(--text-secondary)]">{text}</p>
-                  <span className="mt-auto inline-flex items-center gap-1 pt-4 text-sm font-bold text-[var(--ink-blue)]">
-                    Open {title}
-                    <ArrowRight className="size-4 transition-transform duration-150 group-hover:translate-x-0.5 motion-reduce:transition-none" aria-hidden="true" />
-                  </span>
+                  <ModeScreen kind={shot} field={field} />
+                  <div className="flex flex-1 flex-col border-t border-[var(--border-color)] p-5 sm:p-6">
+                    <h3 className="m-0 flex items-baseline justify-between gap-3">
+                      <span className="font-display text-xl font-extrabold tracking-[-0.02em] text-[var(--text-primary)]">{title}</span>
+                      <span className="shrink-0 font-mono text-xs font-medium text-[var(--text-secondary)]">{badge}</span>
+                    </h3>
+                    <p className="m-0 mt-2 text-[0.9375rem] leading-relaxed text-[var(--text-secondary)]">{text}</p>
+                    <span className="mt-auto inline-flex items-center gap-1 pt-5 text-sm font-bold text-[var(--ink-blue)]">
+                      Open {title}
+                      <ArrowRight className="size-4 transition-transform duration-150 group-hover:translate-x-0.5 motion-reduce:transition-none" aria-hidden="true" />
+                    </span>
+                  </div>
                 </Link>
               </li>
             ))}
           </ul>
-        </section>
-
-        {/* ── How close the band is ── */}
-        <section aria-labelledby="accuracy-title" className="bg-brand-700 text-white dark:bg-brand-900">
-          <div className={`${WRAP} py-20 lg:py-28`}>
-            <div className="grid gap-6 lg:grid-cols-2 lg:items-end lg:gap-12">
-              <h2 id="accuracy-title" className="m-0 font-display text-[clamp(1.75rem,3.4vw,2.625rem)] font-extrabold leading-[1.08] tracking-[-0.03em] text-balance">
-                Examiner-close band scores
-              </h2>
-              <p className="m-0 max-w-[48ch] text-lg leading-relaxed text-white/85">We marked 18 essays whose real band was already known and compared the two.</p>
-            </div>
-            <dl className="m-0 mt-12 grid gap-12 sm:grid-cols-2 sm:gap-8">
-              <div data-accuracy>
-                <dd className="m-0 font-display text-[clamp(4.5rem,11vw,6rem)] font-extrabold leading-none tracking-[-0.04em] text-[var(--lime)]">94%</dd>
-                <dt className="mt-4 font-display text-2xl font-extrabold tracking-[-0.02em]">Within half a band</dt>
-                <dd className="m-0 mt-1 max-w-[34ch] text-base leading-relaxed text-white/80">17 of 18 essays got a band no more than 0.5 from the real one.</dd>
-              </div>
-              <div data-accuracy>
-                <dd className="m-0 font-display text-[clamp(4.5rem,11vw,6rem)] font-extrabold leading-none tracking-[-0.04em] text-white">56%</dd>
-                <dt className="mt-4 font-display text-2xl font-extrabold tracking-[-0.02em]">The exact same band</dt>
-                <dd className="m-0 mt-1 max-w-[34ch] text-base leading-relaxed text-white/80">10 of 18 essays got exactly the real band.</dd>
-              </div>
-            </dl>
-            {/* The 18 essays themselves: 10 exact, 7 half a band off, 1 further. Same numbers as the two figures above. */}
-            <div className="mt-12 border-t border-white/20 pt-8">
-              <ul aria-hidden="true" className="m-0 grid list-none grid-cols-9 gap-2 p-0 sm:grid-cols-[repeat(18,minmax(0,1fr))] sm:gap-2.5">
-                {Array.from({ length: 18 }, (_, i) => (
-                  <li
-                    key={i}
-                    data-dot
-                    className={`aspect-square rounded-full ${i < 10 ? 'bg-[var(--lime)]' : i < 17 ? 'border-2 border-[var(--lime)]' : 'bg-white/20'}`}
-                  />
-                ))}
-              </ul>
-              <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm text-white/80">
-                <span className="inline-flex items-center gap-2"><span aria-hidden="true" className="size-3 rounded-full bg-[var(--lime)]" />Exact band</span>
-                <span className="inline-flex items-center gap-2"><span aria-hidden="true" className="size-3 rounded-full border-2 border-[var(--lime)]" />Half a band off</span>
-                <span className="inline-flex items-center gap-2"><span aria-hidden="true" className="size-3 rounded-full bg-white/20" />More than half a band off</span>
-              </div>
-              <p className="m-0 mt-6 max-w-[60ch] text-sm leading-relaxed text-white/75">
-                This is a small test, so treat it as a guide. The score is an estimate, not an official IELTS result.
-              </p>
-            </div>
-          </div>
         </section>
 
         {/* ── Students' results (admin → Results): the real certificates right after the accuracy figures ── */}
@@ -702,7 +685,7 @@ export function LandingPage() {
         <section id="videos" aria-labelledby="videos-title" className="scroll-mt-24 px-4 py-14 sm:px-6 lg:py-20">
           <div className="mx-auto max-w-[1232px] rounded-3xl bg-brand-700 px-5 py-12 text-white sm:px-10 sm:py-16 dark:bg-brand-900">
             <h2 id="videos-title" className="font-display text-[clamp(1.75rem,3.4vw,2.625rem)] font-extrabold leading-[1.08] tracking-[-0.03em] text-balance text-white">
-              See it <em className="font-accent inline-block text-[1.08em] text-[var(--lime)]">working</em>
+              See it <em className="font-accent inline-block text-[var(--lime)]">working</em>
             </h2>
             <div className="mt-10 grid gap-5 md:grid-cols-2">
               {DEMO_VIDEOS.map((v) => (
@@ -718,34 +701,52 @@ export function LandingPage() {
           </div>
         </section>
 
-        {/* ── Questions ── */}
-        <section aria-labelledby="faq-title" className="mx-auto max-w-[760px] px-4 pb-20 sm:px-6 lg:pb-24">
-          <h2 id="faq-title" className={`${H2} mb-8`}>Questions people ask first</h2>
-          <FaqAccordion items={HOME_QUESTIONS} />
-          <p className="mt-6 text-center text-sm">
-            <Link to="/faq" className={`inline-flex items-center gap-1 ${TEXT_LINK}`}>
-              All questions and answers
-              <ArrowRight className="size-4" aria-hidden="true" />
-            </Link>
-          </p>
+        {/* ── Questions: two columns, a real person on Telegram on the left ── */}
+        <section aria-labelledby="faq-title" className={`${WRAP} pb-20 pt-6 lg:pb-24 lg:pt-10`}>
+          <div className="grid gap-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-16">
+            <div>
+              <h2 id="faq-title" className={`${H2} m-0`}>
+                Questions people ask <em className="font-accent inline-block text-[var(--ink-blue)]">first</em>
+              </h2>
+              <p className="m-0 mt-4 max-w-[36ch] text-base leading-relaxed text-[var(--text-secondary)]">
+                Still unsure? Write to us on Telegram, a real person answers.
+              </p>
+              <a
+                href={TELEGRAM_CONTACT_URL}
+                {...external}
+                className="mt-6 inline-flex h-11 items-center gap-2 rounded-full bg-[var(--text-primary)] px-5 text-sm font-bold text-[var(--bg-card)] no-underline transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] focus-visible:ring-offset-2"
+              >
+                Ask on Telegram
+                <ArrowRight className="size-4" aria-hidden="true" />
+                <span className="sr-only">(opens in a new tab)</span>
+              </a>
+              <p className="m-0 mt-5 text-sm">
+                <Link to="/faq" className={`inline-flex items-center gap-1 ${TEXT_LINK}`}>
+                  All questions and answers
+                  <ArrowRight className="size-4" aria-hidden="true" />
+                </Link>
+              </p>
+            </div>
+            <FaqAccordion items={HOME_QUESTIONS} />
+          </div>
         </section>
 
-        {/* ── Close ── */}
+        {/* ── Close: one short band, the hero's button once more ── */}
         <section aria-labelledby="cta-title" className="px-4 pb-16 sm:px-6 lg:pb-20">
-          <div className="mx-auto grid max-w-[1232px] items-center gap-8 rounded-3xl bg-brand-700 px-6 py-14 text-white sm:px-12 sm:py-16 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] dark:bg-brand-900">
-            <div>
-              <h2 id="cta-title" className="max-w-[16ch] font-display text-[clamp(1.875rem,4vw,3rem)] font-extrabold leading-[1.05] tracking-[-0.03em] text-balance">
-                Write one essay today and see your band.
-              </h2>
-              <p className="mt-4 text-base leading-relaxed text-white/85">It's free to start. Paid plans give you more reports each month.</p>
+          <div className="mx-auto grid max-w-[1232px] items-center gap-8 rounded-3xl bg-brand-700 px-6 py-12 text-white sm:px-12 sm:py-14 lg:grid-cols-[minmax(0,1fr)_auto] lg:gap-12 dark:bg-brand-900">
+            <h2 id="cta-title" className="m-0 max-w-[20ch] font-display text-[clamp(1.875rem,4vw,3rem)] font-extrabold leading-[1.05] tracking-[-0.03em] text-balance">
+              Rehearse it <em className="font-accent inline-block text-[var(--lime)]">here</em>, not in the exam room.
+            </h2>
+            <div className="flex flex-col items-start gap-3 lg:items-end">
+              <Link
+                to="/writing/mock"
+                className={`${BTN} bg-[var(--lime)] text-[#14132b] hover:bg-[var(--lime-hover)] focus-visible:ring-white focus-visible:ring-offset-brand-700`}
+              >
+                Take a free mock exam
+                <ArrowRight className="size-[1.125rem]" aria-hidden="true" />
+              </Link>
+              <p className="m-0 text-sm text-white/75 lg:text-right">Takes 60 minutes. Free: one band report every week.</p>
             </div>
-            <Link
-              to="/auth?mode=signup"
-              className={`${BTN} bg-white text-brand-700 focus-visible:ring-white focus-visible:ring-offset-brand-700 lg:justify-self-end`}
-            >
-              Create a free account
-              <ArrowRight className="size-[1.125rem]" aria-hidden="true" />
-            </Link>
           </div>
         </section>
       </main>
@@ -793,7 +794,7 @@ export function LandingPage() {
         </p>
       </footer>
       <FaqAnswerStyles />
-      <ChatBot />
+      <ChatBot hideOverId="hero" />
     </div>
   );
 }

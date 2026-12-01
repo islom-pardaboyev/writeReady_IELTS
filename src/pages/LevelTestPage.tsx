@@ -235,7 +235,7 @@ export function LevelTestPage() {
           <Card>
             <div className="bg-brand-600 px-5 pt-10 text-white sm:px-10 sm:pt-14">
               <h1 ref={titleRef} tabIndex={-1} className="m-0 max-w-[18ch] text-balance font-display text-[clamp(2.25rem,5vw,3.75rem)] font-extrabold leading-[1.04] tracking-[-0.04em] outline-none">
-                Find your English level in <em className="font-accent inline-block text-[1.08em] text-[var(--lime)]">{TEST_MINUTES} minutes</em>
+                Find your English level in <em className="font-accent inline-block text-[var(--lime)]">{TEST_MINUTES} minutes</em>
               </h1>
               <p className="m-0 mt-4 max-w-[52ch] text-[1.0625rem] leading-relaxed text-white/85">
                 Questions start easy and get harder, from {RUNGS[0]} to {RUNGS[RUNGS.length - 1]}. You get your level and what it means for your IELTS writing.

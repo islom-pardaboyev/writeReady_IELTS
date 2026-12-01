@@ -138,7 +138,7 @@ export function QuestionList({ data, initialTask = 'all' }: { data: QuestionInde
       <header className="grid gap-8 rounded-[32px] bg-brand-600 px-6 py-10 text-white sm:px-10 sm:py-12 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:items-end lg:gap-12 lg:px-14 lg:py-16">
         <div>
           <h1 className="m-0 max-w-[20ch] font-display text-[clamp(2.25rem,5vw,3.75rem)] font-extrabold leading-[1.04] tracking-[-0.04em] text-balance">
-            Band 7+ IELTS Writing <em className="font-accent inline-block text-[1.08em] text-[var(--lime)]">sample</em> answers
+            Band 7+ IELTS Writing <em className="font-accent inline-block text-[var(--lime)]">sample</em> answers
           </h1>
           <p className="m-0 mt-5 max-w-[56ch] text-[1.0625rem] leading-relaxed text-white/85">
             Real exam questions with Band 7 and higher answers from WriteReady students and model answers, each with

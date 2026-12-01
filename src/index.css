@@ -21,6 +21,9 @@
 
   --font-mono: "IBM Plex Mono", monospace;
   --font-sans: "Inter", sans-serif;
+  /* The accent word in a headline ("first", "the real one"). Only italic 700
+     is loaded; use it through .font-accent, which sets the style and weight. */
+  --font-accent: "Playfair Display", Georgia, "Times New Roman", serif;
 
   /* Brand ink that follows the student's accent colour (see "Accent colours"
      below). brand-* replaces indigo, brand-blue-* the blue of Mock, Practice
@@ -1071,14 +1074,14 @@ html.dark [data-exam-look] .exam-answer {
   background: #fff;
 }
 
-/* The italic mono of an accent word in a headline (home page hero). */
+/* The italic serif of an accent word in a headline ("first", "the real one").
+   Same size as the heading around it (1em). Not for numbers: those stay in
+   IBM Plex Mono (font-mono). */
 .font-accent {
-  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-family: var(--font-accent);
   font-style: italic;
-  font-weight: 400;
-  /* Mono letters all take the same width, so the gaps are tightened to sit next to the sans headline. */
-  letter-spacing: -0.07em;
-  word-spacing: -0.4em;
+  font-weight: 700;
+  letter-spacing: -0.01em;
 }
 
 /* The Standard plan's slow lime glow on the pricing page */
@@ -1204,7 +1207,7 @@ html.tg-fullscreen .min-h-screen {
   --mx-cta-shadow: 0 8px 20px -8px rgba(0, 0, 0, 0.6);
 }
 .mx-mono {
-  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
   font-weight: 500;
 }
 

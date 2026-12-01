@@ -65,8 +65,32 @@ function AssistantMark({ className = 'size-7 rounded-lg' }: { className?: string
   );
 }
 
-export function ChatBot() {
+export function ChatBot({ hideOverId }: {
+  /** The id of a block (the home page hero) the launcher must not sit on: it stays out of sight while that block reaches the bottom of the screen. */
+  hideOverId?: string;
+} = {}) {
   const { user } = useAuth();
+  // Starts tucked away when there is a block to avoid, so it never flashes over it on load.
+  const [overBlock, setOverBlock] = useState(Boolean(hideOverId));
+  useEffect(() => {
+    const block = hideOverId ? document.getElementById(hideOverId) : null;
+    if (!block) return;
+    let frame = 0;
+    // 96px: the launcher's height plus its gap from the bottom edge.
+    const check = () => {
+      frame = 0;
+      setOverBlock(block.getBoundingClientRect().bottom > window.innerHeight - 96);
+    };
+    const onScroll = () => { if (!frame) frame = requestAnimationFrame(check); };
+    check();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll);
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onScroll);
+      cancelAnimationFrame(frame);
+    };
+  }, [hideOverId]);
   const assistantKey = useShortcutBindings().toggleAssistant;
   const showHints = useShortcutHints();
   const [open, setOpen] = useState(false);
@@ -161,6 +185,9 @@ export function ChatBot() {
     }
   };
 
+  // The keyboard shortcut still opens the assistant while the launcher is tucked away.
+  const tucked = overBlock && !open;
+
   // After the first answer, the questions not yet asked stay one tap away.
   const followUps = SUGGESTIONS.filter((s) => !messages.some((m) => m.role === 'user' && m.content === s)).slice(0, 3);
 
@@ -173,9 +200,12 @@ export function ChatBot() {
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
         aria-controls="ielts-assistant"
+        aria-hidden={tucked || undefined}
+        tabIndex={tucked ? -1 : undefined}
         className={cn(
-          'fixed bottom-4 right-4 z-[200] inline-flex h-13 items-center justify-center gap-2 rounded-full bg-[var(--ink-blue-solid)] text-white shadow-[0_12px_28px_-10px_rgba(79,70,229,0.7)] transition-[opacity,transform] hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] focus-visible:ring-offset-2 sm:bottom-6 sm:right-6',
+          'fixed bottom-4 right-4 z-[200] inline-flex h-13 items-center justify-center gap-2 rounded-full bg-[var(--ink-blue-solid)] text-white shadow-[0_12px_28px_-10px_rgba(79,70,229,0.7)] transition-[opacity,transform] hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] focus-visible:ring-offset-2 motion-reduce:transition-none sm:bottom-6 sm:right-6',
           open ? 'w-13' : 'ai-launcher pl-4 pr-5',
+          tucked && 'pointer-events-none translate-y-4 opacity-0',
         )}
         aria-label={open ? 'Close IELTS assistant' : 'Open IELTS assistant'}
       >
