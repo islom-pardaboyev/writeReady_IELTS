@@ -1,0 +1,25 @@
+# After a production deploy, each Telegram bot whose code changed tells the
+# admins it is updated (api/_lib/routes/botUpdateNotice.ts). Vercel reports
+# every deployment to GitHub; this runs when a production one succeeds.
+name: Bot update notice
+
+on: deployment_status
+
+jobs:
+  notify:
+    if: github.event.deployment_status.state == 'success' && github.event.deployment.environment == 'Production'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Tell the admins which bots were updated
+        env:
+          SHA: ${{ github.event.deployment.sha }}
+        run: |
+          # The domain can take a few seconds to point at the new deployment (409 until then).
+          for i in 1 2 3 4 5 6; do
+            code=$(curl -s -o out.json -w '%{http_code}' -X POST "https://www.writeready.uz/api/bot-update-notice?sha=$SHA")
+            cat out.json; echo
+            [ "$code" = 200 ] && exit 0
+            sleep 15
+          done
+          exit 1

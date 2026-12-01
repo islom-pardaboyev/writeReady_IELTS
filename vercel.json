@@ -20,6 +20,7 @@
     { "source": "/api/promo", "destination": "/api/combined?route=promo" },
     { "source": "/api/question-bot", "destination": "/api/combined?route=question-bot" },
     { "source": "/api/vocab-admin", "destination": "/api/combined?route=vocab-admin" },
+    { "source": "/api/bot-update-notice", "destination": "/api/combined?route=bot-update-notice" },
     { "source": "/api/(.*)", "destination": "/api/$1" },
 
     { "source": "/", "destination": "/index.html" },

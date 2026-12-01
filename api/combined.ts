@@ -6,7 +6,7 @@ import type { VercelRequest, VercelResponse } from '@vercel/node';
  * these share one. vercel.json rewrites each address here with ?route=, so
  * the addresses themselves (/api/seen, /api/telegram, /api/bot-link,
  * /api/bot-daily, /api/bot-broadcast, /api/email-code, /api/report-pdf, /api/profile-photo, /api/blog-image, /api/site-stats, /api/samples,
- * /api/center-invite, /api/promo, /api/question-bot, /api/tg-app, /api/vocab-admin) stay the same for the
+ * /api/center-invite, /api/promo, /api/question-bot, /api/tg-app, /api/vocab-admin, /api/bot-update-notice) stay the same for the
  * browser, Telegram and the cron jobs.
  *
  * Each route is loaded only when it is asked for, so a /api/seen stamp does
@@ -34,6 +34,7 @@ const ROUTES: Record<string, () => Promise<{ default: Handler }>> = {
   'question-bot': () => import('./_lib/routes/questionBot.js'),
   'tg-app': () => import('./_lib/routes/tgApp.js'),
   'vocab-admin': () => import('./_lib/routes/vocabAdmin.js'),
+  'bot-update-notice': () => import('./_lib/routes/botUpdateNotice.js'),
 };
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
