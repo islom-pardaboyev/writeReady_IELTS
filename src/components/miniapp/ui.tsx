@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { sizedImage } from '@/lib/sizedImage';
 
 /**
  * The building blocks of the Telegram Mini App design (handoff "Vocabulary
@@ -192,11 +193,26 @@ export function Bar({ value, height, track = 'var(--mx-border)', fill = 'var(--m
 }
 
 /** A topic's picture, or its tint with the first letter while it has none. */
-export function TopicPicture({ name, tint, image, className, letterClass }: { name: string; tint: string; image?: string; className?: string; letterClass?: string }) {
+export function TopicPicture({
+  name, tint, image, className, letterClass, width, eager,
+}: {
+  name: string; tint: string; image?: string; className?: string; letterClass?: string;
+  /** About how wide the box is on screen, in CSS px: the server sends a WebP that size, not the full upload. */
+  width: number;
+  /** At the top of the screen: load it first instead of when it scrolls near. */
+  eager?: boolean;
+}) {
   return (
     <div className={cn('overflow-hidden dark:brightness-[.82]', className)} style={{ background: tint }}>
       {image ? (
-        <img src={image} alt="" className="size-full object-cover" loading="lazy" />
+        <img
+          src={sizedImage(image, width)}
+          alt=""
+          className="size-full object-cover"
+          loading={eager ? 'eager' : 'lazy'}
+          decoding="async"
+          fetchPriority={eager ? 'high' : 'auto'}
+        />
       ) : (
         <div
           aria-hidden

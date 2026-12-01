@@ -44,6 +44,29 @@ interface AppState {
 /** One answered question on screen: what was picked and whether it was right. */
 interface Answered { chosen: number; right: boolean }
 
+/** The value of the right option. The question already carries its answer, so the page marks a pick without asking the server. */
+const rightValueOf = (q: Question) => q.options.find((o) => o.letter === q.rightLetter)?.value;
+
+/**
+ * The streak and the week as they will be once an answer is saved, so the top
+ * of the screen moves at once. The same counting as recordAnswer in
+ * api/_lib/studentBot.ts; the server's own numbers replace these when the save
+ * comes back.
+ */
+function withAnswer(s: AppState, right: boolean): AppState {
+  const today = s.days.find((d) => d.today);
+  const first = !!today && !today.answered;
+  return {
+    ...s,
+    streak: first ? s.streak + 1 : s.streak,
+    week: { answered: s.week.answered + 1, right: s.week.right + (right ? 1 : 0) },
+    days: s.days.map((d) => (d.today ? { ...d, answered: true } : d)),
+  };
+}
+
+/** Saving an answer: tries again on a bad connection before giving up. */
+const SAVE_TRIES = 3;
+
 /** The uid a Firebase custom token signs in as, read from its payload (the server made it, so no check is needed here). */
 function uidOf(customToken: string): string | null {
   try {
@@ -66,7 +89,6 @@ function QuestionCard({
   label,
   answered,
   busy,
-  pendingOption,
   onAnswer,
   aside,
 }: {
@@ -75,15 +97,13 @@ function QuestionCard({
   label?: string;
   answered: Answered | null;
   busy: boolean;
-  /** The option just tapped, while its answer is on the way. */
-  pendingOption?: number | null;
   onAnswer: (value: number) => void;
   /** Shown at the right of the label: "4/5 this week". */
   aside?: string;
 }) {
-  const rightValue = question.options.find((o) => o.letter === question.rightLetter)?.value;
+  const rightValue = rightValueOf(question);
   const stateOf = (value: number): OptionState => {
-    if (!answered) return pendingOption === value ? 'pick' : 'idle';
+    if (!answered) return 'idle';
     if (value === rightValue) return 'right';
     return !answered.right && value === answered.chosen ? 'wrong' : 'dim';
   };
@@ -102,7 +122,6 @@ function QuestionCard({
             key={o.letter}
             letter={o.letter}
             state={stateOf(o.value)}
-            loading={!answered && pendingOption === o.value}
             disabled={!!answered || busy}
             onClick={() => onAnswer(o.value)}
           >
@@ -110,9 +129,6 @@ function QuestionCard({
           </OptionRow>
         ))}
       </div>
-      {pendingOption != null && !answered && (
-        <p role="status" className="text-[13px] text-[var(--mx-muted)]">Checking your answer…</p>
-      )}
       {answered && (
         <div
           role="status"
@@ -205,10 +221,13 @@ function Hero({ state, tgUser }: { state: AppState; tgUser: TgUser | undefined }
   );
 }
 
+/** The site's pages, and every writing mode (the same four as the "Go to" menu in src/components/writing/ModeMenu.tsx). */
 const SITE_LINKS = [
   { to: '/dashboard', label: 'Dashboard' },
-  { to: '/writing/practice', label: 'Practice' },
   { to: '/writing/mock', label: 'Mock exam', meta: '60 min' },
+  { to: '/writing/practice', label: 'Practice', meta: 'Task 1 + 2' },
+  { to: '/writing/quick', label: 'Quick Write', meta: 'One task' },
+  { to: '/writing/relax', label: 'Relax', meta: 'Your own question' },
   { to: '/pricing', label: 'Plans' },
 ];
 
@@ -228,7 +247,7 @@ export function TelegramAppPage() {
   const [phase, setPhase] = useState<'loading' | 'outside' | 'ready' | 'failed'>(inTelegram() ? 'loading' : 'outside');
   const [state, setState] = useState<AppState | null>(null);
   const [error, setError] = useState<string | null>(null);
-  /** What is on the way: 'answer:<id>:<option>', 'more', 'mistakes', 'check' or 'connect'. */
+  /** What is on the way: 'more', 'mistakes', 'check' or 'connect'. (Answers save in the background.) */
   const [pending, setPending] = useState<string | null>(null);
   const busy = pending !== null;
   const [checkingJoin, setCheckingJoin] = useState(false);
@@ -259,6 +278,9 @@ export function TelegramAppPage() {
       if (s.customToken) {
         const uid = uidOf(s.customToken);
         setSignInUid(uid);
+        // The session this phone already keeps is read first: still signed in
+        // as this account (every open after the first), nothing more to do.
+        await auth.authStateReady();
         if (uid && auth.currentUser?.uid !== uid) {
           await signInWithCustomToken(auth, s.customToken).catch((e) => {
             console.error('Telegram sign-in failed:', e);
@@ -369,17 +391,41 @@ export function TelegramAppPage() {
     }
   };
 
-  const answer = (id: string, option: number, isExtra: boolean) =>
-    run(`answer:${id}:${option}`, async () => {
-      const r = await call<{ right: boolean; state: AppState }>({ action: 'answer', initData, id, option });
-      setState((s) => ({ ...r.state, customToken: s?.customToken, joinFirst: s?.joinFirst }));
-      if (isExtra) setExtra((x) => (x ? { ...x, answered: { chosen: option, right: r.right } } : x));
-      else setTodayAnswer({ chosen: option, right: r.right });
-      setMistakes(null);
-    });
+  /** The answers still being saved, one after another; "One more" waits for them, since the server checks against the question it gave. */
+  const saving = useRef<Promise<void>>(Promise.resolve());
+
+  const save = async (id: string, option: number) => {
+    for (let attempt = 1; ; attempt++) {
+      try {
+        const r = await call<{ state: AppState }>({ action: 'answer', initData, id, option });
+        setState((s) => ({ ...r.state, customToken: s?.customToken, joinFirst: s?.joinFirst }));
+        return;
+      } catch (e) {
+        // A refusal (the question changed) will not go better the second time.
+        const offline = e instanceof ApiError && /connection|too long/i.test(e.message);
+        if (!offline || attempt >= SAVE_TRIES) {
+          setError(e instanceof ApiError ? `Your answer was not saved. ${e.message}` : 'Your answer was not saved. Please try again later.');
+          return;
+        }
+        await new Promise((r) => setTimeout(r, 1000 * attempt));
+      }
+    }
+  };
+
+  /** Marks the answer at once from the question itself; the server only keeps the score, in the background. */
+  const answer = (question: Question, option: number, isExtra: boolean) => {
+    const right = rightValueOf(question) === option;
+    if (isExtra) setExtra((x) => (x ? { ...x, answered: { chosen: option, right } } : x));
+    else setTodayAnswer({ chosen: option, right });
+    setState((s) => (s ? withAnswer(s, right) : s));
+    setMistakes(null);
+    setError(null);
+    saving.current = saving.current.then(() => save(question.id, option));
+  };
 
   const more = () =>
     run('more', async () => {
+      await saving.current;
       const r = await call<{ question: Question | null }>({ action: 'more', initData });
       setExtra(r.question ? { question: r.question, answered: null } : null);
       // The new question lands below the fold on a phone: bring it up.
@@ -388,6 +434,7 @@ export function TelegramAppPage() {
 
   const showMistakes = () =>
     run('mistakes', async () => {
+      await saving.current;
       const r = await call<{ mistakes: Question[] }>({ action: 'mistakes', initData });
       setMistakes(r.mistakes);
       setView('mistakes');
@@ -534,14 +581,7 @@ export function TelegramAppPage() {
   const today = state.today;
   const chosen = todayAnswer?.chosen ?? today?.chosen ?? null;
   const todayAnswered: Answered | null =
-    todayAnswer ??
-    (today && chosen !== null
-      ? { chosen, right: today.question.options.find((o) => o.letter === today.question.rightLetter)?.value === chosen }
-      : null);
-  const pendingFor = (id: string) => {
-    const m = pending?.startsWith(`answer:${id}:`) ? Number(pending.slice(`answer:${id}:`.length)) : null;
-    return m === null || Number.isNaN(m) ? null : m;
-  };
+    todayAnswer ?? (today && chosen !== null ? { chosen, right: rightValueOf(today.question) === chosen } : null);
   const spin = <Loader2 className="size-[18px] animate-spin text-[var(--mx-primary-text)] motion-reduce:animate-none" aria-hidden />;
   const planLabel = signedIn && profile ? PLAN_INFO[effectivePlan(profile)].label : undefined;
   const tile = cn(card, 'flex flex-col items-start gap-2.5 p-3.5 text-left transition-colors active:bg-[var(--mx-tint-2)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--mx-primary)] disabled:opacity-60');
@@ -563,8 +603,7 @@ export function TelegramAppPage() {
               aside={state.week.answered ? `${state.week.right}/${state.week.answered} this week` : undefined}
               answered={todayAnswered}
               busy={busy}
-              pendingOption={pendingFor(today.question.id)}
-              onAnswer={(v) => answer(today.question.id, v, false)}
+              onAnswer={(v) => answer(today.question, v, false)}
             />
           ) : (
             <p className="text-[var(--mx-muted)]">No question today. Come back tomorrow!</p>
@@ -596,8 +635,7 @@ export function TelegramAppPage() {
               label="One more"
               answered={extra.answered}
               busy={busy}
-              pendingOption={pendingFor(extra.question.id)}
-              onAnswer={(v) => answer(extra.question.id, v, true)}
+              onAnswer={(v) => answer(extra.question, v, true)}
             />
             {extra.answered && oneMore}
           </section>

@@ -230,7 +230,7 @@ function TopicsScreen({
             onClick={() => onOpen(resume.id)}
             className="flex items-center gap-3 rounded-[20px] bg-[var(--mx-primary)] p-3.5 text-left text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--mx-primary)] focus-visible:ring-offset-2"
           >
-            <TopicPicture name={resume.name} tint="#5A51DE" image={resume.image} className="size-[52px] shrink-0 rounded-[14px]" letterClass="text-xl !text-white/60" />
+            <TopicPicture name={resume.name} tint="#5A51DE" image={resume.image} width={52} eager className="size-[52px] shrink-0 rounded-[14px]" letterClass="text-xl !text-white/60" />
             <div className="flex flex-1 flex-col gap-1.5">
               <div className="text-[11px] font-bold tracking-[.06em] text-[#D9D7FF]">CONTINUE</div>
               <div className="text-[15px] font-bold">{resume.name} · {resume.learned} of {resume.words} words</div>
@@ -268,7 +268,7 @@ function TopicsScreen({
                   onClick={() => onOpen(t.id)}
                   className="flex min-w-0 flex-col gap-2.5 rounded-[18px] border border-[var(--mx-border)] bg-[var(--mx-card)] p-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--mx-primary)]"
                 >
-                  <TopicPicture name={t.name} tint={t.tint} image={t.image} className="h-[104px] w-full rounded-xl" letterClass="text-4xl" />
+                  <TopicPicture name={t.name} tint={t.tint} image={t.image} width={220} className="h-[104px] w-full rounded-xl" letterClass="text-4xl" />
                   <div className="flex flex-col gap-1.5 px-1.5 pb-1.5">
                     <div className="text-[15px] font-bold">{t.name}</div>
                     <div className="flex items-center gap-2">
@@ -336,6 +336,8 @@ function TopicScreen({
         name={topic.name}
         tint={topic.tint}
         image={topic.image}
+        width={480}
+        eager
         className="-mt-[var(--tg-top,0px)] h-[calc(150px+var(--tg-top,0px))] w-full"
         letterClass="text-7xl"
       />

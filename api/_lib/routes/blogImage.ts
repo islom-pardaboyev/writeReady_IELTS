@@ -6,7 +6,7 @@ import { initFirebase, readStaffToken, isAdminToken } from '../shared.js';
  * Blog cover pictures (src/lib/blogImage.ts, the cover field in the admin panel's
  * blog section).
  *
- *   GET  ?id=<id>                 the picture, for anyone. A picture never changes
+ *   GET  ?id=<id>[&w=<width>]    the picture (or a smaller WebP of it), for anyone. A picture never changes
  *                                 under its id, so it is cached for a year and the
  *                                 database is read once per cache, not per reader.
  *   POST { image }  (admin)       keeps a picture the browser already shrank and made
@@ -22,6 +22,25 @@ import { initFirebase, readStaffToken, isAdminToken } from '../shared.js';
 
 const MAX_BYTES = 450_000;
 const ID = /^[A-Za-z0-9]{10,40}$/;
+
+/**
+ * GET ?id=<id>&w=<width>: a smaller WebP of the picture, for places that show it
+ * small (the Mini App's topic cards). Only these widths, so the CDN keeps a few
+ * copies per picture and nobody can make the server resize to every size.
+ * src/lib/sizedImage.ts picks one.
+ */
+const WIDTHS = new Set([160, 480, 960]);
+
+/** The picture at most `width` px wide, as WebP; null when sharp cannot read it. */
+async function resized(bytes: Buffer, width: number): Promise<Buffer | null> {
+  try {
+    const { default: sharp } = await import('sharp');
+    return await sharp(bytes).resize({ width, withoutEnlargement: true }).webp({ quality: 72 }).toBuffer();
+  } catch (e) {
+    console.error('blog-image: resize failed:', e);
+    return null;
+  }
+}
 
 const TYPES: Record<string, (b: Buffer) => boolean> = {
   'image/jpeg': (b) => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff,
@@ -53,11 +72,15 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       const snap = await db.collection('blog_images').doc(id).get();
       const image = snap.exists ? readImage(snap.data()?.image) : null;
       if (!image) return res.status(404).end();
-      res.setHeader('Content-Type', image.type);
-      res.setHeader('Content-Length', String(image.bytes.length));
+      const width = Number(req.query.w);
+      // A width not on the list, or a resize that fails, gets the stored picture.
+      const small = WIDTHS.has(width) ? await resized(image.bytes, width) : null;
+      const out = small ? { type: 'image/webp', bytes: small } : image;
+      res.setHeader('Content-Type', out.type);
+      res.setHeader('Content-Length', String(out.bytes.length));
       res.setHeader('Cache-Control', 'public, max-age=31536000, s-maxage=31536000, immutable');
       res.setHeader('X-Content-Type-Options', 'nosniff');
-      return res.status(200).send(image.bytes);
+      return res.status(200).send(out.bytes);
     } catch (e) {
       console.error('blog-image: read failed:', e);
       return res.status(500).end();
