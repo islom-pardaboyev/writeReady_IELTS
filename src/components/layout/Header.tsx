@@ -1,6 +1,5 @@
-import { lazy, Suspense, useRef, useSyncExternalStore } from "react";
+import { lazy, Suspense, useEffect, useRef, useSyncExternalStore } from "react";
 import { Link, NavLink, useNavigate } from "react-router";
-import { gsap, useGSAP } from "@/lib/gsapSetup";
 import { Download, LayoutDashboard, LogOut, Menu, Star, User, Wallet } from "lucide-react";
 import { useAuth } from "../../hooks/useAuth";
 import { canInstall, getVersion, install, subscribe } from "@/lib/pwaInstall";
@@ -107,8 +106,13 @@ export function Header({ onBrand = false }: { onBrand?: boolean } = {}) {
   // and shortens, its glass gets denser and the shadow comes in: --hp runs 0 to 1
   // on the header and everything below reads it. Under reduced motion it simply
   // stays in its scrolled form.
-  useGSAP(
-    () => {
+  // GSAP arrives in its own download a moment after the page, so it is not
+  // part of every page's first load (the Mini App and dashboard never use it).
+  useEffect(() => {
+    let revert: (() => void) | undefined;
+    let live = true;
+    void import("@/lib/gsapSetup").then(({ gsap }) => {
+      if (!live || !root.current || !bar.current) return;
       const mm = gsap.matchMedia();
       mm.add("(prefers-reduced-motion: no-preference)", () => {
         const scrollTrigger = { start: 0, end: 140, scrub: 0.4 };
@@ -121,10 +125,13 @@ export function Header({ onBrand = false }: { onBrand?: boolean } = {}) {
         gsap.set(root.current, { "--hp": 1, "--wb": 0 });
         gsap.set(bar.current, { maxWidth: 1040, height: 56 });
       });
-      return () => mm.revert();
-    },
-    { scope: root },
-  );
+      revert = () => mm.revert();
+    });
+    return () => {
+      live = false;
+      revert?.();
+    };
+  }, []);
 
   // Re-render when the browser decides the app became installable, which it
   // does a moment after load rather than at mount.

@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { inTelegram, telegramWebApp, type TelegramWebApp } from '@/lib/telegramWebApp';
+import { inTelegram, telegramWebApp, telegramWebAppLoaded, type TelegramWebApp } from '@/lib/telegramWebApp';
 
 // Browser Fullscreen API wrapper. Pressing Esc exits fullscreen natively and
 // fires `fullscreenchange`, so the state stays in sync without extra handling.
@@ -16,7 +16,7 @@ export function useFullscreen() {
       let live = true;
       let app: TelegramWebApp | null = null;
       const onChange = () => { if (app) setIsFullscreen(Boolean(app.isFullscreen)); };
-      telegramWebApp().then((a) => {
+      telegramWebAppLoaded().then((a) => {
         if (!live || !a) return;
         app = a;
         setTg(a);

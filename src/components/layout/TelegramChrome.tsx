@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
-import { inTelegram, matchTelegramColours, telegramWebApp, type TelegramWebApp } from '@/lib/telegramWebApp';
+import { inTelegram, matchTelegramColours, telegramWebAppLoaded, type TelegramWebApp } from '@/lib/telegramWebApp';
 import { useTheme } from '@/hooks/useTheme';
 
 /**
@@ -18,7 +18,7 @@ export function TelegramChrome() {
   useEffect(() => {
     if (!inTelegram()) return;
     let live = true;
-    telegramWebApp().then((tg) => { if (live) setApp(tg); });
+    telegramWebAppLoaded().then((tg) => { if (live) setApp(tg); });
     return () => { live = false; };
   }, []);
 

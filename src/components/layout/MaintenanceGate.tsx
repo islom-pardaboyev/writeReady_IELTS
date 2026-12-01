@@ -1,9 +1,10 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { useLocation } from 'react-router';
 import { onAuthStateChanged } from 'firebase/auth';
 import { adminAuth, ADMIN_EMAIL } from '@/firebase/adminConfig';
 import { loadSiteStatus, type MaintenanceStatus } from '@/hooks/useFeatureFlag';
-import { MaintenancePage } from '@/pages/MaintenancePage';
+// Rarely shown, so its own download rather than part of every page's first load.
+const MaintenancePage = lazy(() => import('@/pages/MaintenancePage').then((m) => ({ default: m.MaintenancePage })));
 
 const STAFF_PATHS = new Set(['/admin', '/teacher-portal', '/center-admin']);
 
@@ -50,6 +51,6 @@ export function MaintenanceGate({ children }: { children: ReactNode }) {
   // /admin/<section> counts as /admin (src/pages/writing/AdminPage.tsx).
   if (STAFF_PATHS.has(location.pathname.replace(/^\/admin\/[^/]+$/, '/admin')) || /^\/v(\/|$)/i.test(location.pathname) || /^\/questions(\/|$)/.test(location.pathname)) return <>{children}</>;
   if (isAdmin) return <>{children}</>;
-  if (status?.enabled) return <MaintenancePage startedAt={status.startedAt} endsAt={status.endsAt} />;
+  if (status?.enabled) return <Suspense fallback={null}><MaintenancePage startedAt={status.startedAt} endsAt={status.endsAt} /></Suspense>;
   return <>{children}</>;
 }

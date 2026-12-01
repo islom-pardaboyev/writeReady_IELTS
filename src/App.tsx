@@ -18,8 +18,6 @@ import { OfflineGate } from './components/layout/OfflineGate';
 import { TelegramChrome } from './components/layout/TelegramChrome';
 import { inTelegram } from './lib/telegramWebApp';
 import { HomeRoute } from './components/layout/HomeRoute';
-import { NotFoundPage } from './pages/NotFoundPage';
-import { AuthPage } from './pages/AuthPage';
 // Not lazy: the build already put these pages in the HTML, and a lazy page
 // would show a loading spinner over them while its code downloads.
 import { QuestionPage, QuestionsIndexPage } from './pages/questions/QuestionPages';
@@ -27,6 +25,19 @@ import { LogoLoader } from '@/components/ui/LogoLoader';
 import { AccentPainter } from '@/lib/appearance';
 import { SeasonEffect } from '@/components/layout/SeasonEffect';
 
+// The landing page (with its animation library) and the sign-in page are
+// their own downloads, so the Mini App and the signed-in pages load less.
+// Opened at their own address, they start downloading right away (the
+// landing page does the same in HomeRoute).
+const loadAuth = () => import('./pages/AuthPage');
+const loadTelegramApp = () => import('./pages/TelegramAppPage');
+if (typeof window !== 'undefined') {
+  const path = window.location.pathname;
+  if (path === '/auth') void loadAuth();
+  else if (path === '/app') void loadTelegramApp();
+}
+const NotFoundPage = lazy(() => import('./pages/NotFoundPage').then(m => ({ default: m.NotFoundPage })));
+const AuthPage = lazy(() => loadAuth().then(m => ({ default: m.AuthPage })));
 const DashboardPage = lazy(() => import('./pages/DashboardPage').then(m => ({ default: m.DashboardPage })));
 const FeedbackPage = lazy(() => import('./pages/FeedbackPage').then(m => ({ default: m.FeedbackPage })));
 const PricingPage = lazy(() => import('./pages/PricingPage').then(m => ({ default: m.PricingPage })));
@@ -44,11 +55,12 @@ const BlogPostPage = lazy(() => import('./pages/blog/BlogPostPage').then(m => ({
 const PrivacyPolicyPage = lazy(() => import('./pages/legal/PrivacyPolicyPage').then(m => ({ default: m.PrivacyPolicyPage })));
 const TermsPage = lazy(() => import('./pages/legal/TermsPage').then(m => ({ default: m.TermsPage })));
 const FaqPage = lazy(() => import('./pages/FaqPage').then(m => ({ default: m.FaqPage })));
+const ResultsPage = lazy(() => import('./pages/ResultsPage').then(m => ({ default: m.ResultsPage })));
 const VerifyPage = lazy(() => import('./pages/VerifyPage').then(m => ({ default: m.VerifyPage })));
 const TelegramLinkPage = lazy(() => import('./pages/TelegramLinkPage').then(m => ({ default: m.TelegramLinkPage })));
 const JoinPage = lazy(() => import('./pages/JoinPage').then(m => ({ default: m.JoinPage })));
 const SupportPage = lazy(() => import('./pages/SupportPage').then(m => ({ default: m.SupportPage })));
-const TelegramAppPage = lazy(() => import('./pages/TelegramAppPage').then(m => ({ default: m.TelegramAppPage })));
+const TelegramAppPage = lazy(() => loadTelegramApp().then(m => ({ default: m.TelegramAppPage })));
 const LevelTestPage = lazy(() => import('./pages/LevelTestPage').then(m => ({ default: m.LevelTestPage })));
 
 const PageSpinner = (
@@ -92,7 +104,7 @@ export default function App() {
               served with a real 404 status. Add a route there too. */}
           <Routes>
             <Route path="/" element={<HomeRoute />} />
-            <Route path="/auth" element={<AuthPage />} />
+            <Route path="/auth" element={withSuspense(<AuthPage />)} />
             <Route path="/dashboard" element={withSuspense(<DashboardPage />)} />
             <Route path="/feedback/:id" element={withSuspense(<FeedbackPage />)} />
             <Route path="/app" element={withSuspense(<TelegramAppPage />)} />
@@ -103,6 +115,8 @@ export default function App() {
             <Route path="/account" element={withSuspense(<AccountPage />)} />
             <Route path="/admin" element={withSuspense(<Admin />)} />
             <Route path="/admin/:section" element={withSuspense(<Admin />)} />
+            {/* Admin -> Vocabulary -> one topic's editor. vercel.json sends this address to the app too. */}
+            <Route path="/admin/vocabulary/:topicId" element={withSuspense(<Admin />)} />
             <Route path="/center-admin" element={withSuspense(<CenterAdminPage />)} />
             <Route path="/teacher-portal" element={withSuspense(<TeacherPortalPage />)} />
             <Route path="/human-review/:id" element={withSuspense(<HumanReviewPage />)} />
@@ -114,6 +128,7 @@ export default function App() {
             <Route path="/writing/report-quick" element={withSuspense(<Quick source="reports" />)} />
             <Route path="/writing/report-mock" element={withSuspense(<Mock source="reports" />)} />
             <Route path="/faq" element={withSuspense(<FaqPage />)} />
+            <Route path="/results" element={withSuspense(<ResultsPage />)} />
             <Route path="/support" element={withSuspense(<SupportPage />)} />
             <Route path="/v" element={withSuspense(<VerifyPage />)} />
             <Route path="/v/:code" element={withSuspense(<VerifyPage />)} />
@@ -123,7 +138,7 @@ export default function App() {
             <Route path="/blog/:slug" element={withSuspense(<BlogPostPage />)} />
             <Route path="/questions" element={<QuestionsIndexPage />} />
             <Route path="/questions/:taskType/:slug" element={<QuestionPage />} />
-            <Route path="*" element={<NotFoundPage />} />
+            <Route path="*" element={withSuspense(<NotFoundPage />)} />
           </Routes>
         </MaintenanceGate>
         </ErrorBoundary>

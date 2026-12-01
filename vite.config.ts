@@ -173,7 +173,13 @@ export default defineConfig({
         // The sample-answer pages, their data and charts (built after Vite by
         // scripts/prerender-questions.tsx) are hundreds of files a visitor
         // opens one at a time; they come from the network like any page.
-        globIgnores: ['**/AdminPage-*.js', '**/CenterAdminPage-*.js', 'index.html', 'questions/**', 'question-data/**', 'question-images/**'],
+        // The PDF and Word report downloads (jspdf with canvg and html2canvas,
+        // and docx) are ~1.1 MB more that only a report download uses; every
+        // new visitor fetched them in the background, on a phone's data too.
+        globIgnores: [
+          '**/AdminPage-*.js', '**/CenterAdminPage-*.js', 'index.html', 'questions/**', 'question-data/**', 'question-images/**',
+          '**/jspdf.es.min-*.js', '**/index.es-*.js', '**/html2canvas-*.js', '**/reviewDocx-*.js',
+        ],
       },
     }),
   ],

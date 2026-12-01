@@ -15,6 +15,16 @@
 
 const SCRIPT_URL = 'https://telegram.org/js/telegram-web-app.js';
 const FLAG = 'wr-telegram-app';
+const SCRIPT_WAIT_MS = 8000;
+
+/** What Telegram signed, straight from the address (#tgWebAppData=...), as its own script reads it. Empty after moving to another page. */
+export function initDataFromAddress(): string {
+  try {
+    return new URLSearchParams(window.location.hash.slice(1)).get('tgWebAppData') ?? '';
+  } catch {
+    return '';
+  }
+}
 
 interface TelegramButton {
   show(): void;
@@ -55,6 +65,8 @@ export interface TelegramWebApp {
 
 declare global {
   interface Window {
+    /** The Mini App's first request, started by index.html before the site's code loaded. */
+    __wrTgOpen?: { initData: string; result: Promise<{ ok: boolean; data: unknown } | null> };
     Telegram?: {
       WebApp?: TelegramWebApp;
       /** telegram-widget.js, on the sign-in page (src/components/auth/TelegramSignIn.tsx). */
@@ -102,22 +114,43 @@ function schemeFromAddress(): 'light' | 'dark' | null {
   }
 }
 
-let loading: Promise<TelegramWebApp | null> | null = null;
+/**
+ * The answer to the request index.html started for this same initData, once:
+ * null when there was none or it never reached the server, so the caller asks
+ * again itself.
+ */
+export async function takeEarlyOpen(initData: string): Promise<{ ok: boolean; data: unknown } | null> {
+  const early = window.__wrTgOpen;
+  if (!early || early.initData !== initData) return null;
+  window.__wrTgOpen = undefined;
+  return early.result;
+}
+
+let loaded: Promise<TelegramWebApp | null> | null = null;
 let scheme: 'light' | 'dark' | null = inside ? schemeFromAddress() : null;
 const listeners = new Set<() => void>();
 
-/** Telegram's script, loaded once. Null outside Telegram or when it will not load. */
-export function telegramWebApp(): Promise<TelegramWebApp | null> {
+/**
+ * Telegram's script, loaded once, however long it takes. Null outside
+ * Telegram or when it fails. For the back button and the colours, which
+ * must arrive even when telegram.org is slow.
+ */
+export function telegramWebAppLoaded(): Promise<TelegramWebApp | null> {
   if (!inside) return Promise.resolve(null);
-  if (!loading) {
-    loading = new Promise<TelegramWebApp | null>((resolve) => {
+  if (!loaded) {
+    loaded = new Promise<TelegramWebApp | null>((resolve) => {
       if (window.Telegram?.WebApp) return resolve(window.Telegram.WebApp);
-      const script = document.createElement('script');
-      script.src = SCRIPT_URL;
-      script.async = true;
-      script.onload = () => resolve(window.Telegram?.WebApp ?? null);
-      script.onerror = () => resolve(null);
-      document.head.appendChild(script);
+      // index.html already started it on /app; otherwise start it here.
+      let script = document.getElementById('tg-web-app') as HTMLScriptElement | null;
+      if (!script) {
+        script = document.createElement('script');
+        script.id = 'tg-web-app';
+        script.src = SCRIPT_URL;
+        script.async = true;
+        document.head.appendChild(script);
+      }
+      script.addEventListener('load', () => resolve(window.Telegram?.WebApp ?? null));
+      script.addEventListener('error', () => resolve(null));
     }).then((app) => {
       if (app) {
         app.ready();
@@ -138,7 +171,19 @@ export function telegramWebApp(): Promise<TelegramWebApp | null> {
       return app;
     });
   }
-  return loading as Promise<TelegramWebApp | null>;
+  return loaded;
+}
+
+/**
+ * The same, but a slow or stalled telegram.org gives null after a few
+ * seconds, so a page waiting on it never stays on its loader for ever.
+ * Pair it with telegramWebAppLoaded() for whatever must still arrive later.
+ */
+export function telegramWebApp(): Promise<TelegramWebApp | null> {
+  return Promise.race([
+    telegramWebAppLoaded(),
+    new Promise<null>((resolve) => setTimeout(() => resolve(null), SCRIPT_WAIT_MS)),
+  ]);
 }
 
 const PHONES = new Set(['ios', 'android', 'android_x']);
