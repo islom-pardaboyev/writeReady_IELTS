@@ -83,13 +83,14 @@ function hash(text: string): number {
 /**
  * A word question: the example sentence with the word in bold, and its
  * Uzbek meaning next to two other words' meanings. The two others are picked
- * by the word's position, so the question is the same every time it is shown.
+ * by the word and the student, so different students see different wrong
+ * meanings, and one student sees the same question every time it is shown.
  */
-function wordItem(index: number): PracticeItem | null {
+function wordItem(index: number, student = ''): PracticeItem | null {
   const w = DAILY_WORDS[index];
   if (!w) return null;
   const n = DAILY_WORDS.length;
-  const h = hash(w.word);
+  const h = hash(`${student}:${w.word}`);
   const others: string[] = [];
   for (let step = 1; others.length < 2 && step < n; step++) {
     const candidate = DAILY_WORDS[(index + 1 + ((h + step * 37) % (n - 1))) % n];
@@ -107,20 +108,28 @@ function wordItem(index: number): PracticeItem | null {
 
 const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-/** The question with this id, or null for an id that names nothing. */
-export function questionById(id: string): { kind: PracticeKind; index: number; item: PracticeItem } | null {
+/**
+ * The question with this id, or null for an id that names nothing. `student`
+ * (a Telegram id) only changes which wrong meanings a word question offers.
+ */
+export function questionById(id: string, student = ''): { kind: PracticeKind; index: number; item: PracticeItem } | null {
   const m = /^(word|error|paraphrase|linker|task1)-(\d{1,5})$/.exec(id);
   if (!m) return null;
   const kind = m[1] as PracticeKind;
   const index = Number(m[2]);
-  const item = kind === 'word' ? wordItem(index) : LISTS[kind][index] ?? null;
+  const item = kind === 'word' ? wordItem(index, student) : LISTS[kind][index] ?? null;
   return item ? { kind, index, item } : null;
 }
 
-/** The order the three options are shown in: order[k] is the option shown as letter k. Option 0 is always the right one. */
-function optionOrder(id: string): [number, number, number] {
+/**
+ * The order the three options are shown in: order[k] is the option shown as
+ * letter k. Option 0 is always the right one. It depends on the question and
+ * the student, so the right answer is not always the same letter for
+ * everyone, yet one student sees the same order before and after answering.
+ */
+function optionOrder(id: string, student = ''): [number, number, number] {
   const orders: [number, number, number][] = [[0, 1, 2], [1, 0, 2], [1, 2, 0], [2, 1, 0], [0, 2, 1], [2, 0, 1]];
-  return orders[hash(id) % orders.length];
+  return orders[hash(`${student}#${id}`) % orders.length];
 }
 
 const LETTERS = ['A', 'B', 'C'];
@@ -142,10 +151,10 @@ interface Rendered {
 }
 
 /** The message for a question, before it is answered. */
-export function renderQuestion(id: string): Rendered | null {
-  const q = questionById(id);
+export function renderQuestion(id: string, student = ''): Rendered | null {
+  const q = questionById(id, student);
   if (!q) return null;
-  const order = optionOrder(id);
+  const order = optionOrder(id, student);
   const lines = order.map((opt, k) => `<b>${LETTERS[k]}.</b> ${html(q.item.options[opt])}`);
   return {
     text: `<b>${KIND_TITLE[q.kind]}</b>\n\n${html(q.item.prompt)}\n\n${lines.join('\n')}`,
@@ -154,11 +163,11 @@ export function renderQuestion(id: string): Rendered | null {
 }
 
 /** The same message once answered: which letter was right, and why. */
-export function renderAnswer(id: string, chosen: number): string | null {
-  const q = renderQuestion(id);
-  const found = questionById(id);
+export function renderAnswer(id: string, chosen: number, student = ''): string | null {
+  const q = renderQuestion(id, student);
+  const found = questionById(id, student);
   if (!q || !found) return null;
-  const order = optionOrder(id);
+  const order = optionOrder(id, student);
   const right = LETTERS[order.indexOf(0)];
   const verdict = chosen === 0 ? `✅ <b>Correct: ${right}.</b>` : `❌ <b>Not quite.</b> The answer is <b>${right}</b>.`;
   return `${q.text}\n\n${verdict}\n${html(found.item.explain)}`;
@@ -173,14 +182,26 @@ export function parseAnswer(data: string): { id: string; chosen: number } | null
 /** Where a student is in each list. */
 export type PracticeIndex = Partial<Record<PracticeKind, number>>;
 
-const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a);
+/** A small seeded random number generator (mulberry32): the same seed always gives the same numbers. */
+function seededRandom(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** Each student's shuffled order of a kind's list, worked out once per list length. */
+const shuffles = new Map<string, number[]>();
 
 /**
  * Where step `step` of a student's way through a kind lands in its list.
- * Every student has their own fixed shuffle (a start and a stride picked by
- * their Telegram id), so two students rarely get the same question on the
- * same day, and one student still meets every question once before any
- * comes back. Without a student it is the list's own order.
+ * Every student has their own fixed, fully shuffled order (a Fisher-Yates
+ * shuffle seeded by their Telegram id), so two students rarely get the same
+ * question on the same day, and one student still meets every question once
+ * before any comes back. Without a student it is the list's own order.
  *
  * The shuffle depends on the list's length, so adding questions to a list
  * reshuffles it: a student may then meet a few questions again early.
@@ -188,11 +209,19 @@ const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a);
 function positionFor(kind: PracticeKind, step: number, student: string): number {
   const n = kindSize(kind);
   if (!student || n < 3) return step % n;
-  const h = hash(`${student}:${kind}`);
-  let stride = 1 + (h % (n - 1));
-  while (gcd(stride, n) !== 1) stride = (stride % (n - 1)) + 1;
-  const start = (h >>> 11) % n;
-  return (stride * (step % n) + start) % n;
+  const key = `${student}:${kind}:${n}`;
+  let order = shuffles.get(key);
+  if (!order) {
+    order = Array.from({ length: n }, (_, i) => i);
+    const random = seededRandom(hash(`${student}:${kind}`));
+    for (let i = n - 1; i > 0; i--) {
+      const j = Math.floor(random() * (i + 1));
+      [order[i], order[j]] = [order[j], order[i]];
+    }
+    if (shuffles.size > 500) shuffles.clear();
+    shuffles.set(key, order);
+  }
+  return order[step % n];
 }
 
 /** The next new question of a kind for this student, wrapping round once they have had them all. */
@@ -282,10 +311,10 @@ export interface QuestionView {
   explain: string;
 }
 
-export function questionView(id: string): QuestionView | null {
-  const q = questionById(id);
+export function questionView(id: string, student = ''): QuestionView | null {
+  const q = questionById(id, student);
   if (!q) return null;
-  const order = optionOrder(id);
+  const order = optionOrder(id, student);
   return {
     id,
     kind: q.kind,

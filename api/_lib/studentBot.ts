@@ -12,7 +12,7 @@ import {
   type PracticeIndex, type WeekScore,
 } from './dailyPractice.js';
 import { WRITING_TIPS } from './writingTips.js';
-import { channelStatus, channelUrl } from './channelGate.js';
+import { channelStatus, channelUrl, missingChannels } from './channelGate.js';
 
 /**
  * The student Telegram bot: the site's front door inside Telegram.
@@ -281,12 +281,31 @@ export async function handleUpdate(update: TgUpdate, deps: BotDeps): Promise<voi
 
   if (callback && callback.data === 'sub:check') return checkJoined(user, callback.id, callback.message?.message_id);
 
+  // Nothing works until the student has joined the channel: not /start, not
+  // an essay check, not the daily practice. /start goes through start(),
+  // which also keeps its invite for after they join.
+  const text = message?.text?.trim();
+  const isStart = !callback && !!text && /^\/start(@\w+)?(\s|$)/i.test(text);
+  if (!isStart) {
+    const missing = await missingChannels(user.telegramId);
+    if (missing.length > 0) {
+      if (callback) {
+        await tg('answerCallbackQuery', {
+          callback_query_id: callback.id,
+          text: 'Please join our channel first, then tap Confirm.',
+          show_alert: true,
+        }).catch(() => {});
+      }
+      await askToJoin(user, missing);
+      return;
+    }
+  }
+
   if (callback) {
     await tg('answerCallbackQuery', { callback_query_id: callback.id }).catch(() => {});
     await onButton(user, callback.data ?? '', deps, callback.message?.message_id);
     return;
   }
-  const text = message?.text?.trim();
   if (!text) {
     await send(chatId, 'Please send your question and essay as text messages.');
     return;
@@ -349,7 +368,7 @@ async function askToJoin(user: BotUser, channels: string[]): Promise<void> {
  * too), a request to join first, keeping this /start (and its invite) for
  * after. When Telegram won't say who is in the channel (the bot is not its
  * admin yet), the request is shown anyway and Confirm lets them through.
- * Only /start checks; the bot's other commands work either way.
+ * Every other message and button is held back the same way in handleUpdate.
  */
 async function start(user: BotUser, payload: string, isNew: boolean): Promise<void> {
   const { missing, unknown } = await channelStatus(user.telegramId);
@@ -1395,7 +1414,7 @@ const practiceIndexOf = (user: BotUser): PracticeIndex => ({ word: user.wordInde
 
 /** Sends one question with its A / B / C buttons. */
 async function sendQuestion(user: BotUser, id: string): Promise<void> {
-  const q = renderQuestion(id);
+  const q = renderQuestion(id, user.telegramId);
   if (!q) return;
   await send(user.chatId, q.text, [q.buttons]);
 }
@@ -1466,7 +1485,7 @@ export async function recordAnswer(user: BotUser, id: string, chosen: number, ex
 async function answerPractice(user: BotUser, data: string, messageId?: number): Promise<void> {
   const answer = parseAnswer(data);
   if (!answer || (messageId !== undefined && messageId === user.lastAnswerMessage)) return;
-  const text = renderAnswer(answer.id, answer.chosen);
+  const text = renderAnswer(answer.id, answer.chosen, user.telegramId);
   if (!text) return;
   const more = keyboard([[{ text: '➕ One more', data: 'px:more' }]]);
   const shown = messageId

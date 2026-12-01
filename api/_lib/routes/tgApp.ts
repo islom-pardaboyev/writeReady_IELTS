@@ -75,7 +75,7 @@ export interface AppState {
 async function state(user: BotUser): Promise<AppState> {
   const today = tashkentDay();
   const id = await pickToday(user, today);
-  const question = questionView(id);
+  const question = questionView(id, user.telegramId);
   const monday = weekOf(today);
   const answered = new Set(user.answeredDays ?? []);
   const days = WEEKDAYS.map((label, i) => {
@@ -95,7 +95,7 @@ async function state(user: BotUser): Promise<AppState> {
     today: question
       ? { question, chosen: user.todayQuestion?.day === today && user.todayQuestion.id === id ? user.todayQuestion.chosen : null, review: plan === 'review' || plan === 'summary' }
       : null,
-    mistakes: (user.missed ?? []).filter((m) => questionView(m)).length,
+    mistakes: (user.missed ?? []).filter((m) => questionView(m, user.telegramId)).length,
     dailyHour: typeof user.wordHour === 'number' ? user.wordHour : null,
   };
 }
@@ -142,7 +142,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     if (action === 'answer') {
       const id = String(body.id ?? '');
       const option = Number(body.option);
-      const view = questionView(id);
+      const view = questionView(id, user.telegramId);
       const allowed = id === user.todayQuestion?.id || id === user.extraId;
       if (!view || !allowed || ![0, 1, 2].includes(option)) throw new AppError(400, 'That question has changed. Please reload.');
       const result = await recordAnswer(user, id, option, id === user.extraId ? { extraId: null } : {});
@@ -152,11 +152,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     if (action === 'more') {
       const id = await nextExtra(user);
       await db().collection(BOT_USERS).doc(user.telegramId).set({ extraId: id }, { merge: true });
-      return res.status(200).json({ question: questionView(id) });
+      return res.status(200).json({ question: questionView(id, user.telegramId) });
     }
 
     if (action === 'mistakes') {
-      const list = [...(user.missed ?? [])].reverse().map((m) => questionView(m)).filter((v): v is QuestionView => !!v);
+      const list = [...(user.missed ?? [])].reverse().map((m) => questionView(m, user.telegramId)).filter((v): v is QuestionView => !!v);
       return res.status(200).json({ mistakes: list });
     }
 
