@@ -166,6 +166,10 @@ export function telegramWebAppLoaded(): Promise<TelegramWebApp | null> {
         const fullscreen = () => document.documentElement.classList.toggle('tg-fullscreen', Boolean(app.isFullscreen));
         fullscreen();
         app.onEvent('fullscreenChanged', fullscreen);
+        // Once the page is scrolled, content passes under Telegram's floating buttons: index.css paints that strip.
+        const scrolled = () => document.documentElement.classList.toggle('tg-scrolled', window.scrollY > 8);
+        scrolled();
+        window.addEventListener('scroll', scrolled, { passive: true });
         goFullscreenOnPhone(app);
       }
       return app;
@@ -267,4 +271,9 @@ export function matchTelegramColours(app: TelegramWebApp): void {
     app.setHeaderColor(hex);
     app.setBackgroundColor(hex);
   } catch { /* older Telegram versions: their own colour stays */ }
+}
+
+/** Back to the top at once. The site's smooth scrolling would glide while the screen underneath is swapped, and stop part-way down the new one. */
+export function scrollToTop(): void {
+  window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
 }

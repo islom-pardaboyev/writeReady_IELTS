@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router';
 import { ChevronDown, Loader2, Search } from 'lucide-react';
 import { useTheme } from '@/hooks/useTheme';
 import { cn } from '@/lib/utils';
-import type { TelegramWebApp } from '@/lib/telegramWebApp';
+import { scrollToTop, type TelegramWebApp } from '@/lib/telegramWebApp';
 import { call, errorText, wordKey, type TopicSummary, type TopicView } from './api';
 import { ArticleBody } from './Article';
 import { readCache, takeSeed, writeCache } from './cache';
@@ -78,16 +78,19 @@ export function Vocabulary({
 
   const push = (s: Screen) => {
     setStack((st) => [...st, s]);
-    window.scrollTo(0, 0);
+    scrollToTop();
   };
-  const replace = (s: Screen) => setStack((st) => [...st.slice(0, -1), s]);
+  const replace = (s: Screen) => {
+    setStack((st) => [...st.slice(0, -1), s]);
+    scrollToTop();
+  };
   const back = useCallback(() => {
     if (stack.length <= 1) {
       sessionStorage.removeItem(STACK_KEY);
       onExit();
     } else {
       setStack((st) => st.slice(0, -1));
-      window.scrollTo(0, 0);
+      scrollToTop();
     }
   }, [stack.length, onExit]);
 

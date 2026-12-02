@@ -15,7 +15,7 @@ import { PLAN_INFO, effectivePlan } from '@/lib/plans';
 import { sanitizeHtml } from '@/lib/sanitizeHtml';
 import { TELEGRAM_BOT_URL } from '@/lib/links';
 import { cn } from '@/lib/utils';
-import { initDataFromAddress, inTelegram, matchTelegramColours, takeEarlyOpen, telegramWebApp, telegramWebAppLoaded, type TelegramWebApp } from '@/lib/telegramWebApp';
+import { initDataFromAddress, inTelegram, matchTelegramColours, scrollToTop, takeEarlyOpen, telegramWebApp, telegramWebAppLoaded, type TelegramWebApp } from '@/lib/telegramWebApp';
 import Logo from '/logo.svg';
 
 /** The same shapes api/_lib/routes/tgApp.ts sends. */
@@ -346,7 +346,7 @@ export function TelegramAppPage() {
   // The mistakes list has the Telegram back button too.
   useEffect(() => {
     if (!app || view !== 'mistakes') return;
-    const back = () => setView('home');
+    const back = () => { setView('home'); scrollToTop(); };
     app.BackButton.show();
     app.BackButton.onClick(back);
     return () => {
@@ -443,7 +443,7 @@ export function TelegramAppPage() {
   /** Opens the list at once; cards stand in for it until it comes. */
   const showMistakes = () => {
     setView('mistakes');
-    window.scrollTo(0, 0);
+    scrollToTop();
     void run('mistakes', async () => {
       await saving.current;
       const r = await call<{ mistakes: Question[] }>({ action: 'mistakes', initData });
@@ -521,7 +521,7 @@ export function TelegramAppPage() {
   const signedIn = !!signInUid && user?.uid === signInUid;
 
   if (view === 'vocab') {
-    return <Vocabulary app={app} initData={initData} signedIn={signedIn} onExit={() => { setView('home'); window.scrollTo(0, 0); }} />;
+    return <Vocabulary app={app} initData={initData} signedIn={signedIn} onExit={() => { setView('home'); scrollToTop(); }} />;
   }
 
   if (view === 'mistakes') {
@@ -571,7 +571,7 @@ export function TelegramAppPage() {
             })}
           </ol>
         )}
-        <OutlineButton onClick={() => setView('home')}>Back</OutlineButton>
+        <OutlineButton onClick={() => { setView('home'); scrollToTop(); }}>Back</OutlineButton>
       </div>,
     );
   }
@@ -670,7 +670,7 @@ export function TelegramAppPage() {
 
         <button
           type="button"
-          onClick={() => { setView('vocab'); window.scrollTo(0, 0); }}
+          onClick={() => { setView('vocab'); scrollToTop(); }}
           className="flex items-center gap-3.5 rounded-[22px] bg-[var(--mx-dark-card)] p-4 text-left text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--mx-primary)] focus-visible:ring-offset-2 dark:ring-1 dark:ring-[var(--mx-border)]"
         >
           <span className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-[var(--mx-yellow)]">
