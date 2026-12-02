@@ -64,7 +64,7 @@
             result: fetch('/api/tg-app', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ action: 'open', initData: tgData }),
+              body: JSON.stringify({ action: 'open', initData: tgData, bundle: true }),
             }).then(function (r) {
               return r.json().then(function (d) { return { ok: r.ok, data: d }; });
             }).catch(function () { return null; }),

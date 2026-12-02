@@ -92,6 +92,17 @@ export function ArticleBody({ topic, article }: { topic: TopicView; article: Art
     if (e.key === 'Escape') setActive(null);
   };
 
+  // The PDF code (jsPDF) is large: fetch it while the student reads, so the button does not wait for it.
+  useEffect(() => {
+    // Not on a slow or metered connection: there the code is fetched when the button is pressed.
+    const net = (navigator as { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
+    if (net?.saveData || (net?.effectiveType && net.effectiveType !== '4g')) return;
+    const warm = () => void loadArticlePdf().catch(() => undefined);
+    const idle = (window as { requestIdleCallback?: (cb: () => void) => number }).requestIdleCallback;
+    if (idle) idle(warm);
+    else window.setTimeout(warm, 1500);
+  }, []);
+
   // A tap anywhere else, or a change of width, closes the card.
   useEffect(() => {
     if (!active) return;

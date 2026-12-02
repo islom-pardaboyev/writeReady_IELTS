@@ -13,9 +13,26 @@ import { TOPIC_ID, VOCAB_ABC, VOCAB_EXAM, VOCAB_SCHEMA, VOCAB_STORIES, VOCAB_TOP
  * bot_users document, like the daily practice.
  */
 
-/** Topics change rarely; one read per server per few minutes keeps Firestore reads low. */
+/**
+ * Topics change rarely, so every read is kept for a few minutes per server
+ * instance. The caches hold the promise, so students who arrive together share
+ * one read. A topic is read when it is opened (its own four queries); the
+ * topic list needs only each topic's words, not its exercises or article.
+ */
 const CACHE_MS = 5 * 60 * 1000;
-let cache: { at: number; topics: VocabTopic[] } | null = null;
+interface Hit<T> { at: number; value: Promise<T> }
+function cached<T>(store: Map<string, Hit<T>>, key: string, now: number, make: () => Promise<T>): Promise<T> {
+  const hit = store.get(key);
+  if (hit && now - hit.at < CACHE_MS) return hit.value;
+  const value = make();
+  store.set(key, { at: now, value });
+  // A failed read must not stay cached.
+  value.catch(() => { if (store.get(key)?.value === value) store.delete(key); });
+  return value;
+}
+const docsCache = new Map<string, Hit<{ id: string; data: Data }[] | null>>();
+const wordsCache = new Map<string, Hit<VocabWord[]>>();
+const topicCache = new Map<string, Hit<VocabTopic | null>>();
 
 const str = (v: unknown, max = 2000) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
@@ -31,14 +48,23 @@ function mixed(items: string[], seed: string): string[] {
   return items.map((x, i) => ({ x, k: Math.imul(h ^ (i + 1), 2654435761) >>> 0 })).sort((a, b) => a.k - b.k).map((p) => p.x);
 }
 
-/**
- * One published topic of the admin model (./model.ts) in the Mini App's shape,
- * checked field by field so a half-edited document cannot break the app.
- */
-function readTopic(id: string, d: Data, parts: { words: Data[]; abc: Data[]; stories: Data[]; exam: Data[] }): VocabTopic | null {
+/** A topic's name, order, colour and cover, or null when the document cannot be shown. */
+function readHead(id: string, d: Data): Pick<VocabTopic, 'id' | 'name' | 'order' | 'tint' | 'image'> | null {
   const name = str(d.name, 60);
   if (!TOPIC_ID.test(id) || !name) return null;
-  const words: VocabWord[] = parts.words.slice().sort(byOrder).flatMap((w) => {
+  const image = str(d.cover_image_url, 1000);
+  return {
+    id,
+    name,
+    order: num(d.order, 999),
+    tint: colour(d.tint),
+    // An https address, or a cover uploaded in the admin panel (served by api/blog-image).
+    ...(/^https:\/\//.test(image) || /^\/api\/blog-image\?id=[A-Za-z0-9]{10,40}$/.test(image) ? { image } : {}),
+  };
+}
+
+function readWords(docs: Data[]): VocabWord[] {
+  return docs.slice().sort(byOrder).flatMap((w) => {
     const word = str(w.word, 60);
     if (!word || !str(w.meaning)) return [];
     const warning = str(w.warning);
@@ -46,6 +72,16 @@ function readTopic(id: string, d: Data, parts: { words: Data[]; abc: Data[]; sto
     const example = str(w.example).replace(/\*(.+?)\*/, '[$1]');
     return [{ word, pos: str(w.part_of_speech, 30), meaning: str(w.meaning), example, ...(warning ? { warning } : {}) }];
   });
+}
+
+/**
+ * One published topic of the admin model (./model.ts) in the Mini App's shape,
+ * checked field by field so a half-edited document cannot break the app.
+ */
+function readTopic(id: string, d: Data, parts: { words: Data[]; abc: Data[]; stories: Data[]; exam: Data[] }): VocabTopic | null {
+  const head = readHead(id, d);
+  if (!head) return null;
+  const words = readWords(parts.words);
   const abc: VocabAbc[] = parts.abc.slice().sort(byOrder).flatMap((q) => {
     const opts = list(q.options).map((o) => str(o, 80)).filter(Boolean);
     const answer = Number(q.correct_index);
@@ -81,21 +117,8 @@ function readTopic(id: string, d: Data, parts: { words: Data[]; abc: Data[]; sto
     const hint = str(e.hint);
     return [{ id: e.id, task: e.task_type === 'task1' ? 1 : 2, text, mock, practice, minutes: num(e.time_limit_min, 0), ...(hint ? { hint } : {}) }];
   });
-  const image = str(d.cover_image_url, 1000);
   const article = readArticle(d.article);
-  return {
-    id,
-    name,
-    order: num(d.order, 999),
-    tint: colour(d.tint),
-    // An https address, or a cover uploaded in the admin panel (served by api/blog-image).
-    ...(/^https:\/\//.test(image) || /^\/api\/blog-image\?id=[A-Za-z0-9]{10,40}$/.test(image) ? { image } : {}),
-    words,
-    abc,
-    stories,
-    exam,
-    ...(article ? { article } : {}),
-  };
+  return { ...head, words, abc, stories, exam, ...(article ? { article } : {}) };
 }
 
 /** The documents of one part of a topic, each with its id. */
@@ -104,33 +127,50 @@ async function part(topicId: string, name: string): Promise<Data[]> {
   return snap.docs.map((d) => ({ ...d.data(), id: d.id }));
 }
 
-/**
- * Every topic students can see, in order: the published ones. While
- * `vocab_topics` is still empty, the starter topics.
- */
-export async function loadTopics(now = Date.now()): Promise<VocabTopic[]> {
-  if (cache && now - cache.at < CACHE_MS) return cache.topics;
-  const all = await db().collection(VOCAB_TOPICS).get();
-  let topics: VocabTopic[];
-  if (all.empty) {
-    topics = STARTER_TOPICS;
-  } else {
-    const published = all.docs.filter((d) => d.get('status') === 'published' && d.get('schema') === VOCAB_SCHEMA);
-    const read = await Promise.all(published.map(async (d) => {
-      const [words, abc, stories, exam] = await Promise.all([
-        part(d.id, VOCAB_WORDS), part(d.id, VOCAB_ABC), part(d.id, VOCAB_STORIES), part(d.id, VOCAB_EXAM),
-      ]);
-      return readTopic(d.id, d.data(), { words, abc, stories, exam });
-    }));
-    topics = read.filter((t): t is VocabTopic => !!t && t.words.length > 0);
-  }
-  topics = topics.slice().sort((a, b) => a.order - b.order || a.name.localeCompare(b.name));
-  cache = { at: now, topics };
-  return topics;
+/** The published topic documents (one query), or null while `vocab_topics` is empty and the starter topics are shown. */
+function publishedDocs(now: number) {
+  return cached(docsCache, 'all', now, async () => {
+    const all = await db().collection(VOCAB_TOPICS).get();
+    if (all.empty) return null;
+    return all.docs
+      .filter((d) => d.get('status') === 'published' && d.get('schema') === VOCAB_SCHEMA)
+      .map((d) => ({ id: d.id, data: d.data() as Data }));
+  });
+}
+
+const byName = (a: { order: number; name: string }, b: { order: number; name: string }) => a.order - b.order || a.name.localeCompare(b.name);
+
+/** One topic with everything in it, or null when it is not published (or has no words). */
+export async function loadTopic(id: string, now = Date.now()): Promise<VocabTopic | null> {
+  const docs = await publishedDocs(now);
+  if (!docs) return STARTER_TOPICS.find((t) => t.id === id) ?? null;
+  const doc = docs.find((d) => d.id === id);
+  if (!doc) return null;
+  return cached(topicCache, id, now, async () => {
+    const [words, abc, stories, exam] = await Promise.all([
+      part(id, VOCAB_WORDS), part(id, VOCAB_ABC), part(id, VOCAB_STORIES), part(id, VOCAB_EXAM),
+    ]);
+    // The words are what the topic list shows too: keep them for it.
+    const topic = readTopic(id, doc.data, { words, abc, stories, exam });
+    return topic && topic.words.length > 0 ? topic : null;
+  });
+}
+
+/** Every topic's name, cover and words (no exercises), in order: what the topic list needs. */
+async function topicHeads(now: number): Promise<(Pick<VocabTopic, 'id' | 'name' | 'order' | 'tint' | 'image'> & { words: VocabWord[] })[]> {
+  const docs = await publishedDocs(now);
+  if (!docs) return STARTER_TOPICS;
+  const read = await Promise.all(docs.map(async (d) => {
+    const head = readHead(d.id, d.data);
+    if (!head) return null;
+    const words = await cached(wordsCache, d.id, now, async () => readWords(await part(d.id, VOCAB_WORDS)));
+    return words.length ? { ...head, words } : null;
+  }));
+  return read.filter((t): t is NonNullable<typeof t> => !!t).sort(byName);
 }
 
 /** The learned words of a topic that still exist in it. */
-function learnedIn(user: BotUser, topic: VocabTopic): string[] {
+function learnedIn(user: BotUser, topic: { id: string; words: { word: string }[] }): string[] {
   const keys = new Set(topic.words.map((w) => wordKey(w.word)));
   return (user.vocab?.[topic.id] ?? []).filter((k) => keys.has(k));
 }
@@ -153,7 +193,7 @@ export interface VocabHome {
 }
 
 export async function vocabHome(user: BotUser): Promise<VocabHome> {
-  const topics = (await loadTopics()).map((t) => ({
+  const topics = (await topicHeads(Date.now())).map((t) => ({
     id: t.id, name: t.name, tint: t.tint, ...(t.image ? { image: t.image } : {}), words: t.words.length, learned: learnedIn(user, t).length,
     wordList: t.words.map((w) => w.word),
   }));
@@ -168,12 +208,13 @@ export interface TopicView extends Omit<VocabTopic, 'order' | 'exam'> {
 
 /** One topic with the student's progress. Opening it makes it the "Continue" topic. */
 export async function vocabTopic(user: BotUser, id: string): Promise<TopicView | null> {
-  const topic = (await loadTopics()).find((t) => t.id === id);
+  // The "Continue" note is saved while the topic is read, not after it.
+  const remember = user.vocabLast !== id && TOPIC_ID.test(id)
+    ? db().collection(BOT_USERS).doc(user.telegramId).set({ vocabLast: id }, { merge: true })
+    : null;
+  const [topic] = await Promise.all([loadTopic(id), remember]);
   if (!topic) return null;
-  if (user.vocabLast !== topic.id) {
-    await db().collection(BOT_USERS).doc(user.telegramId).set({ vocabLast: topic.id }, { merge: true });
-    user.vocabLast = topic.id;
-  }
+  user.vocabLast = topic.id;
   const opened = new Set(user.vocabExamOpened ?? []);
   return {
     id: topic.id,
@@ -191,7 +232,7 @@ export async function vocabTopic(user: BotUser, id: string): Promise<TopicView |
 
 /** Marks a word as learned, or not. Returns the topic's learned words, or null for an unknown topic or word. */
 export async function setLearned(user: BotUser, topicId: string, word: string, learned: boolean): Promise<string[] | null> {
-  const topic = (await loadTopics()).find((t) => t.id === topicId);
+  const topic = await loadTopic(topicId);
   const key = wordKey(word);
   if (!topic || !topic.words.some((w) => wordKey(w.word) === key)) return null;
   await db().collection(BOT_USERS).doc(user.telegramId).set(
@@ -207,7 +248,7 @@ export async function setLearned(user: BotUser, topicId: string, word: string, l
 
 /** Remembers that an exam question of a topic was opened, for its "Tried" label. */
 export async function markExamOpened(user: BotUser, topicId: string, examId: string): Promise<boolean> {
-  const topic = (await loadTopics()).find((t) => t.id === topicId);
+  const topic = await loadTopic(topicId);
   if (!topic || !topic.exam.some((e) => e.id === examId)) return false;
   const key = `${topic.id}:${examId}`;
   if ((user.vocabExamOpened ?? []).includes(key)) return true;
@@ -216,4 +257,19 @@ export async function markExamOpened(user: BotUser, topicId: string, examId: str
   await db().collection(BOT_USERS).doc(user.telegramId).set({ vocabExamOpened: next }, { merge: true });
   user.vocabExamOpened = next;
   return true;
+}
+
+/**
+ * The topic list and the "Continue" topic in one answer, so the Mini App needs
+ * no further request for either when the student opens Vocabulary. The topic
+ * is read while the list is, not after it.
+ */
+export interface VocabBundle extends VocabHome {
+  topic: TopicView | null;
+}
+
+export async function vocabBundle(user: BotUser): Promise<VocabBundle> {
+  const last = user.vocabLast;
+  const [home, topic] = await Promise.all([vocabHome(user), last ? vocabTopic(user, last) : null]);
+  return { ...home, topic: topic && topic.id === home.continueId ? topic : null };
 }

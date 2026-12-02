@@ -766,9 +766,8 @@ export async function downloadArticlePdf(input: ArticlePdfInput): Promise<void> 
   doc.setProperties({ title: `${topicName}: ${article.title}, WriteReady IELTS`, subject: "IELTS vocabulary article", creator: "WriteReady IELTS" });
   pages.canvases.forEach((canvas, i) => {
     if (i > 0) doc.addPage();
-    // Page 1 carries a photo: JPEG keeps it small. The text pages are flat colour, which PNG keeps sharp and small.
-    const photo = i === 0 && !!cover;
-    doc.addImage(canvas.toDataURL(photo ? "image/jpeg" : "image/png", 0.92), photo ? "JPEG" : "PNG", 0, 0, 210, 297, undefined, "FAST");
+    // JPEG goes into the PDF as it is. A PNG would be decoded and packed again by jsPDF, which takes seconds on a phone.
+    doc.addImage(canvas.toDataURL("image/jpeg", 0.8), "JPEG", 0, 0, 210, 297, undefined, "FAST");
     canvas.width = 0;
   });
   await deliverPdf(doc, fileName);

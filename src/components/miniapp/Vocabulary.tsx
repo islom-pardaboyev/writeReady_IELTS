@@ -6,6 +6,7 @@ import { cn } from '@/lib/utils';
 import type { TelegramWebApp } from '@/lib/telegramWebApp';
 import { call, errorText, wordKey, type TopicSummary, type TopicView } from './api';
 import { ArticleBody } from './Article';
+import { readCache, takeSeed, writeCache } from './cache';
 import { Bar, Chip, Collapse, Example, Feedback, Label, OptionRow, OutlineButton, PrimaryButton, Segmented, Skeleton, Skeletons, TopicPicture, type OptionState } from './ui';
 
 /**
@@ -53,9 +54,20 @@ export function Vocabulary({
 }) {
   const [stack, setStack] = useState<Screen[]>(savedStack);
   const screen = stack[stack.length - 1];
-  const [topics, setTopics] = useState<TopicSummary[] | null>(null);
-  const [continueId, setContinueId] = useState<string | null>(null);
-  const [details, setDetails] = useState<Record<string, TopicView>>({});
+  // The home screen's answer already holds the list and the "Continue" topic. Failing that, what the phone
+  // kept from last time shows at once, and the server's answer replaces it.
+  const [seed] = useState(() => takeSeed(initData));
+  const [kept] = useState(() => (seed ? null : readCache<{ topics: TopicSummary[]; continueId: string | null }>(initData, 'topics')));
+  const [topics, setTopics] = useState<TopicSummary[] | null>((seed ?? kept)?.topics ?? null);
+  const [continueId, setContinueId] = useState<string | null>((seed ?? kept)?.continueId ?? null);
+  const [details, setDetails] = useState<Record<string, TopicView>>(() => (seed?.topic ? { [seed.topic.id]: seed.topic } : {}));
+  const detailsRef = useRef(details);
+  detailsRef.current = details;
+  /** Topics read from the server in this visit, and topics whose learned words changed here since. */
+  const freshRef = useRef(new Set<string>(seed?.topic ? [seed.topic.id] : []));
+  const listFresh = useRef(!!seed);
+  const touchedRef = useRef(new Set<string>());
+  const inflightRef = useRef(new Map<string, Promise<void>>());
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -109,27 +121,65 @@ export function Vocabulary({
   }, [initData]);
 
   useEffect(() => {
+    // A list that came with the home screen is as new as one asked for now.
+    if (listFresh.current) {
+      listFresh.current = false;
+      return;
+    }
     void loadTopics();
   }, [loadTopics]);
+
+  useEffect(() => {
+    if (topics) writeCache(initData, 'topics', { topics, continueId });
+  }, [initData, topics, continueId]);
+
+  /** Reads a topic from the server once per visit, sharing the request with an earlier warm-up of the same topic. */
+  const fetchTopic = useCallback((id: string): Promise<void> => {
+    if (freshRef.current.has(id)) return Promise.resolve();
+    const running = inflightRef.current.get(id);
+    if (running) return running;
+    const p = call<{ topic: TopicView }>({ action: 'vocab-topic', initData, topic: id })
+      .then((r) => {
+        freshRef.current.add(id);
+        // Words marked here a moment ago stay marked, even if the answer was read before they saved.
+        const cur = detailsRef.current[id];
+        const topic = cur && touchedRef.current.has(id) ? { ...r.topic, learned: cur.learned } : r.topic;
+        writeCache(initData, `topic:${id}`, topic);
+        setDetails((d) => ({ ...d, [id]: topic }));
+        setContinueId(topic.learned.length < topic.words.length ? topic.id : null);
+      })
+      .finally(() => { inflightRef.current.delete(id); });
+    inflightRef.current.set(id, p);
+    return p;
+  }, [initData]);
 
   const topicId = screen.name === 'topics' ? null : screen.id;
   const detail = topicId ? details[topicId] : undefined;
   useEffect(() => {
-    if (!topicId || details[topicId]) return;
-    let live = true;
+    if (!topicId) return;
     setError(null);
-    call<{ topic: TopicView }>({ action: 'vocab-topic', initData, topic: topicId })
-      .then((r) => {
-        if (!live) return;
-        setDetails((d) => ({ ...d, [topicId]: r.topic }));
-        setContinueId(r.topic.learned.length < r.topic.words.length ? r.topic.id : null);
-      })
-      .catch((e) => live && setError(errorText(e)));
+    if (!detailsRef.current[topicId]) {
+      const kept = readCache<TopicView>(initData, `topic:${topicId}`);
+      if (kept) setDetails((d) => (d[topicId] ? d : { ...d, [topicId]: kept }));
+    }
+    let live = true;
+    // With a kept copy on screen a failed refresh is silent; the student keeps reading.
+    fetchTopic(topicId).catch((e) => live && !detailsRef.current[topicId] && setError(errorText(e)));
     return () => { live = false; };
-  }, [topicId, details, initData]);
+  }, [topicId, initData, fetchTopic]);
+
+  // The "Continue" topic is read while they look at the list: it is the one they most likely open (the server already counts it as the last opened, so this changes nothing there).
+  useEffect(() => {
+    if (!continueId || screen.name !== 'topics') return;
+    const t = window.setTimeout(() => void fetchTopic(continueId).catch(() => undefined), 400);
+    return () => window.clearTimeout(t);
+  }, [continueId, screen.name, fetchTopic]);
 
   /** Applies a learned list from the server to the topic and its tile. */
   const learnedChanged = (id: string, learned: string[]) => {
+    touchedRef.current.add(id);
+    const cur = detailsRef.current[id];
+    if (cur) writeCache(initData, `topic:${id}`, { ...cur, learned });
     setDetails((d) => (d[id] ? { ...d, [id]: { ...d[id], learned } } : d));
     setTopics((ts) => ts?.map((t) => (t.id === id ? { ...t, learned: learned.length } : t)) ?? ts);
   };

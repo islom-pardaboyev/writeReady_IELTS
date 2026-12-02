@@ -8,7 +8,8 @@ import { useTheme } from '@/hooks/useTheme';
 import { LogoLoader } from '@/components/ui/LogoLoader';
 import { Button } from '@/components/ui/Button';
 import { Vocabulary } from '@/components/miniapp/Vocabulary';
-import { call, ApiError } from '@/components/miniapp/api';
+import { call, ApiError, type VocabBundle } from '@/components/miniapp/api';
+import { seedVocab } from '@/components/miniapp/cache';
 import { Chip, OptionRow, OutlineButton, PrimaryButton, Skeleton, Skeletons, type OptionState } from '@/components/miniapp/ui';
 import { PLAN_INFO, effectivePlan } from '@/lib/plans';
 import { sanitizeHtml } from '@/lib/sanitizeHtml';
@@ -37,6 +38,8 @@ interface AppState {
   mistakes: number;
   dailyHour: number | null;
   customToken?: string | null;
+  /** The Vocabulary list and the "Continue" topic, sent with the first open of a visit. Handed to Vocabulary, not kept. */
+  vocab?: VocabBundle;
   /** Channels to join before the app works (api/_lib/channelGate.ts). Only 'open' sends it. */
   joinFirst?: { name: string; url: string }[];
 }
@@ -263,6 +266,8 @@ export function TelegramAppPage() {
   /** What Telegram signed: from the address at once, or from Telegram's script once it loads. */
   const [initData, setInitData] = useState(() => (inTelegram() ? initDataFromAddress() : ''));
   const opening = useRef(false);
+  /** The first open of a visit also asks for the Vocabulary data (index.html's early request does the same). */
+  const bundled = useRef(false);
 
   const open = useCallback(async (data: string) => {
     if (opening.current) return;
@@ -271,7 +276,10 @@ export function TelegramAppPage() {
       // The first time, index.html has usually asked already, while the code was downloading.
       const early = await takeEarlyOpen(data);
       if (early && !early.ok) throw new ApiError((early.data as { error?: string }).error ?? 'Something went wrong. Please try again.');
-      const s = early ? (early.data as AppState) : await call<AppState>({ action: 'open', initData: data });
+      const answer = early ? (early.data as AppState) : await call<AppState>({ action: 'open', initData: data, ...(bundled.current ? {} : { bundle: true }) });
+      bundled.current = true;
+      const { vocab, ...s } = answer;
+      if (vocab) seedVocab(data, vocab);
       setState(s);
       setPhase('ready');
       setError(null);

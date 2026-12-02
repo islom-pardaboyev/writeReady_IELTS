@@ -67,3 +67,10 @@ export interface TopicView {
 }
 
 export const wordKey = (word: string) => word.trim().toLowerCase();
+
+/** The topic list with the "Continue" topic, as 'open' sends it (api/_lib/vocab/store.ts vocabBundle). */
+export interface VocabBundle {
+  topics: TopicSummary[];
+  continueId: string | null;
+  topic: TopicView | null;
+}

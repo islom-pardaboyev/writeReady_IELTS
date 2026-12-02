@@ -9,13 +9,14 @@ import {
 import { questionView, liveStreak, weekOf, planFor, type QuestionView } from '../dailyPractice.js';
 import { tgUpload, TelegramError } from '../telegramApi.js';
 import { missingChannels, channelUrl } from '../channelGate.js';
-import { vocabHome, vocabTopic, setLearned, markExamOpened } from '../vocab/store.js';
+import { vocabHome, vocabTopic, vocabBundle, setLearned, markExamOpened } from '../vocab/store.js';
 
 /**
  * POST /api/tg-app: the Telegram Mini App (src/pages/TelegramAppPage.tsx)
  * and "Log in with Telegram" on the sign-in page.
  *
- *   { action: 'open', initData }                  the home screen (and the channels still to join); a connected student also gets a customToken
+ *   { action: 'open', initData, bundle? }         the home screen (and the channels still to join); a connected student also gets a customToken.
+ *                                                 With bundle: true (the first open of a visit) the Vocabulary list and the "Continue" topic come along as `vocab`
  *   { action: 'answer', initData, id, option }    answers today's question (or the "one more" one)
  *   { action: 'more', initData }                  one more question, to review
  *   { action: 'mistakes', initData }              the questions still to get right
@@ -56,13 +57,27 @@ async function loadUser(who: TelegramIdentity): Promise<BotUser> {
   return user;
 }
 
-/** A sign-in token for the site account connected to this Telegram account, or null when there is none to sign in to. */
+/**
+ * A sign-in token for the site account connected to this Telegram account, or
+ * null when there is none to sign in to. Every open asks for one, so a token is
+ * reused for ten minutes on a warm server (they are good for an hour): the
+ * account lookup and the signing are two calls the home screen need not wait for.
+ */
+const TOKEN_REUSE_MS = 10 * 60 * 1000;
+const tokens = new Map<string, { at: number; token: string | null }>();
+
 async function tokenFor(user: BotUser): Promise<string | null> {
   if (!user.uid) return null;
+  const hit = tokens.get(user.uid);
+  if (hit && Date.now() - hit.at < TOKEN_REUSE_MS) return hit.token;
   const auth = getAuth();
   const account = await auth.getUser(user.uid).catch(() => null);
-  if (!account || account.disabled) return null;
-  return auth.createCustomToken(user.uid);
+  // A failed lookup is not remembered: the next open tries again.
+  if (!account) return null;
+  const token = account.disabled ? null : await auth.createCustomToken(user.uid);
+  tokens.set(user.uid, { at: Date.now(), token });
+  if (tokens.size > 500) tokens.delete(tokens.keys().next().value as string);
+  return token;
 }
 
 export interface AppState {
@@ -139,9 +154,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const user = await loadUser(who);
 
     if (action === 'open') {
-      const [s, customToken, missing] = await Promise.all([state(user), tokenFor(user), missingChannels(user.telegramId)]);
+      // The Vocabulary part is optional: if it cannot be read, the home screen still opens and Vocabulary asks for itself.
+      const vocab = body.bundle === true ? vocabBundle(user).catch((e) => { console.error('tg-app: vocab bundle failed:', e); return null; }) : null;
+      const [s, customToken, missing, bundle] = await Promise.all([state(user), tokenFor(user), missingChannels(user.telegramId), vocab]);
       const joinFirst = missing.map((c) => ({ name: c, url: channelUrl(c) }));
-      return res.status(200).json({ ...s, customToken, joinFirst });
+      return res.status(200).json({ ...s, customToken, joinFirst, ...(bundle && !joinFirst.length ? { vocab: bundle } : {}) });
     }
 
     if (action === 'answer') {
