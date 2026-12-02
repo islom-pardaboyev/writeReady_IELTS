@@ -315,14 +315,14 @@ async function makeTopic(name: string, photoId: string, deps: VocabDeps & { say:
     coverId = coverRef.id;
 
     const existing = await fs.collection('vocab_topics').select().get();
-    const order = existing.size + 1;
+    // No order is sent: importTopic puts a new topic first in the list and the app.
+    const colour = existing.size;
     const saved = await importTopic(fs, {
       topic: {
         name,
         description: topic.description,
         level: topic.level,
-        order,
-        tint: TINTS[(order - 1) % TINTS.length],
+        tint: TINTS[colour % TINTS.length],
         cover_image_url: `/api/blog-image?id=${coverId}`,
       },
       words: topic.words as unknown as Record<string, unknown>[],
