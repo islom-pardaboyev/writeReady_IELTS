@@ -1,4 +1,4 @@
-import { useState, type KeyboardEvent } from 'react';
+import { useEffect, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import { Send } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { articleWords, grammarSentence, isForm, pieces, type Piece } from '@shared/vocab/article';
@@ -64,17 +64,57 @@ function Detail({ mark, topic, article }: { mark: Mark; topic: TopicView; articl
 
 export function ArticleBody({ topic, article }: { topic: TopicView; article: Article }) {
   const [active, setActive] = useState<string | null>(null);
+  /** Where the card of the open mark sits inside its paragraph: under the mark's last line, with the arrow at the mark. */
+  const [pos, setPos] = useState<{ top: number; arrow: number } | null>(null);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const words = articleWords(article);
-  const toggle = (id: string) => setActive((a) => (a === id ? null : id));
-  const onKey = (id: string) => (e: KeyboardEvent) => {
+  const toggle = (id: string, el: HTMLElement) => {
+    if (active === id) {
+      setActive(null);
+      return;
+    }
+    const para = el.closest('[data-para]');
+    const rects = el.getClientRects();
+    const last = rects[rects.length - 1];
+    if (para && last) {
+      const box = para.getBoundingClientRect();
+      setPos({ top: last.bottom - box.top + 6, arrow: Math.min(Math.max(last.left + last.width / 2 - box.left, 18), box.width - 18) });
+    }
+    setActive(id);
+  };
+  const onKey = (id: string) => (e: KeyboardEvent<HTMLElement>) => {
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
-      toggle(id);
+      toggle(id, e.currentTarget);
     }
+    if (e.key === 'Escape') setActive(null);
   };
+
+  // A tap anywhere else, or a change of width, closes the card.
+  useEffect(() => {
+    if (!active) return;
+    const away = (e: Event) => {
+      if (!(e.target as HTMLElement).closest('[data-mark],[data-pop]')) setActive(null);
+    };
+    const close = () => setActive(null);
+    document.addEventListener('pointerdown', away);
+    window.addEventListener('resize', close);
+    return () => {
+      document.removeEventListener('pointerdown', away);
+      window.removeEventListener('resize', close);
+    };
+  }, [active]);
+
+  // A card that would sit under the fixed button is scrolled up into view.
+  useEffect(() => {
+    if (!active) return;
+    const pop = document.querySelector('[data-pop]');
+    if (!pop) return;
+    const over = pop.getBoundingClientRect().bottom - (window.innerHeight - 96);
+    if (over > 0) window.scrollBy({ top: over + 8, behavior: 'smooth' });
+  }, [active, pos]);
 
   const send = async () => {
     setSending(true);
@@ -117,6 +157,7 @@ export function ArticleBody({ topic, article }: { topic: TopicView; article: Art
           return (
             <section key={si} className="flex flex-col gap-1.5">
               {s.heading && <h3 className="mt-1 text-[15px] font-extrabold">{s.heading}</h3>}
+              <div data-para className="relative">
               <p className="text-[14.5px] leading-[1.75] text-[var(--mx-body-2)]">
                 {parts.map((p, pi) => {
                   if (p.kind === 'text') return p.text;
@@ -127,7 +168,8 @@ export function ArticleBody({ topic, article }: { topic: TopicView; article: Art
                       role="button"
                       tabIndex={0}
                       aria-expanded={active === id}
-                      onClick={() => toggle(id)}
+                      data-mark
+                      onClick={(e: MouseEvent<HTMLElement>) => toggle(id, e.currentTarget)}
                       onKeyDown={onKey(id)}
                       className={cn('cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--mx-primary)]', MARK_STYLE[p.kind], active === id && 'ring-2 ring-[var(--mx-primary)]')}
                     >
@@ -139,11 +181,18 @@ export function ArticleBody({ topic, article }: { topic: TopicView; article: Art
                   );
                 })}
               </p>
-              {open && (
-                <div role="status" className="rounded-xl bg-[var(--mx-tint-2)] px-3 py-2.5">
+              {open && pos && (
+                <div
+                  data-pop
+                  role="status"
+                  style={{ top: pos.top }}
+                  className="absolute inset-x-0 z-20 rounded-xl bg-[var(--mx-card)] px-3 py-2.5 text-[var(--mx-body)] shadow-[0_10px_30px_rgba(17,24,39,.28)] ring-[1.5px] ring-[var(--mx-primary)]"
+                >
+                  <span aria-hidden style={{ left: pos.arrow - 6 }} className="absolute -top-[7px] size-3 rotate-45 rounded-[2px] bg-[var(--mx-card)] [border-left:1.5px_solid_var(--mx-primary)] [border-top:1.5px_solid_var(--mx-primary)]" />
                   <Detail mark={open.p as Mark} topic={topic} article={article} />
                 </div>
               )}
+              </div>
             </section>
           );
         })}
