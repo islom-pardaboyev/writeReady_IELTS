@@ -83,13 +83,22 @@ export async function getTopic(fs: Firestore, topicId: string): Promise<TopicFul
   return { topic: topicOut(snap.id, snap.data()!), words, abc, stories, exam };
 }
 
+/** One place before the first topic, so a new topic shows at the top of the list and of the app. Reordering renumbers from 1 again. */
+async function firstOrder(fs: Firestore): Promise<number> {
+  const snap = await topics(fs).orderBy('order').limit(1).get();
+  const lowest = snap.docs[0]?.get('order');
+  return typeof lowest === 'number' ? lowest - 1 : 1;
+}
+
 export async function createTopic(fs: Firestore, raw: unknown): Promise<Topic> {
   const { id, fields } = parseNewTopic(raw);
+  const order = fields.order ?? (await firstOrder(fs));
   const ref = topics(fs).doc(id);
   await fs.runTransaction(async (tx) => {
     if ((await tx.get(ref)).exists) throw new VocabError(409, `A topic with the slug "${id}" already exists. Pick another name or slug.`);
     tx.set(ref, {
       ...fields,
+      order,
       slug: id,
       counts: { words: 0, abc: 0, stories: 0, exam: 0 },
       schema: VOCAB_SCHEMA,
@@ -259,6 +268,7 @@ export async function importTopic(fs: Firestore, input: TopicImport): Promise<To
   });
   batch.create(topicRef, {
     ...parsed.fields,
+    order: parsed.fields.order ?? (await firstOrder(fs)),
     slug: id,
     counts: { words: input.words.length, abc: input.abc.length, stories: input.stories.length, exam: input.exam.length },
     schema: VOCAB_SCHEMA,

@@ -82,7 +82,7 @@ function topicField(r: Raw, key: keyof TopicFields): TopicFields[keyof TopicFiel
     }
     case 'description': return text(r.description, 'Short description', 160);
     case 'level': return oneOf<Level>(r.level, LEVELS, 'Level');
-    case 'order': return int(r.order, 'Order', 0, 9999);
+    case 'order': return int(r.order, 'Order', -9999, 9999);
     case 'cover_image_url': {
       const url = optionalText(r.cover_image_url, 'Cover image', 1000);
       // An upload from the admin panel (api/blog-image, same site) or any https picture.
@@ -102,14 +102,18 @@ function topicField(r: Raw, key: keyof TopicFields): TopicFields[keyof TopicFiel
 
 const TOPIC_KEYS: (keyof TopicFields)[] = ['name', 'description', 'level', 'order', 'cover_image_url', 'tint', 'status'];
 
-/** A new topic: the name is needed, everything else has a default. The id is the slug, made from the name unless given. */
-export function parseNewTopic(raw: unknown): { id: string; fields: TopicFields } {
+/**
+ * A new topic: the name is needed, everything else has a default. The id is the
+ * slug, made from the name unless given. `order` stays null when none was sent:
+ * the server then puts the topic first (see firstOrder in admin.ts).
+ */
+export function parseNewTopic(raw: unknown): { id: string; fields: Omit<TopicFields, 'order'> & { order: number | null } } {
   const r = asRaw(raw);
-  const fields: TopicFields = {
+  const fields: Omit<TopicFields, 'order'> & { order: number | null } = {
     name: topicField(r, 'name') as string,
     description: has(r, 'description') ? (topicField(r, 'description') as string) : '',
     level: has(r, 'level') ? (topicField(r, 'level') as Level) : 'B2–C1',
-    order: has(r, 'order') ? (topicField(r, 'order') as number) : 999,
+    order: has(r, 'order') ? (topicField(r, 'order') as number) : null,
     cover_image_url: has(r, 'cover_image_url') ? (topicField(r, 'cover_image_url') as string | null) : null,
     tint: has(r, 'tint') ? (topicField(r, 'tint') as string) : '#E3E5EC',
     // A new topic is always a draft: it has nothing in it yet.
