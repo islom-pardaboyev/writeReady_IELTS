@@ -10,6 +10,7 @@
 
 export const loadEssayPdf = () => import("./essayPdf");
 export const loadFeedbackPdf = () => import("./feedbackPdf");
+export const loadArticlePdf = () => import("./articlePdf");
 
 /** Fetches the essay PDF builder in the background once the page is idle. */
 export function warmEssayPdf(): () => void {

@@ -55,8 +55,8 @@ exam: exactly ${TARGET.exam} IELTS Writing Task 2 questions on the topic, worded
 - hint: one sentence on how to plan the answer.
 - target_words: 4 to 6 words from your list that fit this question, exactly as written in the words list.`;
 
-const str = { type: 'string' };
-const obj = (properties: Record<string, unknown>) => ({
+export const str = { type: 'string' };
+export const obj = (properties: Record<string, unknown>) => ({
   type: 'object',
   properties,
   required: Object.keys(properties),
@@ -100,8 +100,19 @@ export function progressOf(soFar: string): Progress {
   return { stage, words: count(/"part_of_speech"/g), abc: count(/"correct_index"/g) };
 }
 
+/** What is sent to the model: the topic request, or the article's (./article.ts). */
+export interface AiRequest {
+  model: string;
+  max_tokens: number;
+  system: string;
+  messages: { role: 'user'; content: string }[];
+  output_config: { effort: 'low' | 'medium' | 'high'; format: { type: 'json_schema'; schema: Record<string, unknown> } };
+  betas: string[];
+  fallbacks: 'default';
+}
+
 export type AskModel = (
-  request: ReturnType<typeof buildRequest>,
+  request: AiRequest,
   onProgress?: (p: Progress) => void,
 ) => Promise<{ text: string; stopReason: string | null; usage: Usage }>;
 
@@ -248,19 +259,23 @@ export function cleanTopic(raw: unknown, usage: Usage): GeneratedTopic {
   return { description: s(r.description, 160), level, words, abc, stories, exam, notes, usage };
 }
 
-export async function generateTopic(name: string, ask: AskModel, onProgress?: (p: Progress) => void): Promise<GeneratedTopic> {
-  const { text, stopReason, usage } = await ask(buildRequest(name), onProgress);
-  if (stopReason === 'refusal') throw new GenerateError('the AI declined to write this topic');
+/** The JSON object in the AI's answer, or a GenerateError saying what went wrong. */
+export function readJson(text: string, stopReason: string | null, what: string): unknown {
+  if (stopReason === 'refusal') throw new GenerateError(`the AI declined to write this ${what}`);
   if (stopReason === 'max_tokens') throw new GenerateError('the AI answer was cut off');
   const start = text.indexOf('{');
   const end = text.lastIndexOf('}');
   if (start < 0 || end <= start) throw new GenerateError('the AI answer had no JSON');
-  let raw: unknown;
   try {
-    raw = JSON.parse(text.slice(start, end + 1));
+    return JSON.parse(text.slice(start, end + 1));
   } catch {
     throw new GenerateError('the AI answer was not valid JSON');
   }
+}
+
+export async function generateTopic(name: string, ask: AskModel, onProgress?: (p: Progress) => void): Promise<GeneratedTopic> {
+  const { text, stopReason, usage } = await ask(buildRequest(name), onProgress);
+  const raw = readJson(text, stopReason, 'topic');
   const topic = cleanTopic(raw, usage);
   if (!topic.words.length) throw new GenerateError('the AI answer had no usable words');
   return topic;

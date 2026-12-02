@@ -1,4 +1,8 @@
+import type { Article } from '@shared/vocab/article';
+
 /** Calls to /api/tg-app (api/_lib/routes/tgApp.ts) from the Telegram Mini App. */
+
+export type { Article };
 
 export class ApiError extends Error {}
 
@@ -57,6 +61,8 @@ export interface TopicView {
   abc: { sentence: string; options: string[]; answer: number; explain: string }[];
   stories: { title: string; text: string; blanks: { options: string[]; answer: number }[] }[];
   exam: { id: string; task: 1 | 2; text: string; mock: boolean; practice: boolean; minutes: number; hint?: string; opened: boolean }[];
+  /** Absent for a topic without an article: the Article tab is then not shown. */
+  article?: Article;
   learned: string[];
 }
 

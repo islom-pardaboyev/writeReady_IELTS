@@ -3,6 +3,7 @@ import {
   VOCAB_ABC, VOCAB_EXAM, VOCAB_SCHEMA, VOCAB_STORIES, VOCAB_TOPICS, VOCAB_WORDS,
   type AbcQuestion, type ExamQuestion, type Story, type Topic, type TopicCounts, type TopicDoc, type Word,
 } from './model.js';
+import { ArticleError, cleanArticle, readArticle, type Article } from './article.js';
 import { VocabError, parseAbc, parseExam, parseNewTopic, parseStory, parseTopicPatch, parseWord } from './parse.js';
 
 /**
@@ -25,7 +26,7 @@ type Item = Word | AbcQuestion | Story | ExamQuestion;
 const topics = (fs: Firestore) => fs.collection(VOCAB_TOPICS);
 
 function topicOut(id: string, d: Record<string, unknown>): Topic {
-  const { updated_at, ...rest } = d as unknown as TopicDoc;
+  const { updated_at, article: _article, ...rest } = d as unknown as TopicDoc;
   return { id, ...rest, updated_at: (updated_at as Timestamp | undefined)?.toDate?.().toISOString() ?? null };
 }
 
@@ -66,6 +67,8 @@ export interface TopicFull {
   abc: AbcQuestion[];
   stories: Story[];
   exam: ExamQuestion[];
+  /** Null when the topic has no article yet. */
+  article: Article | null;
 }
 
 async function itemsOf<T extends Item>(ref: DocumentReference, kind: ItemKind): Promise<T[]> {
@@ -80,7 +83,7 @@ export async function getTopic(fs: Firestore, topicId: string): Promise<TopicFul
   const [words, abc, stories, exam] = await Promise.all([
     itemsOf<Word>(ref, 'words'), itemsOf<AbcQuestion>(ref, 'abc'), itemsOf<Story>(ref, 'stories'), itemsOf<ExamQuestion>(ref, 'exam'),
   ]);
-  return { topic: topicOut(snap.id, snap.data()!), words, abc, stories, exam };
+  return { topic: topicOut(snap.id, snap.data()!), words, abc, stories, exam, article: readArticle(snap.get('article')) };
 }
 
 /** One place before the first topic, so a new topic shows at the top of the list and of the app. Reordering renumbers from 1 again. */
@@ -233,6 +236,8 @@ export interface TopicImport {
   abc: (Record<string, unknown> & { word: number | null })[];
   stories: Record<string, unknown>[];
   exam: Record<string, unknown>[];
+  /** Already checked by cleanArticle. */
+  article?: Article | null;
 }
 
 /**
@@ -269,6 +274,7 @@ export async function importTopic(fs: Firestore, input: TopicImport): Promise<To
   batch.create(topicRef, {
     ...parsed.fields,
     order: parsed.fields.order ?? (await firstOrder(fs)),
+    ...(input.article ? { article: input.article } : {}),
     slug: id,
     counts: { words: input.words.length, abc: input.abc.length, stories: input.stories.length, exam: input.exam.length },
     schema: VOCAB_SCHEMA,
@@ -276,4 +282,35 @@ export async function importTopic(fs: Firestore, input: TopicImport): Promise<To
   });
   await batch.commit();
   return topicOut(id, (await topicRef.get()).data()!);
+}
+
+// ── The article ──────────────────────────────────────────────────────────
+
+/** The topic's words as written, for the article's checks and for the AI. */
+export async function topicWords(fs: Firestore, topicId: string): Promise<{ name: string; words: Word[] }> {
+  const ref = topics(fs).doc(topicId);
+  const snap = await ref.get();
+  if (!snap.exists || snap.get('schema') !== VOCAB_SCHEMA) throw notFound('This topic');
+  return { name: String(snap.get('name') ?? ''), words: await itemsOf<Word>(ref, 'words') };
+}
+
+/** Stores an article (from the panel's editor, or just written by the AI) after checking it against the topic's words. */
+export async function saveArticle(fs: Firestore, topicId: string, raw: unknown, options: { autoMark?: boolean } = {}): Promise<{ article: Article; notes: string[] }> {
+  const { words } = await topicWords(fs, topicId);
+  let clean;
+  try {
+    clean = cleanArticle(raw, words.map((w) => w.word), options);
+  } catch (e) {
+    if (e instanceof ArticleError) throw new VocabError(400, e.message);
+    throw e;
+  }
+  await topics(fs).doc(topicId).update({ article: clean.article, updated_at: FieldValue.serverTimestamp() });
+  return clean;
+}
+
+export async function deleteArticle(fs: Firestore, topicId: string): Promise<void> {
+  const ref = topics(fs).doc(topicId);
+  const snap = await ref.get();
+  if (!snap.exists || snap.get('schema') !== VOCAB_SCHEMA) throw notFound('This topic');
+  await ref.update({ article: FieldValue.delete(), updated_at: FieldValue.serverTimestamp() });
 }

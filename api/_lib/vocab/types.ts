@@ -5,6 +5,10 @@
  * are shown.
  */
 
+import type { Article } from './article.js';
+
+export type { Article };
+
 export interface VocabWord {
   word: string;
   /** Part of speech, as shown: "verb", "adj", "noun · plural". */
@@ -57,6 +61,8 @@ export interface VocabTopic {
   abc: VocabAbc[];
   stories: VocabStory[];
   exam: VocabExam[];
+  /** The reading text that uses the words (./article.ts). Topics without one have no Article tab. */
+  article?: Article;
 }
 
 /** The key a learned word is stored under: the word, lower case. */

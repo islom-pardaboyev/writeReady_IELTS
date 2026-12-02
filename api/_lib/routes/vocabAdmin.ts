@@ -2,9 +2,11 @@ import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { initFirebase, isAdminToken, readStaffToken } from '../shared.js';
 import { db } from '../db.js';
 import { TOPIC_ID } from '../vocab/model.js';
+import { GenerateError, claudeWriter, costOf } from '../vocabBot/generate.js';
+import { generateArticle } from '../vocabBot/article.js';
 import { VocabError, asRaw } from '../vocab/parse.js';
 import {
-  createItem, createTopic, deleteItem, deleteTopic, getTopic, isItemKind, listTopics, reorderItems, reorderTopics, updateItem, updateTopic,
+  createItem, createTopic, deleteArticle, deleteItem, deleteTopic, getTopic, isItemKind, listTopics, reorderItems, reorderTopics, saveArticle, topicWords, updateItem, updateTopic,
 } from '../vocab/admin.js';
 
 /**
@@ -18,6 +20,12 @@ import {
  *   { action: 'topic.update', topicId, topic }         -> { topic }   only the fields sent
  *   { action: 'topic.delete', topicId }                -> { ok }      with everything in it
  *   { action: 'topics.reorder', ids }                  -> { ok }      order = place in `ids`
+ *
+ * The article (a reading text that uses the topic's words)
+ *   { action: 'article.save', topicId, article }       -> { article, notes }   the editor's Save
+ *   { action: 'article.generate', topicId }            -> { article, notes, cost }   the AI writes it and it is stored;
+ *                                                         replaces the current one. Paid (a few cents).
+ *   { action: 'article.delete', topicId }              -> { ok }
  *
  * Words, ABC questions, stories, exam questions: kind = words | abc | stories | exam
  *   { action: 'item.create', topicId, kind, item }     -> { item }
@@ -57,6 +65,27 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     if (action === 'topic.delete') {
       await deleteTopic(fs, topicId);
       return res.status(200).json({ ok: true });
+    }
+
+    if (action === 'article.save') return res.status(200).json(await saveArticle(fs, topicId, body.article));
+    if (action === 'article.delete') {
+      await deleteArticle(fs, topicId);
+      return res.status(200).json({ ok: true });
+    }
+    if (action === 'article.generate') {
+      const key = process.env.ANTHROPIC_API_KEY;
+      if (!key) throw new VocabError(500, 'The AI key is not set on the server.');
+      const { name, words } = await topicWords(fs, topicId);
+      if (!words.length) throw new VocabError(400, 'Add the topic words first: the article is written from them.');
+      let made;
+      try {
+        made = await generateArticle(name, words.map((w) => ({ word: w.word, pos: w.part_of_speech, meaning: w.meaning })), claudeWriter(key));
+      } catch (e) {
+        if (e instanceof GenerateError) throw new VocabError(502, `The article was not written: ${e.message}. Nothing was changed; try again.`);
+        throw e;
+      }
+      const saved = await saveArticle(fs, topicId, made.article);
+      return res.status(200).json({ article: saved.article, notes: [...new Set([...made.notes, ...saved.notes])], cost: costOf(made.usage) });
     }
 
     const kind = body.kind;

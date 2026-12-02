@@ -1,5 +1,7 @@
 import { FieldValue, type Firestore } from 'firebase-admin/firestore';
 import { importTopic } from '../vocab/admin.js';
+import type { Article } from '../vocab/article.js';
+import { generateArticle } from './article.js';
 import { readImage } from '../routes/blogImage.js';
 import { LOCK_MINUTES, SESSION_HOURS, loggedIn, readSession, tryPassword, usernameAllowed, writeSession } from './auth.js';
 import { GenerateError, TARGET, costOf, generateTopic, type AskModel, type GeneratedTopic, type Progress } from './generate.js';
@@ -68,7 +70,7 @@ const HOW_TO = [
   '',
   'Send a picture with the topic name as its caption, e.g. a photo captioned <i>Work &amp; Careers</i>. The picture becomes the cover.',
   '',
-  `The AI writes ${TARGET.words} words, ${TARGET.abc} ABC questions, a story and ${TARGET.exam} exam questions and saves the topic as a <b>draft</b>. Students see it only after you check it in the admin panel and press Publish there.`,
+  `The AI writes ${TARGET.words} words, ${TARGET.abc} ABC questions, a story, ${TARGET.exam} exam questions and a short reading article that uses the words, and saves the topic as a <b>draft</b>. Students see it only after you check it in the admin panel and press Publish there.`,
   '',
   '/cancel forgets a name or picture you sent.',
 ].join('\n');
@@ -219,13 +221,14 @@ export async function handleVocabMessage(m: VocabMessage, deps: VocabDeps): Prom
 
 // ── The loader ─────────────────────────────────────────────────────────────
 
-type Step = Progress['stage'] | 'saving';
+type Step = Progress['stage'] | 'article' | 'saving';
 const STEPS: { key: Step; label: (p: Progress) => string }[] = [
   { key: 'thinking', label: () => 'Planning the topic' },
   { key: 'words', label: (p) => `Words ${Math.min(p.words, TARGET.words)}/${TARGET.words}` },
   { key: 'abc', label: (p) => `ABC questions ${Math.min(p.abc, TARGET.abc)}/${TARGET.abc}` },
   { key: 'stories', label: () => 'Story' },
   { key: 'exam', label: () => 'Exam questions' },
+  { key: 'article', label: () => 'Reading article' },
   { key: 'saving', label: () => 'Saving to the database' },
 ];
 
@@ -236,7 +239,8 @@ function percentOf(step: Step, p: Progress): number {
     case 'words': return 10 + Math.round((40 * Math.min(p.words, TARGET.words)) / TARGET.words);
     case 'abc': return 50 + Math.round((25 * Math.min(p.abc, TARGET.abc)) / TARGET.abc);
     case 'stories': return 78;
-    case 'exam': return 90;
+    case 'exam': return 82;
+    case 'article': return 90;
     case 'saving': return 97;
   }
 }
@@ -308,6 +312,22 @@ async function makeTopic(name: string, photoId: string, deps: VocabDeps & { say:
       progress = p;
       step = p.stage;
     });
+    // The article uses the words just written. If it fails the topic is still saved: the admin
+    // panel's Article tab can make it again.
+    let article: Article | null = null;
+    let articleNotes: string[] = [];
+    let articleUsage = { input: 0, output: 0 };
+    step = 'article';
+    void draw();
+    try {
+      const made = await generateArticle(name, topic.words.map((w) => ({ word: w.word, pos: w.part_of_speech, meaning: w.meaning })), deps.ask());
+      article = made.article;
+      articleNotes = made.notes;
+      articleUsage = made.usage;
+    } catch (e) {
+      console.error(`vocab-bot: no article for "${name}":`, e);
+      articleNotes = [`The article could not be written (${e instanceof GenerateError ? e.message : 'an error'}). Press Generate in the admin panel's Article tab.`];
+    }
     step = 'saving';
     void draw();
     const coverRef = fs.collection('blog_images').doc();
@@ -329,19 +349,22 @@ async function makeTopic(name: string, photoId: string, deps: VocabDeps & { say:
       abc: topic.abc as unknown as (Record<string, unknown> & { word: number | null })[],
       stories: topic.stories as unknown as Record<string, unknown>[],
       exam: topic.exam as unknown as Record<string, unknown>[],
+      article,
     });
-    const cost = costOf(topic.usage);
+    const usage = { input: topic.usage.input + articleUsage.input, output: topic.usage.output + articleUsage.output };
+    const cost = costOf(usage);
     const seconds = Math.round((Date.now() - started) / 1000);
-    console.log(`vocab-bot: made "${saved.slug}" in ${seconds}s (${topic.usage.input} in / ${topic.usage.output} out tokens, $${cost.toFixed(4)})`);
+    console.log(`vocab-bot: made "${saved.slug}" in ${seconds}s (${usage.input} in / ${usage.output} out tokens, $${cost.toFixed(4)}${article ? '' : ', no article'})`);
 
     const lines = [
       `✅ <b>${esc(saved.name)}</b> is saved as a <b>draft</b>.`,
-      `${esc(saved.level)} · ${saved.counts.words} words · ${saved.counts.abc} ABC · ${saved.counts.stories} story · ${saved.counts.exam} exam`,
+      `${esc(saved.level)} · ${saved.counts.words} words · ${saved.counts.abc} ABC · ${saved.counts.stories} story · ${saved.counts.exam} exam · ${article ? 'article' : 'no article'}`,
       '',
       `<i>${esc(topic.words.map((w) => w.word).join(', '))}</i>`,
     ];
-    if (topic.notes.length) lines.push('', ...topic.notes.slice(0, 6).map((n) => `⚠️ ${esc(n)}`));
-    lines.push('', `AI cost: $${cost.toFixed(3)} (${topic.usage.input.toLocaleString('en')} in · ${topic.usage.output.toLocaleString('en')} out tokens) · ${seconds}s`);
+    const notes = [...topic.notes, ...articleNotes];
+    if (notes.length) lines.push('', ...notes.slice(0, 6).map((n) => `⚠️ ${esc(n)}`));
+    lines.push('', `AI cost: $${cost.toFixed(3)} (${usage.input.toLocaleString('en')} in · ${usage.output.toLocaleString('en')} out tokens) · ${seconds}s`);
     lines.push('Students see it only after you check it in the admin panel and press <b>Publish</b>.');
     await finish(lines.join('\n'), {
       reply_markup: { inline_keyboard: [[{ text: 'Open in admin panel', url: `${SITE}/admin/vocabulary/${saved.slug}` }]] },

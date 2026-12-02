@@ -3,6 +3,7 @@ import { db } from '../db.js';
 import { BOT_USERS, type BotUser } from '../studentBot.js';
 import { STARTER_TOPICS } from './starter.js';
 import { wordKey, type VocabAbc, type VocabExam, type VocabStory, type VocabTopic, type VocabWord } from './types.js';
+import { readArticle } from './article.js';
 import { TOPIC_ID, VOCAB_ABC, VOCAB_EXAM, VOCAB_SCHEMA, VOCAB_STORIES, VOCAB_TOPICS, VOCAB_WORDS } from './model.js';
 
 /**
@@ -81,6 +82,7 @@ function readTopic(id: string, d: Data, parts: { words: Data[]; abc: Data[]; sto
     return [{ id: e.id, task: e.task_type === 'task1' ? 1 : 2, text, mock, practice, minutes: num(e.time_limit_min, 0), ...(hint ? { hint } : {}) }];
   });
   const image = str(d.cover_image_url, 1000);
+  const article = readArticle(d.article);
   return {
     id,
     name,
@@ -92,6 +94,7 @@ function readTopic(id: string, d: Data, parts: { words: Data[]; abc: Data[]; sto
     abc,
     stories,
     exam,
+    ...(article ? { article } : {}),
   };
 }
 
@@ -180,6 +183,7 @@ export async function vocabTopic(user: BotUser, id: string): Promise<TopicView |
     words: topic.words,
     abc: topic.abc,
     stories: topic.stories,
+    ...(topic.article ? { article: topic.article } : {}),
     learned: learnedIn(user, topic),
     exam: topic.exam.map((e) => ({ ...e, opened: opened.has(`${topic.id}:${e.id}`) })),
   };

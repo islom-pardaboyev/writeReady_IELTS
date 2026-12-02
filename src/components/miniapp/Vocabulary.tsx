@@ -5,18 +5,20 @@ import { useTheme } from '@/hooks/useTheme';
 import { cn } from '@/lib/utils';
 import type { TelegramWebApp } from '@/lib/telegramWebApp';
 import { call, errorText, wordKey, type TopicSummary, type TopicView } from './api';
+import { ArticleBody } from './Article';
 import { Bar, Chip, Collapse, Example, Feedback, Label, OptionRow, OutlineButton, PrimaryButton, Segmented, Skeleton, Skeletons, TopicPicture, type OptionState } from './ui';
 
 /**
  * Vocabulary in the Telegram Mini App: topics → a topic's words → exercises
  * (ABC questions and a story with blanks) → exam questions that open in Mock
- * or Practice mode. The screens follow the handoff design "Vocabulary Mini App"
+ * or Practice mode. A topic with an article also has an Article tab next to Words. The screens follow the handoff design "Vocabulary Mini App"
  * (1b to 1f). Topics and progress come from /api/tg-app (api/_lib/vocab/).
  */
 
 type Screen =
   | { name: 'topics' }
   | { name: 'topic'; id: string }
+  | { name: 'article'; id: string }
   | { name: 'exercises'; id: string; tab: 'abc' | 'story' }
   | { name: 'exam'; id: string };
 
@@ -151,8 +153,19 @@ export function Vocabulary({
         topic={detail}
         initData={initData}
         onLearned={(l) => learnedChanged(detail.id, l)}
-        onTab={(tab) => push(tab === 'exam' ? { name: 'exam', id: detail.id } : { name: 'exercises', id: detail.id, tab: 'abc' })}
+        onTab={(tab) => (tab === 'article' ? replace({ name: 'article', id: detail.id }) : push(tab === 'exam' ? { name: 'exam', id: detail.id } : { name: 'exercises', id: detail.id, tab: 'abc' }))}
       />
+    );
+  } else if (screen.name === 'article') {
+    // A topic without an article has no such tab: a saved or typed address falls back to the words.
+    body = detail.article ? (
+      <ArticleScreen
+        topic={detail}
+        article={detail.article}
+        onTab={(tab) => (tab === 'words' ? replace({ name: 'topic', id: detail.id }) : push(tab === 'exam' ? { name: 'exam', id: detail.id } : { name: 'exercises', id: detail.id, tab: 'abc' }))}
+      />
+    ) : (
+      <Waiting screen="topic" error="This topic has no article yet." onBack={back} />
     );
   } else if (screen.name === 'exercises') {
     body = <ExercisesScreen key={detail.id} topic={detail} tab={screen.tab} onTab={(tab) => replace({ name: 'exercises', id: detail.id, tab })} onDone={back} />;
@@ -179,7 +192,7 @@ function Waiting({ screen, error, onBack }: { screen: Screen['name']; error: str
       </div>
     );
   }
-  if (screen === 'topic') {
+  if (screen === 'topic' || screen === 'article') {
     return (
       <Skeletons label="Opening the topic" className="mx-auto w-full max-w-[480px]">
         <Skeleton className="-mt-[var(--tg-top,0px)] h-[calc(150px+var(--tg-top,0px))] w-full rounded-none" />
@@ -336,7 +349,7 @@ function TopicScreen({
   topic: TopicView;
   initData: string;
   onLearned: (learned: string[]) => void;
-  onTab: (tab: 'exercises' | 'exam') => void;
+  onTab: (tab: 'exercises' | 'exam' | 'article') => void;
 }) {
   // Each word opens and closes on its own; the first starts open.
   const [open, setOpen] = useState<Set<string>>(() => new Set(topic.words[0] ? [topic.words[0].word] : []));
@@ -369,6 +382,97 @@ function TopicScreen({
   };
 
   return (
+    <TopicShell topic={topic} active="words" onTab={(tab) => tab !== 'words' && onTab(tab)}>
+      {error && <p role="alert" className="text-[13px] text-[var(--mx-err-text)]">{error}</p>}
+
+      <ul className="mx-stagger flex flex-col gap-2">
+        {topic.words.map((w, i) => {
+          const isOpen = open.has(w.word);
+          const known = learned.has(wordKey(w.word));
+          const panel = `word-${i}`;
+          return (
+            <li key={w.word} className={cn('rounded-2xl border-[1.5px] bg-[var(--mx-card)] transition-colors duration-200', isOpen ? 'border-[var(--mx-tint-border)]' : 'border-[var(--mx-border)]')}>
+              <button
+                type="button"
+                aria-expanded={isOpen}
+                aria-controls={panel}
+                onClick={() => toggleOpen(w.word)}
+                className="flex w-full items-center gap-3 rounded-2xl p-3.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--mx-primary)]"
+              >
+                <span className="flex flex-1 flex-wrap items-baseline gap-2">
+                  <span className="text-[16px] font-extrabold">{w.word}</span>
+                  <span className="mx-mono text-[11px] text-[var(--mx-subtle)]">{w.pos}</span>
+                </span>
+                {known && <span className="rounded-full bg-[var(--mx-ok-bg)] px-2 py-[3px] text-[11px] font-bold text-[var(--mx-ok-text)]">Learned</span>}
+                <ChevronDown
+                  className={cn('size-[18px] shrink-0 text-[var(--mx-muted)] transition-transform duration-200 motion-reduce:transition-none', isOpen && 'rotate-180')}
+                  aria-hidden
+                />
+              </button>
+              <Collapse open={isOpen} id={panel}>
+                <div className="flex flex-col gap-3 px-3.5 pb-3.5">
+                  <div className="flex flex-col gap-1">
+                    <Label>MEANING</Label>
+                    <div className="text-[14px] leading-normal">{w.meaning}</div>
+                  </div>
+                  {w.example && (
+                    <div className="flex flex-col gap-1 rounded-xl bg-[var(--mx-tint-2)] px-3 py-2.5">
+                      <Label className="text-[var(--mx-primary-text)]">EXAMPLE</Label>
+                      <div className="text-[14px] italic leading-normal"><Example text={w.example} /></div>
+                    </div>
+                  )}
+                  {w.warning && (
+                    <div className="flex gap-2.5 rounded-xl bg-[var(--mx-warn-bg)] px-3 py-2.5">
+                      <span aria-hidden className="flex size-5 shrink-0 items-center justify-center rounded-full bg-[var(--mx-warn)] text-[13px] font-extrabold text-white">!</span>
+                      <div className="text-[13px] leading-normal text-[var(--mx-warn-text)]">{w.warning}</div>
+                    </div>
+                  )}
+                  <button
+                    type="button"
+                    disabled={saving === wordKey(w.word)}
+                    onClick={() => toggleLearned(w.word)}
+                    className="self-start py-1 text-[13px] font-bold text-[var(--mx-primary-text)] focus-visible:outline-none focus-visible:underline disabled:opacity-60"
+                  >
+                    {known ? '✓ Learned — undo' : 'Mark as learned'}
+                  </button>
+                </div>
+              </Collapse>
+            </li>
+          );
+        })}
+      </ul>
+
+    <div className="fixed inset-x-0 bottom-0 z-10 bg-[linear-gradient(to_top,var(--mx-page)_70%,transparent)] pb-[var(--tg-bottom,0px)]">
+      <div className="mx-auto w-full max-w-[480px] px-[18px] pt-3.5 pb-[18px]">
+        <PrimaryButton shadow onClick={() => onTab('exercises')}>Practice these words</PrimaryButton>
+      </div>
+    </div>
+    </TopicShell>
+  );
+}
+
+/**
+ * What the Words and Article tabs of a topic share: the cover, the name, how
+ * many words are learned and the tabs (Article only when the topic has one).
+ */
+function TopicShell({
+  topic,
+  active,
+  onTab,
+  children,
+}: {
+  topic: TopicView;
+  active: 'words' | 'article';
+  onTab: (tab: 'words' | 'article' | 'exercises' | 'exam') => void;
+  children: React.ReactNode;
+}) {
+  const tabs = [
+    { value: 'words' as const, label: 'Words' },
+    ...(topic.article ? [{ value: 'article' as const, label: 'Article' }] : []),
+    { value: 'exercises' as const, label: 'Exercises' },
+    { value: 'exam' as const, label: 'Exam' },
+  ];
+  return (
     <div className="relative mx-auto w-full max-w-[480px]">
       <TopicPicture
         name={topic.name}
@@ -388,79 +492,28 @@ function TopicScreen({
           </div>
         </div>
 
-        <Segmented
-          label="Topic"
-          value="words"
-          options={[{ value: 'words', label: 'Words' }, { value: 'exercises', label: 'Exercises' }, { value: 'exam', label: 'Exam' }]}
-          onChange={(v) => v !== 'words' && onTab(v)}
-        />
+        <Segmented label="Topic" value={active} options={tabs} onChange={onTab} />
 
-        {error && <p role="alert" className="text-[13px] text-[var(--mx-err-text)]">{error}</p>}
-
-        <ul className="mx-stagger flex flex-col gap-2">
-          {topic.words.map((w, i) => {
-            const isOpen = open.has(w.word);
-            const known = learned.has(wordKey(w.word));
-            const panel = `word-${i}`;
-            return (
-              <li key={w.word} className={cn('rounded-2xl border-[1.5px] bg-[var(--mx-card)] transition-colors duration-200', isOpen ? 'border-[var(--mx-tint-border)]' : 'border-[var(--mx-border)]')}>
-                <button
-                  type="button"
-                  aria-expanded={isOpen}
-                  aria-controls={panel}
-                  onClick={() => toggleOpen(w.word)}
-                  className="flex w-full items-center gap-3 rounded-2xl p-3.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--mx-primary)]"
-                >
-                  <span className="flex flex-1 flex-wrap items-baseline gap-2">
-                    <span className="text-[16px] font-extrabold">{w.word}</span>
-                    <span className="mx-mono text-[11px] text-[var(--mx-subtle)]">{w.pos}</span>
-                  </span>
-                  {known && <span className="rounded-full bg-[var(--mx-ok-bg)] px-2 py-[3px] text-[11px] font-bold text-[var(--mx-ok-text)]">Learned</span>}
-                  <ChevronDown
-                    className={cn('size-[18px] shrink-0 text-[var(--mx-muted)] transition-transform duration-200 motion-reduce:transition-none', isOpen && 'rotate-180')}
-                    aria-hidden
-                  />
-                </button>
-                <Collapse open={isOpen} id={panel}>
-                  <div className="flex flex-col gap-3 px-3.5 pb-3.5">
-                    <div className="flex flex-col gap-1">
-                      <Label>MEANING</Label>
-                      <div className="text-[14px] leading-normal">{w.meaning}</div>
-                    </div>
-                    {w.example && (
-                      <div className="flex flex-col gap-1 rounded-xl bg-[var(--mx-tint-2)] px-3 py-2.5">
-                        <Label className="text-[var(--mx-primary-text)]">EXAMPLE</Label>
-                        <div className="text-[14px] italic leading-normal"><Example text={w.example} /></div>
-                      </div>
-                    )}
-                    {w.warning && (
-                      <div className="flex gap-2.5 rounded-xl bg-[var(--mx-warn-bg)] px-3 py-2.5">
-                        <span aria-hidden className="flex size-5 shrink-0 items-center justify-center rounded-full bg-[var(--mx-warn)] text-[13px] font-extrabold text-white">!</span>
-                        <div className="text-[13px] leading-normal text-[var(--mx-warn-text)]">{w.warning}</div>
-                      </div>
-                    )}
-                    <button
-                      type="button"
-                      disabled={saving === wordKey(w.word)}
-                      onClick={() => toggleLearned(w.word)}
-                      className="self-start py-1 text-[13px] font-bold text-[var(--mx-primary-text)] focus-visible:outline-none focus-visible:underline disabled:opacity-60"
-                    >
-                      {known ? '✓ Learned — undo' : 'Mark as learned'}
-                    </button>
-                  </div>
-                </Collapse>
-              </li>
-            );
-          })}
-        </ul>
-      </div>
-
-      <div className="fixed inset-x-0 bottom-0 z-10 bg-[linear-gradient(to_top,var(--mx-page)_70%,transparent)] pb-[var(--tg-bottom,0px)]">
-        <div className="mx-auto w-full max-w-[480px] px-[18px] pt-3.5 pb-[18px]">
-          <PrimaryButton shadow onClick={() => onTab('exercises')}>Practice these words</PrimaryButton>
-        </div>
+        {children}
       </div>
     </div>
+  );
+}
+
+/** The Article tab: the topic's reading text, its grammar and collocations, and the PDF button. */
+function ArticleScreen({
+  topic,
+  article,
+  onTab,
+}: {
+  topic: TopicView;
+  article: NonNullable<TopicView['article']>;
+  onTab: (tab: 'words' | 'exercises' | 'exam') => void;
+}) {
+  return (
+    <TopicShell topic={topic} active="article" onTab={(tab) => tab !== 'article' && onTab(tab)}>
+      <ArticleBody topic={topic} article={article} />
+    </TopicShell>
   );
 }
 

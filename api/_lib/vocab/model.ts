@@ -1,4 +1,5 @@
 import type { Timestamp } from 'firebase-admin/firestore';
+import type { Article } from './article.js';
 
 /**
  * The Vocabulary data the admin panel edits (Admin -> Vocabulary), as laid out
@@ -75,6 +76,8 @@ export interface TopicDoc {
    * list page and the publish checklist need no read of the subcollections.
    */
   counts: TopicCounts;
+  /** The topic's reading text (./article.ts). Optional: a topic without one just has no Article tab. */
+  article?: Article;
   schema: typeof VOCAB_SCHEMA;
   updated_at: Timestamp;
 }
@@ -135,7 +138,8 @@ export interface ExamQuestionDoc {
 
 /** The documents as the API sends them: each with its id, timestamps as ISO strings. */
 export type WithId<T> = T & { id: string };
-export type Topic = WithId<Omit<TopicDoc, 'updated_at'> & { updated_at: string | null }>;
+/** The article is read on its own (topic.get), so the topic list does not carry it. */
+export type Topic = WithId<Omit<TopicDoc, 'updated_at' | 'article'> & { updated_at: string | null }>;
 export type Word = WithId<WordDoc>;
 export type AbcQuestion = WithId<AbcQuestionDoc>;
 export type Story = WithId<StoryDoc>;

@@ -6,19 +6,24 @@ import { Button } from "@/components/ui/Button";
 import { LoadError, Notice } from "@/components/staff/parts";
 import { useConfirm } from "@/hooks/useConfirm";
 import { coverIdOf, makeCover, removeCover, uploadCover } from "@/lib/blogImage";
+import type { Article } from "@shared/vocab/article";
 import { LEVELS, PUBLISH_MINIMUMS } from "@shared/vocab/model";
 import { timeAgo } from "../format";
 import { useVocabApi, type ItemKind } from "./api";
 import { draftOf, pendingChanges, saveDraft, type Draft, type TopicFields } from "./draft";
 import { TopicThumb } from "./TopicList";
 import { WordsTab } from "./WordsTab";
+import { ArticleTab } from "./ArticleTab";
 import { AbcTab } from "./AbcTab";
 import { StoriesTab } from "./StoriesTab";
 import { ExamTab } from "./ExamTab";
 import { Card, CardTitle, DeleteLink, Labeled, Select, TextInput } from "./ui";
 
-const TABS: { id: ItemKind; label: string }[] = [
+type TabId = ItemKind | "article";
+
+const TABS: { id: TabId; label: string }[] = [
   { id: "words", label: "Words" },
+  { id: "article", label: "Article" },
   { id: "abc", label: "ABC questions" },
   { id: "stories", label: "Stories" },
   { id: "exam", label: "Exam questions" },
@@ -44,7 +49,9 @@ export function TopicEditor({ topicId }: { topicId: string }) {
   const [copies, setCopies] = useState<Copies | null>(null);
   const [updatedAt, setUpdatedAt] = useState<string | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
-  const [tab, setTab] = useState<ItemKind>("words");
+  const [tab, setTab] = useState<TabId>("words");
+  // The article is saved on its own (Save article in its tab), so it has its own saved and edited copies.
+  const [article, setArticle] = useState<{ saved: Article | null; draft: Article | null }>({ saved: null, draft: null });
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState<{ tone: "error" | "success"; text: string } | null>(null);
   const [coverBusy, setCoverBusy] = useState(false);
@@ -58,6 +65,7 @@ export function TopicEditor({ topicId }: { topicId: string }) {
       const full = await api.getTopic(topicId);
       const d = draftOf(full);
       setCopies({ base: d, draft: d });
+      setArticle({ saved: full.article, draft: full.article });
       setUpdatedAt(full.topic.updated_at);
     } catch (e) {
       setFailed((e as Error).message);
@@ -73,14 +81,15 @@ export function TopicEditor({ topicId }: { topicId: string }) {
   }, []);
 
   const pending = copies ? pendingChanges(copies.draft, copies.base) : 0;
+  const articleDirty = JSON.stringify(article.draft) !== JSON.stringify(article.saved);
 
   // Closing the tab or reloading with unsaved changes asks first.
   useEffect(() => {
-    if (!pending) return;
+    if (!pending && !articleDirty) return;
     const warn = (e: BeforeUnloadEvent) => { e.preventDefault(); };
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
-  }, [pending]);
+  }, [pending, articleDirty]);
 
   const setDraft = useCallback((fn: (d: Draft) => Draft) => {
     setCopies((c) => (c ? { ...c, draft: fn(c.draft) } : c));
@@ -90,7 +99,7 @@ export function TopicEditor({ topicId }: { topicId: string }) {
     setDraft((d) => ({ ...d, topic: { ...d.topic, [key]: value } }));
 
   const backToList = async () => {
-    if (pending && !(await confirm("Your changes to this topic are not saved yet. Leave without saving?", { title: "Leave this topic?", confirmLabel: "Leave", destructive: true }))) return;
+    if ((pending || articleDirty) && !(await confirm("Your changes to this topic are not saved yet. Leave without saving?", { title: "Leave this topic?", confirmLabel: "Leave", destructive: true }))) return;
     navigate("/admin/vocabulary");
   };
 
@@ -324,7 +333,7 @@ export function TopicEditor({ topicId }: { topicId: string }) {
                   )}
                 >
                   {x.label}
-                  <span className="font-mono text-[11px] font-semibold text-[var(--text-secondary)]">{counts[x.id]}</span>
+                  <span className="font-mono text-[11px] font-semibold text-[var(--text-secondary)]">{x.id === "article" ? (article.saved ? "✓" : "–") : counts[x.id]}</span>
                 </button>
               );
             })}
@@ -332,6 +341,17 @@ export function TopicEditor({ topicId }: { topicId: string }) {
 
           <div role="tabpanel" aria-label={TABS.find((x) => x.id === tab)?.label}>
             {tab === "words" && <WordsTab draft={draft} setDraft={setDraft} confirm={confirm} />}
+            {tab === "article" && (
+              <ArticleTab
+                topicId={topicId}
+                words={draft.words.map((w) => w.word)}
+                saved={article.saved}
+                draft={article.draft}
+                setDraft={(a) => setArticle((x) => ({ ...x, draft: a }))}
+                onSaved={(a) => setArticle({ saved: a, draft: a })}
+                confirm={confirm}
+              />
+            )}
             {tab === "abc" && <AbcTab draft={draft} setDraft={setDraft} confirm={confirm} />}
             {tab === "stories" && <StoriesTab draft={draft} setDraft={setDraft} confirm={confirm} />}
             {tab === "exam" && <ExamTab draft={draft} setDraft={setDraft} confirm={confirm} />}
@@ -354,9 +374,12 @@ function Breadcrumb({ name, onBack }: { name: string; onBack: () => void }) {
   );
 }
 
+/** The panel's confirm dialog, handed to every tab. */
+export type TopicEditorConfirm = ReturnType<typeof useConfirm>["confirm"];
+
 /** What each tab gets: the draft, a way to change it, and the panel's confirm dialog. */
 export interface TabProps {
   draft: Draft;
   setDraft: (fn: (d: Draft) => Draft) => void;
-  confirm: ReturnType<typeof useConfirm>["confirm"];
+  confirm: TopicEditorConfirm;
 }
