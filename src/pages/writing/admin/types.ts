@@ -28,6 +28,9 @@ export interface Intent {
   filter?: string;
 }
 
+/** A section that can reload itself says so; the top bar's Refresh then runs it. Returns the undo for an effect. */
+export type RegisterRefresh = (section: AdminSection, refresh: () => void) => () => void;
+
 export interface SectionProps {
   intent: Intent | null;
   clearIntent: () => void;

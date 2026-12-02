@@ -1,17 +1,20 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { BellOff, Eye, ImagePlus, Megaphone, PenLine, Send, UserRound, Users, X, type LucideIcon } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from "react";
+import { useLocation, useSearchParams } from "react-router";
+import { ImagePlus, Send, X } from "lucide-react";
 import { adminAuth, adminDb } from "@/firebase/adminConfig";
 import { getFeatureFlag, setFeatureFlag } from "@/hooks/useFeatureFlag";
 import { useConfirm } from "@/hooks/useConfirm";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { EmptyState, Field, FileButton, FilterChips, LoadError, Notice, PageHeading, Panel, RowSkeletons, SearchField, StatStrip, Switch } from "@/components/staff/parts";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { EmptyState, Field, FilterChips, LoadError, Notice, RowSkeletons, SearchField, StatStrip, Switch } from "@/components/staff/parts";
+import { Drawer, IconButton, SettingCard, SettingRow, Tag, UnderlineTabs, tableHeadClass, tableRowClass } from "@/components/staff/kit";
 import { CAPTION_LIMIT, NAME_ROOM, NAME_TAG, TEXT_LIMIT, postLength, postProblem, postToHtml, withName } from "@shared/telegramText";
 import { TELEGRAM_BOT_URL } from "@/lib/links";
+import { cn } from "@/lib/utils";
 import { timeAgo } from "./format";
 import { DirectMessageForm } from "./DirectMessage";
+import type { RegisterRefresh, SectionProps } from "./types";
 
 /**
  * Posts to every student who uses the Telegram bot (api/_lib/broadcast.ts,
@@ -121,31 +124,25 @@ const SAMPLE_NAME = "Aziza";
 function PostPreview({ text, photo, button }: { text: string; photo: Photo | null; button: { text: string; url: string } }) {
   const html = withName(postToHtml(text.trim()), SAMPLE_NAME);
   const empty = !html && !photo;
+  const inline = "rounded-lg bg-white/75 p-2 text-center text-[13px] text-[var(--ad-tg-link)] dark:bg-white/10";
   return (
-    <div className="rounded-xl bg-[var(--bg-subtle)] p-4">
-      <div className="max-w-[360px] overflow-hidden rounded-2xl rounded-bl-md border border-[var(--border-color)] bg-[var(--bg-card)] shadow-sm">
+    <section aria-label="Preview in Telegram" className="sticky top-[72px] flex flex-col gap-2.5 rounded-xl bg-[var(--ad-tg-bg)] p-5">
+      <span className="text-xs font-medium text-[var(--ad-text-3)]">Preview in Telegram</span>
+      <div className="max-w-[420px] overflow-hidden rounded-[12px_12px_12px_4px] bg-[var(--bg-card)] shadow-[0_1px_1px_rgba(0,0,0,0.06)]">
         {photo && <img src={photo.url} alt="" className="block max-h-[320px] w-full object-cover" />}
         {empty ? (
-          <p className="px-3.5 py-3 text-sm text-[var(--text-secondary)]">Your post shows here.</p>
+          <p className="px-3 py-2.5 text-sm text-[var(--text-secondary)]">Your post shows here.</p>
         ) : html ? (
           // postToHtml escapes the text and only adds <b> and <i>.
-          <p
-            className="whitespace-pre-wrap break-words px-3.5 py-3 text-[0.9375rem] leading-relaxed text-[var(--text-primary)]"
-            dangerouslySetInnerHTML={{ __html: html }}
-          />
+          <p className="whitespace-pre-wrap break-words px-3 py-2.5 text-sm leading-[1.45] text-[var(--text-primary)]" dangerouslySetInnerHTML={{ __html: html }} />
         ) : null}
       </div>
-      <div className="mt-1.5 flex max-w-[360px] flex-col gap-1.5">
-        {button.text.trim() && (
-          <span className="rounded-lg bg-[var(--bg-card)] px-3 py-2 text-center text-sm font-medium text-[var(--ink-blue)] shadow-sm">
-            {button.text.trim()}
-          </span>
-        )}
-        <span className="rounded-lg bg-[var(--bg-card)] px-3 py-2 text-center text-sm font-medium text-[var(--ink-blue)] shadow-sm">
-          🔕 Stop announcements
-        </span>
+      <div className="flex max-w-[420px] flex-col gap-1">
+        {button.text.trim() && <div className={inline}>{button.text.trim()}</div>}
+        <div className={inline}>🔕 Stop announcements</div>
       </div>
-    </div>
+      <span className="text-xs text-[var(--ad-text-3)]">Students who pressed Stop or blocked the bot are skipped.</span>
+    </section>
   );
 }
 
@@ -157,17 +154,17 @@ function PostPreview({ text, photo, button }: { text: string; photo: Photo | nul
 function BotSwitch({
   flag,
   invert = false,
-  icon: Icon,
   title,
   label,
-  describe,
+  description,
+  meta,
 }: {
   flag: "showTelegramBot" | "botChecksPaused";
   invert?: boolean;
-  icon: LucideIcon;
   title: string;
   label: string;
-  describe: (on: boolean) => ReactNode;
+  description: string;
+  meta?: ReactNode;
 }) {
   const [on, setOn] = useState<boolean | null>(null);
   const [error, setError] = useState("");
@@ -194,28 +191,13 @@ function BotSwitch({
   };
 
   return (
-    <section className="rounded-xl border border-[var(--border-color)] bg-[var(--bg-card)]">
-      <header className="flex flex-wrap items-start justify-between gap-4 px-5 py-4">
-        <div className="flex min-w-0 items-start gap-3">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[var(--bg-subtle)] text-[var(--text-secondary)]">
-            <Icon size={18} aria-hidden="true" />
-          </span>
-          <div className="min-w-0">
-            <h2 className="text-sm font-semibold text-[var(--text-primary)]">{title}</h2>
-            {/* Until the setting is known, say so rather than describe a state that may be wrong. */}
-            {error ? (
-              <p role="alert" className="mt-0.5 text-sm text-red-600 dark:text-red-400">{error}</p>
-            ) : (
-              <p className="mt-0.5 max-w-[70ch] text-sm text-[var(--text-secondary)]">
-                {on === null ? "Checking the current setting…" : describe(on)}
-              </p>
-            )}
-          </div>
-        </div>
-        {/* Locked until the current setting is known, so it is never flipped blind. */}
-        <Switch checked={on === true} onChange={toggle} disabled={on === null} label={label} />
-      </header>
-    </section>
+    <SettingRow
+      title={title}
+      description={description}
+      meta={error ? <span role="alert" className="text-[var(--ad-danger)]">{error}</span> : on === null ? "Checking the current setting…" : meta}
+      // Locked until the current setting is known, so it is never flipped blind.
+      control={<Switch checked={on === true} onChange={toggle} disabled={on === null} label={label} />}
+    />
   );
 }
 
@@ -252,8 +234,75 @@ const FREE_RULE: Record<BotStudent["freeRule"], string> = {
   "weekly-plan": "1 a week, on top of the plan",
 };
 
-function Muted({ children }: { children: ReactNode }) {
-  return <span className="block text-xs text-[var(--text-secondary)]">{children}</span>;
+const STUDENT_COLS = "grid-cols-[minmax(0,1.3fr)_minmax(0,1.4fr)_130px_110px_120px_40px]";
+
+const statusOf = (s: BotStudent): { label: string; tone: "danger" | "success" | "neutral" } =>
+  s.blocked ? { label: "Blocked the bot", tone: "danger" } : s.connected ? { label: "Connected", tone: "success" } : { label: "Not connected", tone: "neutral" };
+
+const handleOf = (s: BotStudent) => (s.username ? `@${s.username} · ${s.telegramId}` : `ID ${s.telegramId}`);
+
+function Detail({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="flex items-start justify-between gap-4 border-b border-[var(--ad-row)] py-2.5 text-[13.5px] last:border-b-0">
+      <dt className="shrink-0 text-[var(--text-secondary)]">{label}</dt>
+      <dd className="min-w-0 text-right [overflow-wrap:anywhere]">{children}</dd>
+    </div>
+  );
+}
+
+/** Everything the bot knows about one student, and a box to write to them. */
+function StudentDrawer({ student, onClose }: { student: BotStudent | null; onClose: () => void }) {
+  const s = student;
+  return (
+    <Drawer open={!!s} onClose={onClose} title={s ? s.name || `ID ${s.telegramId}` : ""} width={460}>
+      {s && (
+        <>
+          <div className="flex flex-wrap items-center gap-2">
+            <Tag tone={statusOf(s).tone}>{statusOf(s).label}</Tag>
+            {s.writing && !s.blocked && <Tag tone="warning">Writing an essay now</Tag>}
+            {s.username && (
+              <a href={`https://t.me/${s.username}`} target="_blank" rel="noopener noreferrer" className="text-[13px] text-[var(--ink-blue)] hover:underline">
+                @{s.username}
+                <span className="sr-only"> (opens in Telegram)</span>
+              </a>
+            )}
+          </div>
+          <dl>
+            <Detail label="Telegram ID">{s.telegramId}</Detail>
+            <Detail label="Site account">
+              {s.connected ? (s.email ?? "Account not set up yet") : <span className="text-[var(--ad-faint)]">Not connected</span>}
+            </Detail>
+            {s.connected && <Detail label="Plan">{s.plan ? `${s.plan} plan` : "Free plan"}</Detail>}
+            <Detail label="Essays checked in the bot"><span className="tabular-nums">{num(s.checks)}</span></Detail>
+            <Detail label="Free check">
+              {s.freeReady ? <span className="font-medium text-[var(--ad-ok)]">Ready</span> : `Next ${s.nextFreeAt ? shortDate(s.nextFreeAt) : "—"}`}
+              <span className="block text-xs text-[var(--ad-faint)]">{FREE_RULE[s.freeRule]}</span>
+              {s.extraChecks > 0 && <span className="block text-xs text-[var(--ad-faint)]">+{s.extraChecks} extra from invites</span>}
+            </Detail>
+            {(s.invitesThisMonth > 0 || s.invited) && (
+              <Detail label="Invites">
+                {s.invitesThisMonth > 0 && <span className="block">Invited {s.invitesThisMonth} this month</span>}
+                {s.invited && <span className="block">Came by invite</span>}
+              </Detail>
+            )}
+            <Detail label="Daily practice">{s.wordHour === null ? "Off" : `${String(s.wordHour).padStart(2, "0")}:00`}</Detail>
+            <Detail label="Free check back message">{s.reminders ? "On" : "Off"}</Detail>
+            <Detail label="Your posts">{s.announcements ? "On" : "Off (pressed Stop)"}</Detail>
+            <Detail label="Joined">{s.joinedAt ? timeAgo(new Date(s.joinedAt)) : "—"}</Detail>
+            <Detail label="Last active">{s.lastSeenAt ? timeAgo(new Date(s.lastSeenAt)) : "—"}</Detail>
+          </dl>
+          {s.blocked ? (
+            <p className="rounded-lg bg-[var(--ad-danger-bg)] px-3 py-2.5 text-[12.5px] text-[var(--ad-danger-strong)]">This student blocked the bot, so a message cannot reach them.</p>
+          ) : (
+            <div className="border-t border-[var(--ad-divider)] pt-4">
+              <h3 className="mb-2 text-sm font-semibold">Write a message</h3>
+              <DirectMessageForm key={s.telegramId} to={{ telegramId: s.telegramId }} who={s.name || `ID ${s.telegramId}`} />
+            </div>
+          )}
+        </>
+      )}
+    </Drawer>
+  );
 }
 
 /**
@@ -261,33 +310,25 @@ function Muted({ children }: { children: ReactNode }) {
  * did, their free checks and their message settings. Loaded once when the
  * section opens (a read per student), more on request.
  */
-function StudentsPanel() {
-  const [students, setStudents] = useState<BotStudent[]>([]);
-  const [writingTo, setWritingTo] = useState<string | null>(null);
-  const [more, setMore] = useState(false);
-  const [loading, setLoading] = useState(true);
-  const [failed, setFailed] = useState(false);
+function StudentsTab({
+  students,
+  more,
+  loading,
+  failed,
+  onReload,
+  onMore,
+}: {
+  students: BotStudent[];
+  more: boolean;
+  loading: boolean;
+  failed: boolean;
+  onReload: () => void;
+  onMore: () => void;
+}) {
+  const [selected, setSelected] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<StudentFilter>("all");
   const searchRef = useRef<HTMLInputElement>(null);
-
-  const load = useCallback(async (before?: number) => {
-    setLoading(true);
-    setFailed(false);
-    try {
-      const res = await api({ action: "students", before });
-      if (!res.ok) throw new Error(await errorOf(res));
-      const data = (await res.json()) as { students: BotStudent[]; more: boolean };
-      setStudents((list) => (before === undefined ? data.students : [...list, ...data.students]));
-      setMore(data.more);
-    } catch (e) {
-      console.error(e);
-      setFailed(true);
-    }
-    setLoading(false);
-  }, []);
-
-  useEffect(() => { load(); }, [load]);
 
   const counts = useMemo(() => ({
     all: students.length,
@@ -309,15 +350,12 @@ function StudentsPanel() {
     });
   }, [students, search, filter]);
 
+  const picked = students.find((s) => s.telegramId === selected) ?? null;
+
   return (
-    <Panel
-      title="Students"
-      description={loading && !students.length ? "Loading…" : `${num(students.length)}${more ? "+" : ""} students use the bot, newest first.`}
-      className="mb-6"
-      bodyClassName="px-0 pb-0"
-    >
-      <div className="flex flex-col gap-3 px-5 pb-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="sm:w-72">
+    <section className="overflow-hidden rounded-xl border border-[var(--border-color)] bg-[var(--bg-card)]">
+      <div className="flex flex-wrap items-center gap-2.5 px-4 py-3">
+        <div className="w-[300px] max-w-full">
           <SearchField value={search} onChange={setSearch} placeholder="Name, @username, email or ID" label="Search students" inputRef={searchRef} />
         </div>
         <FilterChips
@@ -335,134 +373,150 @@ function StudentsPanel() {
       </div>
 
       {failed ? (
-        <LoadError what="the students" onRetry={() => load()} className="mx-5 mb-5" />
+        <LoadError what="the students" onRetry={onReload} className="py-10" />
       ) : loading && !students.length ? (
-        <RowSkeletons rows={4} />
+        <RowSkeletons rows={5} />
       ) : !shown.length ? (
-        <EmptyState icon={Users} title={students.length ? "No students match" : "No students yet"}>
+        <EmptyState icon={SendIcon} title={students.length ? "No students match" : "No students yet"}>
           {students.length ? "Try another search or filter." : "Students show here once they start the bot."}
         </EmptyState>
       ) : (
-        <div className="max-h-[560px] overflow-y-auto border-t border-[var(--border-color)]">
-          <Table className="[&_td]:px-3 [&_td]:py-3 [&_th]:px-3">
-            <TableHeader>
-              <TableRow className="hover:bg-transparent [&>th]:whitespace-nowrap">
-                <TableHead>Student</TableHead>
-                <TableHead>Site account</TableHead>
-                <TableHead>Essays</TableHead>
-                <TableHead>Free check</TableHead>
-                <TableHead>Daily practice</TableHead>
-                <TableHead>Messages</TableHead>
-                <TableHead>Active</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {shown.map((s) => [
-                <TableRow key={s.telegramId} className="align-top">
-                  <TableCell className="min-w-[160px] align-top">
-                    <span className="block font-medium text-[var(--text-primary)]">{s.name || "No name"}</span>
-                    {s.username && (
-                      <a
-                        href={`https://t.me/${s.username}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="block text-xs text-[var(--ink-blue)] underline-offset-4 hover:underline"
-                      >
-                        @{s.username}
-                        <span className="sr-only"> (opens in Telegram)</span>
-                      </a>
-                    )}
-                    <Muted>ID {s.telegramId}</Muted>
-                    {s.blocked && <span className="mt-1 inline-block rounded-full bg-red-50 px-2 py-0.5 text-xs font-medium text-red-700 dark:bg-red-950/40 dark:text-red-300">Blocked the bot</span>}
-                    {s.writing && !s.blocked && <Muted>Writing an essay now</Muted>}
-                    {!s.blocked && (
-                      <Button
-                        variant="link"
-                        size="sm"
-                        className="mt-1 h-auto p-0 text-xs"
-                        aria-expanded={writingTo === s.telegramId}
-                        onClick={() => setWritingTo(writingTo === s.telegramId ? null : s.telegramId)}
-                      >
-                        {writingTo === s.telegramId ? "Close message" : "Write a message"}
-                      </Button>
-                    )}
-                  </TableCell>
-                  <TableCell className="min-w-[200px] align-top">
-                    {s.connected ? (
-                      <>
-                        <span className="block text-[var(--text-primary)] [overflow-wrap:anywhere]">{s.email ?? "Account not set up yet"}</span>
-                        <Muted>{s.plan ? `${s.plan} plan` : "Free plan"}</Muted>
-                      </>
-                    ) : (
-                      <span className="text-[var(--text-secondary)]">Not connected</span>
-                    )}
-                  </TableCell>
-                  <TableCell className="min-w-[120px] align-top tabular-nums">
-                    <span className="block whitespace-nowrap text-[var(--text-primary)]">{num(s.checks)} checked</span>
-                    {s.invitesThisMonth > 0 && <Muted>Invited {s.invitesThisMonth} this month</Muted>}
-                    {s.invited && <Muted>Came by invite</Muted>}
-                  </TableCell>
-                  <TableCell className="min-w-[150px] align-top">
-                    {s.freeReady ? (
-                      <span className="block font-medium text-emerald-700 dark:text-emerald-400">Ready</span>
-                    ) : (
-                      <span className="block text-[var(--text-primary)]">Next {s.nextFreeAt ? shortDate(s.nextFreeAt) : "—"}</span>
-                    )}
-                    <Muted>{FREE_RULE[s.freeRule]}</Muted>
-                    {s.extraChecks > 0 && <Muted>+{s.extraChecks} extra from invites</Muted>}
-                  </TableCell>
-                  <TableCell className="align-top tabular-nums">
-                    {s.wordHour === null ? (
-                      <span className="text-[var(--text-secondary)]">Off</span>
-                    ) : (
-                      <span className="text-[var(--text-primary)]">{String(s.wordHour).padStart(2, "0")}:00</span>
-                    )}
-                  </TableCell>
-                  <TableCell className="min-w-[140px] align-top">
-                    <Muted>Free check back: {s.reminders ? "on" : "off"}</Muted>
-                    <Muted>Your posts: {s.announcements ? "on" : "off"}</Muted>
-                  </TableCell>
-                  <TableCell className="min-w-[120px] align-top">
-                    <span className="block whitespace-nowrap text-[var(--text-primary)]">{s.lastSeenAt ? timeAgo(new Date(s.lastSeenAt)) : "—"}</span>
-                    <Muted>Joined {s.joinedAt ? timeAgo(new Date(s.joinedAt)) : "—"}</Muted>
-                  </TableCell>
-                </TableRow>,
-                writingTo === s.telegramId && (
-                  <TableRow key={`${s.telegramId}-write`} className="hover:bg-transparent">
-                    <TableCell colSpan={7} className="bg-[var(--bg-subtle)]">
-                      <div className="max-w-[640px]">
-                        <DirectMessageForm to={{ telegramId: s.telegramId }} who={s.name || `ID ${s.telegramId}`} />
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ),
-              ])}
-            </TableBody>
-          </Table>
+        <div className="overflow-x-auto">
+          <div className="min-w-[780px]">
+            <div role="row" className={cn(tableHeadClass, STUDENT_COLS)}>
+              <span>Student</span><span>Site account</span><span>Status</span><span>Daily practice</span><span>Last active</span><span />
+            </div>
+            {shown.map((s) => {
+              const st = statusOf(s);
+              return (
+                <div
+                  key={s.telegramId}
+                  role="row"
+                  tabIndex={0}
+                  aria-label={`Open ${s.name || s.telegramId}`}
+                  onClick={() => setSelected(s.telegramId)}
+                  onKeyDown={(e) => { if (e.key === "Enter" && e.target === e.currentTarget) setSelected(s.telegramId); }}
+                  className={cn(tableRowClass, STUDENT_COLS, "cursor-pointer focus-visible:bg-[var(--ad-row-hover)] focus-visible:outline-none")}
+                >
+                  <span className="flex min-w-0 flex-col">
+                    <span className="truncate font-medium">{s.name || "No name"}</span>
+                    <span className="truncate text-xs text-[var(--ad-faint)]">{handleOf(s)}</span>
+                  </span>
+                  <span className={cn("truncate", !s.connected && "text-[var(--ad-faint)]")}>{s.connected ? (s.email ?? "Account not set up yet") : "Not connected"}</span>
+                  <span><Tag tone={st.tone}>{st.label}</Tag></span>
+                  <span className="font-mono text-[12.5px] text-[var(--ad-text-3)]">{s.wordHour === null ? "Off" : `${String(s.wordHour).padStart(2, "0")}:00`}</span>
+                  <span className="text-[13px] text-[var(--text-secondary)]">{s.lastSeenAt ? timeAgo(new Date(s.lastSeenAt)) : "—"}</span>
+                  <IconButton label={`Write a message to ${s.name || s.telegramId}`} onClick={() => setSelected(s.telegramId)}>
+                    <Send size={16} strokeWidth={1.8} aria-hidden="true" />
+                  </IconButton>
+                </div>
+              );
+            })}
+          </div>
         </div>
       )}
-      {more && !failed && (
-        <div className="border-t border-[var(--border-color)] px-5 py-3">
-          <Button
-            variant="outline"
-            size="sm"
-            loading={loading}
-            onClick={() => load(students.length ? students[students.length - 1].joinedAt : undefined)}
-          >
-            Show more students
-          </Button>
+      {!failed && students.length > 0 && (
+        <div className="flex flex-wrap items-center gap-3 px-4 py-2.5 text-[12.5px] text-[var(--text-secondary)]">
+          <span>Showing {shown.length} of {num(students.length)}{more ? "+" : ""} · newest first</span>
+          {more && <Button variant="outline" size="sm" loading={loading} onClick={onMore}>Show more students</Button>}
         </div>
       )}
-    </Panel>
+      <StudentDrawer student={picked} onClose={() => setSelected(null)} />
+    </section>
   );
 }
 
-export function TelegramBotSection() {
+const SendIcon = Send;
+
+/** The dashed box a picture is dropped on, or clicked to browse. */
+function PhotoBox({ photo, busy, onFile, onClear }: { photo: Photo | null; busy: boolean; onFile: (f: File) => void; onClear: () => void }) {
+  const [over, setOver] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+  const drop = (e: DragEvent) => {
+    e.preventDefault();
+    setOver(false);
+    const f = e.dataTransfer.files?.[0];
+    if (f && !busy) onFile(f);
+  };
+  return (
+    <div
+      onDragOver={(e) => { e.preventDefault(); if (!busy) setOver(true); }}
+      onDragLeave={() => setOver(false)}
+      onDrop={drop}
+      className={cn("rounded-lg border border-dashed p-3.5 text-center text-[13px] text-[var(--text-secondary)] transition-colors", over ? "border-[var(--ink-blue)] bg-[var(--ad-tint)]" : "border-[var(--border-strong)]")}
+    >
+      <input
+        ref={input}
+        type="file"
+        accept={PHOTO_TYPES.join(",")}
+        className="sr-only"
+        tabIndex={-1}
+        aria-label="Choose a picture"
+        onChange={(e) => { const f = e.target.files?.[0]; if (f) onFile(f); e.target.value = ""; }}
+      />
+      {photo ? (
+        <span className="flex flex-wrap items-center justify-center gap-2">
+          <span className="min-w-0 truncate text-[var(--text-primary)]">{photo.file.name}</span>
+          <button type="button" disabled={busy} onClick={() => input.current?.click()} className="text-[var(--ink-blue)] hover:underline disabled:opacity-60">Change</button>
+          <button type="button" disabled={busy} onClick={onClear} className="inline-flex items-center gap-1 text-[var(--text-secondary)] hover:text-[var(--ad-danger)] disabled:opacity-60">
+            <X size={13} aria-hidden="true" />Remove
+          </button>
+        </span>
+      ) : (
+        <span>
+          <ImagePlus size={15} className="mr-1.5 inline align-[-3px]" aria-hidden="true" />
+          Drop an image or{" "}
+          <button type="button" disabled={busy} onClick={() => input.current?.click()} className="text-[var(--ink-blue)] hover:underline disabled:opacity-60">browse</button>
+          {" "}· JPG, PNG, WebP up to 5 MB
+        </span>
+      )}
+    </div>
+  );
+}
+
+type Tab = "overview" | "students" | "post" | "history";
+const isTab = (v: string | null): v is Tab => v === "overview" || v === "students" || v === "post" || v === "history";
+
+export function TelegramBotSection({ registerRefresh, intent, clearIntent }: SectionProps & { registerRefresh: RegisterRefresh }) {
   const { confirm, dialog } = useConfirm();
   const [audience, setAudience] = useState<Audience | null>(null);
   const [recent, setRecent] = useState<Sent[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadFailed, setLoadFailed] = useState(false);
+
+  const [students, setStudents] = useState<BotStudent[]>([]);
+  const [studentsMore, setStudentsMore] = useState(false);
+  const [studentsLoading, setStudentsLoading] = useState(true);
+  const [studentsFailed, setStudentsFailed] = useState(false);
+
+  // While this section is the one on screen, the tab is in the address (?tab=post), so a reload or a shared link opens it again.
+  // The last tab is also kept here, for when the address has none.
+  const { pathname } = useLocation();
+  const [params, setParams] = useSearchParams();
+  const onThisPage = pathname.endsWith("/telegram");
+  const [lastTab, setLastTab] = useState<Tab>("overview");
+  const urlTab = params.get("tab");
+  const tab: Tab = onThisPage && isTab(urlTab) ? urlTab : lastTab;
+  const writeTab = useCallback((t: Tab) => {
+    const next = new URLSearchParams(params);
+    if (t === "overview") next.delete("tab"); else next.set("tab", t);
+    setParams(next, { replace: true });
+  }, [params, setParams]);
+  const setTab = useCallback((t: Tab) => {
+    setLastTab(t);
+    if (onThisPage) writeTab(t);
+  }, [onThisPage, writeTab]);
+  // Opened from another page (or Back/Forward) without a tab in the address: show the last one.
+  useEffect(() => {
+    if (onThisPage && !isTab(urlTab) && lastTab !== "overview") writeTab(lastTab);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [onThisPage]);
+  useEffect(() => {
+    if (onThisPage && isTab(urlTab) && urlTab !== lastTab) setLastTab(urlTab);
+  }, [onThisPage, urlTab, lastTab]);
+  useEffect(() => {
+    if (intent?.action === "new") { setTab("post"); clearIntent(); }
+  }, [intent, clearIntent, setTab]);
 
   const [text, setText] = useState("");
   const textRef = useRef<HTMLTextAreaElement>(null);
@@ -490,7 +544,24 @@ export function TelegramBotSection() {
     setLoading(false);
   }, []);
 
-  useEffect(() => { load(); }, [load]);
+  const loadStudents = useCallback(async (before?: number) => {
+    setStudentsLoading(true);
+    setStudentsFailed(false);
+    try {
+      const res = await api({ action: "students", before });
+      if (!res.ok) throw new Error(await errorOf(res));
+      const data = (await res.json()) as { students: BotStudent[]; more: boolean };
+      setStudents((list) => (before === undefined ? data.students : [...list, ...data.students]));
+      setStudentsMore(data.more);
+    } catch (e) {
+      console.error(e);
+      setStudentsFailed(true);
+    }
+    setStudentsLoading(false);
+  }, []);
+
+  useEffect(() => { load(); loadStudents(); }, [load, loadStudents]);
+  useEffect(() => registerRefresh("telegram", () => { void load(); void loadStudents(); }), [registerRefresh, load, loadStudents]);
   useEffect(() => () => { if (photo) URL.revokeObjectURL(photo.url); }, [photo]);
 
   const hasButton = Boolean(button.text.trim() || button.url.trim());
@@ -579,7 +650,7 @@ export function TelegramBotSection() {
         setNotice({ tone: "success", text: `Done. ${countsLine(last as Progress)}.` });
         return true;
       } else if (last.paused) {
-        setNotice({ tone: "info", text: "Paused to stay within the server's time limit. The rest goes out by itself within the hour, or press Continue below." });
+        setNotice({ tone: "info", text: "Paused to stay within the server's time limit. The rest goes out by itself within the hour, or press Continue in Sent posts." });
       }
     } catch (e) {
       setNotice({ tone: "error", text: (e as Error).message });
@@ -614,241 +685,229 @@ export function TelegramBotSection() {
 
   const carryOn = (s: Sent) => run(s.id, { action: "continue", id: s.id }, s);
 
-  return (
-    <div className="mx-auto w-full max-w-[1100px] px-4 py-8 sm:px-6 lg:px-10">
-      {dialog}
-      <PageHeading
-        title="Telegram bot"
-        description={
-          <>
-            Send a post to every student who uses{" "}
-            <a href={TELEGRAM_BOT_URL} target="_blank" rel="noopener noreferrer" className="text-[var(--ink-blue)] underline-offset-4 hover:underline">
-              @writeready_student_bot
-            </a>
-            .
-          </>
-        }
-      />
+  const linked = students.filter((s) => s.connected).length;
+  const studentTotal = audience?.students;
+  const blockedPct = audience && audience.students > 0 ? Math.round((audience.blocked / audience.students) * 100) : 0;
 
-      <div className="mb-6 grid gap-4 lg:grid-cols-2">
-        {/* Whether the site shows the bot (useShowTelegramBot); visitors get it
-            with the maintenance status (api/maintenance.ts), no extra read. */}
-        <BotSwitch
-          flag="showTelegramBot"
-          icon={Eye}
-          title="Show the bot on the site"
-          label="Show the Telegram bot on the site"
-          describe={(on) => (
-            <>
-              {on
-                ? "On: the home page, the footer, the sidebar and the dashboard link to the bot."
-                : "Off: the site does not mention the bot anywhere."}{" "}
-              The bot works either way for anyone who already has it. Visitors see the change the next time they open the site.
-              To look first, add <code className="font-mono text-xs">?preview=telegramBot</code> to the site's address.
-            </>
-          )}
-        />
-        {/* Whether students can check essays in the bot (checksOpen in api/_lib/studentBot.ts). */}
-        <BotSwitch
-          flag="botChecksPaused"
-          invert
-          icon={PenLine}
-          title="Essay checks in the bot"
-          label="Let students check essays in the bot"
-          describe={(on) => (
-            <>
-              {on
-                ? "On: students can check essays in the bot."
-                : "Off: a student who tries is told checks are paused for now. Nothing is taken from their free checks, and the \"your free check is back\" messages wait until checks are on again."}{" "}
-              The daily practice, /account, invites and posts keep working. Takes effect within a minute.
-            </>
-          )}
-        />
+  return (
+    <div className="mx-auto flex w-full max-w-[1240px] flex-col gap-5 px-4 py-7 min-[900px]:p-7">
+      {dialog}
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="font-display text-[1.75rem] font-extrabold leading-tight tracking-[-0.03em]">Telegram bot</h1>
+          <p className="mt-1 text-sm text-[var(--text-secondary)]">
+            Send posts to students through{" "}
+            <a href={TELEGRAM_BOT_URL} target="_blank" rel="noopener noreferrer" className="text-[var(--ink-blue)] hover:underline">@writeready_student_bot</a>.
+          </p>
+        </div>
+        <Button onClick={() => setTab("post")}>New post</Button>
       </div>
 
-      {loadFailed ? (
-        <LoadError what="the bot's numbers" onRetry={load} className="mb-6" />
-      ) : (
-        <StatStrip
-          className="mb-6"
-          items={[
-            { label: "Students on the bot", value: audience ? num(audience.students) : "…" },
-            { label: "A post reaches", value: audience ? num(audience.reach) : "…" },
-            { label: "Turned announcements off", value: audience ? num(audience.off) : "…" },
-            { label: "Blocked the bot", value: audience ? num(audience.blocked) : "…" },
-          ]}
+      <UnderlineTabs<Tab>
+        label="Telegram bot"
+        value={tab}
+        onChange={setTab}
+        tabs={[
+          { id: "overview", label: "Overview" },
+          { id: "students", label: "Students", count: studentTotal !== undefined ? num(studentTotal) : "" },
+          { id: "post", label: "New post" },
+          { id: "history", label: "Sent posts", count: recent.length || "" },
+        ]}
+      />
+
+      {tab === "overview" && (
+        <>
+          {loadFailed ? (
+            <LoadError what="the bot's numbers" onRetry={load} />
+          ) : (
+            <StatStrip
+              minCell={180}
+              items={[
+                { label: "Students on the bot", value: audience ? num(audience.students) : "…", hint: studentsLoading && !students.length ? undefined : `${num(linked)}${studentsMore ? "+" : ""} linked to a site account` },
+                { label: "A post reaches", value: audience ? num(audience.reach) : "…", hint: "after skips and blocks" },
+                { label: "Turned posts off", value: audience ? num(audience.off) : "…", hint: "pressed Stop" },
+                { label: "Blocked the bot", value: audience ? num(audience.blocked) : "…", hint: audience ? `${blockedPct}% of students` : undefined },
+              ]}
+            />
+          )}
+          <SettingCard>
+            {/* Whether the site shows the bot (useShowTelegramBot); visitors get it
+                with the maintenance status (api/maintenance.ts), no extra read. */}
+            <BotSwitch
+              flag="showTelegramBot"
+              title="Show the bot on the site"
+              label="Show the Telegram bot on the site"
+              description="Links to the bot appear on the home page, footer, sidebar and dashboard."
+              meta={<>The bot works either way for anyone who already has it. Visitors see the change the next time they open the site. To look first, add <code className="rounded bg-[var(--ad-row)] px-1 font-mono text-xs">?preview=telegramBot</code> to the site's address.</>}
+            />
+            {/* Whether students can check essays in the bot (checksOpen in api/_lib/studentBot.ts). */}
+            <BotSwitch
+              flag="botChecksPaused"
+              invert
+              title="Essay checks in the bot"
+              label="Let students check essays in the bot"
+              description="When off, students are told checks are paused. Their free checks are kept. Daily practice and posts keep working."
+              meta="Takes effect within a minute."
+            />
+          </SettingCard>
+        </>
+      )}
+
+      {tab === "students" && (
+        <StudentsTab
+          students={students}
+          more={studentsMore}
+          loading={studentsLoading}
+          failed={studentsFailed}
+          onReload={() => void loadStudents()}
+          onMore={() => void loadStudents(students.length ? students[students.length - 1].joinedAt : undefined)}
         />
       )}
 
-      <StudentsPanel />
-
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
-        <Panel title="New post" description="Write it, send a test to yourself, then send it to everyone.">
-          <form
-            className="flex flex-col gap-5"
-            onSubmit={(e) => {
-              e.preventDefault();
-              sendTest();
-            }}
-          >
-            <Field
-              label="Text"
-              htmlFor="tg-post-text"
-              hint={
-                <span className="flex flex-wrap justify-between gap-2">
+      {tab === "post" && (
+        <div className="grid items-start gap-5 min-[1000px]:grid-cols-2">
+          <section className="flex flex-col rounded-xl border border-[var(--border-color)] bg-[var(--bg-card)]">
+            <form
+              id="tg-post-form"
+              className="flex flex-col gap-4 p-5"
+              onSubmit={(e) => {
+                e.preventDefault();
+                sendTest();
+              }}
+            >
+              <div className="flex flex-col gap-1.5">
+                <div className="flex items-center justify-between">
+                  <label htmlFor="tg-post-text" className="text-[13px] font-medium">Text</label>
+                  <button
+                    type="button"
+                    onClick={insertName}
+                    disabled={busy}
+                    className="rounded-md border border-[var(--ad-input)] bg-[var(--bg-card)] px-2 py-[3px] text-xs transition-colors hover:bg-[var(--ad-row-hover)] disabled:opacity-60"
+                  >
+                    + Student's name
+                  </button>
+                </div>
+                <Textarea
+                  ref={textRef}
+                  id="tg-post-text"
+                  name="tg-post-text"
+                  rows={7}
+                  value={text}
+                  onChange={(e) => setText(e.target.value)}
+                  disabled={busy}
+                  placeholder="New on WriteReady: …"
+                  className="text-sm leading-normal"
+                />
+                <div className="flex justify-between gap-3 text-xs text-[var(--ad-faint)]">
                   <span>
-                    Use **bold** and _italic_. Links work as they are.
+                    **bold** and _italic_ work. Links work as they are.
                     {hasName && ` Each ${NAME_TAG} counts as ${NAME_ROOM} characters, room for a long name.`}
                   </span>
-                  <span className={length > limit ? "font-medium text-red-600 dark:text-red-400" : "tabular-nums"}>
-                    {num(length)} / {num(limit)}
-                  </span>
-                </span>
-              }
-            >
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-                <Button type="button" variant="outline" size="sm" onClick={insertName} disabled={busy} aria-describedby="tg-name-help">
-                  <UserRound aria-hidden="true" />
-                  Insert student's name
-                </Button>
-                <span id="tg-name-help" className="text-xs text-[var(--text-secondary)]">
-                  Adds <code className="font-mono">{NAME_TAG}</code>. Each student sees their own first name, like "Hey, {SAMPLE_NAME}!"
-                </span>
+                  <span className={cn("shrink-0 font-mono", length > limit && "font-medium text-[var(--ad-danger)]")}>{num(length)} / {num(limit)}</span>
+                </div>
               </div>
-              <Textarea
-                ref={textRef}
-                id="tg-post-text"
-                name="tg-post-text"
-                rows={8}
-                value={text}
-                onChange={(e) => setText(e.target.value)}
-                disabled={busy}
-                placeholder="🎉 New on WriteReady: …"
-              />
-            </Field>
 
-            <Field label="Picture" optional hint="JPG, PNG or WebP, up to 5 MB. With a picture, the text can be up to 1,024 characters.">
-              <div className="flex flex-wrap items-center gap-2">
-                <FileButton accept={PHOTO_TYPES.join(",")} onFile={choosePhoto} disabled={busy}>
-                  <ImagePlus size={16} aria-hidden="true" />
-                  {photo ? "Change picture" : "Add picture"}
-                </FileButton>
-                {photo && (
-                  <>
-                    <span className="min-w-0 truncate text-sm text-[var(--text-secondary)]">{photo.file.name}</span>
-                    <Button type="button" variant="ghost" size="sm" onClick={() => setPhoto(null)} disabled={busy}>
-                      <X aria-hidden="true" />
-                      Remove
-                    </Button>
-                  </>
-                )}
+              <div className="flex flex-col gap-1.5">
+                <span className="text-[13px] font-medium">Picture <span className="font-normal text-[var(--ad-faint)]">optional</span></span>
+                <PhotoBox photo={photo} busy={busy} onFile={choosePhoto} onClear={() => setPhoto(null)} />
               </div>
-            </Field>
 
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Button text" htmlFor="tg-post-button" optional>
-                <Input
-                  id="tg-post-button"
-                  name="tg-post-button"
-                  autoComplete="off"
-                  value={button.text}
-                  onChange={(e) => setButton((b) => ({ ...b, text: e.target.value }))}
-                  disabled={busy}
-                  placeholder="Open WriteReady"
-                />
-              </Field>
-              <Field label="Button link" htmlFor="tg-post-link" optional>
-                <Input
-                  id="tg-post-link"
-                  name="tg-post-link"
-                  type="url"
-                  inputMode="url"
-                  autoComplete="off"
-                  spellCheck={false}
-                  value={button.url}
-                  onChange={(e) => setButton((b) => ({ ...b, url: e.target.value }))}
-                  disabled={busy}
-                  placeholder="https://www.writeready.uz"
-                />
-              </Field>
-            </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Field label="Button text" htmlFor="tg-post-button">
+                  <Input
+                    id="tg-post-button"
+                    name="tg-post-button"
+                    autoComplete="off"
+                    value={button.text}
+                    onChange={(e) => setButton((b) => ({ ...b, text: e.target.value }))}
+                    disabled={busy}
+                    placeholder="Open WriteReady"
+                  />
+                </Field>
+                <Field label="Button link" htmlFor="tg-post-link">
+                  <Input
+                    id="tg-post-link"
+                    name="tg-post-link"
+                    type="url"
+                    inputMode="url"
+                    autoComplete="off"
+                    spellCheck={false}
+                    value={button.url}
+                    onChange={(e) => setButton((b) => ({ ...b, url: e.target.value }))}
+                    disabled={busy}
+                    placeholder="https://www.writeready.uz"
+                  />
+                </Field>
+              </div>
 
-            {(text.trim() || photo || hasButton) && problem && <Notice tone="warning">{problem}</Notice>}
+              {(text.trim() || photo || hasButton) && problem && <Notice tone="warning">{problem}</Notice>}
+              {running && (
+                <div role="status" aria-live="polite" className="flex flex-col gap-2">
+                  <p className="text-sm font-medium">Sending… Keep this page open to watch. If you close it, the rest goes out within the hour.</p>
+                  <ProgressBar p={running.progress} />
+                </div>
+              )}
+              {notice && <Notice tone={notice.tone}>{notice.text}</Notice>}
+            </form>
 
-            <div className="flex flex-wrap items-center gap-2 border-t border-[var(--border-color)] pt-5">
-              <Button type="submit" variant="outline" loading={testing} disabled={busy || problem !== null}>
-                <Send aria-hidden="true" />
-                {testedThis ? "Send the test again" : "Send a test to me"}
+            <div className="flex flex-wrap items-center gap-2.5 rounded-b-xl border-t border-[var(--ad-divider)] bg-[var(--ad-surface)] px-5 py-3.5">
+              <span className="min-w-[160px] flex-1 text-[12.5px] text-[var(--text-secondary)]">
+                {otherSending
+                  ? "Another post is still being sent. Wait for it to finish, or continue it in Sent posts."
+                  : testedThis
+                    ? "Test sent. Check it in Telegram, then send to everyone."
+                    : "Send a test first. A sent post can't be taken back."}
+              </span>
+              <Button type="submit" form="tg-post-form" variant="outline" loading={testing} disabled={busy || problem !== null}>
+                1. {testedThis ? "Send test again" : "Send test to me"}
               </Button>
-              <Button type="button" onClick={sendAll} disabled={busy || !testedThis || !audience || otherSending}>
-                <Megaphone aria-hidden="true" />
-                {audience ? `Send to ${num(audience.reach)} students` : "Send to all students"}
+              <Button type="button" onClick={sendAll} disabled={busy || !testedThis || !audience || otherSending} className="disabled:bg-[var(--ad-soft-2)] disabled:opacity-100 disabled:cursor-not-allowed">
+                2. {audience ? `Send to ${num(audience.reach)} students` : "Send to all students"}
               </Button>
             </div>
-            <p className="-mt-2 text-xs text-[var(--text-secondary)]">
-              {otherSending
-                ? "Another post is still being sent. Wait for it to finish, or continue it below."
-                : testedThis
-                  ? "The test matches this post. A sent post can't be taken back."
-                  : "Send a test first. Sending to everyone opens once the test matches the post, because a sent post can't be taken back."}
-            </p>
+          </section>
 
-            {running && (
-              <div role="status" aria-live="polite" className="flex flex-col gap-2">
-                <p className="text-sm font-medium text-[var(--text-primary)]">Sending… Keep this page open to watch. If you close it, the rest goes out within the hour.</p>
-                <ProgressBar p={running.progress} />
-              </div>
-            )}
-            {notice && <Notice tone={notice.tone}>{notice.text}</Notice>}
-          </form>
-        </Panel>
-
-        <Panel title="Preview" description="Roughly how it looks in Telegram. The test shows it exactly.">
           <PostPreview text={text} photo={photo} button={button} />
-          {hasName && (
-            <p className="mt-3 flex items-start gap-2 text-xs text-[var(--text-secondary)]">
-              <UserRound size={14} className="mt-0.5 shrink-0" aria-hidden="true" />
-              {SAMPLE_NAME} stands in for each student's first name. A student with no name on Telegram gets the line without it.
-            </p>
-          )}
-          <p className="mt-3 flex items-start gap-2 text-xs text-[var(--text-secondary)]">
-            <BellOff size={14} className="mt-0.5 shrink-0" aria-hidden="true" />
-            Every post has a Stop announcements button. Students who press it, or who blocked the bot, are skipped.
-          </p>
-        </Panel>
-      </div>
+        </div>
+      )}
 
-      <Panel title="Sent posts" className="mt-6" bodyClassName="px-0 pb-0">
-        {loading && !recent.length ? (
-          <p className="px-5 pb-5 text-sm text-[var(--text-secondary)]">Loading…</p>
-        ) : !recent.length ? (
-          <EmptyState icon={Megaphone} title="No posts yet">
-            Posts you send to the bot's students show here, with how many got each one.
-          </EmptyState>
-        ) : (
-          <ul className="divide-y divide-[var(--border-color)] border-t border-[var(--border-color)]">
-            {recent.map((s) => (
-              <li key={s.id} className="flex flex-wrap items-start gap-x-4 gap-y-2 px-5 py-4">
-                <div className="min-w-0 flex-1 basis-[280px]">
-                  <p className="line-clamp-2 break-words text-sm text-[var(--text-primary)]">
+      {tab === "history" && (
+        <section className="overflow-hidden rounded-xl border border-[var(--border-color)] bg-[var(--bg-card)]">
+          {loading && !recent.length ? (
+            <RowSkeletons rows={3} />
+          ) : loadFailed && !recent.length ? (
+            <LoadError what="the sent posts" onRetry={load} className="py-10" />
+          ) : !recent.length ? (
+            <EmptyState icon={SendIcon} title="No posts yet">
+              Posts you send to the bot's students show here, with how many got each one.
+            </EmptyState>
+          ) : (
+            recent.map((s) => (
+              <div key={s.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-[var(--ad-row)] px-5 py-4 last:border-b-0">
+                <div className="flex min-w-[240px] flex-1 flex-col gap-1">
+                  <span className="truncate text-[13.5px]">
                     {s.hasPhoto && <span aria-label="With a picture">🖼️ </span>}
-                    {s.text || <span className="text-[var(--text-secondary)]">(picture only)</span>}
-                  </p>
-                  <p className="mt-1 text-xs tabular-nums text-[var(--text-secondary)]">
-                    {timeAgo(new Date(s.createdAt))} · {countsLine(s)}
+                    {s.text || <span className="text-[var(--text-secondary)]">(Picture only)</span>}
+                  </span>
+                  <span className="text-xs text-[var(--ad-faint)]">
+                    {timeAgo(new Date(s.createdAt))}
                     {s.status === "sending" && ` · ${s.active ? "sending now" : "paused"}`}
-                  </p>
+                  </span>
+                </div>
+                <div className="flex flex-wrap gap-x-4 gap-y-1 text-[12.5px] tabular-nums text-[var(--ad-text-3)]">
+                  <span><b className="font-semibold text-[var(--text-primary)]">{num(s.sent)}</b> delivered</span>
+                  <span>{num(s.blocked)} blocked</span>
+                  <span>{num(s.skipped)} skipped</span>
+                  {s.failed > 0 && <span className="text-[var(--ad-danger-strong)]">{num(s.failed)} failed</span>}
                 </div>
                 {s.status === "sending" && !s.active && (
-                  <Button variant="outline" size="sm" onClick={() => carryOn(s)} disabled={busy}>
-                    Continue
-                  </Button>
+                  <Button variant="outline" size="sm" onClick={() => carryOn(s)} disabled={busy}>Continue</Button>
                 )}
-              </li>
-            ))}
-          </ul>
-        )}
-      </Panel>
+              </div>
+            ))
+          )}
+        </section>
+      )}
     </div>
   );
 }

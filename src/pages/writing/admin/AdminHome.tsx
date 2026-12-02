@@ -1,30 +1,15 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { collection, getDocs, limit, orderBy, query } from "firebase/firestore";
-import {
-  ArrowRight,
-  Building2,
-  CircleCheck,
-  Clock,
-  FileText,
-  Image,
-  Inbox,
-  Megaphone,
-  Newspaper,
-  Power,
-  RefreshCw,
-  Search,
-  TriangleAlert,
-  type LucideIcon,
-} from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { collection, getDocs, limit, orderBy, query, Timestamp, where } from "firebase/firestore";
 import { adminDb as db } from "@/firebase/adminConfig";
-import { getMaintenanceStatus, type MaintenanceStatus } from "@/hooks/useFeatureFlag";
+import { getFeatureFlag, getMaintenanceStatus, type MaintenanceStatus } from "@/hooks/useFeatureFlag";
+import { getScoreTestSettings } from "@/lib/scoreTest";
 import { formatDuration } from "@/lib/duration";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/Button";
-import { Badge } from "@/components/ui/badge";
-import { LoadError, PageHeading, Panel, StatStrip } from "@/components/staff/parts";
-import { daysUntil, formatDate, inDays, isExpiredPaid, isPaying, joinedToday, planBadge, planLabel, timeAgo } from "./format";
-import type { AdminSection, Intent, PendingReview, UserRow } from "./types";
+import { LoadError, StatStrip } from "@/components/staff/parts";
+import { Segmented, Tag, type TagTone } from "@/components/staff/kit";
+import { daysUntil, isExpiredPaid, isPaying, localDayKey, planLabel, timeAgo } from "./format";
+import type { AdminSection, Intent, PendingReview, RegisterRefresh, UserRow } from "./types";
 import { reportBand } from "@shared/bandScore";
 
 interface CenterLite { id: string; name: string; expiresAt: string }
@@ -33,36 +18,65 @@ interface CenterLite { id: string; name: string; expiresAt: string }
 type ReportSource = "paid" | "bonus" | "free";
 interface ReportLite { id: string; uid: string; taskType: string; band: string; source: ReportSource | null; createdAt: Date | null }
 
-const SOURCE_TAG: Record<ReportSource, { label: string; className: string }> = {
-  bonus: { label: "bonus", className: "bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300" },
-  free: { label: "free weekly", className: "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300" },
-  paid: { label: "plan", className: "bg-indigo-50 text-indigo-700 dark:bg-indigo-900/30 dark:text-indigo-300" },
-};
-
-type Tone = "ok" | "warning" | "danger" | "neutral";
-
-interface AttentionItem {
-  key: string;
-  tone: Tone;
-  icon: LucideIcon;
-  title: string;
-  detail?: string;
-  action: { label: string; onClick: () => void };
-}
-
-const TONE: Record<Tone, string> = {
-  ok: "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300",
-  warning: "bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300",
-  danger: "bg-red-50 text-red-700 dark:bg-red-950/50 dark:text-red-300",
-  neutral: "bg-[var(--bg-subtle)] text-[var(--text-secondary)]",
-};
-
 const ENDING_SOON_DAYS = 14;
+const CHART_DAYS = 30;
+type Range = 7 | 14 | 30;
 
 // The report's official overall band, the same number the student saw.
 function overallBand(scores: Record<string, unknown>): string {
   const band = reportBand(scores);
   return band === null ? "" : band.toFixed(1);
+}
+
+function greeting(now = new Date()): string {
+  const h = now.getHours();
+  return h < 5 ? "Good evening" : h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
+}
+
+/** "Wednesday, 2 December 2026". */
+function longDate(d: Date): string {
+  const weekday = d.toLocaleDateString("en-GB", { weekday: "long" });
+  const rest = d.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+  return `${weekday}, ${rest}`;
+}
+
+/** The plan tag of a report: which allowance paid for it, else the student's plan. */
+function reportPlan(r: ReportLite, user: UserRow | undefined): { label: string; tone: TagTone } {
+  if (r.source === "free") return { label: "Free weekly", tone: "neutral" };
+  if (r.source === "bonus") return { label: "Bonus", tone: "warning" };
+  if (user) return { label: planLabel(user), tone: isPaying(user) ? "plan" : "neutral" };
+  return { label: "Plan", tone: "plan" };
+}
+
+const bandTone = (band: string) => {
+  const n = Number(band);
+  return n >= 7 ? "text-[var(--ad-ok)]" : n > 0 && n < 4 ? "text-[var(--ad-danger-strong)]" : "text-[var(--text-primary)]";
+};
+
+function Card({ children, className }: { children: ReactNode; className?: string }) {
+  return <section className={cn("rounded-xl border border-[var(--border-color)] bg-[var(--bg-card)]", className)}>{children}</section>;
+}
+
+function CardHead({ title, sub, action }: { title: string; sub?: ReactNode; action?: ReactNode }) {
+  return (
+    <div className="flex items-start justify-between gap-3">
+      <div>
+        <h2 className="font-display text-base font-extrabold tracking-[-0.01em]">{title}</h2>
+        {sub && <p className="mt-0.5 text-[13px] text-[var(--text-secondary)]">{sub}</p>}
+      </div>
+      {action}
+    </div>
+  );
+}
+
+const linkClass = "text-[13px] text-[var(--ink-blue)] hover:underline focus-visible:underline focus-visible:outline-none";
+
+function Skeleton({ rows, height = "h-9" }: { rows: number; height?: string }) {
+  return (
+    <div aria-hidden="true" className="flex flex-col gap-2 p-4">
+      {Array.from({ length: rows }, (_, i) => <div key={i} className={cn(height, "animate-pulse rounded-lg bg-[var(--bg-subtle)] motion-reduce:animate-none")} />)}
+    </div>
+  );
 }
 
 export function AdminHome({
@@ -74,6 +88,7 @@ export function AdminHome({
   failed,
   go,
   refresh,
+  registerRefresh,
 }: {
   users: UserRow[];
   usersLoading: boolean;
@@ -84,21 +99,38 @@ export function AdminHome({
   failed: { users: boolean; prompts: boolean; pending: boolean };
   go: (section: AdminSection, extra?: Omit<Intent, "section">) => void;
   refresh: () => void;
+  registerRefresh: RegisterRefresh;
 }) {
   const [centers, setCenters] = useState<CenterLite[]>([]);
   const [reports, setReports] = useState<ReportLite[]>([]);
+  const [daily, setDaily] = useState<Date[]>([]);
   const [maintenance, setMaintenance] = useState<MaintenanceStatus | null>(null);
+  const [botChecksOn, setBotChecksOn] = useState<boolean | null>(null);
+  const [scoreTest, setScoreTest] = useState<{ enabled: boolean; uid: string | null } | null>(null);
   const [loading, setLoading] = useState(true);
-  const [own, setOwn] = useState({ centers: false, reports: false, maintenance: false });
+  const [own, setOwn] = useState({ centers: false, reports: false, chart: false, maintenance: false, flags: false });
+  const [range, setRange] = useState<Range>(14);
 
   const load = useCallback(async () => {
     setLoading(true);
-    const [c, r, m] = await Promise.allSettled([
+    const since = new Date();
+    since.setHours(0, 0, 0, 0);
+    since.setDate(since.getDate() - (CHART_DAYS - 1));
+    const [c, r, chart, m, bot, score] = await Promise.allSettled([
       getDocs(collection(db, "learningCenters")),
       getDocs(query(collection(db, "feedback_reports"), orderBy("createdAt", "desc"), limit(5))),
+      getDocs(query(collection(db, "feedback_reports"), where("createdAt", ">=", Timestamp.fromDate(since)), orderBy("createdAt", "desc"), limit(1000))),
       getMaintenanceStatus({ fresh: true, strict: true }),
+      getFeatureFlag("botChecksPaused", db),
+      getScoreTestSettings(db),
     ]);
-    setOwn({ centers: c.status === "rejected", reports: r.status === "rejected", maintenance: m.status === "rejected" });
+    setOwn({
+      centers: c.status === "rejected",
+      reports: r.status === "rejected",
+      chart: chart.status === "rejected",
+      maintenance: m.status === "rejected",
+      flags: bot.status === "rejected" || score.status === "rejected",
+    });
     if (c.status === "fulfilled") {
       setCenters(c.value.docs.map((d) => ({ id: d.id, name: d.data().name ?? "Unnamed center", expiresAt: d.data().expiresAt ?? "" })));
     }
@@ -115,272 +147,242 @@ export function AdminHome({
         };
       }));
     }
+    if (chart.status === "fulfilled") {
+      setDaily(chart.value.docs.map((d) => d.data().createdAt?.toDate?.() as Date | undefined).filter((d): d is Date => !!d));
+    }
     if (m.status === "fulfilled") setMaintenance(m.value);
+    if (bot.status === "fulfilled") setBotChecksOn(!bot.value);
+    if (score.status === "fulfilled") setScoreTest(score.value);
     setLoading(false);
   }, []);
 
   useEffect(() => { load(); }, [load]);
+  // The top bar's Refresh reloads this page's own reads and the panel's.
+  const refreshRef = useRef(refresh);
+  refreshRef.current = refresh;
+  useEffect(() => registerRefresh("home", () => { void load(); refreshRef.current(); }), [registerRefresh, load]);
 
-  const emailOf = useMemo(() => new Map(users.map((u) => [u.id, u.email])), [users]);
+  const userOf = useMemo(() => new Map(users.map((u) => [u.id, u])), [users]);
 
-  const attention = useMemo<AttentionItem[]>(() => {
-    const items: AttentionItem[] = [];
-    if (maintenance?.enabled) {
-      const left = maintenance.endsAt ? maintenance.endsAt - Date.now() : null;
-      items.push({
-        key: "maintenance",
-        tone: "danger",
-        icon: Power,
-        title: "Maintenance mode is on",
-        detail: left === null ? "No end time set. Visitors cannot use the site." : left > 0 ? `Reopens in ${formatDuration(left)}` : "The planned end has passed. The site stays closed until you reopen it.",
-        action: { label: "Manage", onClick: () => go("settings") },
-      });
+  const renewals = useMemo(
+    () => centers.map((c) => ({ ...c, days: daysUntil(c.expiresAt) })).filter((c) => c.days !== null && c.days <= ENDING_SOON_DAYS),
+    [centers],
+  );
+  const expired = useMemo(() => users.filter(isExpiredPaid).length, [users]);
+
+  // One bar a day, newest last; the range switch only slices the same 30 days.
+  const bars = useMemo(() => {
+    const perDay = new Map<string, number>();
+    daily.forEach((d) => { const k = localDayKey(d.toISOString()); perDay.set(k, (perDay.get(k) ?? 0) + 1); });
+    const days: { key: string; date: Date; n: number }[] = [];
+    for (let i = CHART_DAYS - 1; i >= 0; i--) {
+      const date = new Date();
+      date.setHours(12, 0, 0, 0);
+      date.setDate(date.getDate() - i);
+      const key = localDayKey(date.toISOString());
+      days.push({ key, date, n: perDay.get(key) ?? 0 });
     }
+    return days.slice(-range);
+  }, [daily, range]);
+  const barMax = Math.max(1, ...bars.map((b) => b.n));
+  const barTotal = bars.reduce((t, b) => t + b.n, 0);
 
-    const issues: AttentionItem[] = [];
-    if (pending.length > 0) {
-      const oldest = pending.reduce<Date | null>((min, p) => (p.requestedAt && (!min || p.requestedAt < min) ? p.requestedAt : min), null);
-      issues.push({
-        key: "reviews",
-        tone: "warning",
-        icon: Inbox,
-        title: `${pending.length} ${pending.length === 1 ? "essay is" : "essays are"} waiting for a teacher`,
-        detail: pending.length === 1
-          ? `${pending[0].studentName || "A student"} asked ${pending[0].teacherName || "a teacher"} ${timeAgo(pending[0].requestedAt)}`
-          : oldest ? `Oldest request ${timeAgo(oldest)}` : undefined,
-        action: { label: "Teachers", onClick: () => go("teachers") },
-      });
-    }
+  const issues = pending.length + renewals.length;
+  const today = new Date();
 
-    const renewals = centers
-      .map((c) => ({ ...c, days: daysUntil(c.expiresAt) }))
-      .filter((c) => c.days !== null && c.days <= ENDING_SOON_DAYS)
-      .sort((a, b) => (a.days ?? 0) - (b.days ?? 0));
-    renewals.slice(0, 3).forEach((c) => {
-      const ended = (c.days ?? 0) < 0;
-      issues.push({
-        key: `center-${c.id}`,
-        tone: ended ? "danger" : "warning",
-        icon: Building2,
-        title: ended ? `${c.name}: contract has ended` : `${c.name}: contract ends ${inDays(c.days ?? 0)}`,
-        detail: `${ended ? "Ended" : "Ends"} ${formatDate(c.expiresAt)}`,
-        action: { label: "Open", onClick: () => go("centers", { id: c.id }) },
-      });
-    });
-    if (renewals.length > 3) {
-      issues.push({
-        key: "centers-more",
-        tone: "warning",
-        icon: Building2,
-        title: `${renewals.length - 3} more centers need renewing`,
-        action: { label: "Centers", onClick: () => go("centers") },
-      });
-    }
-
-    const expired = users.filter(isExpiredPaid).length;
-    if (expired > 0) {
-      issues.push({
-        key: "expired",
-        tone: "neutral",
-        icon: Clock,
-        title: `${expired} paid ${expired === 1 ? "plan has" : "plans have"} expired`,
-        detail: "Those students are back on free features.",
-        action: { label: "Review", onClick: () => go("users", { filter: "expired" }) },
-      });
-    }
-
-    const failures: AttentionItem[] = [];
-    const couldNot = (key: string, what: string, retry: () => void) =>
-      failures.push({ key, tone: "warning", icon: TriangleAlert, title: `Could not check ${what}`, detail: "The request failed.", action: { label: "Retry", onClick: retry } });
-    if (own.maintenance) couldNot("f-maintenance", "maintenance mode", load);
-    if (failed.pending) couldNot("f-pending", "Human Check reviews", refresh);
-    if (own.centers) couldNot("f-centers", "learning center contracts", load);
-    if (failed.users) couldNot("f-users", "users and paid plans", refresh);
-
-    if (maintenance && !maintenance.enabled && !own.maintenance) {
-      const clear = issues.length === 0 && failures.length === 0;
-      items.push({
-        key: "open",
-        tone: "ok",
-        icon: CircleCheck,
-        title: clear ? "All clear" : "The site is open to everyone",
-        detail: clear ? "The site is open, no reviews are waiting and no contracts need renewing." : "Maintenance mode is off.",
-        action: { label: "Settings", onClick: () => go("settings") },
-      });
-    }
-    return [...items, ...failures, ...issues];
-  }, [maintenance, pending, centers, users, go, own, failed, load, refresh]);
+  const weekAgo = Date.now() - 7 * 86_400_000;
+  const joinedWeek = users.filter((u) => u.createdAt && Date.parse(u.createdAt) >= weekAgo).length;
+  const todayKey = localDayKey(today.toISOString());
+  const yesterdayKey = localDayKey(new Date(today.getTime() - 86_400_000).toISOString());
+  const joinedToday = users.filter((u) => localDayKey(u.createdAt) === todayKey).length;
+  const joinedYesterday = users.filter((u) => localDayKey(u.createdAt) === yesterdayKey).length;
+  const paying = users.filter(isPaying).length;
+  const usersNote = failed.users ? "Not loaded" : undefined;
+  const dash = (v: number) => (failed.users ? "…" : v);
 
   const newest = useMemo(
     () => [...users].filter((u) => u.createdAt).sort((a, b) => (b.createdAt ?? "").localeCompare(a.createdAt ?? "")).slice(0, 5),
     [users],
   );
 
-  // The well's colour follows the sidebar group the shortcut belongs to:
-  // content lilac, people mint, partners and the site amber.
-  const shortcuts: { label: string; icon: LucideIcon; well: string; onClick: () => void }[] = [
-    { label: "New Task 1 prompt", icon: Image, well: "bg-field-lilac", onClick: () => go("task1", { action: "new" }) },
-    { label: "New Task 2 prompt", icon: FileText, well: "bg-field-lilac", onClick: () => go("task2", { action: "new" }) },
-    { label: "Find a user", icon: Search, well: "bg-field-mint", onClick: () => go("users", { action: "search" }) },
-    { label: "New blog post", icon: Newspaper, well: "bg-field-lilac", onClick: () => go("blog", { action: "new" }) },
-    { label: "New announcement", icon: Megaphone, well: "bg-field-amber", onClick: () => go("announcements", { action: "new" }) },
-    { label: "Add learning center", icon: Building2, well: "bg-field-amber", onClick: () => go("centers", { action: "new" }) },
+  type Row = { key: string; label: string; value: string; dot: string; onClick?: () => void };
+  const dotOk = "var(--ad-ok-dot)";
+  const dotWarn = "var(--ad-warn-dot)";
+  const rows: Row[] = [
+    { key: "reviews", label: "Reviews waiting", value: failed.pending ? "Not loaded" : String(pending.length), dot: failed.pending || pending.length ? dotWarn : dotOk, onClick: () => go("teachers") },
+    { key: "contracts", label: "Contracts to renew", value: own.centers ? "Not loaded" : String(renewals.length), dot: own.centers || renewals.length ? dotWarn : dotOk, onClick: () => go("centers") },
+    { key: "bot", label: "Essay checks in bot", value: botChecksOn === null ? (own.flags ? "Not loaded" : "…") : botChecksOn ? "On" : "Paused", dot: botChecksOn === true ? dotOk : dotWarn, onClick: () => go("telegram") },
+    { key: "score", label: "Score test", value: scoreTest === null ? (own.flags ? "Not loaded" : "…") : scoreTest.enabled ? "1 account" : "Off", dot: scoreTest?.enabled ? dotWarn : "var(--border-strong)", onClick: () => go("settings") },
   ];
+  if (maintenance?.enabled) {
+    const left = maintenance.endsAt ? maintenance.endsAt - Date.now() : null;
+    rows.unshift({ key: "maintenance", label: "Maintenance mode", value: left !== null && left > 0 ? `Reopens in ${formatDuration(left)}` : "On", dot: "var(--ad-danger)", onClick: () => go("settings") });
+  }
+  if (expired > 0) rows.push({ key: "expired", label: "Paid plans expired", value: String(expired), dot: "var(--border-strong)", onClick: () => go("users", { filter: "expired" }) });
+  if (own.maintenance) rows.push({ key: "f-maintenance", label: "Maintenance status", value: "Not loaded", dot: dotWarn, onClick: () => void load() });
+  if (failed.users) rows.push({ key: "f-users", label: "Users and paid plans", value: "Not loaded", dot: dotWarn, onClick: refresh });
 
-  const today = new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
-  const busy = loading || usersLoading;
+  const open = maintenance && !maintenance.enabled;
+  const allClear = issues === 0 && !failed.users && !failed.pending && !own.centers && !own.maintenance && maintenance && !maintenance.enabled;
 
   return (
-    <div className="mx-auto w-full max-w-[1240px] px-4 py-8 sm:px-6 lg:px-10">
-      <PageHeading
-        title="Overview"
-        description={today}
-        actions={
-          <Button variant="outline" size="sm" onClick={() => { load(); refresh(); }} disabled={busy}>
-            <RefreshCw className={cn(busy && "animate-spin motion-reduce:animate-none")} aria-hidden="true" /> Refresh
-          </Button>
-        }
-      />
+    <div className="mx-auto flex w-full max-w-[1240px] flex-col gap-5 px-4 py-7 min-[900px]:p-7">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="font-display text-[1.75rem] font-extrabold leading-tight tracking-[-0.03em]">{greeting(today)}</h1>
+          <p className="mt-1 text-sm text-[var(--text-secondary)]">
+            {longDate(today)} · {loading ? "Checking…" : allClear ? "All clear, nothing needs review." : issues > 0 ? `${issues} ${issues === 1 ? "thing needs" : "things need"} review.` : "Some figures could not be loaded."}
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" onClick={() => go("task1", { action: "new" })}>+ Task 1 prompt</Button>
+          <Button variant="outline" onClick={() => go("task2", { action: "new" })}>+ Task 2 prompt</Button>
+          <Button onClick={() => go("telegram", { action: "new" })}>Send a bot post</Button>
+        </div>
+      </div>
 
       <StatStrip
         items={[
-          { label: "New today", value: failed.users ? "…" : users.filter(joinedToday).length, hint: failed.users ? "Not loaded" : undefined, onClick: () => go("users", { filter: "today" }) },
-          { label: "Paying users", value: failed.users ? "…" : users.filter(isPaying).length, hint: failed.users ? "Not loaded" : undefined, onClick: () => go("users", { filter: "paying" }) },
-          { label: "All users", value: failed.users ? "…" : users.length, hint: failed.users ? "Not loaded" : undefined, onClick: () => go("users") },
-          { label: "Task 1 prompts", value: failed.prompts || task1Count === null ? "…" : task1Count, hint: failed.prompts ? "Not loaded" : undefined, onClick: () => go("task1") },
-          { label: "Task 2 prompts", value: failed.prompts || task2Count === null ? "…" : task2Count, hint: failed.prompts ? "Not loaded" : undefined, onClick: () => go("task2") },
+          { label: "All users", value: usersLoading && !users.length ? "…" : dash(users.length), delta: !failed.users && joinedWeek ? `+${joinedWeek}` : undefined, deltaTone: "up", hint: usersNote ?? "this week", onClick: () => go("users") },
+          { label: "Paying users", value: usersLoading && !users.length ? "…" : dash(paying), delta: !failed.users && users.length ? `${Math.round((paying / users.length) * 100)}%` : undefined, hint: usersNote ?? "of all users", onClick: () => go("users", { filter: "paying" }) },
+          { label: "New today", value: usersLoading && !users.length ? "…" : dash(joinedToday), hint: usersNote ?? `${joinedYesterday} yesterday`, onClick: () => go("users", { filter: "today" }) },
+          {
+            label: "Prompts",
+            value: failed.prompts || task1Count === null || task2Count === null ? "…" : task1Count + task2Count,
+            hint: failed.prompts ? "Not loaded" : task1Count === null || task2Count === null ? undefined : `${task1Count} Task 1 · ${task2Count} Task 2`,
+            onClick: () => go("task1"),
+          },
         ]}
       />
 
-      <div className="mt-5 grid gap-5 lg:grid-cols-12">
-        <div className="flex flex-col gap-5 lg:col-span-7">
-          <Panel title="Needs attention" bodyClassName="pb-2">
-            {loading ? (
-              <div aria-hidden="true" className="flex flex-col gap-4 pb-3">
-                {[0, 1, 2].map((i) => <div key={i} className="h-10 animate-pulse rounded-lg bg-[var(--bg-subtle)] motion-reduce:animate-none" />)}
-              </div>
-            ) : (
-              <ul className="divide-y divide-[var(--border-color)]">
-                {attention.map((a) => {
-                  const Icon = a.icon;
-                  return (
-                    <li key={a.key} className="flex items-center gap-3 py-3">
-                      <span className={cn("flex size-10 shrink-0 items-center justify-center rounded-xl", TONE[a.tone])}>
-                        <Icon size={18} aria-hidden="true" />
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <p className="text-sm font-medium text-[var(--text-primary)]">{a.title}</p>
-                        {a.detail && <p className="text-sm text-[var(--text-secondary)]">{a.detail}</p>}
-                      </div>
-                      <Button variant="ghost" size="sm" onClick={a.action.onClick} className="shrink-0">
-                        {a.action.label} <ArrowRight aria-hidden="true" />
-                      </Button>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </Panel>
-
-          <Panel title="Latest AI reports" description="The five most recent essays students sent for AI feedback." bodyClassName="pb-2">
-            {loading ? (
-              <div aria-hidden="true" className="flex flex-col gap-3 pb-3">
-                {[0, 1, 2].map((i) => <div key={i} className="h-8 animate-pulse rounded-lg bg-[var(--bg-subtle)] motion-reduce:animate-none" />)}
-              </div>
-            ) : own.reports ? (
-              <LoadError what="the latest reports" onRetry={load} className="py-6" />
-            ) : reports.length === 0 ? (
-              <p className="pb-3 text-sm text-[var(--text-secondary)]">No reports yet.</p>
-            ) : (
-              <ul className="divide-y divide-[var(--border-color)]">
-                {reports.map((r) => (
-                  <li key={r.id}>
-                    <button
-                      type="button"
-                      onClick={() => go("users", { id: r.uid })}
-                      className="-mx-2 flex w-[calc(100%+1rem)] items-center gap-3 rounded-lg px-2 py-2.5 text-left transition-colors hover:bg-[var(--bg-subtle)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
-                    >
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-sm font-medium text-[var(--text-primary)]">{emailOf.get(r.uid) ?? "Unknown student"}</span>
-                        <span className="flex items-center gap-1.5 text-xs text-[var(--text-secondary)]">
-                          <span>{r.taskType} · {timeAgo(r.createdAt)}</span>
-                          {r.source && (
-                            <span className={`shrink-0 rounded-full px-1.5 py-px text-[0.65rem] font-semibold ${SOURCE_TAG[r.source].className}`}>
-                              {SOURCE_TAG[r.source].label}
-                            </span>
-                          )}
-                        </span>
-                      </span>
-                      {r.band && (
-                        <span className="shrink-0 text-right">
-                          <span className="block font-mono text-lg font-semibold tabular-nums text-[var(--text-primary)]">{r.band}</span>
-                          <span className="block text-[0.7rem] text-[var(--text-secondary)]">band</span>
-                        </span>
-                      )}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Panel>
-        </div>
-
-        <div className="flex flex-col gap-5 lg:col-span-5">
-          <Panel title="Shortcuts">
-            <div className="grid grid-cols-[repeat(auto-fill,minmax(190px,1fr))] gap-2">
-              {shortcuts.map((s) => {
-                const Icon = s.icon;
-                return (
-                  <button
-                    key={s.label}
-                    type="button"
-                    onClick={s.onClick}
-                    className="flex items-center gap-3 rounded-2xl border border-[var(--border-color)] p-2.5 text-left text-sm font-semibold text-[var(--text-primary)] transition-colors hover:border-[var(--border-strong)] hover:bg-[var(--bg-subtle)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
-                  >
-                    <span className={cn("grid size-9 shrink-0 place-items-center rounded-xl text-field-ink", s.well)}>
-                      <Icon size={18} aria-hidden="true" />
-                    </span>
-                    <span className="min-w-0 text-balance leading-snug">{s.label}</span>
-                  </button>
-                );
-              })}
+      <div className="grid gap-5 min-[1000px]:grid-cols-3">
+        <Card className="flex flex-col gap-4 p-5 min-[1000px]:col-span-2">
+          <CardHead
+            title="AI reports"
+            sub={own.chart ? "Could not load" : `Last ${range} days · ${barTotal} total`}
+            action={
+              <Segmented<`${Range}`>
+                size="sm"
+                label="Days shown"
+                value={`${range}`}
+                onChange={(v) => setRange(Number(v) as Range)}
+                options={[{ value: "7", label: "7 days" }, { value: "14", label: "14 days" }, { value: "30", label: "30 days" }]}
+              />
+            }
+          />
+          {own.chart ? (
+            <LoadError what="the report counts" onRetry={() => void load()} className="py-6" />
+          ) : (
+            <div role="img" aria-label={`AI reports a day, last ${range} days: ${barTotal} in total`} className="flex h-[150px] items-end gap-1 border-b border-[var(--ad-divider)]">
+              {bars.map((b, i) => (
+                <div key={b.key} className="group relative flex h-full flex-1 items-end">
+                  <div
+                    className={cn("w-full rounded-t-[3px] transition-opacity group-hover:opacity-80", i === bars.length - 1 ? "bg-[var(--ink-blue-solid)]" : "bg-[var(--ad-soft-2)]")}
+                    style={{ height: loading ? "4%" : `${Math.max(b.n ? 4 : 1.5, (b.n / barMax) * 100)}%` }}
+                  />
+                  <span className="pointer-events-none absolute bottom-full left-1/2 z-[1] mb-1 hidden -translate-x-1/2 whitespace-nowrap rounded-md bg-[var(--text-primary)] px-2 py-1 text-xs text-[var(--bg-card)] group-hover:block">
+                    {b.n} {b.n === 1 ? "report" : "reports"} · {b.date.toLocaleDateString("en-GB", { day: "numeric", month: "short" })}
+                  </span>
+                </div>
+              ))}
             </div>
-          </Panel>
+          )}
+        </Card>
 
-          <Panel
-            title="Newest sign-ups"
-            action={<Button variant="ghost" size="sm" onClick={() => go("users")}>All users <ArrowRight aria-hidden="true" /></Button>}
-            bodyClassName="pb-2"
-          >
-            {usersLoading && users.length === 0 ? (
-              <div aria-hidden="true" className="flex flex-col gap-3 pb-3">
-                {[0, 1, 2].map((i) => <div key={i} className="h-8 animate-pulse rounded-lg bg-[var(--bg-subtle)] motion-reduce:animate-none" />)}
-              </div>
-            ) : failed.users && users.length === 0 ? (
-              <LoadError what="users" onRetry={refresh} className="py-6" />
-            ) : newest.length === 0 ? (
-              <p className="pb-3 text-sm text-[var(--text-secondary)]">No sign-ups yet.</p>
-            ) : (
-              <ul className="divide-y divide-[var(--border-color)]">
-                {newest.map((u) => (
-                  <li key={u.id}>
-                    <button
-                      type="button"
-                      onClick={() => go("users", { id: u.id })}
-                      className="-mx-2 flex w-[calc(100%+1rem)] items-center gap-3 rounded-lg px-2 py-2.5 text-left transition-colors hover:bg-[var(--bg-subtle)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
-                    >
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-sm font-medium text-[var(--text-primary)]">{u.email}</span>
-                        <span className="block text-xs text-[var(--text-secondary)]">{timeAgo(u.createdAt)}</span>
-                      </span>
-                      <Badge variant={planBadge(u)} className="shrink-0 text-[0.7rem]">{planLabel(u)}</Badge>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Panel>
-        </div>
+        <Card className="flex flex-col gap-3 p-5">
+          <h2 className="font-display text-base font-extrabold tracking-[-0.01em]">Needs attention</h2>
+          <ul>
+            {rows.map((r) => (
+              <li key={r.key} className="border-b border-[var(--ad-row)] last:border-b-0">
+                <button
+                  type="button"
+                  onClick={r.onClick}
+                  className="flex w-full items-center gap-2.5 py-[9px] text-left transition-colors hover:bg-[var(--ad-row-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+                >
+                  <span aria-hidden="true" className="size-2 shrink-0 rounded-full" style={{ background: r.dot }} />
+                  <span className="flex-1 text-[13.5px]">{r.label}</span>
+                  <span className={cn("text-[12.5px]", r.value === "Paused" || r.value === "1 account" || r.value === "Not loaded" ? "text-[var(--ad-warn-text)]" : "text-[var(--text-secondary)]")}>{r.value}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+          {maintenance?.enabled ? (
+            <div className="mt-auto rounded-lg bg-[var(--ad-danger-bg)] px-3 py-2.5 text-[12.5px] text-[var(--ad-danger-strong)]">Site is closed to visitors · maintenance mode is on</div>
+          ) : open ? (
+            <div className="mt-auto rounded-lg bg-[var(--ad-ok-bg)] px-3 py-2.5 text-[12.5px] text-[var(--ad-ok)]">Site is open · {pending.length} {pending.length === 1 ? "review" : "reviews"} waiting</div>
+          ) : null}
+        </Card>
+      </div>
+
+      <div className="grid gap-5 min-[1000px]:grid-cols-3">
+        <Card className="overflow-hidden min-[1000px]:col-span-2">
+          <div className="flex items-center justify-between px-5 py-4">
+            <h2 className="font-display text-base font-extrabold tracking-[-0.01em]">Latest AI reports</h2>
+            <button type="button" onClick={() => go("usage")} className={linkClass}>View all →</button>
+          </div>
+          <div className="grid grid-cols-[minmax(0,1fr)_70px_110px_60px] border-y border-[var(--ad-divider)] bg-[var(--ad-surface)] px-5 py-2 text-xs text-[var(--ad-faint)]">
+            <span>Student</span><span>Task</span><span>Plan</span><span className="text-right">Band</span>
+          </div>
+          {loading ? (
+            <Skeleton rows={4} />
+          ) : own.reports ? (
+            <LoadError what="the latest reports" onRetry={() => void load()} className="py-8" />
+          ) : reports.length === 0 ? (
+            <p className="px-5 py-8 text-center text-[13.5px] text-[var(--text-secondary)]">No reports yet.</p>
+          ) : (
+            reports.map((r) => {
+              const plan = reportPlan(r, userOf.get(r.uid));
+              return (
+                <button
+                  key={r.id}
+                  type="button"
+                  onClick={() => go("users", { id: r.uid })}
+                  className="grid w-full grid-cols-[minmax(0,1fr)_70px_110px_60px] items-center border-b border-[var(--ad-row)] px-5 py-[11px] text-left text-[13.5px] transition-colors last:border-b-0 hover:bg-[var(--ad-row-hover)] focus-visible:bg-[var(--ad-row-hover)] focus-visible:outline-none"
+                >
+                  <span className="flex min-w-0 flex-col">
+                    <span className="truncate">{userOf.get(r.uid)?.email ?? "Unknown student"}</span>
+                    <span className="text-xs text-[var(--ad-faint)]">{timeAgo(r.createdAt)}</span>
+                  </span>
+                  <span className="text-[var(--ad-text-3)]">{r.taskType}</span>
+                  <span><Tag tone={plan.tone}>{plan.label}</Tag></span>
+                  <span className={cn("text-right font-mono font-medium", bandTone(r.band))}>{r.band || "—"}</span>
+                </button>
+              );
+            })
+          )}
+        </Card>
+
+        <Card className="overflow-hidden">
+          <div className="flex items-center justify-between px-5 py-4">
+            <h2 className="font-display text-base font-extrabold tracking-[-0.01em]">Newest sign-ups</h2>
+            <button type="button" onClick={() => go("users")} className={linkClass}>All users →</button>
+          </div>
+          {usersLoading && users.length === 0 ? (
+            <Skeleton rows={4} />
+          ) : failed.users && users.length === 0 ? (
+            <LoadError what="users" onRetry={refresh} className="py-8" />
+          ) : newest.length === 0 ? (
+            <p className="border-t border-[var(--ad-row)] px-5 py-8 text-center text-[13.5px] text-[var(--text-secondary)]">No sign-ups yet.</p>
+          ) : (
+            newest.map((u) => (
+              <button
+                key={u.id}
+                type="button"
+                onClick={() => go("users", { id: u.id })}
+                className="flex w-full items-center gap-2.5 border-t border-[var(--ad-row)] px-5 py-2.5 text-left transition-colors hover:bg-[var(--ad-row-hover)] focus-visible:bg-[var(--ad-row-hover)] focus-visible:outline-none"
+              >
+                <span aria-hidden="true" className="grid size-7 shrink-0 place-items-center rounded-full bg-[var(--ad-divider)] text-xs font-semibold text-[var(--ad-text-3)]">
+                  {(u.email[0] ?? "?").toUpperCase()}
+                </span>
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className="truncate text-[13.5px]">{u.email}</span>
+                  <span className="text-xs text-[var(--ad-faint)]">{timeAgo(u.createdAt)}</span>
+                </span>
+                <Tag tone={isPaying(u) ? "plan" : "neutral"}>{planLabel(u)}</Tag>
+              </button>
+            ))
+          )}
+        </Card>
       </div>
     </div>
   );

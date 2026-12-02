@@ -3,7 +3,7 @@ import { useNavigate } from "react-router";
 import { BookOpen, Check, ChevronRight, ExternalLink, GripVertical, Loader2, Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/Button";
-import { EmptyState, FilterChips, LoadError, Notice, PageHeading, RowSkeletons, SearchField, StatStrip } from "@/components/staff/parts";
+import { EmptyState, FilterChips, LoadError, Notice, PageHeading, Pager, RowSkeletons, SearchField, StatStrip } from "@/components/staff/parts";
 import { TELEGRAM_BOT_URL } from "@/lib/links";
 import type { Topic } from "@shared/vocab/model";
 import { timeAgo } from "../format";
@@ -12,6 +12,8 @@ import { NewTopicDialog } from "./NewTopicDialog";
 import { Card, StatusPill } from "./ui";
 
 type Filter = "all" | "published" | "draft";
+
+const PAGE_SIZE = 10;
 
 /** Drag handle, cover, topic, four counts, article, status, updated, chevron: the design's columns. */
 const ROW_GRID = "grid grid-cols-[28px_56px_minmax(0,2fr)_repeat(4,minmax(0,1fr))_88px_110px_110px_24px] items-center gap-3.5 px-5";
@@ -56,6 +58,13 @@ export function TopicList() {
       (!needle || t.name.toLowerCase().includes(needle) || t.description.toLowerCase().includes(needle))
       && (filter === "all" || t.status === filter));
   }, [topics, q, filter]);
+
+  // Ten topics at a time. A new search or filter starts again at the first page, and deleting the last row of a page steps back.
+  const [page, setPage] = useState(1);
+  useEffect(() => { setPage(1); }, [q, filter]);
+  const lastPage = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
+  const shown = useMemo(() => rows.slice((Math.min(page, lastPage) - 1) * PAGE_SIZE, Math.min(page, lastPage) * PAGE_SIZE), [rows, page, lastPage]);
+  const goToPage = (n: number) => { setPage(n); window.scrollTo({ top: 0, left: 0, behavior: "instant" }); };
 
   // Drag and drop moves a topic among all of them, so it is only on while every topic is shown.
   const [reordering, setReordering] = useState(false);
@@ -180,7 +189,7 @@ export function TopicList() {
               <span role="columnheader">Updated</span>
               <span role="columnheader"><span className="sr-only">Open</span></span>
             </div>
-            {rows.map((t) => (
+            {shown.map((t) => (
               <div
                 key={t.id}
                 role="row"
@@ -221,6 +230,7 @@ export function TopicList() {
             ))}
           </div>
         )}
+        {!failed && rows.length > 0 && <Pager page={Math.min(page, lastPage)} pageSize={PAGE_SIZE} total={rows.length} onPage={goToPage} />}
       </Card>
 
       <NewTopicDialog

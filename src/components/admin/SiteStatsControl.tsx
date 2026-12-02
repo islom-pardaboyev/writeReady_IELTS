@@ -52,25 +52,18 @@ export function SiteStatsControl() {
   };
 
   return (
-    <section className="rounded-xl border border-[var(--border-color)] bg-[var(--bg-card)]">
-      <header className="px-5 pt-4 pb-4">
-        <h2 className="text-sm font-semibold text-[var(--text-primary)]">Home page numbers</h2>
-        <p className="mt-0.5 max-w-[62ch] text-sm text-[var(--text-secondary)]">
-          The figures on the home page's first screen. They are the real counts. Type a number to show your own instead, or leave
-          the box empty to show the real count.
-        </p>
-      </header>
-      <div className="grid gap-4 border-t border-[var(--border-color)] px-5 py-4 sm:grid-cols-2">
-        <Field label="Students signed up" htmlFor="stat-students" hint={data ? `Real count now: ${data.real.students.toLocaleString("en-US")}` : "Loading…"}>
+    <section className="overflow-hidden rounded-xl border border-[var(--border-color)] bg-[var(--bg-card)]">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-4 px-5 py-4">
+        <Field label="Students signed up" htmlFor="stat-students" hint={data ? `Leave empty to show the real count (${data.real.students.toLocaleString("en-US")})` : "Loading…"}>
           <Input id="stat-students" name="stat-students" inputMode="numeric" autoComplete="off" placeholder={data ? String(data.real.students) : ""} value={students} onChange={(e) => setStudents(e.target.value)} />
         </Field>
-        <Field label="Real exam questions" htmlFor="stat-questions" hint={data ? `Real count now: ${data.real.questions.toLocaleString("en-US")}` : "Loading…"}>
+        <Field label="Real exam questions" htmlFor="stat-questions" hint={data ? `Leave empty to show the real count (${data.real.questions.toLocaleString("en-US")})` : "Loading…"}>
           <Input id="stat-questions" name="stat-questions" inputMode="numeric" autoComplete="off" placeholder={data ? String(data.real.questions) : ""} value={questions} onChange={(e) => setQuestions(e.target.value)} />
         </Field>
       </div>
-      <div className="flex flex-wrap items-center gap-3 border-t border-[var(--border-color)] px-5 py-3">
-        <Button size="sm" onClick={save} loading={saving} disabled={!data}>Save</Button>
-        {notice && <Notice tone={notice.tone}>{notice.text}</Notice>}
+      <div className="flex flex-wrap items-center justify-end gap-3 border-t border-[var(--ad-divider)] bg-[var(--ad-surface)] px-5 py-3">
+        {notice && <div className="mr-auto min-w-0 flex-1"><Notice tone={notice.tone}>{notice.text}</Notice></div>}
+        <Button onClick={save} loading={saving} disabled={!data}>Save</Button>
       </div>
     </section>
   );

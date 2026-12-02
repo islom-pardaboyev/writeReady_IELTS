@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useNavigate, useParams } from "react-router";
 import { collection, getCountFromServer, getDocs, limit, orderBy, query, where } from "firebase/firestore";
 import { onAuthStateChanged, signOut as fbSignOut } from "firebase/auth";
@@ -26,6 +26,7 @@ import { adminDb as db, adminAuth, ADMIN_EMAIL, OWNER_EMAIL, endSessionWithoutRo
 import { useAuth } from "@/hooks/useAuth";
 import { LogoLoader } from "@/components/ui/LogoLoader";
 import { StaffShell, type StaffNavGroup } from "@/components/staff/StaffShell";
+import type { PaletteItem, PaletteSection } from "@/components/staff/CommandPalette";
 import { AdminLogin } from "./admin/AdminLogin";
 import { AccessDenied } from "./admin/AccessDenied";
 import { AdminHome } from "./admin/AdminHome";
@@ -46,7 +47,7 @@ import { SamplesSection } from "./admin/SamplesSection";
 import { VocabularySection } from "./admin/vocabulary/VocabularySection";
 import { RevenueSection } from "./admin/RevenueSection";
 import { ActivityLogSection } from "./admin/ActivityLogSection";
-import type { AdminSection, Intent, PendingReview, UserRow } from "./admin/types";
+import type { AdminSection, Intent, PendingReview, RegisterRefresh, UserRow } from "./admin/types";
 
 /**
  * How many recent essay checks the user list looks through to guess when
@@ -299,6 +300,17 @@ function AdminPanel() {
 
   const clearIntent = useCallback(() => setIntent(null), []);
 
+  // A section that can reload itself registers that here, and the top bar's Refresh runs it for the section on screen.
+  const refreshers = useRef(new Map<AdminSection, () => void>());
+  const [, bumpRefreshers] = useState(0);
+  const registerRefresh = useCallback<RegisterRefresh>((id, fn) => {
+    refreshers.current.set(id, fn);
+    bumpRefreshers((n) => n + 1);
+    return () => {
+      if (refreshers.current.get(id) === fn) refreshers.current.delete(id);
+    };
+  }, []);
+
   const signOut = async () => {
     localStorage.removeItem("adminLoggedIn");
     localStorage.removeItem("adminUser");
@@ -311,13 +323,44 @@ function AdminPanel() {
 
   if (!isLoggedIn) return <AdminLogin onLogin={(u) => { setAdminUser(u); setIsLoggedIn(true); }} />;
 
+  const task1Total = promptsLoaded ? task1.length : promptCounts?.task1 ?? null;
+  const task2Total = promptsLoaded ? task2.length : promptCounts?.task2 ?? null;
+
+  const refreshFor: Partial<Record<AdminSection, () => void>> = {
+    users: loadUsers,
+    task1: loadPrompts,
+    task2: loadPrompts,
+    ...Object.fromEntries(refreshers.current),
+  };
+
+  const actions: PaletteItem[] = [
+    { id: "new-task1", label: "New Task 1 prompt", hint: "Content", run: () => go("task1", { action: "new" }) },
+    { id: "new-task2", label: "New Task 2 prompt", hint: "Content", run: () => go("task2", { action: "new" }) },
+    { id: "bot-post", label: "Send a bot post", hint: "Telegram", keywords: "telegram broadcast announcement", run: () => go("telegram", { action: "new" }) },
+    { id: "new-promo", label: "Create promo code", hint: "People", keywords: "discount coupon", run: () => go("promo", { action: "new" }) },
+    { id: "find-user", label: "Find a user", hint: "People", run: () => go("users", { action: "search" }) },
+    { id: "new-blog", label: "New blog post", hint: "Content", run: () => go("blog", { action: "new" }) },
+    { id: "new-announcement", label: "New announcement", hint: "Content", run: () => go("announcements", { action: "new" }) },
+    { id: "new-center", label: "Add learning center", hint: "Partners", run: () => go("centers", { action: "new" }) },
+    { id: "settings", label: "Site settings", hint: "Site", run: () => go("settings") },
+  ];
+
+  // Users match as soon as two letters are typed; they are only there once the list has been downloaded.
+  const searchRecords = (q: string): PaletteSection[] => {
+    if (q.length < 2) return [];
+    const found = users.filter((u) => u.email.toLowerCase().includes(q)).slice(0, 8);
+    return found.length
+      ? [{ label: "Users", items: found.map((u) => ({ id: `user-${u.id}`, label: u.email, hint: u.plan, run: () => go("users", { id: u.id }) })) }]
+      : [];
+  };
+
   const nav: StaffNavGroup<AdminSection>[] = [
     { items: [{ id: "home", label: "Overview", icon: LayoutDashboard }] },
     {
       label: "Content",
       items: [
-        { id: "task1", label: "Task 1 prompts", icon: Image },
-        { id: "task2", label: "Task 2 prompts", icon: FileText },
+        { id: "task1", label: "Task 1 prompts", icon: Image, badge: task1Total ?? undefined },
+        { id: "task2", label: "Task 2 prompts", icon: FileText, badge: task2Total ?? undefined },
         { id: "blog", label: "Blog", icon: Newspaper },
         { id: "announcements", label: "Announcements", icon: Megaphone },
         { id: "results", label: "Results", icon: Award },
@@ -329,7 +372,7 @@ function AdminPanel() {
     {
       label: "People",
       items: [
-        { id: "users", label: "Users", icon: Users },
+        { id: "users", label: "Users", icon: Users, badge: usersRequested && !usersPending && !failed.users ? users.length : undefined },
         { id: "promo", label: "Promo codes", icon: TicketPercent },
         { id: "leaderboard", label: "Leaderboard", icon: Trophy },
       ],
@@ -338,7 +381,7 @@ function AdminPanel() {
       label: "Partners",
       items: [
         { id: "centers", label: "Learning centers", icon: Building2 },
-        { id: "teachers", label: "Teachers", icon: GraduationCap, badge: pending.length || undefined },
+        { id: "teachers", label: "Teachers", icon: GraduationCap, badge: pending.length || undefined, badgeTone: "warn" },
       ],
     },
     {
@@ -371,27 +414,31 @@ function AdminPanel() {
       active={section}
       onNavigate={(id) => go(id)}
       onSignOut={signOut}
+      onRefresh={refreshFor[section]}
+      actions={actions}
+      searchRecords={searchRecords}
     >
       {keep("home", (
         <AdminHome
           users={users}
           usersLoading={usersPending}
-          task1Count={promptsLoaded ? task1.length : promptCounts?.task1 ?? null}
-          task2Count={promptsLoaded ? task2.length : promptCounts?.task2 ?? null}
+          task1Count={task1Total}
+          task2Count={task2Total}
           pending={pending}
           failed={failed}
           go={go}
           refresh={() => { loadUsers(); if (promptsLoaded) loadPrompts(); else loadPromptCounts(); loadPending(); }}
+          registerRefresh={registerRefresh}
         />
       ))}
       {keep("task1", <PromptsSection key="task1" task={1} list={task1} setList={setTask1} loading={listPending} failed={listFailed} reload={loadPrompts} {...propsFor("task1")} />)}
       {keep("task2", <PromptsSection key="task2" task={2} list={task2} setList={setTask2} loading={listPending} failed={listFailed} reload={loadPrompts} {...propsFor("task2")} />)}
       {keep("users", <UsersSection users={users} setUsers={setUsers} loading={usersPending} failed={failed.users} reload={loadUsers} {...propsFor("users")} />)}
-      {keep("promo", <PromoSection users={users} onOpenUser={(id) => go("users", { id })} />)}
+      {keep("promo", <PromoSection users={users} onOpenUser={(id) => go("users", { id })} registerRefresh={registerRefresh} {...propsFor("promo")} />)}
       {keep("leaderboard", <LeaderboardSection />)}
       {keep("announcements", <AnnouncementsSection {...propsFor("announcements")} />)}
       {keep("results", <ResultsSection {...propsFor("results")} />)}
-      {keep("telegram", <TelegramBotSection />)}
+      {keep("telegram", <TelegramBotSection registerRefresh={registerRefresh} {...propsFor("telegram")} />)}
       {keep("samples", <SamplesSection />)}
       {keep("vocabulary", <VocabularySection />)}
       {keep("centers", <CentersSection {...propsFor("centers")} />)}

@@ -9,12 +9,11 @@ import {
   type MaintenanceUpdate,
 } from '@/hooks/useFeatureFlag';
 import { formatDateTime, formatDuration } from '@/lib/duration';
-import { Power } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/Button';
-import { Badge } from '@/components/ui/badge';
-import { Field, Notice, selectClass } from '@/components/staff/parts';
+import { Notice, selectClass } from '@/components/staff/parts';
+import { SettingRow, Tag } from '@/components/staff/kit';
 
 const UNITS: MaintenanceUnit[] = ['hours', 'days', 'months'];
 
@@ -74,64 +73,32 @@ export function MaintenanceControl() {
   const on = status.enabled;
   const remaining = status.endsAt !== null ? status.endsAt - now : null;
 
-  return (
-    <section className={cn('rounded-xl border bg-[var(--bg-card)]', on ? 'border-red-300 dark:border-red-900/70' : 'border-[var(--border-color)]')}>
-      <header className="flex flex-wrap items-start justify-between gap-4 px-5 pt-4 pb-4">
-        <div className="flex min-w-0 items-start gap-3">
-          <span
-            className={cn(
-              'flex h-9 w-9 shrink-0 items-center justify-center rounded-lg',
-              on ? 'bg-red-50 text-red-600 dark:bg-red-950/50 dark:text-red-400' : 'bg-[var(--bg-subtle)] text-[var(--text-secondary)]',
-            )}
-          >
-            <Power size={18} aria-hidden="true" />
-          </span>
-          <div className="min-w-0">
-            <div className="flex items-center gap-2">
-              <h2 className="text-sm font-semibold text-[var(--text-primary)]">Maintenance mode</h2>
-              <Badge variant={on ? 'danger' : 'secondary'}>{on ? 'On' : 'Off'}</Badge>
-            </div>
-            <p className="mt-0.5 max-w-[62ch] text-sm text-[var(--text-secondary)]">
-              {!on && 'Close the site for every visitor except you. Visitors see a countdown to when it reopens.'}
-              {on && remaining === null && (
-                <>
-                  Everyone except you sees the maintenance page
-                  {status.startedAt ? ` (closed for ${formatDuration(now - status.startedAt)})` : ''}. No end time is set, so
-                  visitors see how long it has been closed. Set one below to show a countdown.
-                </>
-              )}
-              {on && remaining !== null && remaining > 0 && (
-                <>
-                  Reopens in <span className="font-mono tabular-nums text-[var(--text-primary)]">{formatDuration(remaining)}</span>, on{' '}
-                  {formatDateTime(status.endsAt!)}. You still have full access.
-                </>
-              )}
-              {on && remaining !== null && remaining <= 0 && (
-                <>
-                  The planned end ({formatDateTime(status.endsAt!)}) passed {formatDuration(-remaining)} ago. The site stays
-                  closed until you reopen it.
-                </>
-              )}
-            </p>
-          </div>
-        </div>
-        {on && (
-          <Button onClick={() => send({ enabled: false })} loading={busy}>
-            Reopen the site
-          </Button>
-        )}
-      </header>
+  const description = !on
+    ? 'Closes the site for everyone except you. Visitors see a countdown.'
+    : remaining === null
+      ? `Everyone except you sees the maintenance page${status.startedAt ? ` (closed for ${formatDuration(now - status.startedAt)})` : ''}. No end time is set. Set one to show a countdown.`
+      : remaining > 0
+        ? `Reopens in ${formatDuration(remaining)}, on ${formatDateTime(status.endsAt!)}. You still have full access.`
+        : `The planned end (${formatDateTime(status.endsAt!)}) passed ${formatDuration(-remaining)} ago. The site stays closed until you reopen it.`;
 
-      <form
-        className="flex flex-wrap items-end gap-2 border-t border-[var(--border-color)] px-5 py-4"
-        onSubmit={(e) => {
-          e.preventDefault();
-          submitDuration();
-        }}
-      >
-        <Field label={on ? 'New end, counted from now' : 'Close the site for'} htmlFor="maintenance-amount">
-          <div className="flex gap-2">
-            <Input name="maintenance-amount" autoComplete="off"
+  return (
+    <div>
+      <SettingRow
+        title="Maintenance mode"
+        badge={on ? <Tag tone="danger">On</Tag> : undefined}
+        description={description}
+        control={
+          <form
+            className="flex flex-wrap items-center gap-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              submitDuration();
+            }}
+          >
+            <Input
+              name="maintenance-amount"
+              autoComplete="off"
+              aria-label={on ? 'New end, counted from now' : 'Close the site for'}
               id="maintenance-amount"
               type="number"
               inputMode="numeric"
@@ -139,28 +106,32 @@ export function MaintenanceControl() {
               step={1}
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
-              className="w-20 font-mono"
+              className="w-14 px-2.5 font-mono"
             />
-            <select name="unit" autoComplete="off" aria-label="Unit" value={unit} onChange={(e) => setUnit(e.target.value as MaintenanceUnit)} className={cn(selectClass, 'w-auto')}>
+            <select name="unit" autoComplete="off" aria-label="Unit" value={unit} onChange={(e) => setUnit(e.target.value as MaintenanceUnit)} className={cn(selectClass, 'w-auto px-2')}>
               {UNITS.map((u) => (
                 <option key={u} value={u}>
                   {u}
                 </option>
               ))}
             </select>
-          </div>
-        </Field>
-        <Button type="submit" variant={on ? 'outline' : 'destructive'} loading={busy}>
-          {busy ? 'Saving…' : on ? 'Update end time' : 'Start maintenance'}
-        </Button>
-      </form>
-
+            <Button type="submit" variant="dangerOutline" loading={busy}>
+              {busy ? 'Saving…' : on ? 'Update end time' : 'Close the site'}
+            </Button>
+            {on && (
+              <Button type="button" onClick={() => send({ enabled: false })} loading={busy}>
+                Reopen now
+              </Button>
+            )}
+          </form>
+        }
+      />
       {error && (
-        <div className="px-5 pb-4">
+        <div className="border-t border-[var(--ad-danger-border)] px-5 py-3">
           <Notice tone="error">{error}</Notice>
         </div>
       )}
       {dialog}
-    </section>
+    </div>
   );
 }

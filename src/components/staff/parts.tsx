@@ -1,5 +1,5 @@
 import { useEffect, type ReactNode, type RefObject } from "react";
-import { CircleCheck, Info, Search, TriangleAlert, type LucideIcon } from "lucide-react";
+import { ChevronLeft, ChevronRight, CircleCheck, Info, Search, TriangleAlert, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/Button";
@@ -26,20 +26,20 @@ export function Field({
     <div className={cn("flex flex-col gap-1.5", className)}>
       <label htmlFor={htmlFor} className="text-sm font-medium text-[var(--text-primary)]">
         {label}
-        {optional && <span className="font-normal text-[var(--text-secondary)]"> (optional)</span>}
+        {optional && <span className="font-normal text-[var(--ad-faint)]"> optional</span>}
       </label>
       {children}
       {error ? (
         <p role="alert" className="text-xs text-red-600 dark:text-red-400">{error}</p>
       ) : hint ? (
-        <p className="text-xs text-[var(--text-secondary)]">{hint}</p>
+        <p className="text-xs text-[var(--ad-faint)]">{hint}</p>
       ) : null}
     </div>
   );
 }
 
 export const selectClass =
-  "h-10 w-full rounded-md border border-[var(--border-color)] bg-[var(--bg-card)] px-3 text-sm text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] focus-visible:ring-offset-1";
+  "h-[var(--field-h,2.5rem)] w-full rounded-[var(--field-radius,0.375rem)] border border-[var(--border-color)] bg-[var(--bg-card)] px-3 text-sm text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] focus-visible:ring-offset-1";
 
 // ── Inline notice ────────────────────────────────────────────────────────────
 const NOTICE_TONES = {
@@ -78,12 +78,15 @@ export function Switch({
   disabled,
   label,
   id,
+  compact,
 }: {
   checked: boolean;
   onChange: (next: boolean) => void;
   disabled?: boolean;
   label: string;
   id?: string;
+  /** The small 32×18 one used inside table rows. */
+  compact?: boolean;
 }) {
   return (
     <button
@@ -93,69 +96,74 @@ export function Switch({
       aria-checked={checked}
       aria-label={label}
       disabled={disabled}
-      onClick={() => onChange(!checked)}
+      onClick={(e) => { e.stopPropagation(); onChange(!checked); }}
       className={cn(
-        "relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors duration-200",
+        "relative inline-flex shrink-0 items-center rounded-full p-0.5 transition-colors duration-150",
+        compact ? "h-[18px] w-8" : "h-[22px] w-[38px]",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg-card)]",
         "disabled:cursor-not-allowed disabled:opacity-60",
-        checked ? "bg-[var(--ink-blue)]" : "bg-[var(--border-strong)]",
+        checked ? "bg-[var(--ink-blue-solid)]" : "bg-[var(--border-strong)]",
       )}
     >
       <span
         aria-hidden="true"
         className={cn(
-          "inline-block h-5 w-5 rounded-full bg-white shadow-[0_1px_2px_rgba(15,23,42,0.25)] transition-transform duration-200 motion-reduce:transition-none",
-          checked ? "translate-x-[22px]" : "translate-x-0.5",
+          "inline-block rounded-full bg-white shadow-[0_1px_2px_rgba(0,0,0,0.2)] transition-transform duration-150 motion-reduce:transition-none",
+          compact ? "size-3.5" : "size-[18px]",
+          checked ? (compact ? "translate-x-3.5" : "translate-x-4") : "translate-x-0",
         )}
       />
     </button>
   );
 }
 
-// ── Number tiles (a row of figures, each on its own colour field) ────────────
+// ── KPI strip: one card, a cell per figure ──────────────────────────────────
 interface StatItem {
   label: string;
   value: ReactNode;
+  /** The line under the figure. */
   hint?: ReactNode;
+  /** Beside the figure: "+2", "15%". */
+  delta?: string;
+  deltaTone?: "up" | "neutral";
   onClick?: () => void;
 }
 
-// The fields repeat in this order, the same three the student dashboard uses.
-// They are decoration, not state: emerald, amber and red badges keep that job.
-const STAT_FIELDS = ["bg-field-lilac", "bg-field-mint", "bg-field-amber"];
-
-export function StatStrip({ items, className }: { items: StatItem[]; className?: string }) {
-  // Flex-wrap instead of a fixed grid: when tiles wrap, the last row stretches
-  // to fill, so there is never an empty cell.
+export function StatStrip({ items, className, minCell = 200 }: { items: StatItem[]; className?: string; minCell?: number }) {
   return (
-    <div className={cn("flex flex-wrap gap-3 [&>*]:min-w-[150px] [&>*]:flex-1 [&>*]:basis-[150px]", className)}>
-      {items.map((s, i) => {
-        const field = STAT_FIELDS[i % STAT_FIELDS.length];
-        const body = (
-          <>
-            <span className="block text-sm font-medium text-field-ink/80">{s.label}</span>
-            <span className="mt-1.5 block font-mono text-[1.75rem] font-semibold leading-none tabular-nums text-field-ink">{s.value}</span>
-            {s.hint && <span className="mt-1.5 block text-xs text-field-ink/75">{s.hint}</span>}
-          </>
-        );
-        return s.onClick ? (
-          <button
-            key={s.label}
-            type="button"
-            onClick={s.onClick}
-            className={cn(
-              "rounded-2xl px-5 py-4 text-left transition-[transform,box-shadow] duration-150 hover:-translate-y-0.5 hover:shadow-[var(--shadow-md)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg-base)] motion-reduce:hover:translate-y-0",
-              field,
-            )}
-          >
-            {body}
-          </button>
-        ) : (
-          <div key={s.label} className={cn("rounded-2xl px-5 py-4", field)}>
-            {body}
-          </div>
-        );
-      })}
+    <div className={cn("overflow-hidden rounded-xl border border-[var(--border-color)] bg-[var(--bg-card)]", className)}>
+      {/* Each cell draws its right and bottom edge; the grid is pulled 1px out of the card so the last edges hide. */}
+      <div className="-mb-px -mr-px grid" style={{ gridTemplateColumns: `repeat(auto-fit, minmax(${minCell}px, 1fr))` }}>
+        {items.map((s) => {
+          const body = (
+            <>
+              <span className="text-sm text-[var(--text-secondary)]">{s.label}</span>
+              <span className="flex items-baseline gap-2">
+                <span className="font-mono text-[1.75rem] font-semibold leading-tight tabular-nums text-[var(--text-primary)]">{s.value}</span>
+                {s.delta && (
+                  <span className={cn("text-xs font-medium", s.deltaTone === "up" ? "text-[var(--ad-ok)]" : "text-[var(--ad-text-3)]")}>{s.delta}</span>
+                )}
+              </span>
+              {s.hint && <span className="text-xs text-[var(--ad-faint)]">{s.hint}</span>}
+            </>
+          );
+          const cell = "flex flex-col gap-1.5 border-b border-r border-[var(--ad-divider)] px-5 py-[18px] text-left";
+          return s.onClick ? (
+            <button
+              key={s.label}
+              type="button"
+              onClick={s.onClick}
+              className={cn(cell, "transition-colors hover:bg-[var(--ad-row-hover)] focus-visible:bg-[var(--ad-row-hover)] focus-visible:outline-none")}
+            >
+              {body}
+            </button>
+          ) : (
+            <div key={s.label} className={cell}>
+              {body}
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 }
@@ -183,15 +191,15 @@ export function FilterChips<T extends string>({
             aria-pressed={active}
             onClick={() => onChange(o.id)}
             className={cn(
-              "inline-flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-xs font-medium transition-colors",
+              "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-[5px] text-[12.5px] transition-colors",
               "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]",
               active
-                ? "border-transparent bg-[var(--accent)] text-[var(--accent-foreground)]"
-                : "border-[var(--border-color)] bg-[var(--bg-card)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]",
+                ? "border-[var(--ad-soft-2)] bg-[var(--ad-soft)] text-[var(--ad-primary-text)]"
+                : "border-[var(--ad-input)] bg-[var(--bg-card)] text-[var(--ad-text-2)] hover:bg-[var(--ad-row-hover)]",
             )}
           >
             {o.label}
-            {typeof o.count === "number" && <span className="tabular-nums opacity-80">{o.count}</span>}
+            {typeof o.count === "number" && <span className="tabular-nums opacity-60">{o.count}</span>}
           </button>
         );
       })}
@@ -269,7 +277,7 @@ export function EmptyState({
 }) {
   return (
     <div className={cn("flex flex-col items-center px-6 py-14 text-center", className)}>
-      <span className={cn("mb-4 flex size-12 items-center justify-center rounded-2xl", wellClassName)}>
+      <span className={cn("mb-4 flex size-12 items-center justify-center rounded-xl", wellClassName)}>
         <Icon size={22} aria-hidden="true" />
       </span>
       <p className="text-sm font-semibold text-[var(--text-primary)]">{title}</p>
@@ -325,7 +333,7 @@ export function Panel({
   bodyClassName?: string;
 }) {
   return (
-    <section className={cn("rounded-3xl border border-[var(--border-color)] bg-[var(--bg-card)]", className)}>
+    <section className={cn("rounded-xl border border-[var(--border-color)] bg-[var(--bg-card)]", className)}>
       <header className="flex items-start justify-between gap-4 px-5 pt-5 pb-3">
         <div className="min-w-0">
           <h2 className="font-display text-base font-extrabold tracking-[-0.01em] text-[var(--text-primary)]">{title}</h2>
@@ -341,7 +349,7 @@ export function Panel({
 // ── Page heading for non list-detail pages ──────────────────────────────────
 export function PageHeading({ title, description, actions }: { title: string; description?: ReactNode; actions?: ReactNode }) {
   return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+    <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
       <div className="min-w-0">
         <h1 className="font-display text-[1.75rem] font-extrabold leading-tight tracking-[-0.03em] text-[var(--text-primary)]">{title}</h1>
         {description && <p className="mt-1 text-sm text-[var(--text-secondary)]">{description}</p>}
@@ -404,5 +412,69 @@ export function Initials({ name, size = 36, src }: { name: string; size?: number
     >
       {letters}
     </span>
+  );
+}
+
+// ── Pager: "1–10 of 17", previous, page numbers, next ───────────────────────
+/** Page numbers to show: the first, the last and the neighbours of the current one; null is a gap. */
+function pageWindow(page: number, pages: number): (number | null)[] {
+  const keep = new Set([1, pages, page - 1, page, page + 1]);
+  const out: (number | null)[] = [];
+  for (let n = 1; n <= pages; n++) {
+    if (keep.has(n)) out.push(n);
+    else if (out[out.length - 1] !== null) out.push(null);
+  }
+  return out;
+}
+
+export function Pager({
+  page,
+  pageSize,
+  total,
+  onPage,
+  className,
+}: {
+  /** 1-based. */
+  page: number;
+  pageSize: number;
+  total: number;
+  onPage: (page: number) => void;
+  className?: string;
+}) {
+  const pages = Math.max(1, Math.ceil(total / pageSize));
+  if (total <= pageSize) return null;
+  const from = (page - 1) * pageSize + 1;
+  const to = Math.min(total, page * pageSize);
+  const step = "inline-flex h-8 min-w-8 items-center justify-center rounded-lg border px-2 text-xs font-semibold tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] disabled:pointer-events-none disabled:opacity-40";
+  return (
+    <nav aria-label="Pages" className={cn("flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-color)] px-5 py-3", className)}>
+      <p className="text-xs text-[var(--text-secondary)]" aria-live="polite">
+        {from}–{to} of {total}
+      </p>
+      <div className="flex items-center gap-1">
+        <button type="button" onClick={() => onPage(page - 1)} disabled={page <= 1} aria-label="Previous page" className={cn(step, "border-[var(--border-color)] bg-[var(--bg-card)] text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]")}>
+          <ChevronLeft size={15} aria-hidden="true" />
+        </button>
+        {pageWindow(page, pages).map((n, i) =>
+          n === null ? (
+            <span key={`gap-${i}`} className="px-1 text-xs text-[var(--text-secondary)]" aria-hidden="true">…</span>
+          ) : (
+            <button
+              key={n}
+              type="button"
+              onClick={() => onPage(n)}
+              aria-label={`Page ${n}`}
+              aria-current={n === page ? "page" : undefined}
+              className={cn(step, n === page ? "border-transparent bg-[var(--accent)] text-[var(--accent-foreground)]" : "border-[var(--border-color)] bg-[var(--bg-card)] text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]")}
+            >
+              {n}
+            </button>
+          ),
+        )}
+        <button type="button" onClick={() => onPage(page + 1)} disabled={page >= pages} aria-label="Next page" className={cn(step, "border-[var(--border-color)] bg-[var(--bg-card)] text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]")}>
+          <ChevronRight size={15} aria-hidden="true" />
+        </button>
+      </div>
+    </nav>
   );
 }

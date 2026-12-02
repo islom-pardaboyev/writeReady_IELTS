@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { GraduationCap } from "lucide-react";
 import {
   getFeatureFlag,
   getHumanCheckPlatformFee,
@@ -15,7 +14,8 @@ import { SeasonVibeControl } from "@/components/admin/SeasonVibeControl";
 import { adminDb as db } from "@/firebase/adminConfig";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/input";
-import { Field, Notice, PageHeading, Switch } from "@/components/staff/parts";
+import { Field, Notice, Switch } from "@/components/staff/parts";
+import { LinkButton, SectionHeading, SettingCard, SettingRow } from "@/components/staff/kit";
 import { uzs } from "./format";
 import { logAdminAction } from "./adminLog";
 
@@ -27,6 +27,7 @@ export function SettingsSection() {
   const [savedPrice, setSavedPrice] = useState(0);
   const [savedFee, setSavedFee] = useState(0);
   const [saving, setSaving] = useState<"price" | "fee" | null>(null);
+  const [editingPrices, setEditingPrices] = useState(false);
   const [notice, setNotice] = useState<{ tone: "success" | "error"; text: string } | null>(null);
 
   useEffect(() => {
@@ -97,52 +98,72 @@ export function SettingsSection() {
   const teacherGets = Math.max(0, (Number(price) || 0) - (Number(fee) || 0));
 
   return (
-    <div className="mx-auto w-full max-w-[860px] px-4 py-8 sm:px-6 lg:px-10">
-      <PageHeading title="Settings" description="Site-wide switches. Changes apply to every visitor right away." />
-      <div className="flex flex-col gap-6">
-        <MaintenanceControl />
+    <div className="mx-auto flex w-full max-w-[1240px] flex-col gap-5 px-4 py-7 min-[900px]:p-7">
+      <div>
+        <h1 className="font-display text-[1.75rem] font-extrabold leading-tight tracking-[-0.03em]">Settings</h1>
+        <p className="mt-1 text-sm text-[var(--text-secondary)]">Site-wide switches. Changes apply to every visitor right away.</p>
+      </div>
 
-        <ScoreTestControl />
-
-        <SiteStatsControl />
-
-        <SeasonVibeControl />
-
-        <section className="rounded-xl border border-[var(--border-color)] bg-[var(--bg-card)]">
-          <header className="flex flex-wrap items-start justify-between gap-4 px-5 pt-4 pb-4">
-            <div className="flex min-w-0 items-start gap-3">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[var(--bg-subtle)] text-[var(--text-secondary)]">
-                <GraduationCap size={18} aria-hidden="true" />
-              </span>
-              <div className="min-w-0">
-                <h2 className="text-sm font-semibold text-[var(--text-primary)]">Human Check</h2>
-                <p className="mt-0.5 max-w-[62ch] text-sm text-[var(--text-secondary)]">
-                  Lets students pay from their balance to have a teacher review an essay. Turn it on once you have active teachers.
-                </p>
-              </div>
+      <div className="flex max-w-[820px] flex-col gap-7">
+        <div>
+          <SectionHeading>Features</SectionHeading>
+          <SettingCard>
+            <ScoreTestControl />
+            <SeasonVibeControl />
+            <div>
+              <SettingRow
+                title="Human Check"
+                description="Students pay from their balance for a teacher review. Turn on once you have active teachers."
+                meta={
+                  loading ? "Checking the current setting…" : (
+                    <>
+                      {uzs(savedPrice)} per review · your fee {uzs(savedFee).replace(" UZS", "")} · teacher earns{" "}
+                      <b className="font-medium text-[var(--text-primary)]">{uzs(Math.max(0, savedPrice - savedFee)).replace(" UZS", "")}</b> ·{" "}
+                      <LinkButton onClick={() => setEditingPrices((v) => !v)}>{editingPrices ? "Close" : "Edit prices"}</LinkButton>
+                    </>
+                  )
+                }
+                control={<Switch checked={enabled} onChange={toggle} disabled={loading} label="Show Human Check to students" />}
+              />
+              {(editingPrices || notice) && (
+                <div className="grid gap-4 border-t border-[var(--ad-divider)] bg-[var(--ad-surface)] px-5 py-4 sm:grid-cols-2">
+                  {editingPrices && (
+                    <>
+                      <form className="flex items-end gap-2" onSubmit={(e) => { e.preventDefault(); savePrice(); }}>
+                        <Field label="Price per review (UZS)" htmlFor="hc-price" hint="Taken from the student's balance." className="flex-1">
+                          <Input name="hc-price" autoComplete="off" id="hc-price" type="number" min={1} value={price} onChange={(e) => setPrice(e.target.value)} disabled={loading} className="font-mono" />
+                        </Field>
+                        <Button type="submit" variant="outline" loading={saving === "price"} disabled={loading || Number(price) === savedPrice} className="mb-5">Save</Button>
+                      </form>
+                      <form className="flex items-end gap-2" onSubmit={(e) => { e.preventDefault(); saveFee(); }}>
+                        <Field label="Your fee per review (UZS)" htmlFor="hc-fee" hint="You keep this part of each checked review." className="flex-1">
+                          <Input name="hc-fee" autoComplete="off" id="hc-fee" type="number" min={0} value={fee} onChange={(e) => setFee(e.target.value)} disabled={loading} className="font-mono" />
+                        </Field>
+                        <Button type="submit" variant="outline" loading={saving === "fee"} disabled={loading || fee === "" || Number(fee) === savedFee} className="mb-5">Save</Button>
+                      </form>
+                      <p className="text-[13px] text-[var(--text-secondary)] sm:col-span-2">
+                        With these numbers a teacher earns <span className="font-mono font-medium tabular-nums text-[var(--text-primary)]">{uzs(teacherGets)}</span> per review.
+                      </p>
+                    </>
+                  )}
+                  {notice && <Notice tone={notice.tone} className="sm:col-span-2">{notice.text}</Notice>}
+                </div>
+              )}
             </div>
-            <Switch checked={enabled} onChange={toggle} disabled={loading} label="Show Human Check to students" />
-          </header>
+          </SettingCard>
+        </div>
 
-          <div className="grid gap-5 border-t border-[var(--border-color)] px-5 py-5 sm:grid-cols-2">
-            <form className="flex items-end gap-2" onSubmit={(e) => { e.preventDefault(); savePrice(); }}>
-              <Field label="Price per review (UZS)" htmlFor="hc-price" hint="Taken from the student's balance." className="flex-1">
-                <Input name="hc-price" autoComplete="off" id="hc-price" type="number" min={1} value={price} onChange={(e) => setPrice(e.target.value)} disabled={loading} className="font-mono" />
-              </Field>
-              <Button type="submit" variant="outline" loading={saving === "price"} disabled={loading || Number(price) === savedPrice} className="mb-5">Save</Button>
-            </form>
-            <form className="flex items-end gap-2" onSubmit={(e) => { e.preventDefault(); saveFee(); }}>
-              <Field label="Your fee per review (UZS)" htmlFor="hc-fee" hint="You keep this part of each checked review." className="flex-1">
-                <Input name="hc-fee" autoComplete="off" id="hc-fee" type="number" min={0} value={fee} onChange={(e) => setFee(e.target.value)} disabled={loading} className="font-mono" />
-              </Field>
-              <Button type="submit" variant="outline" loading={saving === "fee"} disabled={loading || fee === "" || Number(fee) === savedFee} className="mb-5">Save</Button>
-            </form>
-            <p className="text-sm text-[var(--text-secondary)] sm:col-span-2">
-              With these numbers a teacher earns <span className="font-mono font-medium tabular-nums text-[var(--text-primary)]">{uzs(teacherGets)}</span> per review.
-            </p>
-            {notice && <Notice tone={notice.tone} className="sm:col-span-2">{notice.text}</Notice>}
-          </div>
-        </section>
+        <div>
+          <SectionHeading>Home page numbers</SectionHeading>
+          <SiteStatsControl />
+        </div>
+
+        <div>
+          <SectionHeading danger>Danger zone</SectionHeading>
+          <SettingCard danger>
+            <MaintenanceControl />
+          </SettingCard>
+        </div>
       </div>
     </div>
   );
