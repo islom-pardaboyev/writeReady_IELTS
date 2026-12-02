@@ -26,8 +26,8 @@ type Item = Word | AbcQuestion | Story | ExamQuestion;
 const topics = (fs: Firestore) => fs.collection(VOCAB_TOPICS);
 
 function topicOut(id: string, d: Record<string, unknown>): Topic {
-  const { updated_at, article: _article, ...rest } = d as unknown as TopicDoc;
-  return { id, ...rest, updated_at: (updated_at as Timestamp | undefined)?.toDate?.().toISOString() ?? null };
+  const { updated_at, article, ...rest } = d as unknown as TopicDoc;
+  return { id, ...rest, has_article: !!article && typeof article === 'object', updated_at: (updated_at as Timestamp | undefined)?.toDate?.().toISOString() ?? null };
 }
 
 const notFound = (what: string) => new VocabError(404, `${what} was not found. It may have been deleted; please reload.`);

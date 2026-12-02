@@ -139,7 +139,7 @@ export interface ExamQuestionDoc {
 /** The documents as the API sends them: each with its id, timestamps as ISO strings. */
 export type WithId<T> = T & { id: string };
 /** The article is read on its own (topic.get), so the topic list does not carry it. */
-export type Topic = WithId<Omit<TopicDoc, 'updated_at' | 'article'> & { updated_at: string | null }>;
+export type Topic = WithId<Omit<TopicDoc, 'updated_at' | 'article'> & { updated_at: string | null; /** The topic has a reading article (the text itself is not in the list). */ has_article: boolean }>;
 export type Word = WithId<WordDoc>;
 export type AbcQuestion = WithId<AbcQuestionDoc>;
 export type Story = WithId<StoryDoc>;

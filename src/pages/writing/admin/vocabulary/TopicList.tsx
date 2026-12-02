@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from "react";
 import { useNavigate } from "react-router";
-import { BookOpen, ChevronRight, ExternalLink, GripVertical, Loader2, Plus } from "lucide-react";
+import { BookOpen, Check, ChevronRight, ExternalLink, GripVertical, Loader2, Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/Button";
 import { EmptyState, FilterChips, LoadError, Notice, PageHeading, RowSkeletons, SearchField, StatStrip } from "@/components/staff/parts";
@@ -13,8 +13,8 @@ import { Card, StatusPill } from "./ui";
 
 type Filter = "all" | "published" | "draft";
 
-/** Drag handle, cover, topic, four counts, status, updated, chevron: the design's columns. */
-const ROW_GRID = "grid grid-cols-[28px_56px_minmax(0,2fr)_repeat(4,minmax(0,1fr))_110px_110px_24px] items-center gap-3.5 px-5";
+/** Drag handle, cover, topic, four counts, article, status, updated, chevron: the design's columns. */
+const ROW_GRID = "grid grid-cols-[28px_56px_minmax(0,2fr)_repeat(4,minmax(0,1fr))_88px_110px_110px_24px] items-center gap-3.5 px-5";
 
 export function TopicThumb({ topic, className }: { topic: Pick<Topic, "tint" | "cover_image_url">; className?: string }) {
   return (
@@ -175,6 +175,7 @@ export function TopicList() {
               <span role="columnheader">ABC</span>
               <span role="columnheader">Stories</span>
               <span role="columnheader">Exam</span>
+              <span role="columnheader">Article</span>
               <span role="columnheader">Status</span>
               <span role="columnheader">Updated</span>
               <span role="columnheader"><span className="sr-only">Open</span></span>
@@ -212,6 +213,7 @@ export function TopicList() {
                 <Count n={t.counts.abc} />
                 <Count n={t.counts.stories} />
                 <Count n={t.counts.exam} />
+                <span role="cell"><ArticleMark has={t.has_article} /></span>
                 <span role="cell"><StatusPill published={t.status === "published"} /></span>
                 <span role="cell" className="text-[13px] text-[var(--text-secondary)]">{timeAgo(t.updated_at)}</span>
                 <span role="cell" aria-hidden="true" className="text-[var(--text-secondary)]"><ChevronRight size={16} /></span>
@@ -228,6 +230,14 @@ export function TopicList() {
         onCreated={(t) => navigate(`/admin/vocabulary/${t.id}`)}
       />
     </div>
+  );
+}
+
+function ArticleMark({ has }: { has: boolean }) {
+  return has ? (
+    <span className="inline-flex items-center gap-1 text-[13px] font-semibold text-emerald-700 dark:text-emerald-400"><Check size={14} aria-hidden="true" />Yes</span>
+  ) : (
+    <span className="text-[13px] text-[var(--text-secondary)] opacity-70">No</span>
   );
 }
 
