@@ -349,7 +349,7 @@ export function LandingPage() {
                   <p data-hero className="mx-auto mt-6 max-w-[48ch] text-lg leading-relaxed text-pretty text-white/85 sm:text-[1.1875rem]">
                     You practise on Word. The exam isn&apos;t Word. Get the real split screen, timer and word count, then your band and a note on every sentence.
                   </p>
-                  <div data-hero className="mt-8 flex flex-col items-stretch justify-center gap-3 sm:flex-row sm:items-center">
+                  <div data-hero className="mt-8 flex flex-col items-stretch justify-center gap-3 sm:flex-row sm:flex-wrap sm:items-center">
                     <Link
                       to="/writing/mock"
                       className={`${BTN} bg-[var(--lime)] text-[#14132b] hover:bg-[var(--lime-hover)] focus-visible:ring-white focus-visible:ring-offset-brand-700`}
@@ -362,6 +362,12 @@ export function LandingPage() {
                       className={`${BTN} border border-white/35 text-white hover:bg-white/10 focus-visible:ring-white focus-visible:ring-offset-brand-700`}
                     >
                       Read sample answers
+                    </Link>
+                    <Link
+                      to="/sample-report"
+                      className={`${BTN} border border-white/35 text-white hover:bg-white/10 focus-visible:ring-white focus-visible:ring-offset-brand-700`}
+                    >
+                      See how you receive feedback
                     </Link>
                   </div>
                   <p data-hero className="mt-4 text-sm text-white/75">

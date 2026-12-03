@@ -15,6 +15,8 @@ interface AppShellProps {
   children: ReactNode;
   /** Render a slim top bar instead of the full app sidebar — for immersive, full-width surfaces like the feedback report. */
   minimal?: boolean;
+  /** With `minimal`: a page's own top bar in place of the slim one (the feedback report has its own). */
+  topBar?: ReactNode;
 }
 
 function MinimalTopBar() {
@@ -51,12 +53,12 @@ function MinimalTopBar() {
   );
 }
 
-export function AppShell({ children, minimal = false }: AppShellProps) {
+export function AppShell({ children, minimal = false, topBar }: AppShellProps) {
   if (minimal) {
     return (
       <div className="min-h-screen bg-[var(--bg-base)] text-[var(--text-primary)]">
         <SkipLink />
-        <MinimalTopBar />
+        {topBar ?? <MinimalTopBar />}
         {/* The bottom padding keeps the assistant button from covering the last row of a page. */}
         <main id="main-content" tabIndex={-1} className="outline-none bg-[var(--bg-base)] pb-20">{children}</main>
         <ChatBot />

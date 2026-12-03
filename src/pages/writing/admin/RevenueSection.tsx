@@ -4,7 +4,7 @@ import { Download, RefreshCw, Wallet } from "lucide-react";
 import { adminDb as db } from "@/firebase/adminConfig";
 import { Button } from "@/components/ui/Button";
 import { EmptyState, Field, FilterChips, LoadError, Panel, PageHeading, RowSkeletons, StatStrip } from "@/components/staff/parts";
-import { costUsd, dayFromDoc, mergeDays, sumBuckets } from "./aiUsage";
+import { dayFromDoc, mergeDays, totalCostUsd } from "./aiUsage";
 import { entryFromDoc } from "./adminLog";
 import { csvName, downloadCsv, toCsv } from "./csv";
 import { uzs } from "./format";
@@ -111,7 +111,7 @@ export function RevenueSection() {
         parentByDay.get(day) ?? { day, buckets: {} },
         ...shards[i].docs.map((s) => dayFromDoc(day, s.data())),
       ]));
-      setAiUsd((p) => ({ ...p, [key]: costUsd(sumBuckets(merged)) }));
+      setAiUsd((p) => ({ ...p, [key]: totalCostUsd(merged) }));
     } catch (e) {
       console.error(e);
       setAiUsd((p) => ({ ...p, [key]: "failed" }));

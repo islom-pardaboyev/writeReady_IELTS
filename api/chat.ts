@@ -3,6 +3,7 @@ import { createHash } from 'crypto';
 import Anthropic from '@anthropic-ai/sdk';
 import { getFirestore } from 'firebase-admin/firestore';
 import { initFirebase, currentDayKey, getUid } from './_lib/shared.js';
+import { recordAiUsage } from './_lib/aiUsage.js';
 
 // Claude Haiku 5.5: fast and cheap (about $0.0045 a message), and it uses the
 // same Anthropic key and bill as the essay reports. The assistant ran on the
@@ -266,6 +267,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       messages: recent.map((m: { role: 'user' | 'assistant'; content: string }) => ({ role: m.role, content: m.content })),
     });
 
+    // Before the response: a host may stop the function once it is sent.
+    await recordAiUsage('assistant', null, MODEL, message.usage);
     const reply = message.content
       .filter((block): block is Anthropic.TextBlock => block.type === 'text')
       .map((block) => block.text)

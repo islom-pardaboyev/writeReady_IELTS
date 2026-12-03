@@ -82,12 +82,71 @@ export function cacheHitRate(b: AiUsageBucket): number | null {
 }
 
 /**
- * What the counts cost in US dollars at claude-sonnet-5's prices per million
- * tokens: $2 fresh input, $0.20 cache read, $2.50 cache write, $10 output.
- * Reports and the score test both run on that model.
+ * US dollars per million tokens: fresh input, cache read, cache write (5 min),
+ * output. Keep in step with PRICES in api/_lib/aiUsage.ts.
  */
-export function costUsd(b: AiUsageBucket): number {
-  return (b.input * 2 + b.cacheRead * 0.2 + b.cacheWrite * 2.5 + b.output * 10) / 1_000_000;
+const PRICES = {
+  "claude-sonnet-5": { input: 2, cacheRead: 0.2, cacheWrite: 2.5, output: 10 },
+  "claude-haiku-5-5": { input: 0.1, cacheRead: 0.01, cacheWrite: 0.125, output: 0.5 },
+} as const;
+
+/** The model behind each bucket: the assistant runs on Haiku 5.5, reports and the score test on Sonnet 5. */
+export function modelForBucket(key: string): keyof typeof PRICES {
+  return key.startsWith("assistant") ? "claude-haiku-5-5" : "claude-sonnet-5";
+}
+
+/**
+ * What the counts cost in US dollars, at the prices of the bucket's model
+ * (Sonnet 5 when no bucket is given).
+ */
+export function costUsd(b: AiUsageBucket, key = ""): number {
+  const p = PRICES[modelForBucket(key)];
+  return (b.input * p.input + b.cacheRead * p.cacheRead + b.cacheWrite * p.cacheWrite + b.output * p.output) / 1_000_000;
+}
+
+/** The cost of every bucket whose key starts with `prefix`, each at its own model's prices. */
+export function totalCostUsd(days: AiUsageDay[], prefix = ""): number {
+  let total = 0;
+  for (const d of days) {
+    for (const [key, b] of Object.entries(d.buckets)) {
+      if (key.startsWith(prefix)) total += costUsd(b, key);
+    }
+  }
+  return total;
+}
+
+/** One Claude call from ai_calls (api/_lib/aiUsage.ts). */
+export interface AiCall {
+  id: string;
+  /** Milliseconds since 1970, or null while the server time is not set yet. */
+  at: number | null;
+  feature: string;
+  task: "task1" | "task2" | null;
+  model: string;
+  input: number;
+  cacheRead: number;
+  cacheWrite: number;
+  output: number;
+  /** Worked out on the server at the time of the call; null for a model it had no price for. */
+  costUsd: number | null;
+}
+
+/** Reads one ai_calls document. Missing or odd fields count as zero. */
+export function callFromDoc(id: string, data: Record<string, unknown>): AiCall {
+  const num = (n: unknown) => (typeof n === "number" && Number.isFinite(n) ? n : 0);
+  const at = data.at as { toMillis?: () => number } | null | undefined;
+  return {
+    id,
+    at: at && typeof at.toMillis === "function" ? at.toMillis() : null,
+    feature: typeof data.feature === "string" ? data.feature : "",
+    task: data.task === "task1" || data.task === "task2" ? data.task : null,
+    model: typeof data.model === "string" ? data.model : "",
+    input: num(data.input),
+    cacheRead: num(data.cacheRead),
+    cacheWrite: num(data.cacheWrite),
+    output: num(data.output),
+    costUsd: typeof data.costUsd === "number" && Number.isFinite(data.costUsd) ? data.costUsd : null,
+  };
 }
 
 /** An average per call, or null when there were no calls. */

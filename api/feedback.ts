@@ -421,7 +421,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       const final = await stream.finalMessage();
       stopReason = final.stop_reason;
       // Counted even when the report is refunded below: the AI still ran.
-      await recordAiUsage(isScoreOnly ? 'report_free' : 'report_paid', taskType, final.usage);
+      await recordAiUsage(isScoreOnly ? 'report_free' : 'report_paid', taskType, ALLOWED_MODEL, final.usage);
     } catch { /* ignore */ }
     const report = stopReason === 'max_tokens' ? null : readReport(raw);
     if (!report) {
@@ -632,7 +632,7 @@ async function runScoreTest(req: VercelRequest, res: VercelResponse) {
       message = await startMarking(anthropic, marking, null).finalMessage();
     }
 
-    await recordAiUsage('score_test', taskType, message.usage);
+    await recordAiUsage('score_test', taskType, ALLOWED_MODEL, message.usage);
     const raw = message.content.map((b) => (b.type === 'text' ? b.text : '')).join('');
     const cutOff = message.stop_reason === 'max_tokens';
     const report = cutOff ? null : readReport(raw);

@@ -25,7 +25,7 @@
     { "source": "/api/(.*)", "destination": "/api/$1" },
 
     { "source": "/", "destination": "/index.html" },
-    { "source": "/(auth|dashboard|pricing|account|admin|center-admin|teacher-portal|blog|privacy|terms|faq|app|results)", "destination": "/index.html" },
+    { "source": "/(auth|dashboard|pricing|account|admin|center-admin|teacher-portal|blog|privacy|terms|faq|app|results|sample-report)", "destination": "/index.html" },
     { "source": "/(feedback|human-review|blog|tg|join|setup|admin)/([^/]+)", "destination": "/index.html" },
     { "source": "/admin/vocabulary/([^/]+)", "destination": "/index.html" },
     { "source": "/writing/(mock|practice|relax|quick|report-quick|report-mock)", "destination": "/index.html" },

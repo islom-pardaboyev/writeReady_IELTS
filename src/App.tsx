@@ -35,6 +35,7 @@ if (typeof window !== 'undefined') {
   if (path === '/auth') void loadAuth();
   else if (path === '/app') void loadTelegramApp();
 }
+const SampleReportPage = lazy(() => import('./pages/SampleReportPage').then(m => ({ default: m.SampleReportPage })));
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage').then(m => ({ default: m.NotFoundPage })));
 const AuthPage = lazy(() => loadAuth().then(m => ({ default: m.AuthPage })));
 const DashboardPage = lazy(() => import('./pages/DashboardPage').then(m => ({ default: m.DashboardPage })));
@@ -122,6 +123,7 @@ export default function App() {
             <Route path="/writing/report-quick" element={withSuspense(<Quick source="reports" />)} />
             <Route path="/writing/report-mock" element={withSuspense(<Mock source="reports" />)} />
             <Route path="/faq" element={withSuspense(<FaqPage />)} />
+            <Route path="/sample-report" element={withSuspense(<SampleReportPage />)} />
             <Route path="/results" element={withSuspense(<ResultsPage />)} />
             <Route path="/support" element={withSuspense(<SupportPage />)} />
             <Route path="/v" element={withSuspense(<VerifyPage />)} />
