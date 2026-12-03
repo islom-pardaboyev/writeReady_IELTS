@@ -18,9 +18,9 @@ import { Chip, Example, Label, PrimaryButton } from './ui';
 type Mark = Exclude<Piece, { kind: 'text' }>;
 
 const MARK_STYLE: Record<Mark['kind'], string> = {
-  word: 'rounded-[5px] bg-[var(--mx-tint)] px-1 font-bold text-[var(--mx-primary-text)]',
-  colloc: 'underline decoration-[var(--mx-ok)] decoration-2 underline-offset-[3px]',
-  grammar: 'rounded-[4px] bg-[var(--mx-warn-bg)] px-0.5',
+  word: 'rounded-[5px] bg-[var(--ma-soft)] px-1 font-bold text-[var(--ma-lilac)]',
+  colloc: 'underline decoration-[var(--ma-ok)] decoration-2 underline-offset-[3px]',
+  grammar: 'rounded-[4px] bg-[var(--ma-warn-bg)] px-0.5',
 };
 
 /** What the card under a paragraph says about the mark that was tapped. */
@@ -31,14 +31,14 @@ function Detail({ mark, topic, article }: { mark: Mark; topic: TopicView; articl
       <div className="flex flex-col gap-2">
         <div className="flex flex-wrap items-baseline gap-2">
           <span className="text-[16px] font-extrabold">{w?.word ?? mark.text}</span>
-          {w && <span className="mx-mono text-[11px] text-[var(--mx-subtle)]">{w.pos}</span>}
+          {w && <span className="mx-mono text-[11px] text-[var(--ma-faint)]">{w.pos}</span>}
         </div>
         {w ? (
           <>
             <div className="text-[14px] leading-normal">{w.meaning}</div>
-            {w.example && <div className="text-[13px] italic leading-normal text-[var(--mx-body-2)]"><Example text={w.example} /></div>}
+            {w.example && <div className="text-[13px] italic leading-normal text-[var(--ma-text-2)]"><Example text={w.example} /></div>}
           </>
-        ) : <div className="text-[13px] text-[var(--mx-muted)]">A word of this topic.</div>}
+        ) : <div className="text-[13px] text-[var(--ma-muted)]">A word of this topic.</div>}
       </div>
     );
   }
@@ -48,7 +48,7 @@ function Detail({ mark, topic, article }: { mark: Mark; topic: TopicView; articl
       <div className="flex flex-col gap-1.5">
         <div className="text-[16px] font-extrabold">{c?.phrase ?? mark.text}</div>
         <div className="text-[14px] leading-normal">{c ? c.meaning : 'A useful collocation: words that often go together.'}</div>
-        {c?.example && <div className="text-[13px] italic leading-normal text-[var(--mx-body-2)]">“{c.example}”</div>}
+        {c?.example && <div className="text-[13px] italic leading-normal text-[var(--ma-text-2)]">“{c.example}”</div>}
       </div>
     );
   }
@@ -56,7 +56,7 @@ function Detail({ mark, topic, article }: { mark: Mark; topic: TopicView; articl
   return (
     <div className="flex flex-col gap-1.5">
       <div className="text-[16px] font-extrabold">{g?.name ?? 'Grammar'}</div>
-      {g && <div className="mx-mono w-fit max-w-full rounded-lg bg-[var(--mx-tint-2)] px-2 py-1 text-[11.5px] text-[var(--mx-primary-text)]">{g.formula}</div>}
+      {g && <div className="mx-mono w-fit max-w-full rounded-lg bg-[var(--ma-soft)] px-2 py-1 text-[11.5px] text-[var(--ma-lilac)]">{g.formula}</div>}
       {g && <div className="text-[14px] leading-normal">{g.explanation}</div>}
     </div>
   );
@@ -148,19 +148,19 @@ export function ArticleBody({ topic, article }: { topic: TopicView; article: Art
 
   return (
     <>
-      <div className="flex flex-wrap gap-2 text-[12px] font-semibold text-[var(--mx-muted)]">
-        <span className="rounded-full bg-[var(--mx-badge)] px-2.5 py-1">{words} words</span>
-        <span className="rounded-full bg-[var(--mx-badge)] px-2.5 py-1">{Math.max(1, Math.round(words / 200))} min read</span>
-        <span className="rounded-full bg-[var(--mx-badge)] px-2.5 py-1">{topic.words.length} topic words</span>
+      <div className="flex flex-wrap gap-2 text-[12px] font-semibold text-[var(--ma-muted)]">
+        <span className="rounded-full bg-[var(--ma-raised)] px-2.5 py-1">{words} words</span>
+        <span className="rounded-full bg-[var(--ma-raised)] px-2.5 py-1">{Math.max(1, Math.round(words / 200))} min read</span>
+        <span className="rounded-full bg-[var(--ma-raised)] px-2.5 py-1">{topic.words.length} topic words</span>
       </div>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[12px] font-semibold text-[var(--mx-muted)]">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[12px] font-semibold text-[var(--ma-muted)]">
         <span className={cn('py-0.5', MARK_STYLE.word)}>topic word</span>
         <span className={cn('py-0.5', MARK_STYLE.colloc)}>collocation</span>
         <span className={cn('py-0.5', MARK_STYLE.grammar)}>grammar</span>
-        <span className="text-[var(--mx-subtle)]">Tap one to learn it</span>
+        <span className="text-[var(--ma-faint)]">Tap one to learn it</span>
       </div>
 
-      <article className="flex flex-col gap-3 rounded-[18px] border-[1.5px] border-[var(--mx-border)] bg-[var(--mx-card)] px-4 pt-4 pb-3.5">
+      <article className="flex flex-col gap-3 rounded-[18px] border-[1.5px] border-[var(--ma-line)] bg-[var(--ma-surface)] px-4 pt-4 pb-3.5">
         <h2 className="text-[19px] font-extrabold leading-snug tracking-[-.01em]">{article.title}</h2>
         {article.sections.map((s, si) => {
           const parts = pieces(s.text);
@@ -169,7 +169,7 @@ export function ArticleBody({ topic, article }: { topic: TopicView; article: Art
             <section key={si} className="flex flex-col gap-1.5">
               {s.heading && <h3 className="mt-1 text-[15px] font-extrabold">{s.heading}</h3>}
               <div data-para className="relative">
-              <p className="text-[14.5px] leading-[1.75] text-[var(--mx-body-2)]">
+              <p className="text-[14.5px] leading-[1.75] text-[var(--ma-text-2)]">
                 {parts.map((p, pi) => {
                   if (p.kind === 'text') return p.text;
                   const id = `${si}:${pi}`;
@@ -182,11 +182,11 @@ export function ArticleBody({ topic, article }: { topic: TopicView; article: Art
                       data-mark
                       onClick={(e: MouseEvent<HTMLElement>) => toggle(id, e.currentTarget)}
                       onKeyDown={onKey(id)}
-                      className={cn('cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--mx-primary)]', MARK_STYLE[p.kind], active === id && 'ring-2 ring-[var(--mx-primary)]')}
+                      className={cn('cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ma-btn)]', MARK_STYLE[p.kind], active === id && 'ring-2 ring-[var(--ma-btn)]')}
                     >
                       {p.text}
                       {p.kind === 'grammar' && (
-                        <sup className="ml-0.5 inline-flex size-[14px] items-center justify-center rounded-full bg-[var(--mx-warn)] align-super text-[9px] font-extrabold leading-none text-white">{p.n}</sup>
+                        <sup className="ml-0.5 inline-flex size-[14px] items-center justify-center rounded-full bg-[var(--ma-warn)] align-super text-[9px] font-extrabold leading-none text-white">{p.n}</sup>
                       )}
                     </span>
                   );
@@ -197,9 +197,9 @@ export function ArticleBody({ topic, article }: { topic: TopicView; article: Art
                   data-pop
                   role="status"
                   style={{ top: pos.top }}
-                  className="absolute inset-x-0 z-20 rounded-xl bg-[var(--mx-card)] px-3 py-2.5 text-[var(--mx-body)] shadow-[0_10px_30px_rgba(17,24,39,.28)] ring-[1.5px] ring-[var(--mx-primary)]"
+                  className="absolute inset-x-0 z-20 rounded-xl bg-[var(--ma-surface)] px-3 py-2.5 text-[var(--ma-text-2)] shadow-[0_10px_30px_rgba(17,24,39,.28)] ring-[1.5px] ring-[var(--ma-btn)]"
                 >
-                  <span aria-hidden style={{ left: pos.arrow - 6 }} className="absolute -top-[7px] size-3 rotate-45 rounded-[2px] bg-[var(--mx-card)] [border-left:1.5px_solid_var(--mx-primary)] [border-top:1.5px_solid_var(--mx-primary)]" />
+                  <span aria-hidden style={{ left: pos.arrow - 6 }} className="absolute -top-[7px] size-3 rotate-45 rounded-[2px] bg-[var(--ma-surface)] [border-left:1.5px_solid_var(--ma-btn)] [border-top:1.5px_solid_var(--ma-btn)]" />
                   <Detail mark={open.p as Mark} topic={topic} article={article} />
                 </div>
               )}
@@ -213,14 +213,14 @@ export function ArticleBody({ topic, article }: { topic: TopicView; article: Art
         <div className="flex flex-col gap-2">
           <Label>GRAMMAR IN THIS ARTICLE</Label>
           {article.grammar.map((g, i) => (
-            <div key={i} className="flex gap-3 rounded-2xl border-[1.5px] border-[var(--mx-border)] bg-[var(--mx-card)] p-3.5">
-              <span aria-hidden className="mt-0.5 flex size-[22px] shrink-0 items-center justify-center rounded-full bg-[var(--mx-warn)] text-[12px] font-extrabold text-white">{i + 1}</span>
+            <div key={i} className="flex gap-3 rounded-2xl border-[1.5px] border-[var(--ma-line)] bg-[var(--ma-surface)] p-3.5">
+              <span aria-hidden className="mt-0.5 flex size-[22px] shrink-0 items-center justify-center rounded-full bg-[var(--ma-warn)] text-[12px] font-extrabold text-white">{i + 1}</span>
               <div className="flex min-w-0 flex-col gap-1.5">
                 <div className="text-[15px] font-extrabold">{g.name}</div>
-                <div className="mx-mono w-fit max-w-full rounded-lg bg-[var(--mx-tint-2)] px-2 py-1 text-[11.5px] text-[var(--mx-primary-text)]">{g.formula}</div>
-                <div className="text-[13.5px] leading-normal text-[var(--mx-body-2)]">{g.explanation}</div>
+                <div className="mx-mono w-fit max-w-full rounded-lg bg-[var(--ma-soft)] px-2 py-1 text-[11.5px] text-[var(--ma-lilac)]">{g.formula}</div>
+                <div className="text-[13.5px] leading-normal text-[var(--ma-text-2)]">{g.explanation}</div>
                 {grammarSentence(article, i + 1) && <div className="text-[13px] italic leading-normal">In the article: “{grammarSentence(article, i + 1)}”</div>}
-                {g.example && <div className="text-[13px] italic leading-normal text-[var(--mx-muted)]">Another: “{g.example}”</div>}
+                {g.example && <div className="text-[13px] italic leading-normal text-[var(--ma-muted)]">Another: “{g.example}”</div>}
               </div>
             </div>
           ))}
@@ -232,10 +232,10 @@ export function ArticleBody({ topic, article }: { topic: TopicView; article: Art
           <Label>USEFUL COLLOCATIONS</Label>
           <ul className="flex flex-col gap-2">
             {article.collocations.map((c, i) => (
-              <li key={i} className="flex flex-col gap-1 rounded-2xl border-[1.5px] border-[var(--mx-border)] bg-[var(--mx-card)] px-3.5 py-3">
+              <li key={i} className="flex flex-col gap-1 rounded-2xl border-[1.5px] border-[var(--ma-line)] bg-[var(--ma-surface)] px-3.5 py-3">
                 <div className="text-[15px] font-extrabold"><span className={MARK_STYLE.colloc}>{c.phrase}</span></div>
-                <div className="text-[13.5px] leading-normal text-[var(--mx-body-2)]">{c.meaning}</div>
-                {c.example && <div className="text-[13px] italic leading-normal text-[var(--mx-muted)]">“{c.example}”</div>}
+                <div className="text-[13.5px] leading-normal text-[var(--ma-text-2)]">{c.meaning}</div>
+                {c.example && <div className="text-[13px] italic leading-normal text-[var(--ma-muted)]">“{c.example}”</div>}
               </li>
             ))}
           </ul>
@@ -244,11 +244,11 @@ export function ArticleBody({ topic, article }: { topic: TopicView; article: Art
 
       <div className="flex flex-col items-start gap-1.5">
         <Chip>PDF</Chip>
-        <p className="text-[13px] leading-normal text-[var(--mx-muted)]">The PDF has the article, the grammar and collocations, and every topic word with its meaning and example.</p>
+        <p className="text-[13px] leading-normal text-[var(--ma-muted)]">The PDF has the article, the grammar and collocations, and every topic word with its meaning and example.</p>
       </div>
-      {error && <p role="alert" className="text-[13px] text-[var(--mx-err-text)]">{error}</p>}
+      {error && <p role="alert" className="text-[13px] text-[var(--ma-err-text)]">{error}</p>}
 
-      <div className="fixed inset-x-0 bottom-0 z-10 bg-[linear-gradient(to_top,var(--mx-page)_70%,transparent)] pb-[var(--tg-bottom,0px)]">
+      <div className="fixed inset-x-0 bottom-0 z-10 bg-[linear-gradient(to_top,var(--ma-bg)_70%,transparent)] pb-[var(--tg-bottom,0px)]">
         <div className="mx-auto w-full max-w-[480px] px-[18px] pt-3.5 pb-[18px]">
           <PrimaryButton shadow loading={sending} onClick={send}>
             <Send className="size-[18px]" aria-hidden />

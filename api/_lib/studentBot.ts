@@ -8,7 +8,7 @@ import type { BandScores } from './bandScore.js';
 import { tg, esc, botUsername, webhookSecret, TelegramError } from './telegramApi.js';
 import {
   planFor, nextQuestion, reviewQuestion, renderQuestion, renderAnswer, parseAnswer, questionById,
-  updateMissed, updateStreak, liveStreak, updateWeek, updateAnsweredDays, summaryText,
+  updateMissed, updatePicks, updateStreak, liveStreak, updateWeek, updateAnsweredDays, summaryText,
   type PracticeIndex, type WeekScore,
 } from './dailyPractice.js';
 import { WRITING_TIPS } from './writingTips.js';
@@ -106,6 +106,8 @@ export interface BotUser {
   practiceIndex?: PracticeIndex;
   /** Daily questions they got wrong and have not yet got right, oldest first. */
   missed?: string[];
+  /** The wrong option picked for each question in `missed`, as "id:option" (the Mini App's "You chose"). */
+  missedPicks?: string[];
   /** Days in a row with an answer, and the last such day. */
   streak?: number;
   lastAnswerDay?: string | null;
@@ -1475,10 +1477,12 @@ export async function recordAnswer(user: BotUser, id: string, chosen: number, ex
   const isToday = user.todayQuestion?.day === today && user.todayQuestion.id === id;
   if (isToday && typeof user.todayQuestion?.chosen === 'number') return { id, chosen, right, counted: false };
   const streak = updateStreak({ streak: user.streak ?? 0, lastAnswerDay: user.lastAnswerDay ?? null }, today);
+  const missed = updateMissed(user.missed ?? [], id, right);
   const update: Partial<BotUser> = {
     ...extra,
     lastAnswerId: id,
-    missed: updateMissed(user.missed ?? [], id, right),
+    missed,
+    missedPicks: updatePicks(user.missedPicks ?? [], missed, id, chosen, right),
     streak: streak.streak,
     lastAnswerDay: streak.lastAnswerDay,
     practiceWeek: updateWeek(user.practiceWeek, today, right),
@@ -1489,6 +1493,21 @@ export async function recordAnswer(user: BotUser, id: string, chosen: number, ex
   Object.assign(user, update);
   await countPractice(right);
   return { id, chosen, right, counted: true };
+}
+
+/**
+ * "Try again" on the Mini App's My mistakes: a right answer takes the question
+ * off the "got it wrong" list, a wrong one keeps it (at the end) with the new
+ * pick. Only the list changes: a retry is not a day's answer, so the streak,
+ * the week and /admin's count stay as they are.
+ */
+export async function retryMistake(user: BotUser, id: string, chosen: number): Promise<boolean> {
+  const right = chosen === 0;
+  const missed = updateMissed(user.missed ?? [], id, right);
+  const missedPicks = updatePicks(user.missedPicks ?? [], missed, id, chosen, right);
+  await userRef(user.telegramId).set({ missed, missedPicks }, { merge: true });
+  Object.assign(user, { missed, missedPicks });
+  return right;
 }
 
 /** A button under a daily question in the chat: marks the answer, explains it, and keeps the score. */

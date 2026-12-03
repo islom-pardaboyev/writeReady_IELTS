@@ -4,9 +4,9 @@ import { initFirebase } from '../shared.js';
 import { db } from '../db.js';
 import { verifyInitData, verifyLoginWidget, type TelegramIdentity } from '../telegramAuth.js';
 import {
-  BOT_USERS, tashkentDay, pickToday, recordAnswer, nextExtra, createConnectUrl, startCheck, type BotUser,
+  BOT_USERS, tashkentDay, pickToday, recordAnswer, retryMistake, nextExtra, createConnectUrl, startCheck, type BotUser,
 } from '../studentBot.js';
-import { questionView, liveStreak, weekOf, planFor, type QuestionView } from '../dailyPractice.js';
+import { questionView, liveStreak, weekOf, planFor, pickOf, type QuestionView } from '../dailyPractice.js';
 import { tgUpload, TelegramError } from '../telegramApi.js';
 import { missingChannels, channelUrl } from '../channelGate.js';
 import { vocabHome, vocabTopic, vocabBundle, setLearned, markExamOpened } from '../vocab/store.js';
@@ -19,7 +19,8 @@ import { vocabHome, vocabTopic, vocabBundle, setLearned, markExamOpened } from '
  *                                                 With bundle: true (the first open of a visit) the Vocabulary list and the "Continue" topic come along as `vocab`
  *   { action: 'answer', initData, id, option }    answers today's question (or the "one more" one)
  *   { action: 'more', initData }                  one more question, to review
- *   { action: 'mistakes', initData }              the questions still to get right
+ *   { action: 'mistakes', initData }              the questions still to get right, each with the wrong option picked (`chosen`, null when not kept)
+ *   { action: 'retry', initData, id, option }     "Try again" on a mistake: right takes it off the list, wrong keeps it; not counted as a day's answer
  *   { action: 'connect', initData }               a one-hour "connect my account" link on the site
  *   { action: 'check', initData }                 the bot asks for an essay in the chat
  *   { action: 'pdf', initData, fileName, data }   the bot sends a PDF (base64) the page made to the student's chat
@@ -92,6 +93,9 @@ export interface AppState {
   dailyHour: number | null;
 }
 
+/** The questions still to get right that still exist. */
+const mistakeCount = (user: BotUser) => (user.missed ?? []).filter((m) => questionView(m, user.telegramId)).length;
+
 async function state(user: BotUser): Promise<AppState> {
   const today = tashkentDay();
   const id = await pickToday(user, today);
@@ -115,7 +119,7 @@ async function state(user: BotUser): Promise<AppState> {
     today: question
       ? { question, chosen: user.todayQuestion?.day === today && user.todayQuestion.id === id ? user.todayQuestion.chosen : null, review: plan === 'review' || plan === 'summary' }
       : null,
-    mistakes: (user.missed ?? []).filter((m) => questionView(m, user.telegramId)).length,
+    mistakes: mistakeCount(user),
     dailyHour: typeof user.wordHour === 'number' ? user.wordHour : null,
   };
 }
@@ -179,7 +183,15 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
     if (action === 'mistakes') {
       const list = [...(user.missed ?? [])].reverse().map((m) => questionView(m, user.telegramId)).filter((v): v is QuestionView => !!v);
-      return res.status(200).json({ mistakes: list });
+      return res.status(200).json({ mistakes: list.map((v) => ({ ...v, chosen: pickOf(user.missedPicks, v.id) })) });
+    }
+
+    if (action === 'retry') {
+      const id = String(body.id ?? '');
+      const option = Number(body.option);
+      if (!questionView(id, user.telegramId) || ![0, 1, 2].includes(option)) throw new AppError(400, 'That question has changed. Please reload.');
+      const right = await retryMistake(user, id, option);
+      return res.status(200).json({ right, mistakes: mistakeCount(user) });
     }
 
     if (action === 'connect') {

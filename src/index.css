@@ -406,6 +406,17 @@ button:disabled {
   --ds-fab-hover: #26264a;
   --ds-shadow-panel: 0 20px 60px rgba(20, 20, 43, 0.18);
   --ds-shadow-fab: 0 8px 24px rgba(20, 20, 43, 0.22);
+  /* Feedback report (design_handoff_feedback_report) */
+  --ds-primary-deep: #3424c9;
+  --ds-read: #a855f7;
+  --ds-inverse: #14142b;
+  --ds-inverse-hover: #26264a;
+  --ds-inverse-text: #ffffff;
+  --ds-badge: #dcdce6;
+  --ds-cta: #14142b;
+  --ds-cta-hover: #26264a;
+  --ds-cta-border: #3a3a58;
+  --ds-cta-sub: #b9b9cf;
 }
 
 .dark {
@@ -480,6 +491,16 @@ button:disabled {
   --ds-fab-hover: #2a2a42;
   --ds-shadow-panel: 0 20px 60px rgba(0, 0, 0, 0.55);
   --ds-shadow-fab: 0 8px 24px rgba(0, 0, 0, 0.5);
+  --ds-primary-deep: #b3aaff;
+  --ds-read: #c084fc;
+  --ds-inverse: #ececf5;
+  --ds-inverse-hover: #ffffff;
+  --ds-inverse-text: #14142b;
+  --ds-badge: #2e2e48;
+  --ds-cta: #1f1f33;
+  --ds-cta-hover: #2a2a42;
+  --ds-cta-border: #3a3a58;
+  --ds-cta-sub: #a3a3bd;
 }
 
 @theme inline {
@@ -553,6 +574,16 @@ button:disabled {
   --color-ds-send-off: var(--ds-send-off);
   --color-ds-fab: var(--ds-fab);
   --color-ds-fab-hover: var(--ds-fab-hover);
+  --color-ds-primary-deep: var(--ds-primary-deep);
+  --color-ds-read: var(--ds-read);
+  --color-ds-inverse: var(--ds-inverse);
+  --color-ds-inverse-hover: var(--ds-inverse-hover);
+  --color-ds-inverse-text: var(--ds-inverse-text);
+  --color-ds-badge: var(--ds-badge);
+  --color-ds-cta: var(--ds-cta);
+  --color-ds-cta-hover: var(--ds-cta-hover);
+  --color-ds-cta-border: var(--ds-cta-border);
+  --color-ds-cta-sub: var(--ds-cta-sub);
 }
 
 /* ── Global base ──────────────────────────────────────────────────────────── */
@@ -1023,6 +1054,22 @@ html.dark [data-exam-look] .exam-answer {
   }
 }
 
+/* Words to learn (feedback report): the cards rise in one after another.
+   Each card sets --delay inline. Off for people who ask for less motion. */
+@media (prefers-reduced-motion: no-preference) {
+  .learn-card {
+    animation: learn-card-in 520ms cubic-bezier(0.16, 1, 0.3, 1) both;
+    animation-delay: var(--delay, 0ms);
+  }
+}
+
+@keyframes learn-card-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.98);
+  }
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .gs-db-welcome,
   .gs-db-stat,
@@ -1233,7 +1280,7 @@ html.tg-fullscreen [data-miniapp]::before {
   position: fixed;
   inset: 0 0 auto 0;
   height: var(--tg-top);
-  background: var(--mx-page);
+  background: var(--ma-bg);
   z-index: 30;
   opacity: 0;
   pointer-events: none;
@@ -1255,47 +1302,8 @@ html.tg-fullscreen .min-h-screen {
    design's values with the site's page colour and type; dark is the same
    roles on the site's slate. */
 [data-miniapp] {
-  --mx-page: var(--ds-bg);
-  --mx-card: #ffffff;
-  --mx-ink: #111827;
-  --mx-body: #1f2937;
-  --mx-body-2: #374151;
-  --mx-muted: #5b6172;
-  --mx-subtle: #7a8090;
-  --mx-icon: #9aa0ae;
-  --mx-border: #ecedf3;
-  --mx-border-2: #e3e5ec;
-  --mx-border-3: #e6e8ef;
-  --mx-divider: #f0f1f5;
-  --mx-badge: #f1f2f6;
-  --mx-track: #e9eaf0;
-  --mx-tab: #ffffff;
-  --mx-primary: #3f35c9;
-  --mx-primary-text: #3f35c9;
-  --mx-primary-dark: #2b22a8;
-  --mx-tint: #eeedfd;
-  --mx-tint-2: #f4f3ff;
-  --mx-tint-border: #d8d6fb;
-  --mx-ok: #16a34a;
-  --mx-ok-text: #15803d;
-  --mx-ok-strong: #166534;
-  --mx-ok-bg: #ecfdf3;
-  --mx-err: #dc2626;
-  --mx-err-text: #b42318;
-  --mx-err-strong: #991b1b;
-  --mx-err-bg: #fef3f2;
-  --mx-warn: #f5a524;
-  --mx-warn-text: #7a4a06;
-  --mx-warn-bg: #fff7e6;
-  --mx-yellow: #ffd66b;
-  --mx-dark-card: #111827;
-  --mx-dark-card-text: #c7c9d3;
-  --mx-disabled: #b9bdc9;
-  --mx-hero: linear-gradient(160deg, #4a40dc, #3a2fc4);
-  --mx-hero-shadow: 0 10px 30px -12px rgba(30, 27, 75, 0.25);
-  --mx-cta-shadow: 0 8px 20px -8px rgba(63, 53, 201, 0.6);
-  background: var(--mx-page);
-  color: var(--mx-ink);
+  background: var(--ma-bg);
+  color: var(--ma-text);
   /* The site's faces: Inter for text, Wix Madefor Display for screen titles
      (like the dashboard's font-display), drawn without font smoothing like
      the rest of the site. */
@@ -1306,49 +1314,82 @@ html.tg-fullscreen .min-h-screen {
 [data-miniapp] :is(h1, h2) {
   font-family: "Wix Madefor Display", "Inter", sans-serif;
 }
-.dark [data-miniapp] {
-  /* The site's dark palette (the --ds-* tokens). */
-  --mx-page: var(--ds-bg);
-  --mx-card: var(--ds-surface);
-  --mx-ink: var(--ds-ink);
-  --mx-body: var(--ds-ink-2);
-  --mx-body-2: #b8b8cf;
-  --mx-muted: var(--ds-muted);
-  --mx-subtle: var(--ds-muted);
-  --mx-icon: var(--ds-faint);
-  --mx-border: var(--ds-border);
-  --mx-border-2: var(--ds-border-hover);
-  --mx-border-3: var(--ds-border-hover);
-  --mx-divider: var(--ds-border-soft);
-  --mx-badge: var(--ds-raised);
-  --mx-track: var(--ds-border);
-  --mx-tab: var(--ds-raised);
-  --mx-primary: var(--ds-primary);
-  --mx-primary-text: #b9b2ff;
-  --mx-primary-dark: var(--ds-hero);
-  --mx-tint: rgba(123, 109, 255, 0.18);
-  --mx-tint-2: rgba(123, 109, 255, 0.12);
-  --mx-tint-border: rgba(123, 109, 255, 0.45);
-  --mx-ok: var(--ds-success);
-  --mx-ok-text: var(--ds-success);
-  --mx-ok-strong: #86efac;
-  --mx-ok-bg: rgba(52, 211, 153, 0.14);
-  --mx-err: var(--ds-danger);
-  --mx-err-text: var(--ds-danger);
-  --mx-err-strong: #fca5a5;
-  --mx-err-bg: rgba(248, 113, 113, 0.14);
-  --mx-warn-text: var(--ds-warning-text);
-  --mx-warn-bg: rgba(245, 192, 74, 0.14);
-  --mx-dark-card: #09090f;
-  --mx-dark-card-text: var(--ds-muted);
-  --mx-disabled: var(--ds-border-hover);
-  --mx-hero: linear-gradient(160deg, #4b3cf0, #3424c9);
-  --mx-hero-shadow: 0 10px 30px -12px rgba(0, 0, 0, 0.6);
-  --mx-cta-shadow: 0 8px 20px -8px rgba(0, 0, 0, 0.6);
-}
 .mx-mono {
   font-family: "IBM Plex Mono", ui-monospace, monospace;
   font-weight: 500;
+}
+
+/* ── Mini App redesign (handoff "design_handoff_mini_app") ────────────────
+   --ma-* are the README's design tokens. The handoff is dark only: dark is
+   its exact values, light the same roles on the site's light ground. The
+   week card stays indigo with white text in both. */
+[data-miniapp] {
+  --ma-bg: #f6f6f9;
+  --ma-surface: #ffffff;
+  --ma-raised: #f3f3f8;
+  --ma-line: #e4e4ee;
+  --ma-divide: #eeeef4;
+  --ma-tabbar: #ffffff;
+  --ma-tabbar-line: #e4e4ee;
+  --ma-nav-idle: #85859e;
+  --ma-text: #14142b;
+  --ma-text-2: #3b3b55;
+  --ma-muted: #67677f;
+  --ma-faint: #9a9ab5;
+  --ma-indigo: #4b3cf0;
+  --ma-btn: #4b3cf0;
+  --ma-soft: #eeecff;
+  --ma-lilac: #4b3cf0;
+  --ma-lilac-2: #4b3cf0;
+  --ma-lime: #c8f03c;
+  --ma-ok: #2fbf8a;
+  --ma-ok-bg: #e5f7ef;
+  --ma-ok-line: #bfe9d6;
+  --ma-ok-text: #0b8558;
+  --ma-ok-text-2: #0a6646;
+  --ma-err: #f0646a;
+  --ma-err-bg: #fdecee;
+  --ma-err-text: #c4303a;
+  --ma-err-text-2: #9b1f29;
+  --ma-warn: #e0a100;
+  --ma-warn-bg: #fff4d6;
+  --ma-warn-text: #7a5600;
+  --ma-on-mark: #0f0f1a;
+  --ma-cta-shadow: 0 8px 20px -8px rgba(75, 60, 240, 0.5);
+}
+.dark [data-miniapp] {
+  --ma-bg: #0f0f1a;
+  --ma-surface: #171726;
+  --ma-raised: #1f1f33;
+  --ma-line: #2a2a42;
+  --ma-divide: #22223a;
+  --ma-tabbar: #141420;
+  --ma-tabbar-line: #22222e;
+  --ma-nav-idle: #7a7a96;
+  --ma-text: #ececf5;
+  --ma-text-2: #c9c9dc;
+  --ma-muted: #9a9ab5;
+  --ma-faint: #6b6b85;
+  --ma-indigo: #4b3cf0;
+  --ma-btn: #7c6df5;
+  --ma-soft: #26224a;
+  --ma-lilac: #c4beff;
+  --ma-lilac-2: #a39bff;
+  --ma-lime: #c8f03c;
+  --ma-ok: #2fbf8a;
+  --ma-ok-bg: #123b2e;
+  --ma-ok-line: #1d4a3a;
+  --ma-ok-text: #6ee7b7;
+  --ma-ok-text-2: #b6f2d6;
+  --ma-err: #f0646a;
+  --ma-err-bg: #3a1d24;
+  --ma-err-text: #ff9ea2;
+  --ma-err-text-2: #ffc9cb;
+  --ma-warn: #e0a100;
+  --ma-warn-bg: #3d3214;
+  --ma-warn-text: #ffd666;
+  --ma-on-mark: #0f0f1a;
+  --ma-cta-shadow: 0 8px 20px -8px rgba(0, 0, 0, 0.6);
 }
 
 /* Mini App motion: quick and small, and none at all with reduced motion.

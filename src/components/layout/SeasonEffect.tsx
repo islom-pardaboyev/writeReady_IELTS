@@ -35,7 +35,8 @@ class QuietBoundary extends Component<{ children: ReactNode }, { failed: boolean
 /**
  * The season decoration from Admin -> Settings: falling leaves in autumn mode,
  * falling snow in winter mode. Shown on every page except the writing modes
- * (everything under /writing/), which stay clean for the exam. It never takes
+ * (everything under /writing/), which stay clean for the exam, and the
+ * Telegram Mini App's home (/app). It never takes
  * clicks, screen readers skip it, and visitors who ask their device for less
  * motion get none at all.
  */
@@ -45,7 +46,8 @@ export function SeasonEffect() {
   const reduced = useReducedMotion();
   const { resolvedTheme } = useTheme();
 
-  if (vibe === 'off' || reduced || pathname.startsWith('/writing/')) return null;
+  // The Telegram Mini App (/app) stays clean too: the falling flakes hurt its readability (handoff "design_handoff_mini_app").
+  if (vibe === 'off' || reduced || pathname.startsWith('/writing/') || pathname === '/app') return null;
 
   return (
     <QuietBoundary>

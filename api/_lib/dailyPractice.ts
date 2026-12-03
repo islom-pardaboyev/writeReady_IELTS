@@ -262,6 +262,27 @@ export function updateMissed(missed: string[], id: string, right: boolean): stri
   return right ? rest : [...rest, id].slice(-MAX_MISSED);
 }
 
+/**
+ * The wrong option picked for each question still in the "got it wrong" list,
+ * as "id:option" (the Mini App's "You chose"). `missed` is the list after
+ * this answer: entries for questions that left it are dropped.
+ */
+export function updatePicks(picks: string[], missed: string[], id: string, chosen: number, right: boolean): string[] {
+  const keep = picks.filter((p) => {
+    const q = p.slice(0, p.lastIndexOf(':'));
+    return q !== id && missed.includes(q);
+  });
+  return right ? keep : [...keep, `${id}:${chosen}`];
+}
+
+/** The wrong option kept for a question, or null when none was kept (mistakes made before picks were kept). */
+export function pickOf(picks: string[] | undefined, id: string): number | null {
+  const hit = (picks ?? []).find((p) => p.slice(0, p.lastIndexOf(':')) === id);
+  if (!hit) return null;
+  const n = Number(hit.slice(hit.lastIndexOf(':') + 1));
+  return [0, 1, 2].includes(n) ? n : null;
+}
+
 interface Streak { streak: number; lastAnswerDay: string | null }
 
 /** The streak after answering on `today`: only the first answer of a day counts. */

@@ -48,6 +48,8 @@ export interface VocabWord {
   word: string;
   pos: string;
   meaning: string;
+  /** The Uzbek translation, when the topic has one; the server sends it only with the field in the admin data. */
+  uz?: string;
   example: string;
   warning?: string;
 }

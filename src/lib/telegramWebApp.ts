@@ -58,6 +58,14 @@ export interface TelegramWebApp {
   openTelegramLink(url: string): void;
   setHeaderColor(color: string): void;
   setBackgroundColor(color: string): void;
+  /** Bot API 7.10+. */
+  setBottomBarColor?(color: string): void;
+  /** Bot API 6.1+. */
+  HapticFeedback?: {
+    notificationOccurred(type: 'error' | 'success' | 'warning'): void;
+    impactOccurred(style: 'light' | 'medium' | 'heavy' | 'rigid' | 'soft'): void;
+    selectionChanged(): void;
+  };
   onEvent(event: string, cb: (payload?: unknown) => void): void;
   offEvent(event: string, cb: (payload?: unknown) => void): void;
   BackButton: TelegramButton;
@@ -271,6 +279,12 @@ export function matchTelegramColours(app: TelegramWebApp): void {
     app.setHeaderColor(hex);
     app.setBackgroundColor(hex);
   } catch { /* older Telegram versions: their own colour stays */ }
+  // The Mini App's tab bar sits at the bottom: Telegram's bottom strip takes its colour.
+  const mini = document.querySelector('[data-miniapp]');
+  const bar = mini ? getComputedStyle(mini).getPropertyValue('--ma-tabbar').trim() : '';
+  try {
+    if (bar && app.isVersionAtLeast('7.10')) app.setBottomBarColor?.(bar);
+  } catch { /* older Telegram versions */ }
 }
 
 /** Back to the top at once. The site's smooth scrolling would glide while the screen underneath is swapped, and stop part-way down the new one. */
