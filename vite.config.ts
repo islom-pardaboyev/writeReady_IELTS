@@ -211,5 +211,20 @@ export default defineConfig({
     rollupOptions: {
       external: ['firebase-admin'],
     },
+    rolldownOptions: {
+      output: {
+        // Fewer, larger shared files. Each lucide icon and each React piece used to be its
+        // own tiny file (about 40 small requests on the first visit); a slow connection
+        // queued them one after another, so the page waited seconds before it could draw.
+        codeSplitting: {
+          groups: [
+            { name: 'react-vendor', test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/, priority: 20 },
+            { name: 'icons', test: /node_modules[\\/]lucide-react[\\/]/, priority: 10 },
+            { name: 'firebase', test: /node_modules[\\/](firebase|@firebase)[\\/]/, priority: 15 },
+            { name: 'radix', test: /node_modules[\\/](@radix-ui|class-variance-authority|clsx|tailwind-merge)[\\/]/, priority: 5 },
+          ],
+        },
+      },
+    },
   },
 });
