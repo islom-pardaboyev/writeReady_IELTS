@@ -485,6 +485,7 @@ export default function CenterAdminPage() {
         description="Invite your students and follow their results."
         loginLabel="Username"
         onSubmit={login}
+        footer="Forgot your password? Ask WriteReady for a new setup link."
       />
     );
   }

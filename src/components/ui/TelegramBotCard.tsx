@@ -24,7 +24,7 @@ function wasHidden(): boolean {
  *
  * `compact`: the narrow dashboard column, where the card stacks and says less.
  */
-export function TelegramBotCard({ paidPlan, compact = false }: { paidPlan: boolean; compact?: boolean }) {
+export function TelegramBotCard({ paidPlan, compact = false, variant }: { paidPlan: boolean; compact?: boolean; variant?: 'dashboard' }) {
   const [hidden, setHidden] = useState(wasHidden);
   // Admin -> Telegram bot: hidden from the site until the admin announces it.
   const botShown = useShowTelegramBot();
@@ -38,6 +38,39 @@ export function TelegramBotCard({ paidPlan, compact = false }: { paidPlan: boole
       /* it shows again on the next visit */
     }
   };
+
+  if (variant === 'dashboard') {
+    return (
+      <section aria-labelledby="tg-card-title" className="gs-db-stat flex items-start gap-[12px] rounded-[16px] border border-ds-telegram-border bg-ds-telegram-bg p-[16px]">
+        <span aria-hidden="true" className="grid size-[36px] shrink-0 place-items-center rounded-full bg-ds-telegram text-white">
+          <Send size={19} className="-translate-x-px translate-y-px" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <h2 id="tg-card-title" className="m-0 text-[14px] font-bold text-ds-ink">Check essays from Telegram</h2>
+          <p className="m-0 mt-[2px] text-[13px] leading-[1.45] text-ds-telegram-text">
+            {paidPlan ? '1 free check a week, plus a daily Writing question.' : 'Check an essay from your phone, plus a daily Writing question.'}
+          </p>
+          <a
+            href={TELEGRAM_BOT_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="mt-[8px] inline-block text-[13px] font-bold text-ds-telegram-link no-underline hover:underline"
+          >
+            Open the bot ↗<span className="sr-only"> (opens in a new tab)</span>
+          </a>
+        </div>
+        <button
+          type="button"
+          onClick={hide}
+          title="Dismiss"
+          aria-label="Hide this card"
+          className="grid size-[28px] shrink-0 cursor-pointer place-items-center rounded-[6px] border-0 bg-transparent text-ds-telegram-close transition-colors hover:bg-ds-telegram-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-primary"
+        >
+          <X size={18} aria-hidden="true" />
+        </button>
+      </section>
+    );
+  }
 
   if (compact) {
     return (

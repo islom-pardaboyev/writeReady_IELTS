@@ -6,6 +6,7 @@ import type { ExamQuestion } from "@shared/vocab/model";
 import { newId } from "./draft";
 import type { TabProps } from "./TopicEditor";
 import { AddButton, Card, DeleteLink, Labeled, Select, TextArea, TextInput, TINT, TINT_BORDER } from "./ui";
+import { NumberInput } from "@/components/ui/number-input";
 
 export function ExamTab({ draft, setDraft, confirm }: TabProps) {
   const set = (id: string, patch: Partial<ExamQuestion>) =>
@@ -60,13 +61,13 @@ export function ExamTab({ draft, setDraft, confirm }: TabProps) {
               </div>
               <label className={cn("flex items-center gap-2.5 text-[13px] text-[var(--text-primary)]", !q.mock_enabled && "opacity-50")}>
                 Time limit
-                <TextInput
-                  type="number"
+                <NumberInput
+                  component={TextInput}
                   min={0}
                   max={180}
                   disabled={!q.mock_enabled}
                   value={q.time_limit_min}
-                  onChange={(e) => set(q.id, { time_limit_min: Math.max(0, Math.min(180, Math.round(Number(e.target.value) || 0))) })}
+                  onValueChange={(n) => set(q.id, { time_limit_min: Math.min(180, n ?? 0) })}
                   className="h-9 w-16 rounded-[10px] px-2.5 font-semibold"
                 />
                 min

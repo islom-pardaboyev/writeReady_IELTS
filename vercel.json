@@ -21,11 +21,12 @@
     { "source": "/api/question-bot", "destination": "/api/combined?route=question-bot" },
     { "source": "/api/vocab-admin", "destination": "/api/combined?route=vocab-admin" },
     { "source": "/api/bot-update-notice", "destination": "/api/combined?route=bot-update-notice" },
+    { "source": "/api/staff-setup", "destination": "/api/combined?route=staff-setup" },
     { "source": "/api/(.*)", "destination": "/api/$1" },
 
     { "source": "/", "destination": "/index.html" },
     { "source": "/(auth|dashboard|pricing|account|admin|center-admin|teacher-portal|blog|privacy|terms|faq|app|results)", "destination": "/index.html" },
-    { "source": "/(feedback|human-review|blog|tg|join|admin)/([^/]+)", "destination": "/index.html" },
+    { "source": "/(feedback|human-review|blog|tg|join|setup|admin)/([^/]+)", "destination": "/index.html" },
     { "source": "/admin/vocabulary/([^/]+)", "destination": "/index.html" },
     { "source": "/writing/(mock|practice|relax|quick|report-quick|report-mock)", "destination": "/index.html" },
     { "source": "/(v|V)", "destination": "/index.html" },

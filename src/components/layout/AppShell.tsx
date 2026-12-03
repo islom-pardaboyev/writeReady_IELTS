@@ -67,17 +67,21 @@ export function AppShell({ children, minimal = false }: AppShellProps) {
   return (
     <SidebarProvider>
       <SkipLink />
-      <div className="flex min-h-screen bg-[var(--bg-base)] text-[var(--text-primary)]">
+      <div className="flex min-h-screen bg-ds-bg text-ds-ink">
         <AppSidebar />
         {/* The window scrolls these pages, not the inset, so the inset must not
             be a scroll container: its overflow-y-auto made every sticky element
             inside (this top bar, the My Account card) scroll away. Clip still
             stops wide content from scrolling the page sideways. */}
         <SidebarInset className="overflow-x-clip overflow-y-visible">
-          <div className="md:hidden sticky top-0 z-20 flex items-center px-3 py-2 bg-[var(--bg-card)]/95 backdrop-blur-[8px] border-b border-[var(--border-color)]">
-            <SidebarTrigger />
+          <div className="md:hidden sticky top-0 z-20 flex items-center gap-2 px-3 py-2 bg-ds-surface/95 backdrop-blur-[8px] border-b border-ds-border">
+            <SidebarTrigger className="text-ds-ink-2 dark:text-ds-ink-2 hover:bg-ds-nav-hover dark:hover:bg-ds-nav-hover" />
+            <Link to="/dashboard" className="flex items-center gap-2 no-underline">
+              <img src={Logo} width={24} height={24} alt="" className="rounded-[7px]" />
+              <span className="font-display text-[15px] font-extrabold tracking-[-0.01em] text-ds-ink">WriteReady</span>
+            </Link>
           </div>
-          <main id="main-content" tabIndex={-1} className="outline-none flex-1 bg-[var(--bg-base)] pb-20">{children}</main>
+          <main id="main-content" tabIndex={-1} className="outline-none flex-1 bg-ds-bg pb-20">{children}</main>
         </SidebarInset>
       </div>
       <ChatBot />

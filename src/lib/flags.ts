@@ -2,8 +2,8 @@ import { doc, getDoc, setDoc, type Firestore } from 'firebase/firestore';
 
 /**
  * config/featureFlags, read once and shared. A writing page asked for it up to
- * five times (the Human Check flag, its price and fee, the prompts version in
- * src/lib/promptCache.ts, and the score test in src/lib/scoreTest.ts), one
+ * five times (the prompts version in src/lib/promptCache.ts, and the score
+ * test in src/lib/scoreTest.ts), one
  * Firestore read each. Now the first
  * ask reads it and the rest reuse that for a few minutes. Kept per database,
  * because the admin panel signs in on its own one (adminDb).

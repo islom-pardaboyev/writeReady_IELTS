@@ -280,7 +280,7 @@ export function InviteLinkPanel({ centerId, centerName, confirm, onJoined }: Pro
                 </a>
               </Button>
               <Button variant="outline" onClick={() => setQrOpen(true)}>
-                <Maximize2 aria-hidden="true" /> Show QR full screen
+                <Maximize2 aria-hidden="true" /> Show full screen image
               </Button>
             </div>
             <p className="mt-3.5 max-w-[48ch] text-xs leading-relaxed text-[var(--text-secondary)]">
@@ -387,17 +387,26 @@ export function InviteLinkPanel({ centerId, centerName, confirm, onJoined }: Pro
       )}
 
       <Dialog open={qrOpen && !!invite} onOpenChange={setQrOpen}>
-        <DialogContent className="max-w-md items-center text-center">
-          <DialogHeader className="items-center text-center">
+        {/* Fills the whole screen on a white ground, so a screenshot holds only the code. */}
+        <DialogContent className="inset-0 left-0 top-0 h-dvh w-screen max-w-none translate-x-0 translate-y-0 gap-0 rounded-none border-0 bg-white p-0 text-neutral-900">
+          <DialogHeader className="sr-only">
             <DialogTitle>Join {centerName}</DialogTitle>
             <DialogDescription>
               Point your phone's camera at the code{live ? <>. Open for <span className="font-mono">{mmss(remaining)}</span>.</> : ". This link has ended."}
             </DialogDescription>
           </DialogHeader>
-          <div className="mx-auto rounded-3xl bg-white p-5">
-            <QrCode text={link} size={Math.min(320, Math.max(180, (typeof window === "undefined" ? 320 : window.innerWidth) - 120))} label="QR code for the invite link" />
+          <div className="flex h-full w-full flex-col items-center justify-center gap-5 p-4 text-center">
+            <QrCode
+              text={link}
+              size={Math.max(200, Math.min(window.innerWidth, window.innerHeight) - 140)}
+              label="QR code for the invite link"
+            />
+            <p className="break-all font-mono text-base text-neutral-700">{shown}</p>
+            <p className="text-sm text-neutral-600">
+              Join {centerName}
+              {live ? <> · open for <span className="font-mono">{mmss(remaining)}</span></> : " · this link has ended"}
+            </p>
           </div>
-          <p className="break-all font-mono text-sm text-[var(--text-secondary)]">{shown}</p>
         </DialogContent>
       </Dialog>
     </>

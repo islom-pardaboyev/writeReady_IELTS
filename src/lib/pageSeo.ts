@@ -88,6 +88,7 @@ const PATTERNS: [RegExp, string][] = [
   [/^\/feedback\/[^/]+$/, '/feedback/:id'],
   [/^\/human-review\/[^/]+$/, '/human-review/:id'],
   [/^\/join\/[^/]+$/, '/join/:token'],
+  [/^\/setup\/[^/]+$/, '/setup/:token'],
   [/^\/tg\/[^/]+$/, '/tg/:code'],
   [/^\/v(\/[^/]+)?$/i, '/v/:code'],
   [/^\/blog\/[^/]+$/, '/blog/:slug'],

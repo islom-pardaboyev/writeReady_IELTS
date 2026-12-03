@@ -22,7 +22,6 @@ import { HomeRoute } from './components/layout/HomeRoute';
 // would show a loading spinner over them while its code downloads.
 import { QuestionPage, QuestionsIndexPage } from './pages/questions/QuestionPages';
 import { LogoLoader } from '@/components/ui/LogoLoader';
-import { AccentPainter } from '@/lib/appearance';
 import { SeasonEffect } from '@/components/layout/SeasonEffect';
 
 // The landing page (with its animation library) and the sign-in page are
@@ -48,8 +47,6 @@ const Relax = lazy(() => import('./pages/writing/Relax'));
 const Quick = lazy(() => import('./pages/writing/Quick'));
 const Admin = lazy(() => import('./pages/writing/AdminPage'));
 const CenterAdminPage = lazy(() => import('./pages/CenterAdminPage'));
-const TeacherPortalPage = lazy(() => import('./pages/TeacherPortalPage'));
-const HumanReviewPage = lazy(() => import('./pages/HumanReviewPage').then(m => ({ default: m.HumanReviewPage })));
 const BlogIndexPage = lazy(() => import('./pages/blog/BlogIndexPage').then(m => ({ default: m.BlogIndexPage })));
 const BlogPostPage = lazy(() => import('./pages/blog/BlogPostPage').then(m => ({ default: m.BlogPostPage })));
 const PrivacyPolicyPage = lazy(() => import('./pages/legal/PrivacyPolicyPage').then(m => ({ default: m.PrivacyPolicyPage })));
@@ -59,6 +56,7 @@ const ResultsPage = lazy(() => import('./pages/ResultsPage').then(m => ({ defaul
 const VerifyPage = lazy(() => import('./pages/VerifyPage').then(m => ({ default: m.VerifyPage })));
 const TelegramLinkPage = lazy(() => import('./pages/TelegramLinkPage').then(m => ({ default: m.TelegramLinkPage })));
 const JoinPage = lazy(() => import('./pages/JoinPage').then(m => ({ default: m.JoinPage })));
+const StaffSetupPage = lazy(() => import('./pages/StaffSetupPage').then(m => ({ default: m.StaffSetupPage })));
 const SupportPage = lazy(() => import('./pages/SupportPage').then(m => ({ default: m.SupportPage })));
 const TelegramAppPage = lazy(() => loadTelegramApp().then(m => ({ default: m.TelegramAppPage })));
 const LevelTestPage = lazy(() => import('./pages/LevelTestPage').then(m => ({ default: m.LevelTestPage })));
@@ -77,9 +75,6 @@ export default function App() {
   return (
     <AuthProvider>
       <BrowserRouter>
-        {/* Outside the maintenance gate, so the maintenance page and the staff
-            portals get the right colour too. */}
-        <AccentPainter />
         {/* Admin -> Settings -> Season decoration. Skips the writing modes itself. */}
         <SeasonEffect />
         {/* Inside the router so a crashed page can still offer a way back,
@@ -110,6 +105,7 @@ export default function App() {
             <Route path="/app" element={withSuspense(<TelegramAppPage />)} />
             <Route path="/tg/:code" element={withSuspense(<TelegramLinkPage />)} />
             <Route path="/join/:token" element={withSuspense(<JoinPage />)} />
+            <Route path="/setup/:token" element={withSuspense(<StaffSetupPage />)} />
             <Route path="/level-test" element={withSuspense(<LevelTestPage />)} />
             <Route path="/pricing" element={withSuspense(<PricingPage />)} />
             <Route path="/account" element={withSuspense(<AccountPage />)} />
@@ -118,8 +114,6 @@ export default function App() {
             {/* Admin -> Vocabulary -> one topic's editor. vercel.json sends this address to the app too. */}
             <Route path="/admin/vocabulary/:topicId" element={withSuspense(<Admin />)} />
             <Route path="/center-admin" element={withSuspense(<CenterAdminPage />)} />
-            <Route path="/teacher-portal" element={withSuspense(<TeacherPortalPage />)} />
-            <Route path="/human-review/:id" element={withSuspense(<HumanReviewPage />)} />
             <Route path="/writing/mock" element={withSuspense(<Mock />)} />
             <Route path="/writing/practice" element={withSuspense(<Practice />)} />
             <Route path="/writing/relax" element={withSuspense(<Relax />)} />

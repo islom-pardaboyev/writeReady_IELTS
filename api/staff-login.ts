@@ -1,8 +1,9 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
-import { getFirestore, FieldValue } from 'firebase-admin/firestore';
-import { getAuth } from 'firebase-admin/auth';
+import { getFirestore, FieldValue, type Firestore } from 'firebase-admin/firestore';
+import { getAuth, type Auth } from 'firebase-admin/auth';
 import { createHash, randomBytes, timingSafeEqual } from 'crypto';
 import { initFirebase, type StaffClaims } from './_lib/shared.js';
+import { checkPassword, staffAuthId } from './_lib/staffSetup.js';
 
 // Server-side credential check for the admin / learning-center / teacher
 // panels, which all live on the isolated `admin-panel` secondary Firebase
@@ -45,8 +46,7 @@ const FAILURE_WINDOW_MS = 15 * 60 * 1000;
 // this server can put claims in a token, while an email can be changed from
 // the browser on some Firebase settings. The email-code sign-in mints tokens
 // with no claims, so a student is never staff whatever their address says.
-async function mintCustomTokenForEmail(email: string, claims: StaffClaims): Promise<string> {
-  const auth = getAuth();
+async function mintCustomTokenForEmail(auth: StaffAuth, email: string, claims: StaffClaims): Promise<string> {
   let uid: string;
   try {
     uid = (await auth.getUserByEmail(email)).uid;
@@ -57,12 +57,12 @@ async function mintCustomTokenForEmail(email: string, claims: StaffClaims): Prom
 }
 
 /** Whether the request carries the site owner's verified sign-in on the main site. */
-async function ownerSignedIn(req: VercelRequest): Promise<boolean> {
+async function ownerSignedIn(auth: StaffAuth, req: VercelRequest): Promise<boolean> {
   const header = req.headers.authorization ?? '';
   const token = header.startsWith('Bearer ') ? header.slice(7) : '';
   if (!token) return false;
   try {
-    const d = await getAuth().verifyIdToken(token);
+    const d = await auth.verifyIdToken(token);
     return d.email_verified === true && (d.email ?? '').toLowerCase() === OWNER_EMAIL;
   } catch {
     return false;
@@ -83,13 +83,12 @@ function clientKey(req: VercelRequest): string {
   return `ip_${createHash('sha256').update(ip || 'unknown').digest('hex').slice(0, 24)}`;
 }
 
-async function isLockedOut(key: string): Promise<boolean> {
-  const d = (await getFirestore().collection('login_limits').doc(key).get()).data();
+async function isLockedOut(db: Firestore, key: string): Promise<boolean> {
+  const d = (await db.collection('login_limits').doc(key).get()).data();
   return !!d && Date.now() - Number(d.windowStart) < FAILURE_WINDOW_MS && Number(d.count) >= MAX_FAILURES;
 }
 
-async function recordFailure(key: string): Promise<void> {
-  const db = getFirestore();
+async function recordFailure(db: Firestore, key: string): Promise<void> {
   const ref = db.collection('login_limits').doc(key);
   await db.runTransaction(async (tx) => {
     const d = (await tx.get(ref)).data();
@@ -98,17 +97,44 @@ async function recordFailure(key: string): Promise<void> {
   });
 }
 
-/** The teacher with this login, from teacherAuth, or from an old public profile. */
-async function findTeacherLogin(login: string) {
-  const db = getFirestore();
+/**
+ * The teacher with this login, from teacherAuth, or from an old public profile.
+ * Only the login is used: passwords are checked against staffAuth.
+ */
+async function findTeacherLogin(db: Firestore, login: string) {
   const auth = await db.collection('teacherAuth').where('login', '==', login).limit(1).get();
-  if (!auth.empty) return { teacherId: auth.docs[0].id, password: auth.docs[0].data().password, legacy: false };
+  if (!auth.empty) return { teacherId: auth.docs[0].id, legacy: false };
   const legacy = await db.collection('teachers').where('login', '==', login).limit(1).get();
-  if (!legacy.empty) return { teacherId: legacy.docs[0].id, password: legacy.docs[0].data().password, legacy: true };
+  if (!legacy.empty) return { teacherId: legacy.docs[0].id, legacy: true };
   return null;
 }
 
-export default async function handler(req: VercelRequest, res: VercelResponse) {
+type StaffAuth = Pick<Auth, 'getUserByEmail' | 'createUser' | 'createCustomToken' | 'verifyIdToken'>;
+
+interface LoginDeps {
+  init: () => void;
+  db: () => Firestore;
+  auth: () => StaffAuth;
+}
+
+/**
+ * Whether the password is the one this teacher or center chose
+ * (`staffAuth/{kind}_{id}`, a scrypt hash). The old plain `password` fields are
+ * never read: since 2026-12-03 every partner sets their own password through
+ * a setup link (api/_lib/routes/staffSetup.ts).
+ */
+async function partnerPasswordOk(db: Firestore, kind: 'center' | 'teacher', id: string, password: string): Promise<boolean> {
+  const rec = (await db.collection('staffAuth').doc(staffAuthId(kind, id)).get()).data();
+  return checkPassword(password, rec);
+}
+
+export default createHandler({ init: initFirebase, db: getFirestore, auth: getAuth });
+
+export function createHandler(deps: LoginDeps) {
+  return (req: VercelRequest, res: VercelResponse) => handle(deps, req, res);
+}
+
+async function handle(deps: LoginDeps, req: VercelRequest, res: VercelResponse) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
@@ -116,7 +142,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method === 'OPTIONS') return res.status(200).end();
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
 
-  try { initFirebase(); } catch (e: unknown) {
+  try { deps.init(); } catch (e: unknown) {
     console.error('staff-login: Firebase init failed:', e);
     return res.status(500).json({ error: 'The sign-in service could not start. Try again in a minute.' });
   }
@@ -126,11 +152,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return res.status(400).json({ error: 'login and password are required.' });
   }
   const trimmedLogin = login.trim();
-  const db = getFirestore();
+  const db = deps.db();
+  const auth = deps.auth();
 
   const key = clientKey(req);
   try {
-    if (await isLockedOut(key)) {
+    if (await isLockedOut(db, key)) {
       return res.status(429).json({ error: 'Too many wrong passwords. Wait 15 minutes and try again.' });
     }
   } catch (e) {
@@ -138,7 +165,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
 
   const fail = async (status: number, error: string) => {
-    await recordFailure(key).catch((e) => console.error('staff-login: could not record a failure:', e));
+    await recordFailure(db, key).catch((e) => console.error('staff-login: could not record a failure:', e));
     return res.status(status).json({ error });
   };
 
@@ -150,10 +177,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const adminPassword = process.env.ADMIN_PASSWORD;
     // The owner check comes first and always runs, so a right password with
     // no owner session answers in the same time as a wrong password.
-    const owner = await ownerSignedIn(req);
+    const owner = await ownerSignedIn(auth, req);
     const passwordOk = !!adminLogin && !!adminPassword && trimmedLogin === adminLogin && sameSecret(adminPassword, password);
     if (passwordOk && owner) {
-      const customToken = await mintCustomTokenForEmail(ADMIN_FB_EMAIL, { staff: 'admin' });
+      const customToken = await mintCustomTokenForEmail(auth, ADMIN_FB_EMAIL, { staff: 'admin' });
       return res.status(200).json({ role: 'admin', customToken });
     }
     if (passwordOk) {
@@ -170,18 +197,18 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     } else {
       const centerDoc = snap.docs[0];
       const data = centerDoc.data();
-      if (!sameSecret(data.password, password)) {
+      if (!(await partnerPasswordOk(db, 'center', centerDoc.id, password))) {
         if (role === 'center') return fail(401, 'Incorrect login or password.');
       } else {
-        const customToken = await mintCustomTokenForEmail(`${CENTER_FB_PREFIX}${centerDoc.id}@writeready.internal`, { staff: 'center', centerId: centerDoc.id });
+        const customToken = await mintCustomTokenForEmail(auth, `${CENTER_FB_PREFIX}${centerDoc.id}@writeready.internal`, { staff: 'center', centerId: centerDoc.id });
         return res.status(200).json({ role: 'center', customToken, centerId: centerDoc.id, centerName: data.name ?? 'Center' });
       }
     }
   }
 
   if (role === 'teacher') {
-    const found = await findTeacherLogin(trimmedLogin);
-    if (!found || !sameSecret(found.password, password)) return fail(401, 'Incorrect login or password.');
+    const found = await findTeacherLogin(db, trimmedLogin);
+    if (!found || !(await partnerPasswordOk(db, 'teacher', found.teacherId, password))) return fail(401, 'Incorrect login or password.');
     const teacherRef = db.collection('teachers').doc(found.teacherId);
     const teacher = await teacherRef.get();
     if (!teacher.exists) return fail(401, 'Incorrect login or password.');
@@ -191,11 +218,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       // Move this login off the public profile now. One batch, so it is
       // never lost half way; if it fails, the admin panel moves it later.
       const batch = db.batch();
-      batch.set(db.collection('teacherAuth').doc(found.teacherId), { login: trimmedLogin, password: found.password }, { merge: true });
+      batch.set(db.collection('teacherAuth').doc(found.teacherId), { login: trimmedLogin }, { merge: true });
       batch.update(teacherRef, { login: FieldValue.delete(), password: FieldValue.delete() });
       await batch.commit().catch((e) => console.error('staff-login: could not move a teacher login:', e));
     }
-    const customToken = await mintCustomTokenForEmail(`${TEACHER_FB_PREFIX}${found.teacherId}@writeready.internal`, { staff: 'teacher', teacherId: found.teacherId });
+    const customToken = await mintCustomTokenForEmail(auth, `${TEACHER_FB_PREFIX}${found.teacherId}@writeready.internal`, { staff: 'teacher', teacherId: found.teacherId });
     return res.status(200).json({ role: 'teacher', customToken, teacherId: found.teacherId, teacherName: data.name ?? 'Teacher' });
   }
 

@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/Button";
-import { Input } from "@/components/ui/input";
 import { Field, Notice } from "@/components/staff/parts";
 import { loadSiteStatsAdmin, saveSiteStats, type SiteStatsAdmin } from "@/lib/siteStats";
+import { NumberInput } from '@/components/ui/number-input';
 
 /**
  * Admin -> Settings -> Home page numbers. The two figures on the home page's
@@ -55,10 +55,10 @@ export function SiteStatsControl() {
     <section className="overflow-hidden rounded-xl border border-[var(--border-color)] bg-[var(--bg-card)]">
       <div className="grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-4 px-5 py-4">
         <Field label="Students signed up" htmlFor="stat-students" hint={data ? `Leave empty to show the real count (${data.real.students.toLocaleString("en-US")})` : "Loading…"}>
-          <Input id="stat-students" name="stat-students" inputMode="numeric" autoComplete="off" placeholder={data ? String(data.real.students) : ""} value={students} onChange={(e) => setStudents(e.target.value)} />
+          <NumberInput id="stat-students" name="stat-students" autoComplete="off" placeholder={data ? String(data.real.students) : ""} value={students} onValueChange={(n) => setStudents(n === null ? "" : String(n))} />
         </Field>
         <Field label="Real exam questions" htmlFor="stat-questions" hint={data ? `Leave empty to show the real count (${data.real.questions.toLocaleString("en-US")})` : "Loading…"}>
-          <Input id="stat-questions" name="stat-questions" inputMode="numeric" autoComplete="off" placeholder={data ? String(data.real.questions) : ""} value={questions} onChange={(e) => setQuestions(e.target.value)} />
+          <NumberInput id="stat-questions" name="stat-questions" autoComplete="off" placeholder={data ? String(data.real.questions) : ""} value={questions} onValueChange={(n) => setQuestions(n === null ? "" : String(n))} />
         </Field>
       </div>
       <div className="flex flex-wrap items-center justify-end gap-3 border-t border-[var(--ad-divider)] bg-[var(--ad-surface)] px-5 py-3">

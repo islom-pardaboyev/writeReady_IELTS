@@ -16,6 +16,10 @@ import {
 import { TELEGRAM_CHANNEL_URL } from '@/lib/links';
 import { NOTIFICATIONS_CHANGED } from '@/lib/notificationEvents';
 import { cn } from '@/lib/utils';
+import { isPaidPlan } from '@/lib/plans';
+import { doc, updateDoc } from 'firebase/firestore';
+import { X } from 'lucide-react';
+import { db } from '../../firebase/config';
 
 function relativeTime(d: Date | null): string {
   if (!d) return '';
@@ -102,29 +106,29 @@ function NotificationRow({ n }: { n: Notification }) {
     <>
       <span
         className={cn(
-          'mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full',
-          unread ? 'bg-[var(--accent)] text-[var(--accent-foreground)]' : 'bg-[var(--bg-subtle)] text-[var(--text-secondary)]',
+          'mt-0.5 flex size-[32px] shrink-0 items-center justify-center rounded-[9px]',
+          unread ? 'bg-ds-primary-soft text-ds-primary-text' : 'bg-ds-chip text-ds-subtle',
         )}
       >
         <Icon size={15} aria-hidden />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block break-words text-sm leading-5 text-[var(--text-primary)]">{title}</span>
+        <span className="block break-words text-[13px] leading-[1.45] text-ds-ink">{title}</span>
         {body && (
-          <span className="mt-0.5 line-clamp-2 break-words text-xs leading-[18px] text-[var(--text-secondary)]">{body}</span>
+          <span className="mt-[2px] line-clamp-2 break-words text-[12px] leading-[1.45] text-ds-muted">{body}</span>
         )}
-        <span className="mt-1 block text-xs text-[var(--text-secondary)]" title={n.createdAt?.toLocaleString('en-GB')}>
+        <span className="mt-[4px] block text-[12px] text-ds-faint" title={n.createdAt?.toLocaleString('en-GB')}>
           {relativeTime(n.createdAt)}
         </span>
       </span>
       {unread && (
-        <span className="mt-2 h-2 w-2 shrink-0 rounded-full bg-[var(--ink-blue)]">
+        <span className="mt-2 size-[8px] shrink-0 rounded-full bg-ds-primary">
           <span className="sr-only">New</span>
         </span>
       )}
     </>
   );
-  const rowClass = cn('flex gap-3 px-4 py-3', unread && 'bg-[var(--accent)]/40');
+  const rowClass = cn('flex gap-[12px] px-[16px] py-[12px]', unread && 'bg-ds-primary-tint');
 
   if (!href) return <div className={rowClass}>{content}</div>;
   return (
@@ -133,7 +137,7 @@ function NotificationRow({ n }: { n: Notification }) {
         to={href}
         className={cn(
           rowClass,
-          'no-underline transition-colors hover:bg-[var(--bg-subtle)] focus-visible:bg-[var(--bg-subtle)] focus-visible:outline-none',
+          'no-underline transition-colors hover:bg-ds-row-hover hover:no-underline focus-visible:bg-ds-row-hover focus-visible:outline-none',
         )}
       >
         {content}
@@ -153,17 +157,17 @@ function AnnouncementRow({ a, unread }: { a: Announcement; unread: boolean }) {
   const path = link ? sitePath(link) : null;
   const content = (
     <>
-      <span className={cn('mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full', meta.tint)}>
+      <span className={cn('mt-0.5 flex size-[32px] shrink-0 items-center justify-center rounded-[9px]', meta.tint)}>
         <Icon size={15} aria-hidden />
       </span>
       <span className="min-w-0 flex-1">
-        <strong className="block break-words text-sm font-semibold leading-5 text-[var(--text-primary)]">{title}</strong>
+        <strong className="block break-words text-[13px] font-semibold leading-[1.45] text-ds-ink">{title}</strong>
         {body && (
-          <span className="mt-0.5 line-clamp-3 break-words text-xs leading-[18px] text-[var(--text-secondary)]">
+          <span className="mt-[2px] line-clamp-3 break-words text-[12px] leading-[1.45] text-ds-muted">
             {body}
           </span>
         )}
-        <span className="mt-1 flex items-center gap-1 text-xs text-[var(--text-secondary)]">
+        <span className="mt-[4px] flex items-center gap-1 text-[12px] text-ds-faint">
           <span title={a.createdAt?.toLocaleString('en-GB')}>
             {meta.label} · {relativeTime(a.createdAt)}
           </span>
@@ -176,16 +180,16 @@ function AnnouncementRow({ a, unread }: { a: Announcement; unread: boolean }) {
         </span>
       </span>
       {unread && (
-        <span className="mt-2 h-2 w-2 shrink-0 rounded-full bg-[var(--ink-blue)]">
+        <span className="mt-2 size-[8px] shrink-0 rounded-full bg-ds-primary">
           <span className="sr-only">New</span>
         </span>
       )}
     </>
   );
-  const rowClass = cn('flex gap-3 px-4 py-3', unread && 'bg-[var(--accent)]/40');
+  const rowClass = cn('flex gap-[12px] px-[16px] py-[12px]', unread && 'bg-ds-primary-tint');
   const linkClass = cn(
     rowClass,
-    'no-underline transition-colors hover:bg-[var(--bg-subtle)] focus-visible:bg-[var(--bg-subtle)] focus-visible:outline-none',
+    'no-underline transition-colors hover:bg-ds-row-hover hover:no-underline focus-visible:bg-ds-row-hover focus-visible:outline-none',
   );
 
   if (!link) return <div className={rowClass}>{content}</div>;
@@ -215,7 +219,15 @@ interface NotificationBellProps {
 }
 
 export function NotificationBell({ side = 'bottom', align = 'end' }: NotificationBellProps) {
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
+  // The account's own message (a bonus, a note from the team), written on the
+  // user document. Free plans only, as the dashboard banner was.
+  const [noteHidden, setNoteHidden] = useState(false);
+  const note = !noteHidden && profile?.notification && !isPaidPlan(profile.plan) ? String(profile.notification) : null;
+  const dismissNote = () => {
+    setNoteHidden(true);
+    if (user) updateDoc(doc(db, 'users', user.uid), { notification: '' }).catch(() => {});
+  };
   const [unreadCount, setUnreadCount] = useState(0);
   const [items, setItems] = useState<Notification[]>([]);
   const [announcements, setAnnouncements] = useState<Announcement[]>([]);
@@ -269,7 +281,7 @@ export function NotificationBell({ side = 'bottom', align = 'end' }: Notificatio
   if (!user) return null;
 
   const unreadAnnouncements = announcements.filter((a) => !seen.has(a.id)).length;
-  const badgeCount = unreadCount + unreadAnnouncements;
+  const badgeCount = unreadCount + unreadAnnouncements + (note ? 1 : 0);
   const entries: Entry[] = [
     ...items.map((n): Entry => ({ kind: 'notification', date: n.createdAt?.getTime() ?? 0, n })),
     ...announcements.map((a): Entry => ({
@@ -298,16 +310,11 @@ export function NotificationBell({ side = 'bottom', align = 'end' }: Notificatio
           ref={triggerRef}
           type="button"
           aria-label={badgeCount > 0 ? `Notifications, ${badgeCount} unread` : 'Notifications'}
-          className="relative inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-[var(--border-color)] bg-[var(--bg-card)] text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg-card)] data-[state=open]:bg-[var(--bg-subtle)] data-[state=open]:text-[var(--text-primary)]"
+          className="relative grid size-[40px] shrink-0 cursor-pointer place-items-center rounded-[10px] border border-ds-border bg-ds-surface text-ds-ink-2 transition-colors hover:border-ds-border-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-primary data-[state=open]:border-ds-border-hover"
         >
-          <Bell size={16} aria-hidden="true" />
+          <Bell size={20} strokeWidth={1.75} aria-hidden="true" />
           {badgeCount > 0 && (
-            <span
-              aria-hidden="true"
-              className="absolute -right-1.5 -top-1.5 h-[18px] min-w-[18px] rounded-full bg-red-600 px-1 text-center text-[10px] font-semibold leading-[18px] tabular-nums text-white ring-2 ring-[var(--bg-card)]"
-            >
-              {badgeCount > 9 ? '9+' : badgeCount}
-            </span>
+            <span aria-hidden="true" className="absolute right-[10px] top-[9px] size-[7px] rounded-full border-2 border-solid border-ds-surface bg-ds-danger" />
           )}
         </button>
       </Popover.Trigger>
@@ -319,51 +326,67 @@ export function NotificationBell({ side = 'bottom', align = 'end' }: Notificatio
           sideOffset={sideOffset}
           collisionPadding={12}
           aria-label="Notifications"
-          className="z-[300] flex max-h-[min(480px,var(--radix-popover-content-available-height))] w-[360px] max-w-[calc(100vw-24px)] flex-col overflow-hidden rounded-xl border border-[var(--border-color)] bg-[var(--bg-card)] shadow-[var(--shadow-lg)] outline-none"
+          className="z-[300] flex max-h-[min(480px,var(--radix-popover-content-available-height))] w-[360px] max-w-[calc(100vw-24px)] flex-col overflow-hidden rounded-[14px] border border-ds-border bg-ds-raised shadow-[0_12px_40px_rgba(20,20,43,0.12)] dark:shadow-[var(--ds-shadow-panel)] outline-none"
         >
-          <div className="flex shrink-0 items-center justify-between gap-3 border-b border-[var(--border-color)] px-4 py-3">
-            <h2 className="text-sm font-semibold text-[var(--text-primary)]">Notifications</h2>
+          <div className="flex shrink-0 items-center justify-between gap-3 border-b border-ds-border-soft px-[16px] py-[14px]">
+            <h2 className="m-0 text-[15px] font-extrabold text-ds-ink">Notifications</h2>
             {status === 'idle' && newCount > 0 && (
-              <span className="text-xs font-medium tabular-nums text-[var(--ink-blue)]">{newCount} new</span>
+              <span className="text-xs font-medium tabular-nums text-ds-primary-text">{newCount} new</span>
             )}
           </div>
 
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+            {note && (
+              <div className="flex gap-[12px] border-b border-ds-border-soft bg-ds-warning-bg-2 px-[16px] py-[12px]">
+                <span aria-hidden="true" className="mt-0.5 flex size-[32px] shrink-0 items-center justify-center rounded-[9px] bg-ds-warning-bg text-ds-warning-text-2">
+                  <Gift size={15} />
+                </span>
+                <p className="m-0 min-w-0 flex-1 break-words text-[13px] leading-[1.45] text-ds-ink">{note}</p>
+                <button
+                  type="button"
+                  onClick={dismissNote}
+                  aria-label="Dismiss this message"
+                  className="grid size-[28px] shrink-0 cursor-pointer place-items-center rounded-[6px] border-0 bg-transparent text-ds-subtle hover:bg-ds-chip focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-primary"
+                >
+                  <X size={16} aria-hidden="true" />
+                </button>
+              </div>
+            )}
             {status === 'loading' ? (
-              <ul aria-label="Loading notifications" className="divide-y divide-[var(--border-color)]">
+              <ul aria-label="Loading notifications" className="divide-y divide-ds-border-soft">
                 {[0, 1, 2].map((i) => (
                   <li key={i} className="flex gap-3 px-4 py-3">
-                    <span className="h-8 w-8 shrink-0 animate-pulse rounded-full bg-[var(--bg-subtle)] motion-reduce:animate-none" />
+                    <span className="h-8 w-8 shrink-0 animate-pulse rounded-full bg-ds-chip motion-reduce:animate-none" />
                     <span className="flex flex-1 flex-col gap-2 pt-1">
-                      <span className="h-3 w-3/4 animate-pulse rounded bg-[var(--bg-subtle)] motion-reduce:animate-none" />
-                      <span className="h-3 w-1/2 animate-pulse rounded bg-[var(--bg-subtle)] motion-reduce:animate-none" />
+                      <span className="h-3 w-3/4 animate-pulse rounded bg-ds-chip motion-reduce:animate-none" />
+                      <span className="h-3 w-1/2 animate-pulse rounded bg-ds-chip motion-reduce:animate-none" />
                     </span>
                   </li>
                 ))}
               </ul>
             ) : status === 'error' ? (
               <div role="alert" className="flex flex-col items-center gap-3 px-6 py-8 text-center">
-                <p className="text-sm text-[var(--text-secondary)]">Couldn't load your notifications.</p>
+                <p className="text-sm text-ds-subtle">Couldn't load your notifications.</p>
                 <button
                   type="button"
                   onClick={load}
-                  className="h-8 cursor-pointer rounded-md border border-[var(--border-color)] bg-[var(--bg-card)] px-3 text-xs font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-subtle)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+                  className="h-8 cursor-pointer rounded-md border border-ds-border-soft bg-ds-raised px-3 text-xs font-semibold text-ds-ink transition-colors hover:bg-ds-row-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-primary"
                 >
                   Try again
                 </button>
               </div>
-            ) : entries.length === 0 ? (
+            ) : entries.length === 0 && !note ? (
               <div className="flex flex-col items-center px-6 py-10 text-center">
-                <span className="mb-3 flex h-11 w-11 items-center justify-center rounded-xl bg-[var(--bg-subtle)] text-[var(--text-secondary)]">
+                <span className="mb-3 flex h-11 w-11 items-center justify-center rounded-xl bg-ds-chip text-ds-subtle">
                   <Bell size={18} aria-hidden="true" />
                 </span>
-                <p className="text-sm font-semibold text-[var(--text-primary)]">You're all caught up</p>
-                <p className="mt-1 max-w-[34ch] text-xs leading-[18px] text-[var(--text-secondary)]">
+                <p className="text-sm font-semibold text-ds-ink">You're all caught up</p>
+                <p className="mt-1 max-w-[34ch] text-xs leading-[18px] text-ds-subtle">
                   Likes on your comments, teacher feedback, new blog posts and news from WriteReady will show up here.
                 </p>
               </div>
             ) : (
-              <ul className="divide-y divide-[var(--border-color)]">
+              <ul className="divide-y divide-ds-border-soft">
                 {entries.map((e) =>
                   e.kind === 'notification' ? (
                     <li key={`n-${e.n.id}`}>
@@ -380,15 +403,15 @@ export function NotificationBell({ side = 'bottom', align = 'end' }: Notificatio
           </div>
 
           {/* Always here, so news stays one click away after an announcement is closed. */}
-          <div className="shrink-0 border-t border-[var(--border-color)] bg-[var(--bg-subtle)]/60">
+          <div className="shrink-0 border-t border-ds-border-soft bg-ds-panel">
             <Popover.Close asChild>
               <a
                 href={TELEGRAM_CHANNEL_URL}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="group flex items-center gap-2.5 px-4 py-2.5 text-sm no-underline text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] focus-visible:bg-[var(--bg-subtle)] focus-visible:outline-none"
+                className="group flex items-center gap-2.5 px-4 py-2.5 text-sm no-underline text-ds-subtle transition-colors hover:bg-ds-row-hover hover:text-ds-ink focus-visible:bg-ds-row-hover focus-visible:outline-none"
               >
-                <Send size={15} className="shrink-0 text-[var(--ink-blue)]" aria-hidden />
+                <Send size={15} className="shrink-0 text-ds-primary-text" aria-hidden />
                 <span className="flex-1">Follow our Telegram channel for news</span>
                 <ArrowUpRight size={14} className="shrink-0 opacity-60 transition-opacity group-hover:opacity-100" aria-hidden />
                 <span className="sr-only">(opens in a new tab)</span>

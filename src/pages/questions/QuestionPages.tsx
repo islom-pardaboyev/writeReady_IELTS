@@ -31,7 +31,7 @@ function Frame({ children }: { children: ReactNode }) {
 
 function Loading() {
   return (
-    <div className="flex min-h-[50vh] items-center justify-center">
+    <div className="flex min-h-[50vh] items-center justify-center bg-ds-bg">
       <LogoLoader />
     </div>
   );
@@ -39,14 +39,14 @@ function Loading() {
 
 function Missing({ error }: { error?: boolean }) {
   return (
-    <div className="mx-auto max-w-xl px-4 py-20 text-center">
-      <h1 className="m-0 font-display text-2xl font-extrabold tracking-[-0.02em] text-[var(--text-primary)]">
+    <div className="min-h-[60vh] bg-ds-bg px-4 py-20 text-center leading-[normal]">
+      <h1 className="m-0 font-display text-[24px] font-extrabold tracking-[-0.02em] text-ds-ink">
         {error ? 'This page could not load.' : 'This question has no sample answer yet.'}
       </h1>
-      <p className="m-0 mt-2 text-[var(--text-secondary)]">
+      <p className="m-0 mt-[6px] text-[15px] text-ds-muted">
         {error ? 'Check your connection and try again.' : 'It may have moved, or its answer is still being reviewed.'}
       </p>
-      <Link to="/questions" className="mt-6 inline-flex h-11 items-center rounded-full bg-[var(--ink-blue-solid)] px-6 text-sm font-bold text-white no-underline transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] focus-visible:ring-offset-2">
+      <Link to="/questions" className="mt-[20px] inline-flex h-[42px] items-center rounded-[10px] bg-ds-primary px-[16px] text-[14px] font-bold text-white no-underline transition-colors hover:bg-ds-primary-hover hover:text-white hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-primary focus-visible:ring-offset-2">
         See all sample answers
       </Link>
     </div>

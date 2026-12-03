@@ -36,7 +36,7 @@ function savedStack(): Screen[] {
 }
 
 /** Telegram's own top bar takes the page colour. */
-const PAGE = { light: '#F6F7FB', dark: '#0f172a' } as const;
+const PAGE = { light: '#f6f6f9', dark: '#0f0f1a' } as const;
 
 const SHOWN_TOPICS = 6;
 

@@ -15,6 +15,7 @@ import { logAdminAction } from "./adminLog";
 import { formatDate } from "./format";
 import { formatDateTime } from "@/lib/duration";
 import type { RegisterRefresh, SectionProps, UserRow } from "./types";
+import { NumberInput } from "@/components/ui/number-input";
 
 /**
  * Promo codes (api/_lib/promo.ts). Made and switched on or off here, straight
@@ -494,10 +495,10 @@ export function PromoSection({
 
           <div className="grid grid-cols-2 gap-3">
             <Field label={kind === "reports" ? "Reports" : "Discount (%)"} htmlFor="promo-value" hint={`1 to ${max}`} error={value && !valueOk ? `Choose a whole number from 1 to ${max}.` : undefined}>
-              <Input id="promo-value" name="promo-value" type="number" inputMode="numeric" min={1} max={max} value={value} onChange={(e) => setValue(e.target.value)} className="min-w-0 font-mono" />
+              <NumberInput id="promo-value" name="promo-value" min={1} max={max} value={value} onValueChange={(n) => setValue(n === null ? "" : String(n))} className="min-w-0 font-mono" />
             </Field>
             <Field label="Max uses" htmlFor="promo-uses" hint="Each student can use a code once." error={!usesOk ? "Use a whole number, 1 or more." : undefined}>
-              <Input id="promo-uses" name="promo-uses" type="number" inputMode="numeric" min={1} placeholder="No limit" value={maxUses} onChange={(e) => setMaxUses(e.target.value)} className="min-w-0 font-mono" />
+              <NumberInput id="promo-uses" name="promo-uses" min={1} placeholder="No limit" value={maxUses} onValueChange={(n) => setMaxUses(n === null ? "" : String(n))} className="min-w-0 font-mono" />
             </Field>
           </div>
 

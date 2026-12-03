@@ -3,121 +3,105 @@ import { Link, useLocation, useNavigate } from "react-router";
 import {
   LayoutDashboard,
   PenLine,
-  BookOpenCheck,
+  BookOpen,
   Newspaper,
-  Wallet,
+  CreditCard,
   User as UserIcon,
-  LogOut,
-  Send,
-  Bot,
-  ArrowUpRight,
   Search,
   FileText,
   Coffee,
   Timer,
   Zap,
-  type LucideIcon,
   Gauge,
-  ChevronUp,
   LifeBuoy,
+  Settings,
+  ChevronLeft,
+  Menu,
+  type LucideIcon,
 } from "lucide-react";
-import { Popover } from "radix-ui";
 import Logo from "/logo.svg";
 import { useAuth } from "../../hooks/useAuth";
 import { useUsage } from "../../hooks/useUsage";
-import { isPaidPlan } from "@/lib/plans";
+import { isPaidPlan, PLAN_INFO } from "@/lib/plans";
 import { hasFreeReportThisWeek } from "@/lib/weeklyFree";
-import { TELEGRAM_BOT_URL, TELEGRAM_CHANNEL_URL } from "@/lib/links";
-import { useShowTelegramBot } from "@/hooks/useFeatureFlag";
 import { cn } from "@/lib/utils";
-import { SubscriptionBadge } from "./Header";
-import { ThemeToggle } from "@/components/ui/ThemeToggle";
-import { NotificationBell } from "@/components/ui/NotificationBell";
-import { ShortcutsButton } from "@/components/shortcuts/ShortcutsButton";
-import {
-  Sidebar,
-  SidebarHeader,
-  SidebarContent,
-  SidebarFooter,
-  SidebarGroup,
-  SidebarMenu,
-  SidebarMenuItem,
-  SidebarMenuButton,
-  SidebarTrigger,
-} from "@/components/ui/sidebar";
+import { Sidebar } from "@/components/ui/sidebar";
 import { useSidebar } from "@/components/ui/sidebar-context";
 import { IS_MAC, TOGGLE_SIDEBAR_EVENT, compactShortcut, openCommandPalette, useShortcutBindings, useShortcutHints, type ShortcutId } from "@/lib/shortcuts";
 import { announceOpening } from "./OpeningToast";
-import { forgetLatestReports, syncLatestReport, useLatestReport } from "@/lib/latestReports";
+import { syncLatestReport, useLatestReport } from "@/lib/latestReports";
+
+// The app sidebar from the redesign (design_handoff_writeready_app,
+// Sidebar.dc.html): logo, search, four nav groups, then the plan card and the
+// student. 248px, sticky, z-index 40 so the Ask AI panel sits above the page.
 
 interface NavItem {
   to: string;
   label: string;
   icon: LucideIcon;
-  /** Mode items wear the same coloured square as the dashboard's mode cards. */
-  well?: string;
-  /** The shortcut that opens this page; its key is drawn at the right. */
+  /** The mode colour of the icon; plain items use the muted grey. */
+  iconColor?: string;
   shortcut?: ShortcutId;
   /** A small line of extra detail at the right, such as a band. */
   meta?: string;
-  /** Shown on hover and in the collapsed tooltip. */
   hint?: string;
 }
 
-// The four writing modes are one click away from anywhere, with the colours
-// they have on the dashboard.
 const NAV_GROUPS: { label: string | null; items: NavItem[] }[] = [
   { label: null, items: [{ to: "/dashboard", label: "Dashboard", icon: LayoutDashboard, shortcut: "goDashboard" }] },
   {
     label: "Write",
     items: [
-      { to: "/writing/mock", label: "Mock Exam", shortcut: "openMock", icon: Timer, well: "bg-brand-600 text-white" },
-      { to: "/writing/practice", label: "Practice", shortcut: "openPractice", icon: PenLine, well: "bg-field-mint text-field-ink" },
-      { to: "/writing/quick", label: "Quick Write", shortcut: "openQuick", icon: Zap, well: "bg-field-amber text-field-ink" },
-      { to: "/writing/relax", label: "Relax", shortcut: "openRelax", icon: Coffee, well: "bg-field-lilac text-field-ink" },
+      { to: "/writing/mock", label: "Mock exam", shortcut: "openMock", icon: Timer, iconColor: "text-ds-icon-mock" },
+      { to: "/writing/practice", label: "Practice", shortcut: "openPractice", icon: PenLine, iconColor: "text-ds-icon-practice" },
+      { to: "/writing/quick", label: "Quick write", shortcut: "openQuick", icon: Zap, iconColor: "text-ds-icon-quick" },
+      { to: "/writing/relax", label: "Relax", shortcut: "openRelax", icon: Coffee, iconColor: "text-ds-icon-relax" },
     ],
   },
   {
     label: "Learn",
     items: [
       { to: "/level-test", label: "Level test", icon: Gauge },
-      { to: "/questions", label: "Sample answers", icon: BookOpenCheck },
+      { to: "/questions", label: "Sample answers", icon: BookOpen },
       { to: "/blog", label: "Blog", icon: Newspaper },
     ],
   },
   {
     label: "Account",
     items: [
-      { to: "/pricing", label: "Pricing", icon: Wallet },
-      { to: "/account", label: "My Account", icon: UserIcon },
+      { to: "/pricing", label: "Plans & pricing", icon: CreditCard },
+      { to: "/account", label: "My account", icon: UserIcon },
       { to: "/support", label: "Help & support", icon: LifeBuoy },
     ],
   },
 ];
 
+const renewDay = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short" });
+
+function initials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  return ((parts[0]?.[0] ?? "") + (parts.length > 1 ? parts[parts.length - 1][0] : "")).toUpperCase() || "?";
+}
+
 export function AppSidebar() {
-  const { user, profile, logOut, avatarUrl } = useAuth();
+  const { user, profile, avatarUrl } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
   const { open, isMobile, mobileOpen, setMobileOpen, toggle } = useSidebar();
   const collapsed = !open && !isMobile;
-  // Admin -> Telegram bot: hidden from the site until the admin announces it.
-  const botShown = useShowTelegramBot();
 
   const { usage } = useUsage(user?.uid ?? null);
-  const paid = isPaidPlan(profile?.plan);
+  const plan = profile?.plan ?? "free";
+  const paid = isPaidPlan(plan);
   const used = usage?.count ?? 0;
   const limit = usage?.limit ?? 0;
-  const usedShare = limit > 0 ? Math.min(100, (used / limit) * 100) : 0;
+  const left = Math.max(0, limit - used);
+  const leftShare = limit > 0 ? Math.min(100, (left / limit) * 100) : 0;
   const freeLeft = hasFreeReportThisWeek(profile?.freeUsage);
-  // Full reports from a promo code, a pack or an admin's gift. They never
-  // expire and are spent before the weekly free one (api/pre-check.ts).
+  // Full reports from a promo code, a pack or an admin's gift (api/pre-check.ts).
   const bonus = profile?.bonusAnalyses ?? 0;
-  const bonusText = `${bonus} full ${bonus === 1 ? "report" : "reports"}`;
 
-  const firstName = user?.displayName
-    ? user.displayName.split(" ")[0]
-    : (user?.email?.split("@")[0] ?? "");
+  const name = profile?.studentLogin ?? user?.displayName ?? user?.email?.split("@")[0] ?? "";
 
   const handleNavClick = () => {
     if (isMobile) setMobileOpen(false);
@@ -139,308 +123,193 @@ export function AppSidebar() {
     return () => window.removeEventListener(TOGGLE_SIDEBAR_EVENT, onToggle);
   }, [isMobile, mobileOpen, setMobileOpen, toggle]);
 
-  // The newest report, one click away; it appears once there is one to open.
+  // The newest report, one click away, right under the Dashboard.
   const groups = useMemo(() => {
     if (!latest) return NAV_GROUPS;
-    const items: NavItem[] = [{
+    const item: NavItem = {
       to: `/feedback/${latest.id}?latest=1`,
       label: "Latest report",
       icon: FileText,
       meta: latest.band === null ? undefined : latest.band.toFixed(1),
       hint: latest.topic,
-    }];
-    // Right under the Dashboard, in the same unlabelled group.
+    };
     const [first, ...rest] = NAV_GROUPS;
-    return [{ ...first, items: [...first.items, ...items] }, ...rest];
+    return [{ ...first, items: [...first.items, item] }, ...rest];
   }, [latest]);
 
-  const handleLogout = async () => {
-    forgetLatestReports();
-    await logOut();
-    navigate("/");
-  };
+  const planChip =
+    plan === "forever"
+      ? "bg-ds-warning-bg text-ds-warning-text-2"
+      : paid
+        ? "bg-ds-primary-soft text-ds-primary-text"
+        : "bg-ds-chip text-ds-muted";
 
   return (
-    <Sidebar variant="light">
-      <SidebarHeader className="flex items-center justify-between">
-        <Link to="/dashboard" className="flex items-center gap-2 no-underline min-w-0" onClick={handleNavClick}>
-          <img src={Logo} width={32} height={32} alt="" className="shrink-0" />
-          {(open || isMobile) && (
-            <span className="font-display font-extrabold text-[0.9375rem] text-[var(--sidebar-foreground)] truncate">
-              WriteReady
-            </span>
-          )}
+    <Sidebar variant="ds">
+      {/* Logo row */}
+      <div className={cn("flex items-center gap-[10px] pb-[16px] pt-[20px]", collapsed ? "flex-col px-[12px]" : "pl-[20px] pr-[12px]")}>
+        <Link to="/dashboard" onClick={handleNavClick} className="flex min-w-0 flex-1 items-center gap-[10px] text-ds-ink no-underline hover:no-underline">
+          <img src={Logo} width={32} height={32} alt="" className="size-[32px] shrink-0 rounded-[9px]" />
+          {!collapsed && <span className="truncate font-display text-[16px] font-extrabold tracking-[-0.01em] text-ds-ink">WriteReady</span>}
+          {collapsed && <span className="sr-only">WriteReady</span>}
         </Link>
-        {!isMobile && <SidebarTrigger />}
-      </SidebarHeader>
-
-      <SidebarContent>
-        <SidebarGroup>
-          {/* The same palette Ctrl+K opens: a way to a page without hunting the menu. */}
+        {!isMobile && (
           <button
             type="button"
-            onClick={() => {
-              handleNavClick();
-              openCommandPalette();
-            }}
-            title={collapsed ? "Search or jump to…" : undefined}
-            className={cn(
-              "mb-2 flex h-10 w-full cursor-pointer items-center gap-2 rounded-lg border border-[var(--border-color)] bg-[var(--sidebar-accent)]/40 px-3 text-sm text-[var(--sidebar-foreground)]/70 transition-colors hover:bg-[var(--sidebar-accent)]/70 hover:text-[var(--sidebar-foreground)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink-blue)]",
-              collapsed && "justify-center px-0",
-            )}
+            onClick={toggle}
+            aria-label={open ? "Collapse sidebar" : "Expand sidebar"}
+            className="grid size-[28px] shrink-0 cursor-pointer place-items-center rounded-[8px] border-0 bg-transparent text-ds-faint transition-colors hover:bg-ds-nav-hover hover:text-ds-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-primary"
           >
-            <Search size={16} className="shrink-0" aria-hidden="true" />
-            {collapsed ? (
-              <span className="sr-only">Search or jump to a page</span>
-            ) : (
-              <>
-                <span className="flex-1 truncate text-left">Search or jump to…</span>
-                {showHints && (
-                <kbd className="rounded-md border border-[var(--border-color)] bg-[var(--bg-card)] px-1.5 py-0.5 font-mono text-[0.6875rem] font-semibold">
+            {open ? <ChevronLeft size={18} aria-hidden="true" /> : <Menu size={18} aria-hidden="true" />}
+          </button>
+        )}
+      </div>
+
+      {/* Search (the Ctrl+K palette) */}
+      <div className={cn("pb-[12px]", collapsed ? "px-[12px]" : "px-[14px]")}>
+        <button
+          type="button"
+          onClick={() => {
+            handleNavClick();
+            openCommandPalette();
+          }}
+          title={collapsed ? "Search or jump to…" : undefined}
+          className={cn(
+            "flex h-[36px] w-full cursor-pointer items-center gap-[8px] rounded-[10px] border border-ds-border bg-ds-panel px-[10px] font-[inherit] text-[13px] text-ds-subtle transition-colors hover:border-ds-border-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-primary",
+            collapsed && "justify-center px-0",
+          )}
+        >
+          <Search size={18} className="shrink-0" aria-hidden="true" />
+          {collapsed ? (
+            <span className="sr-only">Search or jump to a page</span>
+          ) : (
+            <>
+              <span className="flex-1 truncate text-left">Search or jump to…</span>
+              {showHints && (
+                <kbd className="rounded-[5px] border border-ds-input-border bg-ds-surface px-[5px] py-[1px] font-mono text-[11px] font-normal text-ds-subtle">
                   {IS_MAC ? "⌘K" : "Ctrl K"}
                 </kbd>
-                )}
-              </>
-            )}
-          </button>
-          {groups.map((group) => (
-            <div key={group.label ?? "main"} role="group" aria-label={group.label ?? undefined}>
-              {group.label &&
-                (collapsed ? (
-                  <div aria-hidden="true" className="mx-3 my-2 border-t border-[var(--border-color)]" />
-                ) : (
-                  <p className="px-3.5 pb-1 pt-4 text-xs font-semibold text-[var(--sidebar-foreground)]/55">
-                    {group.label}
-                  </p>
-                ))}
-              <SidebarMenu>
-                {group.items.map((item) => {
-                  const isActive = location.pathname === item.to || location.pathname.startsWith(item.to + "/");
-                  const Icon = item.icon;
-                  const code = item.shortcut && showHints ? bindings[item.shortcut] : null;
-                  return (
-                    <SidebarMenuItem key={item.to}>
-                      <SidebarMenuButton
-                        className="relative gap-2.5 px-3"
-                        variant="light"
-                        isActive={isActive}
-                        title={item.hint}
-                        tooltip={code ? `${item.label} (${compactShortcut(code)})` : item.hint ? `${item.label}: ${item.hint}` : item.label}
-                        aria-current={isActive ? "page" : undefined}
-                        onClick={() => {
-                          handleNavClick();
-                          if (!isActive) announceOpening(item.to);
-                          navigate(item.to);
-                        }}
-                      >
-                        <span
-                          aria-hidden="true"
-                          className={cn("grid size-7 shrink-0 place-items-center rounded-lg", item.well)}
-                        >
-                          <Icon size={item.well ? 15 : 18} />
-                        </span>
-                        {(open || isMobile) && <span className="truncate">{item.label}</span>}
-                        {(open || isMobile) && item.meta && (
-                          <span className="ml-auto font-mono text-sm font-semibold tabular-nums text-[var(--sidebar-foreground)]">{item.meta}</span>
-                        )}
-                        {(open || isMobile) && code && !isMobile && (
-                          <kbd aria-hidden="true" className="ml-auto font-mono text-[0.6875rem] font-medium text-[var(--sidebar-foreground)]/55">
-                            {compactShortcut(code)}
-                          </kbd>
-                        )}
-                      </SidebarMenuButton>
-                    </SidebarMenuItem>
-                  );
-                })}
-              </SidebarMenu>
-            </div>
-          ))}
+              )}
+            </>
+          )}
+        </button>
+      </div>
 
-          <SidebarMenu>
-            {/* These leave the site, so they sit apart from the pages above. */}
-            {[
-              { href: TELEGRAM_CHANNEL_URL, label: "Telegram channel", Icon: Send },
-              ...(botShown ? [{ href: TELEGRAM_BOT_URL, label: "Telegram bot", Icon: Bot }] : []),
-            ].map(({ href, label, Icon }, i) => (
-              <SidebarMenuItem key={href} className={i === 0 ? "mt-2 border-t border-[var(--border-color)] pt-2" : undefined}>
-                <a
-                  href={href}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  title={collapsed ? label : undefined}
-                  onClick={handleNavClick}
+      {/* Nav groups */}
+      <nav aria-label="App" className={cn("flex flex-1 flex-col gap-[2px] overflow-y-auto overflow-x-hidden py-[4px]", collapsed ? "px-[12px]" : "px-[14px]")}>
+        {groups.map((group) => (
+          <div key={group.label ?? "main"} role="group" aria-label={group.label ?? undefined} className="flex flex-col gap-[2px]">
+            {group.label &&
+              (collapsed ? (
+                <div aria-hidden="true" className="mx-[6px] my-[10px] border-t border-ds-border-soft" />
+              ) : (
+                <div className="px-[10px] pb-[6px] pt-[16px] text-[11px] font-bold uppercase tracking-[0.06em] text-ds-faint">{group.label}</div>
+              ))}
+            {group.items.map((item) => {
+              const isActive = location.pathname === item.to.split("?")[0] || location.pathname.startsWith(item.to + "/");
+              const Icon = item.icon;
+              const code = item.shortcut && showHints ? bindings[item.shortcut] : null;
+              return (
+                <Link
+                  key={item.to}
+                  to={item.to}
+                  title={collapsed ? (code ? `${item.label} (${compactShortcut(code)})` : item.label) : item.hint}
+                  aria-current={isActive ? "page" : undefined}
+                  onClick={() => {
+                    handleNavClick();
+                    if (!isActive) announceOpening(item.to);
+                  }}
                   className={cn(
-                    "group flex w-full items-center gap-3 rounded-lg px-3.5 py-2.5 text-sm font-medium no-underline transition-colors",
-                    "text-[var(--sidebar-foreground)]/70 hover:bg-[var(--sidebar-accent)]/60 hover:text-[var(--sidebar-foreground)]",
-                    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink-blue)]",
-                    collapsed ? "justify-center px-2" : "pr-2.5",
+                    "flex h-[36px] shrink-0 items-center gap-[10px] rounded-[9px] px-[10px] text-[14px] no-underline transition-colors hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-primary",
+                    collapsed && "justify-center px-0",
+                    isActive ? "bg-ds-primary-soft font-bold text-ds-primary-text" : "font-medium text-ds-ink-2 hover:bg-ds-nav-hover hover:text-ds-ink-2",
                   )}
                 >
-                  <Icon size={18} className="shrink-0" aria-hidden="true" />
+                  <Icon size={20} strokeWidth={1.75} aria-hidden="true" className={cn("shrink-0", isActive ? "text-ds-primary-text" : item.iconColor ?? "text-ds-subtle")} />
                   {collapsed ? (
-                    <span className="sr-only">{label} (opens in a new tab)</span>
+                    <span className="sr-only">{item.label}</span>
                   ) : (
                     <>
-                      <span className="flex-1 truncate">{label}</span>
-                      <ArrowUpRight size={14} className="-ml-1.5 shrink-0 opacity-60 transition-opacity group-hover:opacity-100" aria-hidden="true" />
-                      <span className="sr-only">(opens in a new tab)</span>
+                      <span className="flex-1 truncate">{item.label}</span>
+                      {item.meta && <span className="font-mono text-[12px] font-semibold tabular-nums text-ds-ink">{item.meta}</span>}
+                      {code && !isMobile && (
+                        <kbd aria-hidden="true" className="font-mono text-[11px] font-normal text-ds-kbd">{compactShortcut(code)}</kbd>
+                      )}
                     </>
                   )}
-                </a>
-              </SidebarMenuItem>
-            ))}
-          </SidebarMenu>
-
-          {/* Reachable from inside the app too, not only from the public pages. */}
-          {!collapsed && (
-            <nav aria-label="Legal" className="mt-3 flex flex-wrap gap-x-3 gap-y-1 px-3.5 text-xs">
-              <Link
-                to="/privacy"
-                onClick={handleNavClick}
-                className="rounded text-[var(--sidebar-foreground)]/60 no-underline hover:text-[var(--sidebar-foreground)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink-blue)]"
-              >
-                Privacy
-              </Link>
-              <Link
-                to="/terms"
-                onClick={handleNavClick}
-                className="rounded text-[var(--sidebar-foreground)]/60 no-underline hover:text-[var(--sidebar-foreground)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink-blue)]"
-              >
-                Terms
-              </Link>
-            </nav>
-          )}
-        </SidebarGroup>
-      </SidebarContent>
-
-      <SidebarFooter>
-        {user && (open || isMobile) && (
-          <Popover.Root>
-            <Popover.Trigger asChild>
-              <button
-                type="button"
-                title="Plan and AI analyses"
-                className="mb-2 flex w-full cursor-pointer items-center gap-2.5 rounded-lg border-none bg-transparent px-0.5 py-1 text-left transition-colors hover:bg-[var(--sidebar-accent)]/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink-blue)] data-[state=open]:bg-[var(--sidebar-accent)]/60"
-              >
-                {avatarUrl ? (
-                  <img src={avatarUrl} alt="" width={32} height={32} className="size-8 rounded-full object-cover shrink-0" />
-                ) : (
-                  <span aria-hidden="true" className="size-8 rounded-full bg-[var(--sidebar-accent)] text-[var(--sidebar-primary)] flex items-center justify-center text-xs font-bold shrink-0">
-                    {firstName.charAt(0).toUpperCase()}
-                  </span>
-                )}
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-semibold leading-tight text-[var(--sidebar-foreground)]">
-                    {profile?.studentLogin ?? user.displayName ?? firstName}
-                  </p>
-                  <p className="mt-0.5 truncate text-xs text-[var(--sidebar-foreground)]/65">
-                    {profile
-                      ? paid
-                        ? `${Math.max(0, limit - used).toLocaleString()} analyses left${bonus > 0 ? ` · +${bonus} bonus` : ""}`
-                        : bonus > 0 ? `${bonusText} ready`
-                        : freeLeft ? "Free analysis available" : "Free analysis used"
-                      : "\u00a0"}
-                  </p>
-                </div>
-                <ChevronUp size={16} className="shrink-0 text-[var(--sidebar-foreground)]/55" aria-hidden="true" />
-              </button>
-            </Popover.Trigger>
-            <Popover.Portal>
-              <Popover.Content
-                side="top"
-                align="start"
-                sideOffset={8}
-                collisionPadding={12}
-                className="z-50 w-[15.5rem] rounded-xl border border-[var(--border-color)] bg-[var(--bg-card)] p-3.5 text-[var(--text-primary)] shadow-lg"
-              >
-                <div className="mb-3">
-                  <SubscriptionBadge plan={profile?.plan ?? "free"} subscription={profile?.subscription} />
-                </div>
-                {profile && paid ? (
-                  <>
-                    <p className="text-xs font-semibold text-[var(--text-secondary)]">AI analyses</p>
-                    <p className="mt-0.5 font-mono text-2xl font-bold tabular-nums">
-                      {Math.max(0, limit - used).toLocaleString()}
-                      <span className="ml-1 text-sm font-medium text-[var(--text-secondary)]">left</span>
-                    </p>
-                    <div aria-hidden="true" className="mt-2 h-1.5 overflow-hidden rounded-full bg-[var(--border-color)]">
-                      <div
-                        className={cn("h-full rounded-full", usedShare >= 85 ? "bg-red-500" : "bg-[var(--sidebar-primary)]")}
-                        style={{ width: `${usedShare}%` }}
-                      />
-                    </div>
-                    <dl className="mt-3 space-y-1.5 text-xs">
-                      <div className="flex justify-between gap-2">
-                        <dt className="text-[var(--text-secondary)]">Used this month</dt>
-                        <dd className="font-mono font-semibold tabular-nums">{used.toLocaleString()}</dd>
-                      </div>
-                      <div className="flex justify-between gap-2">
-                        <dt className="text-[var(--text-secondary)]">Monthly total</dt>
-                        <dd className="font-mono font-semibold tabular-nums">{limit.toLocaleString()}</dd>
-                      </div>
-                      {bonus > 0 && (
-                        <div className="flex justify-between gap-2">
-                          <dt className="text-[var(--text-secondary)]">Bonus reports</dt>
-                          <dd className="font-mono font-semibold tabular-nums">{bonus.toLocaleString()}</dd>
-                        </div>
-                      )}
-                      {usage?.renewsAt && (
-                        <div className="flex justify-between gap-2">
-                          <dt className="text-[var(--text-secondary)]">Refills</dt>
-                          <dd className="font-semibold">
-                            {usage.renewsAt.toLocaleDateString(undefined, { day: "numeric", month: "short" })}
-                          </dd>
-                        </div>
-                      )}
-                    </dl>
-                  </>
-                ) : (
-                  <>
-                    {bonus > 0 && (
-                      <div className="mb-3 border-b border-[var(--border-color)] pb-3">
-                        <p className="text-xs font-semibold text-[var(--text-secondary)]">Full reports</p>
-                        <p className="mt-0.5 font-mono text-2xl font-bold tabular-nums">
-                          {bonus.toLocaleString()}
-                          <span className="ml-1 font-sans text-sm font-medium text-[var(--text-secondary)]">ready</span>
-                        </p>
-                        <p className="mt-1 text-xs leading-snug text-[var(--text-secondary)]">
-                          Every sentence corrected. They never expire and are used before the free one.
-                        </p>
-                      </div>
-                    )}
-                    <p className="text-xs font-semibold text-[var(--text-secondary)]">Free weekly analysis</p>
-                    <p className={cn("mt-0.5 text-sm font-semibold", freeLeft ? "text-emerald-600 dark:text-emerald-400" : "")}>
-                      {freeLeft ? "Available this week" : "Used, comes back next week"}
-                    </p>
-                  </>
-                )}
-                <Link
-                  to="/account"
-                  onClick={handleNavClick}
-                  className="mt-3 block rounded-lg bg-[var(--sidebar-accent)] px-3 py-2 text-center text-xs font-semibold text-[var(--sidebar-primary)] no-underline hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink-blue)]"
-                >
-                  {paid ? "My Account" : "My Account and plans"}
                 </Link>
-              </Popover.Content>
-            </Popover.Portal>
-          </Popover.Root>
-        )}
+              );
+            })}
+          </div>
+        ))}
+      </nav>
 
-        <div className={collapsed ? "flex flex-col items-center gap-2" : "flex items-center gap-2"}>
-          <ThemeToggle />
-          {/* Beside the sidebar on desktop; above the bell in the phone drawer. */}
-          <NotificationBell side={isMobile ? "top" : "right"} />
-          <ShortcutsButton />
-          <button
-            onClick={handleLogout}
-            aria-label="Log out"
-            title="Log out"
-            className="ml-auto inline-flex items-center justify-center w-9 h-9 rounded-lg border-none cursor-pointer bg-transparent text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors"
-          >
-            <LogOut size={16} />
-          </button>
+      {/* Footer: plan card and the student */}
+      {user && (
+        <div className={cn("flex flex-col gap-[12px] border-t border-ds-border-soft", collapsed ? "items-center px-[12px] py-[14px]" : "p-[14px]")}>
+          {!collapsed && (
+            <Link
+              to="/account"
+              onClick={handleNavClick}
+              className="block rounded-[12px] border border-ds-border-soft bg-ds-panel p-[12px] text-ds-ink no-underline transition-colors hover:border-[#D9D6FB] hover:no-underline dark:hover:border-ds-border-hover"
+            >
+              <div className="flex items-center justify-between gap-2 text-[12px]">
+                <span className={cn("rounded-full px-[8px] py-[2px] font-bold uppercase tracking-[0.04em]", planChip)}>
+                  {PLAN_INFO[plan].label}
+                </span>
+                <span className="truncate text-ds-subtle">
+                  {paid ? (usage?.renewsAt ? `refills ${renewDay.format(usage.renewsAt)}` : "") : "1 free a week"}
+                </span>
+              </div>
+              {paid ? (
+                <>
+                  <div aria-hidden="true" className="my-[10px] mb-[8px] h-[6px] overflow-hidden rounded-full bg-ds-plan-track">
+                    <div className={cn("h-full rounded-full", leftShare <= 15 ? "bg-ds-danger" : "bg-ds-primary")} style={{ width: `${leftShare}%` }} />
+                  </div>
+                  <div className="flex justify-between gap-2 text-[12px] text-ds-muted">
+                    <span><span className="font-mono font-semibold text-ds-ink">{left.toLocaleString()}</span> analyses left</span>
+                    {bonus > 0 && <span className="font-semibold text-ds-warning-text-2">+{bonus} bonus</span>}
+                  </div>
+                </>
+              ) : (
+                <div className="mt-[10px] flex justify-between gap-2 text-[12px] text-ds-muted">
+                  <span className={freeLeft ? "font-semibold text-ds-success-text" : ""}>{freeLeft ? "Free analysis available" : "Free analysis used"}</span>
+                  {bonus > 0 && <span className="font-semibold text-ds-warning-text-2">+{bonus} bonus</span>}
+                </div>
+              )}
+            </Link>
+          )}
+          <div className={cn("flex items-center gap-[10px]", collapsed && "flex-col")}>
+            {avatarUrl ? (
+              <img src={avatarUrl} alt="" width={34} height={34} className="size-[34px] shrink-0 rounded-full object-cover" />
+            ) : (
+              <span aria-hidden="true" className="grid size-[34px] shrink-0 place-items-center rounded-full bg-ds-primary-soft text-[13px] font-bold text-ds-primary-text">
+                {initials(name)}
+              </span>
+            )}
+            {!collapsed && (
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-[13px] font-bold text-ds-ink">{name}</div>
+                <div className="truncate text-[12px] text-ds-subtle">
+                  {latest?.band != null ? `Latest band ${latest.band.toFixed(1)}` : `${PLAN_INFO[plan].label} plan`}
+                </div>
+              </div>
+            )}
+            <button
+              type="button"
+              title="Settings"
+              aria-label="Settings"
+              onClick={() => {
+                handleNavClick();
+                navigate("/account");
+              }}
+              className="grid size-[32px] shrink-0 cursor-pointer place-items-center rounded-[8px] border-0 bg-transparent text-ds-subtle transition-colors hover:bg-ds-nav-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-primary"
+            >
+              <Settings size={20} strokeWidth={1.75} aria-hidden="true" />
+            </button>
+          </div>
         </div>
-      </SidebarFooter>
+      )}
     </Sidebar>
   );
 }

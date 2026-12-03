@@ -1,12 +1,11 @@
 import { useEffect, useId, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
-import { AlertTriangle, BookOpen, Check, CircleSlash, Info, Link2, PenLine, SearchX, Target, type LucideIcon } from 'lucide-react';
-import { Button } from '@/components/ui/Button';
-import { Input } from '@/components/ui/input';
+import { AlertTriangle, Check, CircleSlash, Download, Info, Link2, SearchX } from 'lucide-react';
 import { LogoLoader } from '@/components/ui/LogoLoader';
 import { bandLabel, CRITERIA, type Criterion } from '@shared/bandScore';
 import { formatCode, parseCode } from '@shared/verifyCode';
 import { IELTS_DISCLAIMER } from '@/lib/legal';
+import { cardFileName, cardImage, cardPdf, quotesFor, saveFile, taskPage, writingBandPage, type CardPage } from '@/lib/scoreCard';
 import Logo from '/logo.svg';
 
 type Scores = Record<Criterion, number> & { overall: number };
@@ -96,118 +95,176 @@ export function VerifyPage() {
   }, [code, attempt]);
 
   return (
-    <div className="flex min-h-dvh flex-col bg-[var(--bg-tint)] text-[var(--text-primary)]">
-      <header className="mx-auto flex w-full max-w-[640px] items-center gap-2 px-4 py-5 sm:px-6">
-        <Link to="/" className="flex items-center gap-2 no-underline text-[var(--text-primary)]">
-          <img src={Logo} width={36} height={36} className="size-9" alt="" />
-          <span className="text-lg font-bold">
-            WriteReady <span className="text-[var(--ink-blue)]">IELTS</span>
-          </span>
-        </Link>
-      </header>
+    <div className="flex min-h-dvh flex-col items-center bg-ds-bg px-[20px] pb-[40px] pt-[28px] leading-[normal] text-ds-ink">
+      <div className="flex w-full max-w-[520px] flex-1 flex-col gap-[14px]">
+        <header className="flex items-center justify-between gap-[8px]">
+          <Link to="/" className="flex items-center gap-[10px] text-ds-ink no-underline hover:text-ds-ink hover:no-underline">
+            <img src={Logo} width={30} height={30} className="size-[30px] rounded-[8px]" alt="" />
+            <span className="text-[15px] font-extrabold">WriteReady</span>
+          </Link>
+          {state.status === 'valid' && <CardActions state={state} />}
+        </header>
 
-      <main className="mx-auto w-full max-w-[640px] flex-1 px-4 pb-16 pt-2 sm:px-6 sm:pt-4">
-        {state.status === 'loading' && (
-          <div className="flex flex-col items-center gap-3 py-24 text-[var(--text-secondary)]">
-            <LogoLoader size={48} />
-            <span className="text-sm">Checking the code…</span>
-          </div>
-        )}
-        {state.status === 'valid' && <Verified state={state} />}
-        {state.status === 'revoked' && (
-          <Outcome
-            icon={<CircleSlash className="w-5 h-5" aria-hidden />}
-            title="This card was withdrawn"
-            body="The person who made this score card has withdrawn its verification, so WriteReady no longer confirms it."
-          />
-        )}
-        {state.status === 'not_found' && (
-          <Outcome
-            icon={<SearchX className="w-5 h-5" aria-hidden />}
-            title={param ? 'We could not verify this code' : 'Verify a score card'}
-            body={code
-              ? `No score card has the code ${formatCode(code)}. Check it against the card. If it matches, the card was not issued by WriteReady.`
-              : param
-                ? `“${param.slice(0, 20)}” is not a WriteReady code. A code is 8 letters and digits, like 7F3K-9Q2M.`
-                : 'Scan the QR code on a WriteReady score card, or type the code printed beside it.'}
-          >
-            <CodeForm />
-          </Outcome>
-        )}
-        {state.status === 'error' && (
-          <Outcome
-            icon={<AlertTriangle className="w-5 h-5" aria-hidden />}
-            title="Verification is unavailable right now"
-            body="We could not reach our records. Check your connection and try again."
-          >
-            <Button className="mt-6" onClick={() => setAttempt((n) => n + 1)}>Try again</Button>
-          </Outcome>
-        )}
-      </main>
+        <main className="flex flex-1 flex-col gap-[14px]">
+          {state.status === 'loading' && (
+            <div className="flex flex-col items-center gap-3 py-24 text-ds-muted">
+              <LogoLoader size={48} />
+              <span className="text-sm">Checking the code…</span>
+            </div>
+          )}
+          {state.status === 'valid' && <Verified state={state} />}
+          {state.status === 'revoked' && (
+            <Outcome
+              icon={<CircleSlash className="w-5 h-5" aria-hidden />}
+              title="This card was withdrawn"
+              body="The person who made this score card has withdrawn its verification, so WriteReady no longer confirms it."
+            />
+          )}
+          {state.status === 'not_found' && (
+            <Outcome
+              icon={<SearchX className="w-5 h-5" aria-hidden />}
+              title={param ? 'We could not verify this code' : 'Verify a score card'}
+              body={code
+                ? `No score card has the code ${formatCode(code)}. Check it against the card. If it matches, the card was not issued by WriteReady.`
+                : param
+                  ? `“${param.slice(0, 20)}” is not a WriteReady code. A code is 8 letters and digits, like 7F3K-9Q2M.`
+                  : 'Scan the QR code on a WriteReady score card, or type the code printed beside it.'}
+            >
+              <CodeForm />
+            </Outcome>
+          )}
+          {state.status === 'error' && (
+            <Outcome
+              icon={<AlertTriangle className="w-5 h-5" aria-hidden />}
+              title="Verification is unavailable right now"
+              body="We could not reach our records. Check your connection and try again."
+            >
+              <button type="button" className={`${PRIMARY_BTN} mt-[20px]`} onClick={() => setAttempt((n) => n + 1)}>Try again</button>
+            </Outcome>
+          )}
+        </main>
 
-      <footer className="mx-auto w-full max-w-[640px] border-t border-[var(--border-color)] px-4 py-6 text-xs leading-relaxed text-[var(--text-secondary)] sm:px-6">
-        {IELTS_DISCLAIMER}
-      </footer>
+        <p className="m-0 mt-[8px] text-center text-[11px] leading-[1.55] text-ds-faint">{IELTS_DISCLAIMER}</p>
+      </div>
     </div>
   );
 }
 
-/** Each criterion's tile: Ink Wash for the task criterion, then amber, mint and lilac. */
-const TILES: Record<Criterion, { Icon: LucideIcon; tone: string }> = {
-  taskAchievement: { Icon: Target, tone: 'bg-[var(--accent)] text-[var(--accent-foreground)]' },
-  coherenceCohesion: { Icon: Link2, tone: 'bg-field-amber text-field-ink' },
-  lexicalResource: { Icon: BookOpen, tone: 'bg-field-mint text-field-ink' },
-  grammaticalRangeAccuracy: { Icon: PenLine, tone: 'bg-field-lilac text-field-ink' },
-};
+type Valid = Extract<State, { status: 'valid' }>;
+
+const PRIMARY_BTN =
+  'inline-flex h-[40px] cursor-pointer items-center rounded-[10px] border-0 bg-ds-primary px-[16px] font-[inherit] text-[14px] font-bold text-white transition-colors hover:bg-ds-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-primary focus-visible:ring-offset-2';
+const TOP_BTN =
+  'flex h-[34px] cursor-pointer items-center gap-[6px] rounded-[9px] border border-ds-border bg-ds-surface px-[12px] font-[inherit] text-[13px] font-semibold text-ds-ink-2 transition-colors hover:border-ds-border-hover disabled:cursor-wait disabled:opacity-70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-primary';
+
+/** The card's pages, rebuilt from the verified bands, for the image or PDF download. */
+function cardPages(state: Valid): CardPage[] {
+  const verify = { code: state.code, url: `${window.location.origin}/v/${state.code}` };
+  const t1 = state.tasks.find((t) => t.taskType === 'Task 1');
+  const t2 = state.tasks.find((t) => t.taskType === 'Task 2');
+  if (state.kind === 'full') {
+    const lead = state.writing?.band ?? t2?.scores.overall ?? t1?.scores.overall ?? 0;
+    const note = t1 && t2
+      ? 'Part of a full Writing test. The Writing band from both tasks is on page 3.'
+      : 'Part of a full Writing test. The Writing band needs feedback on both tasks.';
+    const pages: CardPage[] = [];
+    if (t1) pages.push(taskPage(state.name, 'Task 1', t1.scores, { context: 'Full test · Task 1', note }));
+    if (t2) pages.push(taskPage(state.name, 'Task 2', t2.scores, { context: 'Full test · Task 2', note }));
+    if (t1 && t2) pages.push(writingBandPage(state.name, t1.scores, t2.scores, quotesFor(lead)[0]));
+    return pages.map((p) => ({ ...p, verify }));
+  }
+  const t = state.tasks[0];
+  return t ? [{ ...taskPage(state.name, t.taskType, t.scores, { quote: quotesFor(t.scores.overall)[0] }), verify }] : [];
+}
+
+/** Copy link, and the card itself to save: a PNG for one task, a PDF for a full test. */
+function CardActions({ state }: { state: Valid }) {
+  const [copied, setCopied] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const pdf = state.kind === 'full';
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(`${window.location.origin}/v/${state.code}`);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1800);
+    } catch {
+      // Clipboard blocked: the address bar still has the link.
+    }
+  };
+
+  const save = async () => {
+    const pages = cardPages(state);
+    if (pages.length === 0) return;
+    setSaving(true);
+    setFailed(false);
+    try {
+      const blob = pdf ? await cardPdf(pages) : await cardImage(pages[0]);
+      saveFile(blob, cardFileName(pages, pdf ? 'pdf' : 'png'));
+    } catch {
+      setFailed(true);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="flex gap-[6px]">
+      <button type="button" onClick={copy} className={TOP_BTN}>
+        {copied ? <Check className="size-[17px]" aria-hidden="true" /> : <Link2 className="size-[17px]" aria-hidden="true" />}
+        <span aria-live="polite">{copied ? 'Copied' : 'Copy link'}</span>
+      </button>
+      <button type="button" onClick={save} disabled={saving} className={TOP_BTN} title={failed ? 'Could not save. Try again.' : undefined}>
+        <Download className="size-[17px]" aria-hidden="true" />
+        {failed ? 'Try again' : pdf ? 'PDF' : 'Image'}
+      </button>
+    </div>
+  );
+}
 
 const shortDate = (iso: string) =>
   new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 
-function Verified({ state }: { state: Extract<State, { status: 'valid' }> }) {
+function Verified({ state }: { state: Valid }) {
   const full = state.kind === 'full' && state.writing;
   const lead = full ? state.writing!.band : state.tasks[0]?.scores.overall ?? 0;
-  const [whole, tenth] = lead.toFixed(1).split('.');
   const marked = state.tasks.map((t) => shortDate(t.markedAt)).filter((d, i, all) => all.indexOf(d) === i).join(' and ');
+  const markedLong = state.tasks.map((t) => longDate(t.markedAt)).filter((d, i, all) => all.indexOf(d) === i).join(' and ');
 
   return (
-    <article>
-      <div className="overflow-hidden rounded-[28px] border border-[var(--border-color)] bg-[var(--bg-card)] shadow-[0_24px_60px_-24px_rgba(79,70,229,0.3),0_2px_6px_rgba(15,23,42,0.05)]">
-        <div className="bg-brand-600 px-5 pb-16 pt-6 text-center text-white sm:px-10">
-          <p className="flex items-center justify-between gap-3 text-[13px] text-white/85">
-            <span>{full ? 'Full Writing test' : state.tasks[0]?.taskType} · Score card</span>
-            <span className="font-mono tabular-nums">{formatCode(state.code)}</span>
+    <>
+      <article className="overflow-hidden rounded-[20px] border border-ds-border bg-ds-surface shadow-[0_12px_40px_rgba(20,20,43,0.06)]">
+        <div className="bg-ds-hero px-[24px] pb-[30px] pt-[22px] text-center text-white">
+          <p className="m-0 flex justify-between gap-[12px] text-[12px] font-semibold text-[#D9D5FF]">
+            <span className="text-left">{full ? 'Full Writing test' : `Writing ${state.tasks[0]?.taskType ?? ''}`} · Score card</span>
+            <span className="font-mono">{formatCode(state.code)}</span>
           </p>
-          <h1 className="mt-5 text-balance font-display text-[clamp(1.75rem,7vw,2.5rem)] font-extrabold leading-[1.05] tracking-[-0.03em]">
-            {state.name}
-          </h1>
-          <p className="mt-1.5 text-white/80">
-            {full ? 'Task 1 and Task 2 · ' : ''}Marked {state.tasks.map((t) => longDate(t.markedAt)).filter((d, i, all) => all.indexOf(d) === i).join(' and ')}
-          </p>
-          <p className="mt-6 text-white/85">{full ? 'Writing band score' : 'Overall band score'}</p>
-          <p className="font-mono text-[6.5rem] font-medium leading-none tracking-[-0.05em] tabular-nums sm:text-[7.75rem]">
-            {/* A monospaced point is as wide as a digit, which at this size
-                reads as "7 . 0"; pull the digits in around it. */}
-            {whole}
-            <span className="-mx-[0.16em]">.</span>
-            {tenth}
-          </p>
-          <p className="mt-3 inline-block rounded-full bg-white/15 px-4 py-1.5 font-semibold">{bandLabel(lead)}</p>
+          <h1 className="m-0 mt-[18px] text-balance font-display text-[26px] font-extrabold tracking-[-0.02em] [overflow-wrap:anywhere]">{state.name}</h1>
+          <p className="m-0 mt-[2px] text-[13px] text-[#D9D5FF]">{full ? 'Task 1 and Task 2 · ' : ''}Marked {markedLong}</p>
+          <p className="m-0 mt-[18px] text-[13px] font-semibold text-[#E6E3FF]">{full ? 'Writing band' : 'Overall band'}</p>
+          <p className="m-0 font-mono text-[88px] font-semibold leading-none tracking-[-0.05em] tabular-nums">{lead.toFixed(1)}</p>
+          <span className="mt-[10px] inline-block rounded-full bg-ds-lime px-[12px] py-[4px] text-[13px] font-bold text-[#14142B]">{bandLabel(lead)}</span>
         </div>
 
-        <div className="px-4 pb-6 text-center sm:px-10 sm:pb-8">
-          <span className="relative -mt-10 mx-auto grid size-[76px] place-items-center rounded-full border-[6px] border-[var(--bg-card)] bg-field-mint text-field-ink">
-            <Check size={34} strokeWidth={2.6} aria-hidden="true" />
-          </span>
-          <p className="mt-2.5 font-display text-base font-extrabold text-emerald-800 dark:text-emerald-300">Verified by WriteReady</p>
-          <p className="mt-0.5 text-xs text-[var(--text-secondary)]">Scores confirmed from WriteReady&rsquo;s own records</p>
+        <div className="relative -mt-[20px] flex justify-center">
+          <div className="flex items-center gap-[8px] rounded-full border border-[#CDEFDF] bg-ds-surface py-[7px] pl-[8px] pr-[14px] shadow-[0_4px_12px_rgba(20,20,43,0.06)] dark:border-ds-success/40">
+            <span aria-hidden="true" className="grid size-[24px] place-items-center rounded-full bg-ds-success text-white dark:text-[#0F0F1A]">
+              <Check className="size-[16px]" strokeWidth={3} />
+            </span>
+            <span className="text-[13px] font-bold text-ds-success-text">Verified by WriteReady</span>
+          </div>
+        </div>
 
-          <section aria-label="Band scores" className="mt-6 text-left">
+        <div className="flex flex-col gap-[16px] px-[24px] pb-[22px] pt-[16px] max-sm:px-[16px]">
+          <p className="m-0 text-center text-[12px] text-ds-subtle">Scores confirmed from WriteReady&rsquo;s own records</p>
+          <section aria-label="Band scores" className="flex flex-col gap-[16px]">
             {full ? (
               <>
-                {state.tasks.map((t, i) => <TaskTiles key={t.taskType} task={t} heading first={i === 0} />)}
-                <p className="mt-5 border-t border-dashed border-[var(--border-color)] pt-4 text-xs leading-relaxed text-[var(--text-secondary)]">
+                {state.tasks.map((t) => <TaskTiles key={t.taskType} task={t} heading />)}
+                <p className="m-0 text-[12px] leading-[1.55] text-ds-subtle">
                   Task 2 counts twice as much as Task 1:{' '}
-                  <span className="whitespace-nowrap font-mono tabular-nums text-[var(--text-primary)]">
+                  <span className="whitespace-nowrap font-mono tabular-nums text-ds-ink">
                     ({state.tasks[0].scores.overall.toFixed(1)} + 2 × {state.tasks[1].scores.overall.toFixed(1)}) ÷ 3 = {state.writing!.weighted.toFixed(2)}
                   </span>
                   , rounded to the nearest half band.
@@ -217,69 +274,61 @@ function Verified({ state }: { state: Extract<State, { status: 'valid' }> }) {
               state.tasks[0] && <TaskTiles task={state.tasks[0]} />
             )}
           </section>
-
-          <dl className="mt-6 flex flex-col gap-1 border-t border-dashed border-[var(--border-color)] pt-4 text-left text-[13px] text-[var(--text-secondary)] sm:flex-row sm:justify-between sm:gap-3">
-            <div className="flex gap-1.5"><dt>Code</dt><dd className="font-mono font-semibold tabular-nums text-[var(--text-primary)]">{formatCode(state.code)}</dd></div>
-            <div className="flex gap-1.5"><dt>Marked</dt><dd className="font-semibold text-[var(--text-primary)]">{marked}</dd></div>
-            <div className="flex gap-1.5"><dt>Issued</dt><dd className="font-semibold text-[var(--text-primary)]">{shortDate(state.issuedAt)}</dd></div>
+          <dl className="m-0 flex flex-wrap justify-between gap-[8px] border-t border-dashed border-ds-input-border pt-[14px] text-[12px] text-ds-subtle">
+            <div className="flex gap-[4px]"><dt>Code</dt><dd className="m-0 font-mono font-bold text-ds-ink">{formatCode(state.code)}</dd></div>
+            <div className="flex gap-[4px]"><dt>Marked</dt><dd className="m-0 font-bold text-ds-ink">{marked}</dd></div>
+            <div className="flex gap-[4px]"><dt>Issued</dt><dd className="m-0 font-bold text-ds-ink">{shortDate(state.issuedAt)}</dd></div>
           </dl>
         </div>
-      </div>
+      </article>
 
-      <div className="mt-4 flex gap-3.5 rounded-[22px] border border-[var(--border-color)] bg-[var(--bg-card)] p-5">
-        <span className="grid size-10 shrink-0 place-items-center rounded-full bg-field-amber text-field-ink">
-          <Info size={20} aria-hidden="true" />
-        </span>
+      <section className="flex gap-[12px] rounded-[16px] border border-ds-border bg-ds-surface px-[18px] py-[16px]">
+        <Info className="size-[20px] shrink-0 text-ds-subtle" aria-hidden="true" />
         <div>
-          <h2 className="font-display text-[1.0625rem] font-extrabold tracking-[-0.01em]">What this confirms</h2>
-          <p className="mt-1 text-[13px] leading-relaxed text-[var(--text-secondary)]">
+          <h2 className="m-0 text-[14px] font-bold">What this confirms</h2>
+          <p className="m-0 mt-[4px] text-[13px] leading-[1.55] text-ds-muted">
             WriteReady gave these bands to writing submitted on its site. They are an AI estimate of IELTS Writing, not
-            an official IELTS result. WriteReady confirms the scores, not the identity of the person named: the name
-            was entered by the account holder.
+            an official IELTS result. We confirm the scores, not the identity of the person: the account holder entered the name.
           </p>
         </div>
-      </div>
+      </section>
 
-      <div className="mt-3 flex flex-col items-start justify-between gap-4 rounded-[22px] bg-field-lilac p-5 text-field-ink sm:flex-row sm:items-center sm:px-6">
-        <div>
-          <h2 className="font-display text-xl font-extrabold tracking-[-0.02em]">Want to know your own band?</h2>
-          <p className="mt-0.5 text-sm text-field-ink/80">
-            Write an IELTS essay and get your estimated band in minutes. One check a week is free.
-          </p>
+      <section className="flex flex-wrap items-center gap-[14px] rounded-[16px] bg-[#14142B] p-[18px] text-white dark:border dark:border-ds-border dark:bg-ds-raised">
+        <div className="flex-[1_1_220px]">
+          <h2 className="m-0 text-[16px] font-extrabold">Want to know your own band?</h2>
+          <p className="m-0 mt-[2px] text-[13px] text-[#B9B9CF] dark:text-ds-muted">Write an IELTS essay and get your estimated band in minutes. One check a week is free.</p>
         </div>
-        <Link to="/" className="shrink-0">
-          <Button>Check your writing</Button>
+        <Link to="/" className="flex h-[40px] items-center rounded-[10px] bg-ds-lime px-[16px] text-[14px] font-bold text-[#14142B] no-underline transition-colors hover:bg-ds-lime-hover hover:text-[#14142B] hover:no-underline">
+          Check your writing
         </Link>
-      </div>
-    </article>
+      </section>
+    </>
   );
 }
 
-function TaskTiles({ task, heading = false, first = false }: { task: VerifiedTask; heading?: boolean; first?: boolean }) {
+function TaskTiles({ task, heading = false }: { task: VerifiedTask; heading?: boolean }) {
   return (
-    <div className={heading && !first ? 'mt-6' : ''}>
+    <div>
       {heading && (
-        <p className="mb-2 flex items-baseline justify-between">
-          <span className="font-display text-lg font-extrabold tracking-[-0.02em]">{task.taskType}</span>
-          <span className="font-mono text-xl font-semibold tabular-nums">{task.scores.overall.toFixed(1)}</span>
+        <p className="m-0 mb-[8px] flex items-baseline justify-between">
+          <span className="text-[15px] font-extrabold">{task.taskType}</span>
+          <span className="font-mono text-[18px] font-semibold tabular-nums">{task.scores.overall.toFixed(1)}</span>
         </p>
       )}
-      <ul className={['grid grid-cols-2 gap-2.5', heading ? 'sm:grid-cols-4 sm:gap-2' : ''].join(' ')} aria-label={`${task.taskType} criteria`}>
+      <ul className="m-0 grid list-none grid-cols-2 gap-[10px] p-0" aria-label={`${task.taskType} criteria`}>
         {CRITERIA.map((k) => {
-          const { Icon, tone } = TILES[k];
           const task2 = k === 'taskAchievement' && task.taskType === 'Task 2';
+          const score = task.scores[k];
           return (
-            <li key={k} className={['rounded-[18px]', heading ? 'p-3' : 'px-[18px] py-4', tone].join(' ')}>
-              <p className="flex items-center justify-between text-xs opacity-80">
-                <span className="font-mono">{task2 ? 'TR' : CODES[k]}</span>
-                <Icon size={heading ? 16 : 18} aria-hidden="true" />
-              </p>
-              <p className={['mt-1 font-mono font-semibold leading-tight tabular-nums', heading ? 'text-2xl' : 'text-[2rem]'].join(' ')}>
-                {task.scores[k].toFixed(1)}
-              </p>
-              <p className={['mt-0.5 leading-snug opacity-85', heading ? 'text-xs' : 'text-[13px]'].join(' ')}>
-                {task2 ? 'Task Response' : LABELS[k]}
-              </p>
+            <li key={k} className="flex min-w-0 flex-col gap-[8px] rounded-[14px] border border-ds-border-soft p-[14px] dark:border-ds-border">
+              <div className="flex items-center justify-between">
+                <span className="rounded-[5px] bg-ds-chip px-[6px] py-[2px] font-mono text-[11px] font-semibold text-ds-muted">{task2 ? 'TR' : CODES[k]}</span>
+                <span className="font-mono text-[22px] font-semibold tabular-nums">{score.toFixed(1)}</span>
+              </div>
+              <div className="h-[5px] overflow-hidden rounded-full bg-ds-track" aria-hidden="true">
+                <div className="h-full rounded-full bg-ds-primary" style={{ width: `${Math.max(0, Math.min(100, (score / 9) * 100))}%` }} />
+              </div>
+              <span className="text-[12px] leading-[1.35] text-ds-muted">{task2 ? 'Task Response' : LABELS[k]}</span>
             </li>
           );
         })}
@@ -290,10 +339,10 @@ function TaskTiles({ task, heading = false, first = false }: { task: VerifiedTas
 
 function Outcome({ icon, title, body, children }: { icon: React.ReactNode; title: string; body: string; children?: React.ReactNode }) {
   return (
-    <section className="flex flex-col items-start py-10 sm:py-16">
-      <span className="flex h-11 w-11 items-center justify-center rounded-[14px] bg-[var(--bg-subtle)] text-[var(--text-secondary)]">{icon}</span>
-      <h1 className="mt-4 text-2xl font-bold tracking-[-0.02em]">{title}</h1>
-      <p className="mt-2 max-w-[52ch] text-[0.9375rem] leading-relaxed text-[var(--text-secondary)]">{body}</p>
+    <section className="flex flex-col items-start rounded-[20px] border border-ds-border bg-ds-surface p-[24px] max-sm:p-[18px]">
+      <span className="grid size-[44px] place-items-center rounded-[12px] bg-ds-chip text-ds-muted">{icon}</span>
+      <h1 className="m-0 mt-[14px] font-display text-[22px] font-extrabold tracking-[-0.02em]">{title}</h1>
+      <p className="m-0 mt-[6px] max-w-[52ch] text-[14px] leading-[1.55] text-ds-muted">{body}</p>
       {children}
     </section>
   );
@@ -306,7 +355,7 @@ function CodeForm() {
   const [invalid, setInvalid] = useState(false);
   return (
     <form
-      className="mt-6 flex w-full max-w-sm flex-col gap-1.5"
+      className="mt-[20px] flex w-full max-w-sm flex-col gap-[6px]"
       onSubmit={(e) => {
         e.preventDefault();
         const code = parseCode(value);
@@ -314,9 +363,9 @@ function CodeForm() {
         navigate(`/v/${code}`);
       }}
     >
-      <label htmlFor={inputId} className="text-sm font-medium">Code on the card</label>
+      <label htmlFor={inputId} className="text-[13px] font-semibold">Code on the card</label>
       <div className="flex gap-2">
-        <Input
+        <input
           id={inputId}
           name="code"
           value={value}
@@ -327,12 +376,12 @@ function CodeForm() {
           spellCheck={false}
           aria-invalid={invalid}
           aria-describedby={invalid ? `${inputId}-error` : undefined}
-          className="font-mono uppercase focus-visible:ring-[var(--ink-blue)]"
+          className="h-[40px] min-w-0 flex-1 rounded-[10px] border border-ds-input-border bg-ds-surface px-[12px] font-mono text-[14px] uppercase text-ds-ink outline-none placeholder:text-ds-faint focus:border-ds-primary"
         />
-        <Button type="submit">Verify</Button>
+        <button type="submit" className={PRIMARY_BTN}>Verify</button>
       </div>
       {invalid && (
-        <p id={`${inputId}-error`} role="alert" className="text-xs text-red-700 dark:text-red-400">
+        <p id={`${inputId}-error`} role="alert" className="m-0 text-[12px] text-ds-danger-text">
           A code is 8 letters and digits, like 7F3K-9Q2M.
         </p>
       )}

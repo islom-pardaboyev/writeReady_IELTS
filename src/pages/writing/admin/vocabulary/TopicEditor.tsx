@@ -18,6 +18,7 @@ import { AbcTab } from "./AbcTab";
 import { StoriesTab } from "./StoriesTab";
 import { ExamTab } from "./ExamTab";
 import { Card, CardTitle, DeleteLink, Labeled, Select, TextInput } from "./ui";
+import { NumberInput } from "@/components/ui/number-input";
 
 type TabId = ItemKind | "article";
 
@@ -278,12 +279,12 @@ export function TopicEditor({ topicId }: { topicId: string }) {
                 </Select>
               </Labeled>
               <Labeled label="Order">
-                <TextInput
-                  type="number"
+                <NumberInput
+                  component={TextInput}
                   min={0}
                   max={9999}
                   value={t.order}
-                  onChange={(e) => setTopic("order", Math.max(0, Math.min(9999, Math.round(Number(e.target.value) || 0))))}
+                  onValueChange={(n) => setTopic("order", Math.min(9999, n ?? 0))}
                 />
               </Labeled>
             </div>

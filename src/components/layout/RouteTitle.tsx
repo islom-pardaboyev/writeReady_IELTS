@@ -27,6 +27,7 @@ const ROUTE_TITLES: [RegExp, TitleFor][] = [
   [/^\/feedback\/[^/]+$/, 'Feedback report'],
   [/^\/tg\/[^/]+$/, 'Opening your essay'],
   [/^\/join\/[^/]+$/, 'Join your learning center'],
+  [/^\/setup\/[^/]+$/, 'Choose your password'],
   [/^\/level-test$/, LEVEL_TEST_TITLE],
   [/^\/pricing$/, 'Pricing'],
   [/^\/account$/, 'My Account'],

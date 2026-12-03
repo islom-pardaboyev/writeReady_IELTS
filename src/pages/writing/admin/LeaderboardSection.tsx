@@ -5,9 +5,9 @@ import { adminDb as db } from "@/firebase/adminConfig";
 import { cn } from "@/lib/utils";
 import { reportBand, toHalfBand } from "@shared/bandScore";
 import { Button } from "@/components/ui/Button";
-import { Input } from "@/components/ui/input";
 import { ListDetail, ListPane, DetailView, DetailHeader } from "@/components/staff/ListDetail";
 import { EmptyState, Field, LoadError, Notice, RowSkeletons } from "@/components/staff/parts";
+import { NumberInput } from "@/components/ui/number-input";
 
 interface LeaderEntry {
   uid: string;
@@ -243,7 +243,7 @@ export function LeaderboardSection() {
           </div>
           <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); grant(); }}>
             <Field label="Full reports for each student" htmlFor="bonus-amount" className="w-full max-w-[240px]">
-              <Input name="bonus-amount" autoComplete="off" id="bonus-amount" type="number" min={1} max={50} value={amount} onChange={(e) => setAmount(e.target.value)} className="font-mono" />
+              <NumberInput name="bonus-amount" autoComplete="off" id="bonus-amount" min={1} max={50} value={amount} onValueChange={(n) => setAmount(n === null ? "" : String(n))} className="font-mono" />
             </Field>
             <Button type="submit" loading={granting} disabled={!amount || Number(amount) < 1}>
               {granting ? "Giving…" : `Give to ${chosen.length} ${chosen.length === 1 ? "student" : "students"}`}

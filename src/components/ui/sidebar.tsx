@@ -40,14 +40,16 @@ export function Sidebar({
 }: {
   children: React.ReactNode
   className?: string
-  variant?: "dark" | "light"
+  variant?: "dark" | "light" | "ds"
 }) {
   const { open, isMobile, mobileOpen, setMobileOpen } = useSidebar()
 
   const colors =
     variant === "dark"
       ? "bg-[var(--sidebar-bg-dark,#0f172a)]"
-      : "bg-[var(--sidebar)] border-r border-[var(--sidebar-border)]"
+      : variant === "ds"
+        ? "bg-ds-surface border-r border-ds-border text-ds-ink"
+        : "bg-[var(--sidebar)] border-r border-[var(--sidebar-border)]"
   const hairlineStyle = {
     "--sidebar-hairline": variant === "dark" ? "rgba(255,255,255,0.1)" : "var(--sidebar-border)",
   } as React.CSSProperties
@@ -92,7 +94,7 @@ export function Sidebar({
     <aside
       style={hairlineStyle}
       className={cn(
-        "flex flex-col min-h-screen sticky top-0 h-screen shrink-0 overflow-hidden transition-[width] duration-300 ease-in-out motion-reduce:transition-none",
+        "flex flex-col min-h-screen sticky top-0 z-40 h-screen shrink-0 overflow-hidden transition-[width] duration-300 ease-in-out motion-reduce:transition-none",
         colors,
         open ? "w-[248px]" : "w-16",
         className

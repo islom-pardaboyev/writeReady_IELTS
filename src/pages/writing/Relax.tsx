@@ -23,14 +23,12 @@ import {
   ClockIcon,
   UploadIcon,
   Bot,
-  GraduationCap,
   FlaskConical,
   MoveHorizontal,
 } from "lucide-react";
 import { ModeBrand } from "@/components/writing/ModeBrand";
 import { ModeMenu } from "@/components/writing/ModeMenu";
 import { MIN_WORDS } from "@/lib/wordCount";
-import { useHumanCheck } from "@/hooks/useHumanCheck";
 import { useUnsavedWork } from "@/hooks/useUnsavedWork";
 import { useSplitPane } from "@/hooks/useSplitPane";
 import { useAuth } from "@/hooks/useAuth";
@@ -38,11 +36,10 @@ import { useDraft } from "@/hooks/useDraft";
 import { DraftSavedStatus } from "@/components/writing/DraftSavedStatus";
 import { ReportAllowance } from "@/components/writing/ReportAllowance";
 import { DraftRestoredNotice } from "@/components/ui/DraftRestoredNotice";
-import { useFeatureFlag } from "@/hooks/useFeatureFlag";
 import { ModalCard, ModalTitle, ModalDescription } from "@/components/ui/ModalCard";
-import { HumanCheckDialogs } from "@/components/writing/HumanCheckDialogs";
 import { FullscreenButton } from "@/components/ui/FullscreenButton";
 import { WritingSettingsButton } from "@/components/appearance/WritingSettingsButton";
+import { WritingThemeButton } from "@/components/appearance/WritingThemeButton";
 import { ScoreTestButton, ScoreTestDialog, type ScoreTestTask } from "@/components/writing/ScoreTestDialog";
 import { useScoreTest } from "@/lib/scoreTest";
 import { answerTextStyle, useWritingSettings } from "@/lib/writingSettings";
@@ -114,8 +111,6 @@ function Relax() {
   const [detectNote, setDetectNote] = useState<string | null>(null);
   const [showFeedbackModal, setShowFeedbackModal] = useState(false);
   const [checkingAccess, setCheckingAccess] = useState(false);
-  const humanCheck = useHumanCheck("relax");
-  const humanCheckEnabled = useFeatureFlag("humanCheck");
   const writing = useWritingSettings();
   // Admin -> Settings -> Score test: a scores-only check for the chosen account.
   const scoreTest = useScoreTest();
@@ -358,26 +353,6 @@ function Relax() {
     }
   };
 
-  const handleHumanCheck = () => {
-    setShowFeedbackModal(false);
-    humanCheck.requestHumanCheck(
-      activeTask === 1
-        ? {
-            task1: userText.trim()
-              ? {
-                  questionText: prompt,
-                  essayText: userText,
-                  imageBase64: imageUrl ?? undefined,
-                }
-              : undefined,
-          }
-        : {
-            task2: userText.trim()
-              ? { questionText: task2Prompt, essayText: userText }
-              : undefined,
-          },
-    );
-  };
 
   /* ── Step 1: select ── */
   if (step === "select") {
@@ -644,6 +619,7 @@ function Relax() {
               Start over
             </button>
             <WritingSettingsButton className={iconButton} examLookSetting />
+            <WritingThemeButton className={iconButton} />
             <FullscreenButton className={`${iconButton} max-sm:hidden`} />
             <ModeMenu current="relax" tone="slate" confirmLeave={confirmLeave} />
           </div>
@@ -801,16 +777,6 @@ function Relax() {
                     Scores only (test)
                   </Button>
                 )}
-                {humanCheckEnabled && (
-                  <Button
-                    onClick={handleHumanCheck}
-                    variant="outline"
-                    className="w-full"
-                  >
-                    <GraduationCap className="w-4 h-4 mr-1.5" />
-                    Human Check
-                  </Button>
-                )}
                 <Button
                   variant="secondary"
                   onClick={() => setShowFeedbackModal(false)}
@@ -826,7 +792,6 @@ function Relax() {
 
       <ScoreTestDialog open={scoreTestOpen} onClose={() => setScoreTestOpen(false)} tasks={scoreTestTasks} />
 
-      <HumanCheckDialogs humanCheck={humanCheck} />
       <DraftRestoredNotice
         savedAt={draft.restoredAt}
         onStartOver={() => {

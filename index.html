@@ -8,8 +8,8 @@
          paints before any JS or CSS bundle has loaded. src/components/ui/LogoLoader.tsx
          renders the same markup once React is running and relies on these rules. -->
     <style>
-      html { background: #f8f9fa; }
-      html.dark { background: #0a0a0a; }
+      html { background: #f6f6f9; }
+      html.dark { background: #0f0f1a; }
       .wr-loader { --wr-size: 72px; display: inline-block; width: var(--wr-size); height: var(--wr-size); opacity: 0; animation: wr-in 0.2s ease-out 0.2s forwards; }
       .wr-loader.wr-now { opacity: 1; animation: none; }
       .wr-stage { display: block; width: 100%; height: 100%; perspective: calc(var(--wr-size) * 9); }
@@ -32,18 +32,6 @@
         var t = localStorage.getItem('theme');
         if (t === 'dark' || ((!t || t === 'system') && matchMedia('(prefers-color-scheme: dark)').matches)) {
           document.documentElement.classList.add('dark');
-        }
-      } catch (e) {}
-      // The student's accent colour, for the same reason. Same ids and staff
-      // paths as src/lib/appearance.ts, which keeps it right after React loads.
-      try {
-        var a = localStorage.getItem('accent');
-        var staffPath = /^\/(admin|center-admin|teacher-portal)(\/|$)/.test(location.pathname);
-        if (localStorage.getItem('calm') === '1' && !staffPath) {
-          // Calm colors (src/lib/appearance.ts) win over the accent choice.
-          document.documentElement.setAttribute('data-calm', 'on');
-        } else if (/^(ocean|teal|violet|berry|graphite)$/.test(a) && !staffPath) {
-          document.documentElement.setAttribute('data-accent', a);
         }
       } catch (e) {}
       // The Telegram Mini App (/app, src/pages/TelegramAppPage.tsx): start
@@ -79,8 +67,7 @@
          optional serif for answers (src/lib/writingSettings.ts); browsers only
          download a font file once text on the page uses it. Wix Madefor
          Display is the heading face of the home page, dashboard, pricing and
-         staff panels (font-display); the writing modes do not use it. Plus
-         Jakarta Sans is the Telegram Mini App's face (/app). Playfair
+         staff panels (font-display); the writing modes do not use it. Playfair
          Display (italic 700 only) is the accent face of a word in a
          headline (.font-accent). -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -88,14 +75,14 @@
     <!-- Loaded without blocking the first paint: the text shows in the fallback face at once and the
          web fonts swap in when they arrive (display=swap). The noscript link is for no-JavaScript visitors. -->
     <link
-      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Playfair+Display:ital,wght@1,700&family=Inter:wght@300;400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Source+Serif+4:opsz,wght@8..60,400&family=Wix+Madefor+Display:wght@600;700;800&display=swap"
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Playfair+Display:ital,wght@1,700&family=Inter:wght@300;400;500;600;700;800&family=Source+Serif+4:opsz,wght@8..60,400&family=Wix+Madefor+Display:wght@600;700;800&display=swap"
       rel="stylesheet"
       media="print"
       onload="this.media='all'"
     />
     <noscript>
       <link
-        href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Playfair+Display:ital,wght@1,700&family=Inter:wght@300;400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Source+Serif+4:opsz,wght@8..60,400&family=Wix+Madefor+Display:wght@600;700;800&display=swap"
+        href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Playfair+Display:ital,wght@1,700&family=Inter:wght@300;400;500;600;700;800&family=Source+Serif+4:opsz,wght@8..60,400&family=Wix+Madefor+Display:wght@600;700;800&display=swap"
         rel="stylesheet"
       />
     </noscript>
@@ -174,7 +161,7 @@
 
     <!-- Mobile browser chrome color (matches --ink-blue brand color) -->
     <meta name="theme-color" content="#4f46e5" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#0f172a" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#0f0f1a" media="(prefers-color-scheme: dark)" />
 
     <!-- Structured Data (JSON-LD) -->
     <script type="application/ld+json">

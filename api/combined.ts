@@ -35,6 +35,7 @@ const ROUTES: Record<string, () => Promise<{ default: Handler }>> = {
   'tg-app': () => import('./_lib/routes/tgApp.js'),
   'vocab-admin': () => import('./_lib/routes/vocabAdmin.js'),
   'bot-update-notice': () => import('./_lib/routes/botUpdateNotice.js'),
+  'staff-setup': () => import('./_lib/routes/staffSetup.js'),
 };
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {

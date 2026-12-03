@@ -4,11 +4,10 @@ import { Tooltip } from 'radix-ui';
 import { ArrowDown, ChevronRight, ExternalLink, FileText, PenLine } from 'lucide-react';
 import { PROMPT_SOURCES } from '@/lib/promptSources';
 import {
-  fmtBand, taskLabel, titleCase, writeItPathFor,
+  fmtBand, questionPath, taskLabel, titleCase, writeItPathFor,
   type PublicSample, type PublicVocab, type QuestionPageData, type QuestionSummary,
 } from '@/lib/questionData';
 import { paragraphSegments, type EssaySegment } from '@/lib/essayHighlights';
-import { QuestionCard } from './QuestionList';
 
 /**
  * One question's public page: the question, its chart (Task 1), the outline,
@@ -21,18 +20,18 @@ import { QuestionCard } from './QuestionList';
 const MODE_NAMES: Record<string, string> = { mock: 'Mock exam', practice: 'Practice', quickwrite: 'Quick Write', relax: 'Relax' };
 
 const WRITE_TONE = {
-  ink: 'bg-[var(--ink-blue-solid)] text-white shadow-[0_10px_22px_-8px_color-mix(in_srgb,var(--ink-blue-solid)_65%,transparent)] focus-visible:ring-[var(--ring)] focus-visible:ring-offset-[var(--bg-card)]',
-  white: 'bg-white text-brand-700 focus-visible:ring-white focus-visible:ring-offset-brand-600',
+  ink: 'h-[40px] rounded-[10px] bg-ds-primary px-[16px] text-[14px] text-white hover:bg-ds-primary-hover hover:text-white focus-visible:ring-ds-primary',
+  lime: 'h-[44px] rounded-[10px] bg-ds-lime px-[18px] text-[14px] text-[#14142B] hover:bg-ds-lime-hover hover:text-[#14142B] focus-visible:ring-white focus-visible:ring-offset-ds-hero',
 };
 
-function WriteButton({ data, className = '', tone = 'ink' }: { data: QuestionPageData; className?: string; tone?: keyof typeof WRITE_TONE }) {
+function WriteButton({ data, className = '', tone = 'ink', label = 'Write your own' }: { data: QuestionPageData; className?: string; tone?: keyof typeof WRITE_TONE; label?: string }) {
   return (
     <Link
       to={writeItPathFor(data)}
-      className={`inline-flex min-h-12 items-center justify-center gap-2 rounded-full px-6 py-3 text-center text-[0.9375rem] font-bold no-underline transition-transform duration-150 hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 motion-reduce:hover:translate-y-0 ${WRITE_TONE[tone]} ${className}`}
+      className={`inline-flex shrink-0 items-center justify-center gap-[6px] text-center font-bold no-underline transition-colors hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 ${WRITE_TONE[tone]} ${className}`}
     >
-      <PenLine className="h-4 w-4 shrink-0" aria-hidden />
-      Write your own answer and get your band score
+      <PenLine className="size-[18px] shrink-0" aria-hidden />
+      {label}
     </Link>
   );
 }
@@ -47,11 +46,11 @@ function Criteria({ sample, taskType }: { sample: PublicSample; taskType: Questi
     ['GRA', 'Grammatical Range and Accuracy', c.gra],
   ];
   return (
-    <ul className="m-0 mt-4 grid max-w-[26rem] list-none grid-cols-4 gap-2 p-0" aria-label="Band for each criterion">
+    <ul className="m-0 mb-[14px] grid max-w-[26rem] list-none grid-cols-4 gap-2 p-0" aria-label="Band for each criterion">
       {items.map(([short, long, band]) => (
-        <li key={short} title={long} className="rounded-2xl bg-[var(--bg-base)] px-3 py-2 text-xs font-semibold text-[var(--text-secondary)]">
+        <li key={short} title={long} className="rounded-[10px] bg-ds-panel px-[10px] py-[8px] text-[11px] font-semibold text-ds-subtle">
           <abbr title={long} className="block no-underline">{short}</abbr>
-          <span className="mt-0.5 block font-mono text-base font-semibold tabular-nums text-[var(--text-primary)]">{fmtBand(band)}</span>
+          <span className="mt-[2px] block font-mono text-[16px] font-semibold tabular-nums text-ds-ink">{fmtBand(band)}</span>
         </li>
       ))}
     </ul>
@@ -65,19 +64,18 @@ function VocabMark({ segment }: { segment: Extract<EssaySegment, { type: 'vocab'
       <Tooltip.Trigger asChild>
         <mark
           tabIndex={0}
-          className="cursor-help rounded-[3px] bg-[var(--accent)]/70 px-0.5 py-px text-inherit underline decoration-dotted decoration-[var(--ink-blue)] underline-offset-[3px] outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+          className="cursor-help rounded-[4px] bg-[#E6E3FF] px-[3px] py-px text-inherit outline-none focus-visible:ring-2 focus-visible:ring-ds-primary dark:bg-ds-primary/25"
         >
           {segment.text}
         </mark>
       </Tooltip.Trigger>
       <Tooltip.Portal>
-        <Tooltip.Content sideOffset={6} collisionPadding={8} className="z-[300] max-w-[260px] rounded-lg border border-[var(--border-color)] bg-[var(--bg-card)] px-3 py-2 text-left text-xs leading-snug text-[var(--text-primary)] shadow-[var(--shadow-lg)]">
-          <p className="m-0 font-semibold">{segment.vocab.meaning}</p>
-          <p className="m-0 mt-1" lang="uz">
-            <span className="mr-1 rounded bg-[var(--accent)] px-1 py-0.5 font-mono text-[0.625rem] font-semibold text-[var(--accent-foreground)]">UZ</span>
-            {segment.vocab.uz}
+        <Tooltip.Content sideOffset={6} collisionPadding={8} className="z-[300] max-w-[280px] rounded-[12px] bg-[#14142B] px-[16px] py-[12px] text-left text-white shadow-[var(--ds-shadow-panel)] dark:border dark:border-ds-border dark:bg-ds-raised">
+          <p className="m-0 text-[14px] font-bold">
+            {segment.text} <span lang="uz" className="ml-[6px] font-medium text-ds-lime">{segment.vocab.uz}</span>
           </p>
-          <Tooltip.Arrow className="fill-[var(--bg-card)]" width={10} height={5} />
+          <p className="m-0 mt-[4px] text-[13px] leading-[1.45] text-[#C9C9DB] dark:text-ds-muted">{segment.vocab.meaning}</p>
+          <Tooltip.Arrow className="fill-[#14142B] dark:fill-ds-raised" width={10} height={5} />
         </Tooltip.Content>
       </Tooltip.Portal>
     </Tooltip.Root>
@@ -91,16 +89,16 @@ function GrammarMark({ segment }: { segment: Extract<EssaySegment, { type: 'gram
       <Tooltip.Trigger asChild>
         <mark
           tabIndex={0}
-          className="cursor-help rounded-[3px] bg-emerald-500/15 px-0.5 py-px text-inherit underline decoration-dotted decoration-emerald-600 underline-offset-[3px] outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] dark:decoration-emerald-400"
+          className="cursor-help rounded-[4px] bg-[#D4F5E6] px-[3px] py-px text-inherit outline-none focus-visible:ring-2 focus-visible:ring-ds-primary dark:bg-ds-success/20"
         >
           {segment.text}
         </mark>
       </Tooltip.Trigger>
       <Tooltip.Portal>
-        <Tooltip.Content sideOffset={6} collisionPadding={8} className="z-[300] max-w-[280px] rounded-lg border border-[var(--border-color)] bg-[var(--bg-card)] px-3 py-2 text-left text-xs leading-snug text-[var(--text-primary)] shadow-[var(--shadow-lg)]">
-          <span className="mb-1 inline-block rounded-full bg-emerald-600 px-2 py-[1px] text-[0.6875rem] font-bold text-white">Advanced</span>
-          <p className="m-0">{segment.note}</p>
-          <Tooltip.Arrow className="fill-[var(--bg-card)]" width={10} height={5} />
+        <Tooltip.Content sideOffset={6} collisionPadding={8} className="z-[300] max-w-[300px] rounded-[12px] bg-[#14142B] px-[16px] py-[12px] text-left text-white shadow-[var(--ds-shadow-panel)] dark:border dark:border-ds-border dark:bg-ds-raised">
+          <span className="text-[14px] font-bold">Advanced grammar</span>
+          <p className="m-0 mt-[4px] text-[13px] leading-[1.45] text-[#C9C9DB] dark:text-ds-muted">{segment.note}</p>
+          <Tooltip.Arrow className="fill-[#14142B] dark:fill-ds-raised" width={10} height={5} />
         </Tooltip.Content>
       </Tooltip.Portal>
     </Tooltip.Root>
@@ -181,13 +179,13 @@ function SampleAnswer({
   }, [essay, mapped, plain, onActiveStep]);
   const segments = highlight ? paragraphSegments(sample.sampleAnswer, highlight.vocabulary, highlight.grammarHighlights) : null;
   return (
-    <article aria-labelledby={headingId} className="rounded-3xl border border-[var(--border-color)] bg-[var(--bg-card)] p-5 sm:p-7">
-      <header className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
+    <article aria-labelledby={headingId} className="rounded-[16px] border border-ds-border bg-ds-surface p-[24px] max-sm:p-[18px]">
+      <header className="mb-[14px] flex flex-wrap items-center justify-between gap-[10px]">
         <div className="min-w-0">
-          <h3 id={headingId} className="m-0 text-xs font-bold uppercase tracking-[0.08em] text-[var(--text-secondary)]">
-            {student ? 'Student answer' : 'Model answer'} — Band {fmtBand(sample.band)}
+          <h3 id={headingId} className="m-0 text-[11px] font-bold uppercase tracking-[0.08em] text-ds-subtle">
+            {student ? 'Student answer' : 'Model answer'} · Band {fmtBand(sample.band)}
           </h3>
-          <p className="m-0 mt-1.5 text-xs leading-relaxed text-[var(--text-secondary)]">
+          <p className="m-0 mt-[4px] text-[12px] leading-[1.5] text-ds-faint">
             {student
               ? `Written by a WriteReady student${sample.mode && MODE_NAMES[sample.mode] ? ` in ${MODE_NAMES[sample.mode]}` : ''}, shared anonymously`
               : 'Written by WriteReady AI and reviewed by our team'}
@@ -196,15 +194,15 @@ function SampleAnswer({
           </p>
         </div>
         {essay && paragraphs.length > 1 && (
-          <div role="group" aria-label="Essay view" className="inline-flex rounded-full border border-[var(--border-color)] bg-[var(--bg-base)] p-0.5">
+          <div role="group" aria-label="Essay view" className="flex gap-[4px] rounded-[10px] bg-ds-chip p-[3px]">
             {[{ id: false, label: 'Annotated' }, { id: true, label: 'Plain' }].map((v) => (
               <button
                 key={v.label}
                 type="button"
                 aria-pressed={plain === v.id}
                 onClick={() => setPlain(v.id)}
-                className={`h-8 cursor-pointer rounded-full border-0 px-3.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] ${
-                  plain === v.id ? 'bg-[var(--accent)] text-[var(--accent-foreground)]' : 'bg-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                className={`h-[28px] cursor-pointer rounded-[8px] border-0 px-[10px] font-[inherit] text-[12px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-primary ${
+                  plain === v.id ? 'bg-ds-seg-on text-ds-ink shadow-[var(--ds-shadow-seg)]' : 'bg-transparent text-ds-subtle hover:text-ds-ink'
                 }`}
               >
                 {v.label}
@@ -213,15 +211,15 @@ function SampleAnswer({
           </div>
         )}
         {highlight && !plain && (
-          <p className="m-0 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[var(--text-secondary)]">
+          <p className="m-0 flex flex-wrap items-center gap-x-[12px] gap-y-1 text-[12px] text-ds-muted">
             {highlight.vocabulary.length > 0 && (
               <span className="inline-flex items-center gap-1.5">
-                <span aria-hidden className="h-3 w-4 rounded-[3px] bg-[var(--accent)]" /> Vocabulary
+                <span aria-hidden className="size-[12px] rounded-[3px] bg-[#E6E3FF] dark:bg-ds-primary/25" /> Vocabulary
               </span>
             )}
             {highlight.grammarHighlights.length > 0 && (
               <span className="inline-flex items-center gap-1.5">
-                <span aria-hidden className="h-3 w-4 rounded-[3px] bg-emerald-500/25" /> Advanced grammar
+                <span aria-hidden className="size-[12px] rounded-[3px] bg-[#D4F5E6] dark:bg-ds-success/20" /> Grammar
               </span>
             )}
           </p>
@@ -229,30 +227,30 @@ function SampleAnswer({
       </header>
       <Criteria sample={sample} taskType={taskType} />
       {essay && paragraphs.length > 1 && !plain ? (
-        <div ref={listRef} className={`mt-4 leading-[1.75] text-[var(--text-primary)] ${long ? 'text-[0.9375rem] sm:text-[1.0625rem]' : 'text-[1.0625rem]'}`}>
+        <div ref={listRef} className={`leading-[1.75] text-ds-ai-text ${long ? 'text-[15px] sm:text-[16px]' : 'text-[16px]'}`}>
           {paragraphs.map((text, i) => (
             <div
               key={i}
               id={mapped && onActiveStep ? `para-${i}` : undefined}
               data-para={i}
-              className="scroll-mt-24 border-t border-[var(--border-color)] py-5 first:border-t-0"
+              className="scroll-mt-24 border-t border-ds-border-soft py-[14px] first:border-t-0 first:pt-0 [&_p]:m-0"
             >
-              <p className="m-0 mb-2 text-xs font-bold uppercase tracking-[0.08em] text-[var(--ink-blue)]">
+              <p className="!mb-[6px] text-[11px] font-bold uppercase tracking-[0.08em] text-ds-primary-text">
                 <span className="font-mono tabular-nums">{i + 1}</span> · {roles[i].label}
-                {roles[i].note && <span className="ml-2 hidden font-sans text-[0.8125rem] font-normal normal-case tracking-normal text-[var(--text-secondary)] md:inline">{roles[i].note}</span>}
+                {roles[i].note && <span className="ml-2 hidden font-sans text-[13px] font-normal normal-case tracking-normal text-ds-subtle md:inline">{roles[i].note}</span>}
               </p>
               {segments ? <EssayParagraph segments={segments[i] ?? [{ type: 'text', text }]} /> : <p>{text}</p>}
             </div>
           ))}
         </div>
       ) : (
-        <div className={`mt-5 max-w-[70ch] space-y-4 leading-[1.75] text-[var(--text-primary)] ${long ? 'text-[0.9375rem] sm:text-[1.0625rem]' : 'text-[1.0625rem]'}`}>
+        <div className={`flex max-w-[70ch] flex-col gap-[14px] leading-[1.75] text-ds-ai-text [&_p]:m-0 ${long ? 'text-[15px] sm:text-[16px]' : 'text-[16px]'}`}>
           {highlight && !plain && segments
             ? segments.map((segs, i) => <EssayParagraph key={i} segments={segs} />)
             : paragraphs.map((p, i) => <p key={i}>{p}</p>)}
         </div>
       )}
-      {highlight && !plain && <p className="m-0 mt-5 text-xs text-[var(--text-secondary)]">Tap or hover a highlighted phrase to see its note.</p>}
+      {highlight && !plain && <p className="m-0 mt-[14px] text-[12px] text-ds-faint">Tap or hover a highlighted phrase to see its meaning in Uzbek.</p>}
     </article>
   );
 }
@@ -270,9 +268,9 @@ function NotesTabs({ vocabulary, grammarHighlights }: { vocabulary: PublicVocab[
   const [active, setActive] = useState(tabs[0]?.id ?? 'vocabulary');
   if (!tabs.length) return null;
   return (
-    <section aria-labelledby="notes-title" className="mt-8">
+    <section aria-labelledby="notes-title" className="rounded-[16px] border border-ds-border bg-ds-surface p-[20px] max-sm:p-[16px]">
       <h2 id="notes-title" className="sr-only">Notes on the answer</h2>
-      <div role="tablist" aria-label="Notes on the answer" className="inline-flex rounded-full border border-[var(--border-color)] bg-[var(--bg-card)] p-1">
+      <div role="tablist" aria-label="Notes on the answer" className="flex w-max gap-[4px] rounded-[10px] bg-ds-chip p-[3px]">
         {tabs.map((t) => (
           <button
             key={t.id}
@@ -282,33 +280,31 @@ function NotesTabs({ vocabulary, grammarHighlights }: { vocabulary: PublicVocab[
             aria-selected={active === t.id}
             aria-controls={`panel-${t.id}`}
             onClick={() => setActive(t.id)}
-            className={`flex h-9 cursor-pointer items-center gap-1.5 rounded-full border-0 px-4 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--ring)] ${
-              active === t.id
-                ? 'bg-[var(--accent)] text-[var(--accent-foreground)]'
-                : 'bg-transparent text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]'
+            className={`flex h-[30px] cursor-pointer items-center gap-[4px] rounded-[8px] border-0 px-[12px] font-[inherit] text-[13px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ds-primary ${
+              active === t.id ? 'bg-ds-seg-on text-ds-ink shadow-[var(--ds-shadow-seg)]' : 'bg-transparent text-ds-subtle hover:text-ds-ink'
             }`}
           >
-            {t.label} <span className="font-mono text-xs tabular-nums opacity-70">{t.count}</span>
+            {t.label} <span className="tabular-nums">{t.count}</span>
           </button>
         ))}
       </div>
 
       {vocabulary.length > 0 && (
-        <div role="tabpanel" id="panel-vocabulary" aria-labelledby="tab-vocabulary" hidden={active !== 'vocabulary'} className="mt-4">
-          <ul className="m-0 grid list-none grid-cols-1 gap-3 p-0 sm:grid-cols-2">
+        <div role="tabpanel" id="panel-vocabulary" aria-labelledby="tab-vocabulary" hidden={active !== 'vocabulary'} className="mt-[14px]">
+          <ul className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(min(100%,220px),1fr))] gap-[10px] p-0">
             {vocabulary.map((v) => (
-              <li key={v.word} className="rounded-2xl border border-[var(--border-color)] bg-[var(--bg-card)] px-4 py-3.5">
-                <p className="m-0 font-bold text-[var(--text-primary)]">{v.word}</p>
-                <p className="m-0 mt-1.5" lang="uz">
-                  <span className="rounded-md bg-[var(--accent)] px-2 py-0.5 text-xs font-semibold text-[var(--accent-foreground)]">{v.uz}</span>
+              <li key={v.word} className="rounded-[12px] border border-ds-border-soft p-[14px] dark:border-ds-border">
+                <p className="m-0 text-[15px] font-bold text-ds-ink">{v.word}</p>
+                <p className="m-0 mt-[6px]" lang="uz">
+                  <span className="inline-block rounded-[6px] bg-ds-primary-soft px-[7px] py-[2px] text-[12px] font-semibold text-ds-primary-text">{v.uz}</span>
                 </p>
-                <p className="m-0 mt-2 text-[0.8125rem] leading-snug text-[var(--text-secondary)]">{v.meaning}</p>
+                <p className="m-0 mt-[6px] text-[13px] leading-[1.45] text-ds-muted">{v.meaning}</p>
                 {v.example && (
                   <details className="group mt-2 text-[0.8125rem]">
-                    <summary className="cursor-pointer list-none text-xs font-semibold text-[var(--ink-blue)] marker:hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] [&::-webkit-details-marker]:hidden">
+                    <summary className="cursor-pointer list-none text-[12px] font-semibold text-ds-primary-text marker:hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-primary [&::-webkit-details-marker]:hidden">
                       Example <span aria-hidden className="inline-block transition-transform group-open:rotate-90">›</span>
                     </summary>
-                    <p className="m-0 mt-1 italic leading-relaxed text-[var(--text-secondary)]">{v.example}</p>
+                    <p className="m-0 mt-[4px] italic leading-[1.5] text-ds-muted">{v.example}</p>
                   </details>
                 )}
               </li>
@@ -318,11 +314,11 @@ function NotesTabs({ vocabulary, grammarHighlights }: { vocabulary: PublicVocab[
       )}
 
       {grammarHighlights.length > 0 && (
-        <div role="tabpanel" id="panel-grammar" aria-labelledby="tab-grammar" hidden={active !== 'grammar'} className="mt-4">
-          <ol className="m-0 list-none rounded-2xl border border-[var(--border-color)] bg-[var(--bg-card)] p-0">
+        <div role="tabpanel" id="panel-grammar" aria-labelledby="tab-grammar" hidden={active !== 'grammar'} className="mt-[14px]">
+          <ol className="m-0 list-none rounded-[12px] border border-ds-border-soft p-0 dark:border-ds-border">
             {grammarHighlights.map((g, i) => (
-              <li key={i} className="grid grid-cols-[1.75rem_1fr] gap-2 border-t border-[var(--border-color)] px-4 py-3.5 text-[0.9375rem] leading-relaxed text-[var(--text-primary)] first:border-t-0">
-                <span aria-hidden className="pt-0.5 font-mono text-[0.8125rem] font-semibold tabular-nums text-[var(--ink-blue)]">{i + 1}</span>
+              <li key={i} className="grid grid-cols-[24px_1fr] gap-[10px] border-t border-ds-border-soft px-[14px] py-[12px] text-[14px] leading-[1.5] text-ds-ink first:border-t-0 dark:border-ds-border">
+                <span aria-hidden className="grid size-[24px] place-items-center rounded-full bg-ds-primary-soft font-mono text-[12px] font-semibold tabular-nums text-ds-primary-text">{i + 1}</span>
                 <span>{g}</span>
               </li>
             ))}
@@ -335,20 +331,33 @@ function NotesTabs({ vocabulary, grammarHighlights }: { vocabulary: PublicVocab[
 
 function RelatedList({ items }: { items: QuestionSummary[] }) {
   return (
-    <ul className="m-0 grid list-none grid-cols-1 gap-[1.125rem] p-0 sm:grid-cols-2 lg:grid-cols-3">
-      {items.map((q) => <li key={`${q.taskType}/${q.slug}`}><QuestionCard q={q} /></li>)}
+    <ul className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(min(100%,260px),1fr))] gap-[12px] p-0">
+      {items.map((q) => (
+        <li key={`${q.taskType}/${q.slug}`}>
+          <Link
+            to={questionPath(q.taskType, q.slug)}
+            className="flex h-full flex-col gap-[6px] rounded-[14px] border border-ds-border bg-ds-surface p-[16px] text-ds-ink no-underline transition-colors hover:border-ds-primary hover:text-ds-ink hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-primary"
+          >
+            <span className="flex justify-between gap-[8px] text-[12px]">
+              <span className="min-w-0 truncate font-semibold text-ds-primary-text">{taskLabel(q.taskType)} · {q.taskType === 'task1' ? q.chartType ?? q.topic : q.essayType ?? q.topic}</span>
+              <span className="shrink-0 font-mono font-semibold text-ds-success-text">Band {fmtBand(q.bestBand)}</span>
+            </span>
+            <span className="text-[15px] font-bold">{titleCase(q.title)}</span>
+          </Link>
+        </li>
+      ))}
     </ul>
   );
 }
 
 function SourceCredit() {
   return (
-    <p className="m-0 text-xs italic text-[var(--text-secondary)]">
+    <p className="m-0 text-[12px] italic text-ds-faint">
       Question source:{' '}
       {PROMPT_SOURCES.map((s, i) => (
         <span key={s.name}>
           {i > 0 && ' / '}
-          <a href={s.url} target="_blank" rel="noopener noreferrer" className="text-[var(--text-secondary)] underline-offset-2 hover:underline">
+          <a href={s.url} target="_blank" rel="noopener noreferrer" className="text-ds-faint underline-offset-2 hover:text-ds-ink hover:underline">
             {s.name}
           </a>
         </span>
@@ -373,117 +382,115 @@ export function QuestionView({ data }: { data: QuestionPageData }) {
   const stepsMapped = data.taskType === 'task2' && data.samples.some((s) => s.id === notesSampleId && paragraphRoles(s.sampleAnswer.split(/\n+/).filter((x) => x.trim()).length, data.outline).mapped);
   const metaBits = [`IELTS Writing ${task}`, kind, ...(kind !== data.topic ? [data.topic] : [])];
   return (
-    <div className="mx-auto w-full max-w-[1160px] px-4 pb-16 pt-6 sm:px-6 sm:pt-10">
-      <nav aria-label="Breadcrumb" className="text-sm text-[var(--text-secondary)]">
-        <ol className="m-0 flex list-none flex-wrap items-center gap-1 p-0">
-          <li><Link to="/questions" className="text-[var(--text-secondary)] no-underline hover:text-[var(--text-primary)] hover:underline">Sample answers</Link></li>
-          <li aria-hidden><ChevronRight className="h-3.5 w-3.5" /></li>
-          <li><Link to={`/questions?task=${data.taskType}`} className="text-[var(--text-secondary)] no-underline hover:text-[var(--text-primary)] hover:underline">{task}</Link></li>
-        </ol>
-      </nav>
+    <div className="min-h-screen bg-ds-bg px-4 pb-[48px] pt-[24px] leading-[normal] text-ds-ink sm:px-[32px] sm:pt-[28px]">
+      <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-[20px]">
+        <nav aria-label="Breadcrumb" className="text-[13px] text-ds-subtle">
+          <ol className="m-0 flex list-none flex-wrap items-center gap-[6px] p-0">
+            <li><Link to="/questions" className="text-ds-subtle no-underline hover:text-ds-ink hover:underline">Sample answers</Link></li>
+            <li aria-hidden><ChevronRight className="size-[16px]" /></li>
+            <li><Link to={`/questions?task=${data.taskType}`} className="text-ds-subtle no-underline hover:text-ds-ink hover:underline">{task}</Link></li>
+          </ol>
+        </nav>
 
-      <header className="mt-4">
-        {/* "Band 8 sample answer" stays in the heading for search, set smaller under the title. */}
-        <h1 className="m-0 max-w-[26ch] font-display text-[1.75rem] font-extrabold leading-[1.1] tracking-[-0.03em] text-balance text-[var(--text-primary)] sm:text-[2.5rem]">
-          {heading}<span className="sr-only">: </span>
-          <span className="mt-1.5 block text-base font-semibold tracking-normal text-[var(--text-secondary)] sm:text-lg">Band {best} sample answer</span>
-        </h1>
-        <p className="m-0 mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-[var(--text-secondary)]">
-          {metaBits.map((b) => <span key={b}>{b}<span aria-hidden className="ml-3 text-[var(--border-strong)]">·</span></span>)}
-          <span><span className="font-mono font-semibold tabular-nums text-[var(--text-primary)]">Band {best}</span><span aria-hidden className="ml-3 text-[var(--border-strong)]">·</span></span>
-          <span>{answers}</span>
-        </p>
-      </header>
-
-      {/* The question stays in view beside the answer from 1024px, so a student can check the chart against the essay. */}
-      <div className="mt-7 lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:items-start lg:gap-8">
-        <section
-          aria-labelledby="question-title"
-          className="rounded-3xl border border-[var(--border-color)] bg-[var(--bg-card)] p-5 sm:p-6 lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto"
-        >
-          <h2 id="question-title" className="m-0 text-xs font-bold uppercase tracking-[0.08em] text-[var(--text-secondary)]">The question</h2>
-          <div className="mt-2 space-y-3 text-base font-medium leading-relaxed text-[var(--text-primary)] sm:text-[1.0625rem]">
-            {data.questionText.split(/\n+/).filter((p) => p.trim()).map((p, i) => <p key={i}>{p.trim()}</p>)}
+        <header className="flex flex-wrap items-end justify-between gap-[16px]">
+          <div className="min-w-0">
+            {/* "Band 8 sample answer" stays in the heading for search, read out but not shown: the band is in the row below. */}
+            <h1 className="m-0 max-w-[30ch] text-balance font-display text-[32px] font-extrabold leading-[1.15] tracking-[-0.03em] max-sm:text-[26px]">
+              {heading}<span className="sr-only">: Band {best} sample answer</span>
+            </h1>
+            <p className="m-0 mt-[10px] flex flex-wrap items-center gap-[8px] text-[13px] text-ds-muted">
+              <span className="rounded-[6px] bg-ds-success-bg px-[8px] py-[2px] font-mono font-semibold tabular-nums text-ds-success-text">Band {best}</span>
+              {[...metaBits, answers].map((b, i) => (
+                <span key={b} className="flex items-center gap-[8px]">
+                  {i > 0 && <span aria-hidden>·</span>}
+                  {b}
+                </span>
+              ))}
+            </p>
           </div>
-          {data.image && data.image.kind === 'image' && (
-            <figure className="m-0 mt-4">
-              {/* The chart is the page's main content: it loads at once, never lazily, with its size set so nothing jumps. Tapping opens it full size. */}
-              <a href={data.image.src} target="_blank" rel="noopener" className="block overflow-hidden rounded-xl border border-[var(--border-color)] bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]">
-                <img
-                  src={data.image.src}
-                  alt={data.image.alt}
-                  width={data.image.width}
-                  height={data.image.height}
-                  loading="eager"
-                  fetchPriority="high"
-                  decoding="async"
-                  className="block h-auto w-full"
-                />
-              </a>
-              <figcaption className="mt-2 flex items-center gap-1.5 text-xs text-[var(--text-secondary)]">
-                <ExternalLink className="h-3.5 w-3.5" aria-hidden /> Tap the chart to open it full size.
-              </figcaption>
-            </figure>
-          )}
-          {data.image && data.image.kind === 'pdf' && (
-            <a
-              href={data.image.src}
-              target="_blank"
-              rel="noopener"
-              className="mt-4 inline-flex items-center gap-2 rounded-lg border border-[var(--border-color)] bg-[var(--bg-base)] px-4 py-2.5 text-sm font-semibold text-[var(--text-primary)] no-underline hover:bg-[var(--bg-subtle)]"
-            >
-              <FileText className="h-4 w-4 text-[var(--ink-blue)]" aria-hidden /> Open the chart (PDF)
-              <span className="sr-only">: {data.image.alt}</span>
-            </a>
-          )}
-          {data.outline.length > 0 && (
-            <div className="mt-5">
-              <h2 id="outline-title" className="m-0 text-xs font-bold uppercase tracking-[0.08em] text-[var(--text-secondary)]">How the answer is built</h2>
-              <ol className="m-0 mt-2.5 flex list-none flex-col gap-0.5 p-0">
-                {data.outline.map((line, i) => {
-                  const { label, note } = splitOutline(line);
-                  const on = stepsMapped && activeStep === i;
-                  const body = (
-                    <>
-                      <span aria-hidden className={`mt-px flex size-6 shrink-0 items-center justify-center rounded-full font-mono text-xs font-semibold tabular-nums ${on ? 'bg-[var(--ink-blue-solid)] text-white' : 'bg-[var(--accent)] text-[var(--accent-foreground)]'}`}>{i + 1}</span>
-                      <span>
-                        {label && <b className="block text-[0.8125rem] font-bold text-[var(--text-primary)]">{label}</b>}
-                        {note}
-                      </span>
-                    </>
-                  );
-                  const cls = `flex items-start gap-2.5 rounded-xl px-3 py-2.5 text-[0.8125rem] leading-snug text-[var(--text-secondary)] transition-colors ${on ? 'bg-[var(--bg-subtle)] dark:bg-[var(--border-color)]' : ''}`;
-                  return (
-                    <li key={i}>
-                      {stepsMapped && data.taskType === 'task2' ? (
-                        <a href={`#para-${i}`} aria-current={on ? 'step' : undefined} className={`${cls} no-underline hover:bg-[var(--bg-subtle)]`}>{body}</a>
-                      ) : (
-                        <div className={cls}>{body}</div>
-                      )}
-                    </li>
-                  );
-                })}
-              </ol>
+          <WriteButton data={data} />
+        </header>
+
+        {/* The question stays in view beside the answer on wide screens, so a student can check the chart against the essay. */}
+        <div className="flex flex-wrap items-start gap-[20px]">
+          <section
+            aria-labelledby="question-title"
+            className="flex min-w-0 flex-[1_1_380px] flex-col gap-[16px] rounded-[16px] border border-ds-border bg-ds-surface p-[22px] max-sm:p-[18px] lg:sticky lg:top-[20px] lg:max-h-[calc(100vh-40px)] lg:overflow-y-auto"
+          >
+            <h2 id="question-title" className="m-0 text-[11px] font-bold uppercase tracking-[0.08em] text-ds-subtle">The question</h2>
+            <div className="flex flex-col gap-[10px] text-[16px] font-semibold leading-[1.55] [&_p]:m-0">
+              {data.questionText.split(/\n+/).filter((p) => p.trim()).map((p, i) => <p key={i}>{p.trim()}</p>)}
             </div>
-          )}
-          <div className="mt-5">
-            <WriteButton data={data} className="w-full" />
-            <p className="m-0 mt-2 text-xs text-[var(--text-secondary)]">Free to start. Your essay is marked against the official IELTS band descriptors.</p>
-          </div>
-          {hasNotes && (
-            <a
-              href="#notes-title"
-              className="mt-4 inline-flex items-center gap-1 text-sm font-medium text-[var(--ink-blue)] no-underline hover:underline lg:hidden"
-            >
-              <ArrowDown className="h-3.5 w-3.5" aria-hidden /> Jump to the notes
-            </a>
-          )}
-        </section>
+            {data.image && data.image.kind === 'image' && (
+              <figure className="m-0">
+                {/* The chart is the page's main content: it loads at once, never lazily, with its size set so nothing jumps. Tapping opens it full size. */}
+                <a href={data.image.src} target="_blank" rel="noopener" className="block overflow-hidden rounded-[12px] border border-ds-border-soft bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-primary">
+                  <img
+                    src={data.image.src}
+                    alt={data.image.alt}
+                    width={data.image.width}
+                    height={data.image.height}
+                    loading="eager"
+                    fetchPriority="high"
+                    decoding="async"
+                    className="block h-auto w-full"
+                  />
+                </a>
+                <figcaption className="mt-[8px] flex items-center gap-[6px] text-[12px] text-ds-faint">
+                  <ExternalLink className="size-[14px]" aria-hidden /> Tap the chart to open it full size.
+                </figcaption>
+              </figure>
+            )}
+            {data.image && data.image.kind === 'pdf' && (
+              <a
+                href={data.image.src}
+                target="_blank"
+                rel="noopener"
+                className="inline-flex w-max items-center gap-[8px] rounded-[10px] border border-ds-border bg-ds-panel px-[14px] py-[10px] text-[14px] font-semibold text-ds-ink no-underline hover:border-ds-border-hover hover:text-ds-ink hover:no-underline"
+              >
+                <FileText className="size-[16px] text-ds-primary-text" aria-hidden /> Open the chart (PDF)
+                <span className="sr-only">: {data.image.alt}</span>
+              </a>
+            )}
+            {data.outline.length > 0 && (
+              <div className="mt-[4px]">
+                <h2 id="outline-title" className="m-0 text-[11px] font-bold uppercase tracking-[0.08em] text-ds-subtle">How the answer is built</h2>
+                <ol className="m-0 mt-[10px] flex list-none flex-col gap-[2px] p-0">
+                  {data.outline.map((line, i) => {
+                    const { label, note } = splitOutline(line);
+                    const on = stepsMapped && activeStep === i;
+                    const body = (
+                      <>
+                        <span aria-hidden className={`flex size-[24px] shrink-0 items-center justify-center rounded-full font-mono text-[12px] font-semibold tabular-nums ${on ? 'bg-ds-primary text-white' : 'bg-ds-primary-soft text-ds-primary-text'}`}>{i + 1}</span>
+                        <span>
+                          {label && <b className="text-ds-ink">{label}</b>} <span className="text-ds-muted">{note}</span>
+                        </span>
+                      </>
+                    );
+                    const cls = `flex items-start gap-[10px] rounded-[10px] px-[6px] py-[5px] text-[14px] leading-[1.45] transition-colors ${on ? 'bg-ds-primary-tint' : ''}`;
+                    return (
+                      <li key={i}>
+                        {stepsMapped && data.taskType === 'task2' ? (
+                          <a href={`#para-${i}`} aria-current={on ? 'step' : undefined} className={`${cls} no-underline hover:bg-ds-nav-hover hover:no-underline`}>{body}</a>
+                        ) : (
+                          <div className={cls}>{body}</div>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ol>
+              </div>
+            )}
+            {hasNotes && (
+              <a href="#notes-title" className="inline-flex w-max items-center gap-[4px] text-[13px] font-semibold text-ds-primary-text no-underline hover:underline lg:hidden">
+                <ArrowDown className="size-[14px]" aria-hidden /> Jump to the notes
+              </a>
+            )}
+          </section>
 
-        <section aria-labelledby="samples-title" className="mt-6 lg:mt-0">
-          <h2 id="samples-title" className="sr-only">{data.samples.length > 1 ? 'Sample answers' : 'Sample answer'}</h2>
-          <Tooltip.Provider delayDuration={150}>
-            <div className="space-y-5">
+          <section aria-labelledby="samples-title" className="flex min-w-0 flex-[1.4_1_460px] flex-col gap-[16px]">
+            <h2 id="samples-title" className="sr-only">{data.samples.length > 1 ? 'Sample answers' : 'Sample answer'}</h2>
+            <Tooltip.Provider delayDuration={150}>
               {data.samples.map((s, i) => (
                 <SampleAnswer
                   key={s.id}
@@ -495,26 +502,30 @@ export function QuestionView({ data }: { data: QuestionPageData }) {
                   onActiveStep={s.id === notesSampleId ? setActiveStep : undefined}
                 />
               ))}
-            </div>
-          </Tooltip.Provider>
-          {hasNotes && <NotesTabs vocabulary={data.vocabulary} grammarHighlights={data.grammarHighlights} />}
+            </Tooltip.Provider>
+            {hasNotes && <NotesTabs vocabulary={data.vocabulary} grammarHighlights={data.grammarHighlights} />}
+          </section>
+        </div>
+
+        <section className="flex flex-wrap items-center justify-between gap-[16px] rounded-[16px] bg-ds-hero px-[28px] py-[24px] text-white max-sm:px-[20px]">
+          <div>
+            <h2 className="m-0 text-[20px] font-extrabold tracking-[-0.02em]">Can you write a Band {best} answer?</h2>
+            <p className="m-0 mt-[4px] text-[14px] text-[#E6E3FF]">
+              Write this question in {data.custom ? 'Relax' : 'Quick write'} and see your band for each criterion. Free to start.
+            </p>
+          </div>
+          <WriteButton data={data} tone="lime" label="Write your answer" />
         </section>
+
+        {data.related.length > 0 && (
+          <section aria-labelledby="related-title" className="flex flex-col gap-[12px]">
+            <h2 id="related-title" className="m-0 text-[16px] font-bold">Related questions</h2>
+            <RelatedList items={data.related} />
+          </section>
+        )}
+
+        {data.sourceCredit && <SourceCredit />}
       </div>
-
-      <section className="mt-12 rounded-[32px] bg-brand-600 px-6 py-10 text-center sm:py-12">
-        <h2 className="m-0 font-display text-2xl font-extrabold tracking-[-0.02em] text-white sm:text-[1.75rem]">Can you write a Band {best} answer?</h2>
-        <p className="m-0 mx-auto mt-2 max-w-[52ch] text-[0.9375rem] leading-relaxed text-white/85">Write this question in Quick Write and see your band for each criterion.</p>
-        <WriteButton data={data} tone="white" className="mt-6 w-full sm:w-auto" />
-      </section>
-
-      {data.related.length > 0 && (
-        <section aria-labelledby="related-title" className="mt-10">
-          <h2 id="related-title" className="m-0 font-display text-xl font-extrabold tracking-[-0.02em] text-[var(--text-primary)]">Related questions</h2>
-          <div className="mt-4"><RelatedList items={data.related} /></div>
-        </section>
-      )}
-
-      {data.sourceCredit && <div className="mt-10"><SourceCredit /></div>}
     </div>
   );
 }

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from "react";
 import { useLocation, useSearchParams } from "react-router";
-import { ImagePlus, Send, X } from "lucide-react";
+import { createPortal } from "react-dom";
+import { Check, Copy, ImagePlus, Send, X } from "lucide-react";
 import { adminAuth, adminDb } from "@/firebase/adminConfig";
 import { getFeatureFlag, setFeatureFlag } from "@/hooks/useFeatureFlag";
 import { useConfirm } from "@/hooks/useConfirm";
@@ -250,6 +251,43 @@ function Detail({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
+/** Copies a value to the clipboard and shows a tick for a moment. */
+function CopyIdButton({ value }: { value: string }) {
+  const [copied, setCopied] = useState(false);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1800);
+    } catch {
+      // Clipboard blocked: the ID is on screen to copy by hand.
+    }
+  };
+  return (
+    <>
+    <button
+      type="button"
+      onClick={copy}
+      title="Copy Telegram ID"
+      className="grid size-6 shrink-0 cursor-pointer place-items-center rounded-md text-[var(--text-secondary)] hover:bg-[var(--ad-hover)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink-blue)]"
+    >
+      {copied ? <Check className="size-[15px] text-[var(--ad-ok)]" aria-hidden="true" /> : <Copy className="size-[15px]" aria-hidden="true" />}
+      <span className="sr-only" aria-live="polite">{copied ? "Copied" : "Copy Telegram ID"}</span>
+    </button>
+    {copied && createPortal(
+      <div
+        role="status"
+        className="pointer-events-none fixed bottom-6 left-1/2 z-[100] flex -translate-x-1/2 items-center gap-2 rounded-xl bg-[var(--ds-ink,#16161d)] px-4 py-2.5 text-[14px] font-semibold text-white shadow-lg"
+      >
+        <Check className="size-4 text-[var(--ad-ok)]" aria-hidden="true" />
+        Telegram ID copied
+      </div>,
+      document.body,
+    )}
+    </>
+  );
+}
+
 /** Everything the bot knows about one student, and a box to write to them. */
 function StudentDrawer({ student, onClose }: { student: BotStudent | null; onClose: () => void }) {
   const s = student;
@@ -268,7 +306,12 @@ function StudentDrawer({ student, onClose }: { student: BotStudent | null; onClo
             )}
           </div>
           <dl>
-            <Detail label="Telegram ID">{s.telegramId}</Detail>
+            <Detail label="Telegram ID">
+              <span className="inline-flex items-center gap-2">
+                <span className="tabular-nums">{s.telegramId}</span>
+                <CopyIdButton value={String(s.telegramId)} />
+              </span>
+            </Detail>
             <Detail label="Site account">
               {s.connected ? (s.email ?? "Account not set up yet") : <span className="text-[var(--ad-faint)]">Not connected</span>}
             </Detail>

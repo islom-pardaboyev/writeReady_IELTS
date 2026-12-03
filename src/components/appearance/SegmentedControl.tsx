@@ -13,7 +13,7 @@ interface SegmentOption<T extends string> {
 /**
  * A row of equal segments, one of which is chosen: a radio group underneath,
  * so Tab lands on the chosen segment and the arrow keys move the choice. The
- * chosen segment takes the Ink Wash, like a selected filter chip.
+ * chosen segment is raised, in the primary colour (the app redesign's segments).
  */
 export function SegmentedControl<T extends string>({
   value,
@@ -41,7 +41,7 @@ export function SegmentedControl<T extends string>({
       disabled={disabled}
       orientation="horizontal"
       className={cn(
-        "grid auto-cols-fr grid-flow-col gap-1 rounded-[10px] border border-[var(--border-color)] bg-[var(--bg-card)] p-1",
+        "grid auto-cols-fr grid-flow-col gap-[4px] rounded-[10px] bg-ds-chip p-[3px]",
         disabled && "opacity-60",
         className,
       )}
@@ -53,13 +53,11 @@ export function SegmentedControl<T extends string>({
           aria-label={o.ariaLabel}
           title={o.title}
           className={cn(
-            "inline-flex h-9 min-w-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2 text-sm font-medium",
-            "text-[var(--text-secondary)] transition-colors duration-150 motion-reduce:transition-none",
-            "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--ring)]",
-            // Dark mode's --bg-subtle is the card colour itself, so the hover
-            // there is a faint white instead.
-            "data-[state=unchecked]:enabled:hover:bg-[var(--bg-subtle)] data-[state=unchecked]:enabled:hover:text-[var(--text-primary)] dark:data-[state=unchecked]:enabled:hover:bg-white/[0.06]",
-            "data-[state=checked]:bg-[var(--accent)] data-[state=checked]:text-[var(--accent-foreground)]",
+            "inline-flex h-[32px] min-w-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-[8px] px-[12px] text-[13px] font-semibold",
+            "text-ds-subtle transition-colors duration-150 motion-reduce:transition-none",
+            "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ds-primary",
+            "data-[state=unchecked]:enabled:hover:text-ds-ink",
+            "data-[state=checked]:bg-ds-seg-on data-[state=checked]:text-ds-primary-text data-[state=checked]:shadow-[var(--ds-shadow-seg)]",
             "disabled:cursor-not-allowed [&_svg]:size-4 [&_svg]:shrink-0",
           )}
         >

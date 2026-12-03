@@ -10,10 +10,10 @@ import {
 } from '@/hooks/useFeatureFlag';
 import { formatDateTime, formatDuration } from '@/lib/duration';
 import { cn } from '@/lib/utils';
-import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/Button';
 import { Notice, selectClass } from '@/components/staff/parts';
 import { SettingRow, Tag } from '@/components/staff/kit';
+import { NumberInput } from '@/components/ui/number-input';
 
 const UNITS: MaintenanceUnit[] = ['hours', 'days', 'months'];
 
@@ -95,17 +95,14 @@ export function MaintenanceControl() {
               submitDuration();
             }}
           >
-            <Input
+            <NumberInput
               name="maintenance-amount"
               autoComplete="off"
               aria-label={on ? 'New end, counted from now' : 'Close the site for'}
               id="maintenance-amount"
-              type="number"
-              inputMode="numeric"
               min={1}
-              step={1}
               value={amount}
-              onChange={(e) => setAmount(e.target.value)}
+              onValueChange={(n) => setAmount(n === null ? "" : String(n))}
               className="w-14 px-2.5 font-mono"
             />
             <select name="unit" autoComplete="off" aria-label="Unit" value={unit} onChange={(e) => setUnit(e.target.value as MaintenanceUnit)} className={cn(selectClass, 'w-auto px-2')}>

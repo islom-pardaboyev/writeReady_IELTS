@@ -1,43 +1,41 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { useNavigate, useLocation, Link } from 'react-router';
-import { Check, ChevronDown, LogOut } from 'lucide-react';
+import { useNavigate, useLocation, useSearchParams, Link } from 'react-router';
+import { Keyboard, Lock, LogOut, Palette, UserRound, type LucideIcon } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import { useUsage } from '../hooks/useUsage';
 import { AppShell } from '../components/layout/AppShell';
-import { Button } from '../components/ui/Button';
-import { Card } from '../components/ui/Card';
-import { Badge } from '../components/ui/badge';
-import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
 import { PasswordInput } from '../components/ui/PasswordInput';
 import { PasswordRequirements } from '../components/auth/PasswordRequirements';
 import { unmetPasswordRules } from '../lib/passwordRules';
 import { VerifiedCards } from '../components/ui/VerifiedCards';
 import { PreferencesCard } from '../components/account/PreferencesCard';
-import { Meter, ProfileAvatar } from '../components/profile/parts';
+import { ProfileAvatar } from '../components/profile/parts';
+import { forgetLatestReports } from '../lib/latestReports';
 import { PHOTO_UPLOAD_ID, PhotoSection } from '../components/profile/PhotoEditor';
-import { PLAN_INFO, isPaidPlan, planBadgeVariant } from '../lib/plans';
+import { PLAN_INFO, isPaidPlan } from '../lib/plans';
 import { hasFreeReportThisWeek } from '../lib/weeklyFree';
 import { joinedDate, profileName } from '../lib/profileInfo';
 import { useConfirm } from '../hooks/useConfirm';
 import { leaveCenter } from '../lib/centerInvite';
 
 type AccountSection = 'appearance' | 'profile' | 'shortcuts' | 'password';
-const SECTIONS: { id: AccountSection; label: string }[] = [
-  { id: 'appearance', label: 'Appearance' },
-  { id: 'profile', label: 'Profile' },
-  { id: 'shortcuts', label: 'Shortcuts' },
-  { id: 'password', label: 'Password' },
+const SECTIONS: { id: AccountSection; label: string; Icon: LucideIcon }[] = [
+  { id: 'profile', label: 'Profile', Icon: UserRound },
+  { id: 'appearance', label: 'Appearance', Icon: Palette },
+  { id: 'shortcuts', label: 'Shortcuts', Icon: Keyboard },
+  { id: 'password', label: 'Password & security', Icon: Lock },
 ];
 
 // The links the rest of the site uses (#shortcuts from the shortcut list,
-// #photo and #edit-profile from the dashboard) open the section they belong to.
-function sectionFromHash(hash: string): AccountSection {
-  const id = hash.slice(1);
-  if (id === 'edit-profile' || id === 'photo') return 'profile';
+// #photo and #edit-profile from the dashboard, ?tab=shortcuts from Help, the
+// old #appearance) open the section they belong to.
+function sectionFrom(hash: string, tab: string | null): AccountSection {
+  const id = tab ?? hash.slice(1);
   if (id === 'shortcuts') return 'shortcuts';
   if (id === 'password') return 'password';
-  return 'appearance';
+  if (id === 'appearance' || id === 'preferences' || id === 'writing') return 'appearance';
+  return 'profile';
 }
 
 function friendlyAuthError(err: unknown, fallback: string): string {
@@ -46,24 +44,15 @@ function friendlyAuthError(err: unknown, fallback: string): string {
   return cleaned || fallback;
 }
 
-const PRO_FEATURES = [
-  'Real exam-style prompts',
-  'Sentence-by-sentence feedback',
-  'Priority fixes and a plan for the next band',
-  'Full essay report (4 criteria)',
-  'Up to 15 better words for your own essay',
-  'High-level sample essays',
-];
-
 const longDate = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'long', year: 'numeric' });
 const monthYear = new Intl.DateTimeFormat(undefined, { month: 'long', year: 'numeric' });
 const whole = new Intl.NumberFormat();
 // A plan's allowance renews at 00:00 UTC on its day (api/_lib/planCycle.ts).
 const renewDay = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'long', timeZone: 'UTC' });
 
-// My Account. Who you are, then what you have (plan, AI checks, balance) in
-// three colour fields, then the things you change: Profile and Preferences.
-// Verified score cards close the page.
+// My Account (design_handoff_writeready_app, Account.dc.html): who you are
+// and Sign out, then plan and AI analyses, then one section at a
+// time: Profile (with verified score cards), Appearance, Shortcuts, Password.
 export function AccountPage() {
   const { user, profile, logOut, updateDisplayName, changePassword, avatarUrl, refreshProfile, loading: authLoading } = useAuth();
   const { confirm, dialog: confirmDialog } = useConfirm();
@@ -72,8 +61,10 @@ export function AccountPage() {
   const { usage } = useUsage(user?.uid ?? null);
   const navigate = useNavigate();
   const { hash } = useLocation();
-  const [section, setSection] = useState<AccountSection>(() => sectionFromHash(hash));
-  useEffect(() => { if (hash) setSection(sectionFromHash(hash)); }, [hash]);
+  const [params] = useSearchParams();
+  const tab = params.get('tab');
+  const [section, setSection] = useState<AccountSection>(() => sectionFrom(hash, tab));
+  useEffect(() => { if (hash || tab) setSection(sectionFrom(hash, tab)); }, [hash, tab]);
   const editCardRef = useRef<HTMLDivElement>(null);
 
   const [nameInput, setNameInput] = useState('');
@@ -161,6 +152,7 @@ export function AccountPage() {
         : "This week's free check is used. It comes back on Monday.";
 
   const handleLogout = async () => {
+    forgetLatestReports();
     await logOut();
     navigate('/');
   };
@@ -216,225 +208,172 @@ export function AccountPage() {
   const left = Math.max(0, usageLimit - usedCount);
   const usedShare = usageLimit > 0 ? usedCount / usageLimit : 0;
 
+  const chip = isForever
+    ? 'bg-ds-warning-bg text-ds-warning-text'
+    : isPro ? 'bg-ds-primary-soft text-ds-primary-text' : 'bg-ds-chip text-ds-subtle';
+
   return (
     <AppShell>
-      <div className="min-h-[calc(100vh-120px)] bg-[var(--bg-base)] py-8 sm:py-10">
-        <div className="mx-auto max-w-[1160px] px-4 sm:px-6">
-          {/* Who you are */}
-          <header className="gs-acc-aside flex flex-wrap items-center gap-x-5 gap-y-4">
+      <div className="min-h-screen bg-ds-bg px-4 pb-[56px] pt-[24px] leading-[normal] text-ds-ink sm:px-[32px] sm:pt-[32px]">
+        <div className="mx-auto flex max-w-[1100px] flex-col gap-[20px]">
+          <header className="flex flex-wrap items-center gap-[16px]">
             <ProfileAvatar src={avatarUrl} name={displayName} size="md" />
             <div className="min-w-0 flex-1">
-              <h1 className="break-words font-display text-[1.75rem] font-extrabold leading-tight tracking-[-0.03em] text-[var(--text-primary)] sm:text-[2rem]">
+              <h1 className="m-0 break-words font-display text-[28px] font-extrabold tracking-[-0.03em]">
                 <span className="sr-only">My account: </span>
                 {displayName}
               </h1>
-              <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2">
-                <Badge variant={planBadgeVariant(plan)}>{PLAN_INFO[plan].label}</Badge>
-                {profile.centerName && <Badge variant="secondary">{profile.centerName}</Badge>}
-                <p className="min-w-0 truncate text-sm text-[var(--text-secondary)]">
-                  {profile.studentLogin ? `@${profile.studentLogin}` : user.email}
-                  {joined && <> · member since {monthYear.format(joined)}</>}
-                </p>
+              <div className="mt-[4px] flex flex-wrap items-center gap-[8px] text-[13px] text-ds-muted">
+                <span className={`rounded-full px-[8px] py-[2px] text-[11px] font-bold uppercase tracking-[0.04em] ${chip}`}>{PLAN_INFO[plan].label}</span>
+                {profile.centerName && <span className="rounded-full bg-ds-chip px-[8px] py-[2px] text-[11px] font-bold text-ds-subtle">{profile.centerName}</span>}
+                <span className="min-w-0 truncate">{profile.studentLogin ? `@${profile.studentLogin}` : user.email}</span>
+                {joined && <><span aria-hidden>·</span><span>Member since {monthYear.format(joined)}</span></>}
               </div>
             </div>
-            <Button
-              variant="ghost"
+            <button
+              type="button"
               onClick={handleLogout}
-              className="text-[var(--text-secondary)] hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40 dark:hover:text-red-400"
+              className="flex h-[38px] cursor-pointer items-center gap-[6px] rounded-[10px] border border-ds-border bg-ds-surface px-[14px] font-[inherit] text-[13px] font-semibold text-ds-danger-text transition-colors hover:border-ds-danger focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-primary"
             >
-              <LogOut aria-hidden="true" />
+              <LogOut className="size-[18px]" aria-hidden="true" />
               Sign out
-            </Button>
+            </button>
           </header>
 
-          {/* What you have */}
-          <section aria-label="Your plan, AI checks and balance" className="mt-7 grid gap-4 md:grid-cols-3">
-            <Card className="gs-acc-section flex flex-col rounded-3xl border-transparent bg-brand-600 p-6 text-white shadow-none">
-              <h2 className="text-sm font-semibold text-white/85">Plan</h2>
-              <p className="mt-1.5 font-display text-2xl font-extrabold leading-tight tracking-[-0.02em]">{planTitle}</p>
-              <p className="mt-0.5 text-sm text-white/85">{planStatus}</p>
+          <section aria-label="Your plan and AI analyses" className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,240px),1fr))] gap-[14px]">
+            <div className="flex flex-col rounded-[14px] border border-ds-border bg-ds-surface p-[18px]">
+              <h2 className="m-0 text-[13px] font-semibold text-ds-subtle">Plan</h2>
+              <p className="m-0 mt-[4px] text-[20px] font-extrabold">{planTitle}</p>
+              <p className="m-0 mt-[2px] text-[13px] text-ds-subtle">
+                {planStatus} · <Link to="/pricing" className="text-ds-primary-text">{isPro || isForever ? "What's included" : 'See paid plans'}</Link>
+              </p>
               {profile.centerName && (
-                <div className="mt-3">
+                <div className="mt-[8px]">
                   <button
                     type="button"
                     onClick={handleLeaveCenter}
                     disabled={leaving}
-                    className="cursor-pointer rounded-md border-0 bg-transparent p-0 text-sm font-medium text-white/85 underline underline-offset-4 transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white disabled:cursor-not-allowed disabled:opacity-60"
+                    className="cursor-pointer border-0 bg-transparent p-0 font-[inherit] text-[13px] font-semibold text-ds-danger-text underline-offset-4 hover:underline disabled:cursor-not-allowed disabled:opacity-60"
                   >
                     {leaving ? 'Leaving…' : `Leave ${profile.centerName}`}
                   </button>
-                  {leaveError && <p role="alert" className="mt-1.5 text-sm text-white">{leaveError}</p>}
+                  {leaveError && <p role="alert" className="m-0 mt-[4px] text-[12px] text-ds-danger-text">{leaveError}</p>}
                 </div>
               )}
+            </div>
 
-              <div className="mt-auto pt-5">
-                {isPro ? (
-                  <details className="group">
-                    <summary className="inline-flex cursor-pointer list-none items-center gap-1 rounded-md text-sm font-semibold text-white hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white [&::-webkit-details-marker]:hidden">
-                      What's included
-                      <ChevronDown className="size-4 transition-transform duration-200 group-open:rotate-180 motion-reduce:transition-none" aria-hidden="true" />
-                    </summary>
-                    <ul className="mt-3 flex flex-col gap-2">
-                      {PRO_FEATURES.map((f) => (
-                        <li key={f} className="flex items-start gap-2 text-sm text-white">
-                          <Check className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-                          {f}
-                        </li>
-                      ))}
-                    </ul>
-                  </details>
-                ) : (
-                  <>
-                    <p className="mb-4 text-sm leading-relaxed text-white/85">
-                      A paid plan adds the full report: sentence-by-sentence corrections, vocabulary, grammar points and
-                      a model answer.
-                    </p>
-                    <Link
-                      to="/pricing"
-                      className="inline-flex h-10 items-center rounded-full bg-white px-5 text-sm font-bold text-brand-700 no-underline transition-transform duration-150 hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-brand-600 motion-reduce:hover:translate-y-0"
-                    >
-                      See paid plans
-                    </Link>
-                  </>
-                )}
-              </div>
-            </Card>
-
-            <Card className="gs-acc-section flex flex-col rounded-3xl border-transparent bg-field-mint p-6 text-field-ink shadow-none">
-              <h2 className="text-sm font-semibold text-field-ink/80">{isPro ? 'AI checks this month' : 'Free weekly check'}</h2>
-              {isPro && usageLimit > 0 ? (
+            <div className="flex flex-col rounded-[14px] border border-ds-border bg-ds-surface p-[18px]">
+              <h2 className="m-0 text-[13px] font-semibold text-ds-subtle">{isPro || isForever ? 'AI analyses this month' : 'Free weekly check'}</h2>
+              {(isPro || isForever) && usageLimit > 0 ? (
                 <>
-                  <p className="mt-1.5 font-mono text-[2rem] font-semibold leading-tight tracking-[-0.03em] tabular-nums">
-                    {whole.format(usedCount)}
-                    <span className="ml-1.5 text-base font-medium text-field-ink/70">/ {whole.format(usageLimit)}</span>
+                  <p className="m-0 mt-[4px]">
+                    <span className="font-mono text-[22px] font-semibold tabular-nums">{whole.format(usedCount)}</span>{' '}
+                    <span className="font-mono text-[14px] text-ds-faint">/ {whole.format(usageLimit)}</span>
                   </p>
-                  <div className="mt-auto pt-5">
-                    <Meter
-                      value={usedShare}
-                      label="AI checks used this month"
-                      className={usedShare >= 0.85 ? 'bg-red-600' : 'bg-field-ink'}
-                      trackClassName="bg-field-ink/15"
-                    />
-                    <p className="mt-2 text-xs text-field-ink/80">
-                      {whole.format(left)} left{usage?.renewsAt && <> · renews {renewDay.format(usage.renewsAt)}</>}
-                    </p>
+                  <div
+                    className="mb-[6px] mt-[10px] h-[6px] overflow-hidden rounded-full bg-ds-track"
+                    role="meter"
+                    aria-label="AI analyses used this month"
+                    aria-valuemin={0}
+                    aria-valuemax={usageLimit}
+                    aria-valuenow={usedCount}
+                  >
+                    <div className={`h-full rounded-full ${usedShare >= 0.85 ? 'bg-ds-danger' : 'bg-ds-primary'}`} style={{ width: `${Math.min(100, usedShare * 100)}%` }} />
                   </div>
+                  <p className="m-0 text-[12px] text-ds-subtle">
+                    {whole.format(left)} left{usage?.renewsAt && <> · refills {renewDay.format(usage.renewsAt)}</>}
+                    {(profile.bonusAnalyses ?? 0) > 0 && <> · +{profile.bonusAnalyses} bonus {profile.bonusAnalyses === 1 ? 'report' : 'reports'}</>}
+                  </p>
                 </>
               ) : (
                 <>
-                  <p className="mt-1.5 font-display text-2xl font-extrabold leading-tight tracking-[-0.02em]">
-                    {freeCheckReady ? 'Ready' : 'Used'}
-                  </p>
-                  <p className="mt-auto pt-5 text-xs leading-relaxed text-field-ink/80">
-                    One AI report a week, one essay each. It comes back on Monday.
+                  <p className="m-0 mt-[4px] text-[20px] font-extrabold">{freeCheckReady ? 'Ready' : 'Used'}</p>
+                  <p className="m-0 mt-auto pt-[8px] text-[12px] text-ds-subtle">
+                    One score-only report a week. It comes back on Monday.
+                    {(profile.bonusAnalyses ?? 0) > 0 && <> +{profile.bonusAnalyses} bonus {profile.bonusAnalyses === 1 ? 'report' : 'reports'}.</>}
                   </p>
                 </>
               )}
-            </Card>
+            </div>
 
-            <Card className="gs-acc-section flex flex-col rounded-3xl border-transparent bg-field-amber p-6 text-field-ink shadow-none">
-              <h2 className="text-sm font-semibold text-field-ink/80">Balance</h2>
-              <p className="mt-1.5 font-mono text-[1.875rem] font-semibold leading-tight tracking-[-0.03em] tabular-nums">
-                {whole.format(profile.balanceUZS ?? 0)}
-                <span className="ml-1.5 text-base font-medium text-field-ink/75">UZS</span>
-              </p>
-              <p className="mt-1 text-xs leading-relaxed text-field-ink/80">For Human Check and other pay-per-use features.</p>
-              <div className="mt-auto pt-5">
-                <Link
-                  to="/pricing"
-                  className="inline-flex h-10 items-center rounded-full bg-field-ink px-5 text-sm font-bold text-[var(--bg-card)] no-underline transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-field-ink focus-visible:ring-offset-2 focus-visible:ring-offset-field-amber"
-                >
-                  Top up
-                </Link>
-              </div>
-            </Card>
           </section>
 
-          {/* What you change: one section at a time, like the sections of the sidebar. */}
-          <div className="mt-6 grid items-start gap-6 lg:grid-cols-[13rem_minmax(0,1fr)]">
-            <nav aria-label="Account sections" className="flex gap-1 overflow-x-auto lg:sticky lg:top-6 lg:flex-col lg:overflow-visible">
-              {SECTIONS.map((sec) => {
-                const on = section === sec.id;
+          <div className="flex flex-wrap items-start gap-[20px]">
+            <nav aria-label="Account sections" className="flex flex-[0_0_200px] flex-col gap-[2px] max-md:flex-[1_1_100%] max-md:flex-row max-md:overflow-x-auto md:sticky md:top-[24px]">
+              {SECTIONS.map(({ id, label, Icon }) => {
+                const on = section === id;
                 return (
                   <button
-                    key={sec.id}
+                    key={id}
                     type="button"
-                    onClick={() => setSection(sec.id)}
+                    onClick={() => setSection(id)}
                     aria-current={on ? 'page' : undefined}
-                    className={`h-10 shrink-0 cursor-pointer rounded-[10px] border-0 px-3.5 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] ${
-                      on ? 'bg-[var(--accent)] font-bold text-[var(--accent-foreground)]' : 'bg-transparent font-medium text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]'
-                    } ${sec.id === 'shortcuts' ? 'hidden pointer-fine:block' : ''}`}
+                    className={`flex h-[40px] shrink-0 cursor-pointer items-center gap-[10px] rounded-[9px] border-0 px-[12px] text-left font-[inherit] text-[14px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-primary ${
+                      on ? 'bg-ds-primary-soft font-bold text-ds-primary-text' : 'bg-transparent font-medium text-ds-ink-2 hover:bg-ds-nav-hover'
+                    } ${id === 'shortcuts' ? 'hidden pointer-fine:flex' : ''}`}
                   >
-                    {sec.label}
+                    <Icon className="size-[19px] shrink-0" aria-hidden="true" />
+                    {label}
                   </button>
                 );
               })}
             </nav>
 
-            <div className="flex min-w-0 flex-col gap-6">
-              {section === 'appearance' && <PreferencesCard part="appearance" className="gs-acc-section" />}
+            <div className="flex min-w-0 flex-[1_1_480px] flex-col gap-[16px]">
+              {section === 'appearance' && <PreferencesCard part="appearance" />}
               {section === 'profile' && (
                 <>
-            <Card id="edit-profile" ref={editCardRef} className="gs-acc-section scroll-mt-6 rounded-3xl p-6">
-              <h2 className="font-display text-lg font-extrabold tracking-[-0.01em] text-[var(--text-primary)]">Profile</h2>
-              <p className="mb-5 mt-1 text-sm leading-relaxed text-[var(--text-secondary)]">
-                Your photo and name appear on your dashboard. Your name also goes on your reports and score cards.
-              </p>
-
-              <PhotoSection name={displayName} />
-
-              <form onSubmit={handleSaveName} className="mt-6 border-t border-[var(--border-color)] pt-5">
-                <Label htmlFor="displayName">Display name</Label>
-                <div className="mt-1.5 flex items-center gap-2">
-                  <Input
-                    id="displayName"
-                    name="displayName"
-                    autoComplete="name"
-                    value={nameInput}
-                    onChange={(e) => { setNameInput(e.target.value); setNameSuccess(false); setNameError(null); }}
-                    placeholder="Your name…"
-                    className="min-w-0 max-w-md"
-                  />
-                  <Button type="submit" disabled={savingName || nameInput.trim() === (user.displayName ?? '')}>
-                    {savingName ? 'Saving…' : 'Save'}
-                  </Button>
-                </div>
-                <div aria-live="polite">
-                  {nameError && <p className="mt-2 text-sm text-red-600 dark:text-red-400">{nameError}</p>}
-                  {nameSuccess && <p className="mt-2 text-sm text-emerald-600 dark:text-emerald-400">Name updated.</p>}
-                </div>
-              </form>
-
-            </Card>
-
-                  <VerifiedCards className="gs-acc-section rounded-3xl" />
+                  <section id="edit-profile" ref={editCardRef} className="rounded-[16px] border border-ds-border bg-ds-surface p-[24px] max-sm:p-[18px] flex scroll-mt-6 flex-col gap-[18px]">
+                    <div>
+                      <h2 className="m-0 text-[18px] font-extrabold">Profile</h2>
+                      <p className="m-0 mt-[4px] text-[13px] text-ds-subtle">Your name appears on reports and score cards.</p>
+                    </div>
+                    <PhotoSection name={displayName} />
+                    <form onSubmit={handleSaveName} className="flex flex-col gap-[14px]">
+                      <label htmlFor="displayName" className="flex max-w-[420px] flex-col gap-[6px] text-[13px] font-semibold">
+                        Display name
+                        <input
+                          id="displayName"
+                          name="displayName"
+                          autoComplete="name"
+                          value={nameInput}
+                          onChange={(e) => { setNameInput(e.target.value); setNameSuccess(false); setNameError(null); }}
+                          placeholder="Your name"
+                          className="h-[42px] rounded-[9px] border border-ds-input-border bg-ds-surface px-[12px] font-[inherit] text-[14px] font-medium text-ds-ink outline-none placeholder:text-ds-faint focus:border-ds-primary"
+                        />
+                      </label>
+                      <div className="flex items-center gap-[12px]" aria-live="polite">
+                        <button
+                          type="submit"
+                          disabled={savingName || nameInput.trim() === (user.displayName ?? '')}
+                          className="h-[40px] cursor-pointer rounded-[10px] border-0 bg-ds-primary px-[18px] font-[inherit] text-[14px] font-bold text-white transition-colors hover:bg-ds-primary-hover disabled:cursor-default disabled:bg-ds-send-off focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-primary focus-visible:ring-offset-2"
+                        >
+                          {savingName ? 'Saving…' : 'Save changes'}
+                        </button>
+                        {nameSuccess && <span className="text-[13px] font-semibold text-ds-success-text">Saved</span>}
+                        {nameError && <span className="text-[13px] font-semibold text-ds-danger-text">{nameError}</span>}
+                      </div>
+                    </form>
+                  </section>
+                  <VerifiedCards className="rounded-[16px]" />
                 </>
               )}
-              {section === 'shortcuts' && <PreferencesCard part="shortcuts" className="gs-acc-section" />}
+              {section === 'shortcuts' && <PreferencesCard part="shortcuts" />}
               {section === 'password' && (
-                <Card id="password" className="gs-acc-section scroll-mt-6 rounded-3xl p-6">
-              <div>
-                <h2 className="font-display text-lg font-extrabold tracking-[-0.01em] text-[var(--text-primary)]">Password</h2>
-                {hasPasswordProvider ? (
-                  <form onSubmit={handleChangePassword} className="mt-3">
-                    <div className="grid gap-3">
+                <section id="password" className="rounded-[16px] border border-ds-border bg-ds-surface p-[24px] max-sm:p-[18px] flex max-w-[520px] scroll-mt-6 flex-col gap-[14px]">
+                  <h2 className="m-0 text-[18px] font-extrabold">Password</h2>
+                  {hasPasswordProvider ? (
+                    <form onSubmit={handleChangePassword} className="flex flex-col gap-[14px]">
                       <div>
-                        <Label htmlFor="currentPassword">Current password</Label>
-                        <PasswordInput
-                          id="currentPassword"
-                          name="currentPassword"
-                          className="mt-1.5"
-                          value={currentPassword}
-                          onChange={(e) => setCurrentPassword(e.target.value)}
-                          autoComplete="current-password"
-                        />
+                        <Label htmlFor="currentPassword" className="text-[13px] font-semibold">Current password</Label>
+                        <PasswordInput id="currentPassword" name="currentPassword" className="mt-[6px]" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} autoComplete="current-password" />
                       </div>
                       <div>
-                        <Label htmlFor="newPassword">New password</Label>
+                        <Label htmlFor="newPassword" className="text-[13px] font-semibold">New password</Label>
                         <PasswordInput
                           id="newPassword"
                           name="newPassword"
-                          className="mt-1.5"
+                          className="mt-[6px]"
                           value={newPassword}
                           onChange={(e) => {
                             setNewPassword(e.target.value);
@@ -445,39 +384,26 @@ export function AccountPage() {
                         />
                       </div>
                       <div>
-                        <Label htmlFor="confirmPassword">Confirm new password</Label>
-                        <PasswordInput
-                          id="confirmPassword"
-                          name="confirmPassword"
-                          className="mt-1.5"
-                          value={confirmPassword}
-                          onChange={(e) => setConfirmPassword(e.target.value)}
-                          autoComplete="new-password"
-                        />
+                        <Label htmlFor="confirmPassword" className="text-[13px] font-semibold">Repeat password</Label>
+                        <PasswordInput id="confirmPassword" name="confirmPassword" className="mt-[6px]" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} autoComplete="new-password" />
                       </div>
-                    </div>
-                    <PasswordRequirements id="new-password-rules" password={newPassword} showUnmet={showUnmetRules} className="mt-3" />
-                    <div aria-live="polite">
-                      {passwordError && <p className="mt-3 text-sm text-red-600 dark:text-red-400">{passwordError}</p>}
-                      {passwordSuccess && <p className="mt-3 text-sm text-emerald-600 dark:text-emerald-400">Password updated.</p>}
-                    </div>
-                    <Button
-                      type="submit"
-                      variant="outline"
-                      className="mt-4"
-                      disabled={savingPassword || !currentPassword || !newPassword || !confirmPassword}
-                    >
-                      {savingPassword ? 'Updating…' : 'Update password'}
-                    </Button>
-                  </form>
-                ) : (
-                  <p className="mt-1 text-sm text-[var(--text-secondary)]">
-                    Your account has no password. You sign in with Google or an email code.
-                  </p>
-                )}
-              </div>
-
-                </Card>
+                      <PasswordRequirements id="new-password-rules" password={newPassword} showUnmet={showUnmetRules} />
+                      <div aria-live="polite">
+                        {passwordError && <p className="m-0 text-[13px] text-ds-danger-text">{passwordError}</p>}
+                        {passwordSuccess && <p className="m-0 text-[13px] text-ds-success-text">Password updated.</p>}
+                      </div>
+                      <button
+                        type="submit"
+                        disabled={savingPassword || !currentPassword || !newPassword || !confirmPassword}
+                        className="h-[40px] self-start cursor-pointer rounded-[10px] border-0 bg-ds-primary px-[18px] font-[inherit] text-[14px] font-bold text-white transition-colors hover:bg-ds-primary-hover disabled:cursor-default disabled:bg-ds-send-off focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-primary focus-visible:ring-offset-2"
+                      >
+                        {savingPassword ? 'Updating…' : 'Update password'}
+                      </button>
+                    </form>
+                  ) : (
+                    <p className="m-0 text-[13px] text-ds-subtle">Your account has no password. You sign in with Google or an email code.</p>
+                  )}
+                </section>
               )}
             </div>
           </div>

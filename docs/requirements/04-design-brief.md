@@ -35,7 +35,7 @@ A new design option must beat the current live page on polish, not only differ f
 
 ## 5. Binding rules
 
-Defined in `DESIGN.md` (Named Rules): **One Ink** (solid indigo only for the primary action, the selection and focus), **State-Only** (emerald, amber and red only for state), **One Field** (a card sits on at most one colour field), **Meaning Stays** (a student's accent colour never changes what a band or criterion colour means). Every number is set in IBM Plex Mono.
+Defined in `DESIGN.md` (Named Rules): **One Ink** (solid indigo only for the primary action, the selection and focus), **State-Only** (emerald, amber and red only for state), **One Field** (a card sits on at most one colour field), **Meaning Stays** (a band or criterion colour keeps its own meaning). Every number is set in IBM Plex Mono.
 
 ## 6. Accessibility
 

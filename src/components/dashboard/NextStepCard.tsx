@@ -1,8 +1,11 @@
 import { Link } from 'react-router';
+import { Play, Target } from 'lucide-react';
 import { useLatestReport } from '@/lib/latestReports';
 import { useAuth } from '@/hooks/useAuth';
 import type { Criterion } from '@shared/bandScore';
-import type { DashboardStats } from '../../lib/dashboardStats';
+import { nextHalfBand, type DashboardStats } from '../../lib/dashboardStats';
+import { criterionLabel } from './EstimatedBandCard';
+import { oneDecimal } from './ds';
 
 // "Your next best step": the one thing to do next, found from the student's
 // own reports. It names the lowest criterion and sends them to Practice, where
@@ -16,33 +19,23 @@ const TIPS: Record<Criterion, string> = {
   grammaticalRangeAccuracy: 'Check every verb against its subject before you submit, then add a few complex sentences you can write correctly.',
 };
 
-function criterionName(c: Criterion, anyTask1: boolean): string {
-  // Task Response is Task 2's name for it; once a Task 1 is in the mix it is Task Achievement.
-  if (c === 'taskAchievement') return anyTask1 ? 'Task Achievement' : 'Task Response';
-  if (c === 'coherenceCohesion') return 'Coherence and Cohesion';
-  if (c === 'lexicalResource') return 'Lexical Resource';
-  return 'Grammatical Range and Accuracy';
+/** Essays a week the site suggests: enough to see a trend without rushing. */
+export const WEEKLY_GOAL = 3;
+
+/** Essays since Monday, from the last-14-days activity. */
+function essaysThisWeek(stats: DashboardStats | null): number {
+  if (!stats) return 0;
+  const today = new Date();
+  const monday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - ((today.getDay() + 6) % 7));
+  return stats.days.filter((d) => d.date >= monday).reduce((n, d) => n + d.count, 0);
 }
 
-export function NextStepCard({
-  stats,
-  loading,
-  anyTask1,
-  className = '',
-}: {
-  stats: DashboardStats | null;
-  loading: boolean;
-  /** A recent report is Task 1, so the first criterion reads Task Achievement. */
-  anyTask1: boolean;
-  className?: string;
-}) {
+export function NextStepCard({ stats, loading, anyTask1 }: { stats: DashboardStats | null; loading: boolean; anyTask1: boolean }) {
   const { user } = useAuth();
   const newest = useLatestReport(user?.uid);
 
   if (loading) {
-    return (
-      <section aria-hidden="true" className={`h-[168px] animate-pulse rounded-3xl bg-brand-600/80 motion-reduce:animate-none ${className}`} />
-    );
+    return <section aria-hidden="true" className="min-h-[320px] animate-pulse rounded-[16px] bg-ds-hero/80 motion-reduce:animate-none" />;
   }
 
   const weakest = stats?.weakest ?? null;
@@ -54,34 +47,62 @@ export function NextStepCard({
     title = 'Write your first essay';
     body = 'You get a band estimate and the criterion to work on first. Practice mode lets you plan before you write, with no clock.';
   } else if (weakest) {
-    title = `${criterionName(weakest.criterion, anyTask1)} is your lowest score at ${weakest.average.toFixed(1)}`;
+    // Up to the next overall band, or half a band if it is already there.
+    const next = nextHalfBand(band)?.next ?? 9;
+    const to = Math.min(9, next > weakest.average ? next : weakest.average + 0.5);
+    title = `Lift ${criterionLabel(weakest.criterion, anyTask1).name} from ${oneDecimal(weakest.average)} to ${oneDecimal(to)}`;
     body = TIPS[weakest.criterion];
   } else {
-    title = `Your four criteria are level at ${band.toFixed(1)}`;
+    title = `Your four criteria are level at ${oneDecimal(band)}`;
     body = 'Nothing holds you back more than the rest. Write a new essay and check where it moves.';
   }
 
+  const done = essaysThisWeek(stats);
+
   return (
-    <section
-      aria-labelledby="next-step-title"
-      className={`flex flex-wrap items-center justify-between gap-x-8 gap-y-5 rounded-3xl bg-brand-600 p-6 text-white sm:p-7 ${className}`}
-    >
-      <div className="min-w-0 flex-1 basis-72">
-        <p className="text-sm font-semibold text-white/85">Your next best step</p>
-        <h2 id="next-step-title" className="mt-1.5 font-display text-[1.375rem] font-extrabold leading-tight tracking-[-0.02em] sm:text-[1.75rem]">
-          {title}
-        </h2>
-        <p className="mt-2 max-w-[60ch] text-[0.9375rem] leading-relaxed text-white/90">{body}</p>
-      </div>
-      <div className="flex shrink-0 flex-col items-stretch gap-2">
+    <section aria-labelledby="next-step-title" className="gs-db-stat flex flex-col gap-[16px] rounded-[16px] bg-ds-hero p-[24px] text-white">
+      <p className="m-0 flex items-center gap-[8px] text-[13px] font-semibold text-[#D9D5FF]">
+        <Target className="size-[18px] text-ds-lime" strokeWidth={2.5} aria-hidden="true" />
+        Your next best step
+      </p>
+      <h2 id="next-step-title" className="m-0 text-pretty font-display text-[24px] font-extrabold leading-[1.2] tracking-[-0.02em]">
+        {title}
+      </h2>
+      <p className="m-0 text-pretty text-[15px] leading-[1.55] text-[#E6E3FF]">{body}</p>
+      <div className="mt-[4px] flex flex-wrap gap-[8px]">
+        <Link
+          to="/writing/practice"
+          className="inline-flex h-[42px] items-center gap-[6px] rounded-[10px] bg-ds-lime px-[16px] text-[14px] font-bold text-[#14142B] no-underline transition-colors hover:bg-ds-lime-hover hover:text-[#14142B] hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+        >
+          <Play className="size-[18px] fill-current" aria-hidden="true" />
+          {band === null ? 'Start your first essay' : 'Start a Practice essay'}
+        </Link>
         {newest && (
           <Link
             to={`/feedback/${newest.id}`}
-            className="inline-flex h-9 items-center justify-center rounded-full border border-white/40 px-4 text-[0.8125rem] font-semibold text-white no-underline transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+            className="inline-flex h-[42px] items-center rounded-[10px] border border-white/35 px-[16px] text-[14px] font-semibold text-white no-underline transition-colors hover:bg-white/10 hover:text-white hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
           >
-            See why
+            See my mistakes
           </Link>
         )}
+      </div>
+      <div className="mt-auto flex flex-col gap-[10px] rounded-[12px] bg-white/10 px-[16px] py-[14px]">
+        <div className="flex justify-between text-[13px]">
+          <span className="font-semibold">This week's goal</span>
+          <span><b className="font-bold">{done}</b> of {WEEKLY_GOAL} essays</span>
+        </div>
+        <div
+          role="meter"
+          aria-label={`${done} of ${WEEKLY_GOAL} essays this week`}
+          aria-valuemin={0}
+          aria-valuemax={WEEKLY_GOAL}
+          aria-valuenow={Math.min(done, WEEKLY_GOAL)}
+          className="grid grid-cols-3 gap-[6px]"
+        >
+          {Array.from({ length: WEEKLY_GOAL }, (_, i) => (
+            <div key={i} className={`h-[6px] rounded-full ${i < done ? 'bg-ds-lime' : 'bg-white/25'}`} />
+          ))}
+        </div>
       </div>
     </section>
   );

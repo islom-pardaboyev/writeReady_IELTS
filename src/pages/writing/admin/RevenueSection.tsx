@@ -3,7 +3,6 @@ import { collection, collectionGroup, documentId, getDocs, query, where } from "
 import { Download, RefreshCw, Wallet } from "lucide-react";
 import { adminDb as db } from "@/firebase/adminConfig";
 import { Button } from "@/components/ui/Button";
-import { Input } from "@/components/ui/input";
 import { EmptyState, Field, FilterChips, LoadError, Panel, PageHeading, RowSkeletons, StatStrip } from "@/components/staff/parts";
 import { costUsd, dayFromDoc, mergeDays, sumBuckets } from "./aiUsage";
 import { entryFromDoc } from "./adminLog";
@@ -23,6 +22,7 @@ import {
   type IncomeItem,
   type ReviewMoney,
 } from "./revenue";
+import { NumberInput } from "@/components/ui/number-input";
 
 const MONTHS = 6;
 const RATE_KEY = "admin.uzsPerUsd";
@@ -309,7 +309,7 @@ function RevenueView({
                 <li>Teachers' share is counted when a review is checked; a top-up is counted when it arrives. So one month can look better or worse than it is.</li>
               </ul>
               <Field label="1 US dollar in UZS" htmlFor="uzs-rate" hint="For the AI cost. Saved on this computer only." className="w-full md:w-[220px]">
-                <Input id="uzs-rate" name="uzs-rate" type="number" inputMode="numeric" min={1} autoComplete="off" className="font-mono" value={rate || ""} onChange={(e) => saveRate(Number(e.target.value))} />
+                <NumberInput id="uzs-rate" name="uzs-rate" decimal min={1} autoComplete="off" className="font-mono" value={rate || ""} onValueChange={(n) => saveRate(n ?? 0)} />
               </Field>
             </div>
           </Panel>

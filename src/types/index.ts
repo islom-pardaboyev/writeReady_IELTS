@@ -15,7 +15,6 @@ export interface UserProfile {
   centerId?: string;
   centerName?: string;
   studentLogin?: string;
-  balanceUZS?: number;
   /** Set while the student has their own photo (profile_photos/{uid}); changes with each new one. */
   photoVersion?: number;
   /** A promo code's discount, waiting for their next card payment (api/_lib/promo.ts). */
@@ -135,56 +134,3 @@ export interface EnhancedFeedbackResult {
   basis?: 'fresh' | 'anchored' | 'locked' | 'saved';
 }
 
-// ── Human Check (teacher review) ───────────────────────────────────────────
-
-export interface Teacher {
-  id: string;
-  name: string;
-  photoBase64?: string;
-  certificateBase64?: string;
-  ieltsOverall: number;
-  ieltsWriting: number;
-  /** Portal login and password. Stored in teacherAuth, not on the public
-   *  profile, and filled in only for the admin panel (getTeachers withLogins). */
-  login: string;
-  password: string;
-  /** "@username" — used to tag the teacher in the teachers' Telegram group. */
-  telegram?: string;
-  active: boolean;
-  createdAt: Date;
-}
-
-export interface HumanReviewTaskPart {
-  questionText: string;
-  essayText: string;
-  /** A chart the student uploaded themselves, as a data URL. */
-  imageBase64?: string;
-  /** Task 1 prompt id, for charts stored in Firestore. */
-  imagePromptId?: string;
-  /**
-   * How the student's browser saw this essay written (src/lib/writingTrace.ts).
-   * A hint for the teacher, never proof: it is counted in the student's browser.
-   */
-  writing?: { pastedChars: number; chars: number; activeSeconds: number };
-}
-
-export type HumanReviewStatus = 'pending' | 'checked';
-
-export interface HumanReview {
-  id: string;
-  uid: string;
-  studentName: string;
-  studentEmail: string;
-  teacherId: string;
-  teacherName: string;
-  mode: 'mock' | 'practice' | 'quick' | 'relax';
-  task1?: HumanReviewTaskPart;
-  task2?: HumanReviewTaskPart;
-  status: HumanReviewStatus;
-  priceUZS: number;
-  platformFeeUZS: number;
-  feedbackDocBase64?: string;
-  feedbackFileName?: string;
-  requestedAt: Date;
-  checkedAt?: Date;
-}

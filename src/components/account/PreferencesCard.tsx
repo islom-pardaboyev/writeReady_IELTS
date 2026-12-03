@@ -12,7 +12,7 @@ import { ALT_LABEL, SHORTCUT_ACTIONS } from '@/lib/shortcuts';
 const ANCHORS = ['preferences', 'appearance', 'writing', 'shortcuts'];
 
 /**
- * My Account's Preferences card: how WriteReady looks (theme, accent), how
+ * My Account's Preferences card: how WriteReady looks (theme), how
  * your answer looks while you write, and the keyboard shortcuts, in one place.
  * Everything here applies at once and is saved on this device. My Account
  * shows it in two panels (`part`): Appearance, with the writing text, and
@@ -31,26 +31,26 @@ export function PreferencesCard({ className = '', part = 'all' }: { className?: 
   }, [hash]);
 
   return (
-    <Card id="preferences" className={`scroll-mt-6 rounded-3xl p-6 ${className}`}>
-      <h2 className="font-display text-lg font-extrabold tracking-[-0.01em] text-[var(--text-primary)]">
+    <Card id="preferences" className={`scroll-mt-6 rounded-[16px] border-ds-border bg-ds-surface p-[24px] leading-[normal] text-ds-ink shadow-none max-sm:p-[18px] ${className}`}>
+      <h2 className="m-0 text-[18px] font-extrabold">
         {part === 'shortcuts' ? 'Keyboard shortcuts' : part === 'appearance' ? 'Appearance' : 'Preferences'}
       </h2>
       {/* The shortcut editor opens with its own explanation. */}
       {part !== 'shortcuts' && (
-        <p className="mt-1 text-sm leading-relaxed text-[var(--text-secondary)]">
+        <p className="m-0 mt-[4px] text-[13px] text-ds-subtle">
           Saved on this device. Band scores, warnings and errors keep their own colors, so they always mean the same thing.
         </p>
       )}
 
       {part !== 'shortcuts' && (<>
-      <section id="appearance" className="mt-6 scroll-mt-6">
-        <h3 className="mb-3.5 text-sm font-bold text-[var(--text-primary)]">Appearance</h3>
+      <section id="appearance" className="mt-[8px] scroll-mt-6 border-t border-ds-border-soft pt-[16px]">
+        <h3 className="sr-only">Appearance</h3>
         <AppearanceFields />
       </section>
 
-      <section id="writing" className="mt-7 scroll-mt-6 border-t border-[var(--border-color)] pt-6">
-        <h3 className="mb-1 text-sm font-bold text-[var(--text-primary)]">Writing text</h3>
-        <p className="mb-3.5 text-xs leading-relaxed text-[var(--text-secondary)]">
+      <section id="writing" className="mt-[16px] scroll-mt-6 border-t border-ds-border-soft pt-[16px]">
+        <h3 className="m-0 mb-[2px] text-[14px] font-bold">Writing text</h3>
+        <p className="m-0 mb-[12px] text-[12px] text-ds-subtle">
           How your answer looks in every writing mode. You can also change it with the Aa button while you write.
         </p>
         <WritingTextSettings />

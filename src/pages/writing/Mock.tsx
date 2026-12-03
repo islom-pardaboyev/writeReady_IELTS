@@ -31,21 +31,18 @@ import {
   CheckIcon,
   ClockIcon,
   Bot,
-  GraduationCap,
   FlaskConical,
   MoveHorizontal,
 } from "lucide-react";
-import { useHumanCheck } from "@/hooks/useHumanCheck";
 import { FullscreenButton } from "@/components/ui/FullscreenButton";
 import { WritingSettingsButton } from "@/components/appearance/WritingSettingsButton";
+import { WritingThemeButton } from "@/components/appearance/WritingThemeButton";
 import { ScoreTestButton, ScoreTestDialog, type ScoreTestTask } from "@/components/writing/ScoreTestDialog";
 import { useScoreTest } from "@/lib/scoreTest";
 import { answerTextStyle, useWritingSettings } from "@/lib/writingSettings";
-import { useFeatureFlag } from "@/hooks/useFeatureFlag";
 import { ShuffleBag } from "@/lib/shuffleBag";
 import { useTask1ChartState } from "@/lib/task1Chart";
 import { ModalCard, ModalTitle, ModalDescription } from "@/components/ui/ModalCard";
-import { HumanCheckDialogs } from "@/components/writing/HumanCheckDialogs";
 import { hasAccess } from "@/lib/reportAccess";
 import { allowFeedbackStart } from "@/lib/feedbackIntent";
 import { ModeBrand } from "@/components/writing/ModeBrand";
@@ -153,8 +150,6 @@ function Mock({ source = "bank" }: { source?: MockSource }) {
   // The exam ends once, whether the student finishes or the clock does.
   const finishedRef = useRef(false);
   const { isFullscreen, toggle: toggleFullscreen } = useFullscreen();
-  const humanCheck = useHumanCheck("mock");
-  const humanCheckEnabled = useFeatureFlag("humanCheck");
   const writing = useWritingSettings();
   // Admin -> Settings -> Score test: a scores-only check for the chosen account.
   const scoreTest = useScoreTest();
@@ -395,23 +390,6 @@ function Mock({ source = "bank" }: { source?: MockSource }) {
     }
   };
 
-  const handleHumanCheck = () => {
-    setShowFeedbackModal(false);
-    humanCheck.requestHumanCheck({
-      task1:
-        task1 && userText1.trim()
-          ? {
-              questionText: task1.report,
-              essayText: userText1,
-              imagePromptId: task1.id,
-            }
-          : undefined,
-      task2:
-        task2 && userText2.trim()
-          ? { questionText: task2.report, essayText: userText2 }
-          : undefined,
-    });
-  };
 
   /* ── Loading ── */
   if (loading) {
@@ -530,6 +508,7 @@ function Mock({ source = "bank" }: { source?: MockSource }) {
               </button>
             )}
             <WritingSettingsButton className={iconButton} examLookSetting />
+            <WritingThemeButton className={iconButton} />
             <FullscreenButton className={`${iconButton} max-sm:hidden`} />
             {/* Hidden while the clock runs: a started exam is not left from here. */}
             {ended && <ModeMenu current="mock" tone="slate" confirmLeave={confirmLeave} />}
@@ -780,16 +759,6 @@ function Mock({ source = "bank" }: { source?: MockSource }) {
                     Scores only (test)
                   </Button>
                 )}
-                {humanCheckEnabled && (
-                  <Button
-                    onClick={handleHumanCheck}
-                    variant="outline"
-                    className="w-full"
-                  >
-                    <GraduationCap aria-hidden="true" className="w-4 h-4 mr-1.5" />
-                    Human Check
-                  </Button>
-                )}
                 <Button
                   variant="secondary"
                   onClick={() => setShowFeedbackModal(false)}
@@ -805,7 +774,6 @@ function Mock({ source = "bank" }: { source?: MockSource }) {
 
       <ScoreTestDialog open={scoreTestOpen} onClose={() => setScoreTestOpen(false)} tasks={scoreTestTasks} />
 
-      <HumanCheckDialogs humanCheck={humanCheck} />
       <DraftRestoredNotice savedAt={draft.restoredAt} onStartOver={startOver} onDismiss={draft.dismiss} />
     </div>
   );

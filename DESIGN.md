@@ -41,16 +41,6 @@ colors:
   info-ink: "oklch(45.7% 0.24 277.023)"
   purple-soft: "oklch(94.6% 0.033 307.174)"
   purple-ink: "oklch(49.6% 0.265 301.924)"
-  accent-ocean: "#006da5"
-  accent-ocean-dark: "#00a3dd"
-  accent-teal: "#00776d"
-  accent-teal-dark: "#00ae9c"
-  accent-violet: "#7239d8"
-  accent-violet-dark: "#9b82e7"
-  accent-berry: "#ba0060"
-  accent-berry-dark: "#eb55a8"
-  accent-graphite: "#1d293d"
-  accent-graphite-dark: "#d4d4d4"
   field-amber: "#ffdf8a"
   field-amber-dark: "#4a390b"
   field-mint: "#bdeedb"
@@ -375,10 +365,6 @@ components:
     typography: "{typography.label}"
     rounded: "{rounded.md}"
     height: "36px"
-  accent-swatch:
-    rounded: "{rounded.full}"
-    width: "36px"
-    height: "36px"
   text-settings-popover:
     backgroundColor: "{colors.bg-card}"
     rounded: "{rounded.xl}"
@@ -420,16 +406,9 @@ Token values live in `src/index.css` (`:root` for light, `.dark` for dark). The 
 - **Ink Blue** (`ink-blue`, dark `ink-blue-dark`): the one voice. Primary buttons, the switch's on state, text links, the active nav item's text, shortcut icons on the admin home, the text caret, and the focus ring (`--ring` is the same color). In dark mode it lightens to periwinkle and primary-button text flips to `primary-foreground-dark` for contrast.
 - **Ink Wash** (`accent`, dark `accent-dark`) with **Ink Wash Text** (`accent-foreground`, dark `accent-foreground-dark`): the selection tint. Active sidebar item, selected list row, active filter chip, initials avatars. It is diluted ink, so it reads as "chosen" without competing with the primary button.
 
-### Accent colors (student side)
-A student can swap the indigo ink for one of five other inks on My Account (Appearance card). Indigo stays the brand and the default; staff portals always use it, whatever the browser has saved.
-- **The inks:** Ocean (`accent-ocean`), Teal (`accent-teal`), Violet (`accent-violet`), Berry (`accent-berry`) and Graphite (`accent-graphite`), each with a lighter `-dark` ink for dark mode. The hues stay clear of emerald, amber and red, so an accent never looks like a state.
-- **How it is built:** the choice sets `<html data-accent="…">` (indigo sets nothing). Each accent is one 50 to 950 scale, `--acc-*` in `src/index.css`, and every step has the same lightness as the indigo step it replaces, so contrast never drops below indigo's: white on the ink and the ink on white are 5.4:1 or better, and the dark-mode ink on the dark card is 5.4:1 or better. The ink, wash, ring, chart and sidebar tokens all derive from that scale.
-- **Graphite** is ink without a hue: near-black in light mode and near-white in dark mode, with a wash one step deeper than the hover grey. Its greys follow each theme's own neutrals (slate in light, plain grey in dark).
-- **Tailwind names:** brand ink written as a Tailwind color uses `brand-*` (defaults to indigo), `brand-blue-*` (the blue of Mock, Practice and Relax) or `brand-violet-*` (the violet of Quick Write). With no accent each one is exactly the Tailwind color it replaced.
-
 ### Colour fields
 The signature surface. A field is a flat area of colour that carries a white card (`bg-card`) or dark text, never a gradient.
-- **Indigo field** (`bg-brand-600`): the brand's own field, so it follows a student's accent. White text on it. Used for the first report card on the home page, the dashboard's Current band card, the Standard plan header, the upgrade banner and the home page's closing block.
+- **Indigo field** (`bg-brand-600`): the brand's own field, White text on it. Used for the first report card on the home page, the dashboard's Current band card, the Standard plan header, the upgrade banner and the home page's closing block.
 - **Amber, Mint and Lilac fields** (`field-amber`, `field-mint`, `field-lilac`, each with a deep `-dark` value): fixed pastels, written `bg-field-amber`, `bg-field-mint`, `bg-field-lilac`. Text on them is **Field Ink** (`field-ink`, class `text-field-ink`), with secondary text at 75 to 80% of it, never grey. In dark mode the fields turn deep and Field Ink turns near-white, so the same classes hold.
 - **Tinted ground** (`bg-tint`): the quiet alternate section background on the home page, and the Free plan's header.
 - Tokens live in `src/index.css` (`--field-*`, `--bg-tint`) and are exposed to Tailwind in `@theme inline`.
@@ -459,11 +438,6 @@ The signature surface. A field is a flat area of colour that carries a white car
 ### Lime accent
 One strong accent on the brand bands (home hero, header over a band, pricing and blog bands): `--lime` `#c8f528` (hover `#d6f75e`), a highlighter lime, with Ink `#14132b` text on it (14.3:1). It is the page's roughly 10%: the main buttons, one or two accent words, the Start Free button on a band, the planner's marked-day dots. Indigo is the roughly 60% and white or soft panels the 30%. The dashboard does not use it (owner, 2026-11-05: the earlier indigo, white and soft colours look better there). Amber stays for the colour fields, the report's band circle and highlights on marked text.
 
-### Calm colors (optional, 2026-11-09)
-A student with light-sensitive eyes found the mix of bright hues on one screen tiring. It is **not** the default for everyone: a student turns it on at My Account > Preferences > Calm colors (Off / On, saved in this browser only, `src/lib/appearance.ts`). It sets `<html data-calm="on">`, which `index.html` also sets before first paint; the staff portals never get it. While it is on the accent choice is paused (no `data-accent`), and the picker is dimmed.
-
-What it changes (all in the "Calm colors" block of `src/index.css`): the brand ink becomes a muted steel blue (`--acc-*` scale, 600 is `oklch(48% .07 238)`, about `#346381`, white text on it 5.6:1); the colour fields become sage `#dcebe4`, sand `#ece7dc` and mist `#dce6ef` (dark `#213a31`, `#3a3527`, `#243649`) with Ink `#1f2f3a`; `--lime` becomes a pale sage `#e3ece7`; band numbers, the Task 1 / Task 2 bars (`--band-*`, `--bar-task*`) and the Badge variants (`data-variant`) use muted green `#3f7a63`, ochre `#8f6f35` and clay `#a2584c`; the Ask AI launcher stops changing colour and glowing. Meanings stay readable by lightness and by the number, never by a vivid hue. The logo, favicon and app icons keep their own colours. A hard-coded indigo in a chart, the score card or the report highlights is not covered yet.
-
 ### Named Rules
 **The One Ink Rule.** Solid indigo marks exactly three things: the primary action, the current selection and keyboard focus. If a screen shows two solid indigo buttons side by side, one of them should be outline.
 
@@ -473,7 +447,7 @@ What it changes (all in the "Calm colors" block of `src/index.css`): the brand i
 
 **The Token Theme Rule.** Surfaces take color from the semantic tokens (`var(--bg-card)`, `var(--text-secondary)`, `var(--border-color)`), so dark mode comes for free. Raw Tailwind hues appear only as state tints, each with its `dark:` counterpart.
 
-**The Meaning Stays Rule.** A student's accent changes the ink, never a meaning. Band-score colors, criterion and mistake categories, plan-tier badges and announcement types keep their plain Tailwind names (`blue-500`, `indigo-*`, `purple-*`), so no accent can make band 6 look like band 7 or a warning look like a button. Only brand ink (actions, selection, focus, links, highlights) is written as `brand-*`.
+**The Meaning Stays Rule.** Band-score colors, criterion and mistake categories, plan-tier badges and announcement types keep their plain Tailwind names (`blue-500`, `indigo-*`, `purple-*`), so a change to the brand ink can never make band 6 look like band 7 or a warning look like a button. Only brand ink (actions, selection, focus, links, highlights) is written as `brand-*`.
 
 ## Typography
 
@@ -703,9 +677,6 @@ What every visitor sees while maintenance mode is on (`src/pages/MaintenancePage
 ### Segmented control
 A single choice from two to four short options (`src/components/appearance/SegmentedControl.tsx`): a 10px-corner Sheet White track with a hairline and 4px padding, holding equal 36px segments with 8px corners and 14px medium text. The chosen segment takes Ink Wash with Ink Wash Text (the weight does not change, so nothing shifts); others are Slate Gray and fill Slate Mist on hover. Underneath it is a radio group: Tab lands on the chosen segment, the arrow keys move the choice, and focus shows as an inset 2px ring. A segment that is only a glyph carries a spoken label ("Large, 18 pixels").
 
-### Accent swatches
-Six 36px circles filled with each accent's ink (the dark-mode ink in dark mode), 10px apart on phones and 12px from 640px, so all six share one row at 375px. The chosen one shows a check in the page's primary-foreground color and a ring of its own color set off by a 2px gap of card color; the focus outline sits 6px out, beyond that ring. The chosen name sits right of the label in Slate Gray.
-
 ### Text settings popover
 The "Aa" button in each writing mode's top bar, styled like the bar's other icon buttons, opens a 320px Sheet White popover (14px corners, hairline, Float shadow, 16px padding) with the same fields as the Writing card on My Account: text size, font and line spacing, plus the exam look switch in Mock Exam only. A Reset link at the top right appears only when something differs from the defaults, and puts back only what that popover shows. On phones the top bars keep one line: the main button never wraps, Mock and Quick shorten it to "Finish", and the timer drops its clock icon.
 
@@ -731,7 +702,7 @@ Mock Exam, Practice and Quick Write stay as they are (owner, 2026-11-04): their 
 - **Do** write each state hue as a light and `dark:` pair, and add `motion-reduce:` to every pulse, spin and transition.
 - **Do** use Lucide line icons (16px in controls, 18px in navigation), `aria-hidden` when a text label is present.
 - **Do** write staff copy in English, in sentence case.
-- **Do** write student-side brand ink as `brand-*`, `brand-blue-*` or `brand-violet-*` so it follows the accent, and keep plain Tailwind names for anything that carries a meaning.
+- **Do** write student-side brand ink as `brand-*`, `brand-blue-*` or `brand-violet-*`, and keep plain Tailwind names for anything that carries a meaning.
 
 ### Don't:
 - **Don't** use emerald, amber or red for plan tiers, categories or decoration.

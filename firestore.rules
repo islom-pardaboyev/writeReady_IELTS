@@ -112,8 +112,29 @@ service cloud.firestore {
 
     // ── Admin: everything ─────────────────────────────────────────────────
 
-    match /{document=**} {
-      allow read, write: if isAdmin();
+    // Except the two collections that hold teachers' and centers' own
+    // passwords (as hashes) and their setup links: those are only for the
+    // server (api/staff-login.ts, api/_lib/routes/staffSetup.ts), so not even
+    // the admin's sign-in can read or change them. See the rules below.
+    match /{collection}/{document=**} {
+      allow read, write: if isAdmin() && !(collection in ['staffAuth', 'staffSetupLinks']);
+    }
+
+    // A rule with a named {collection} cannot answer a collection-group
+    // query, so the admin's queries across many collections are listed here.
+    // The Revenue page reads every center's payments at once.
+    match /{path=**}/payments/{paymentId} {
+      allow read: if isAdmin();
+    }
+
+    // ── Staff passwords and setup links: server only ─────────────────────
+
+    match /staffAuth/{id} {
+      allow read, write: if false;
+    }
+
+    match /staffSetupLinks/{key} {
+      allow read, write: if false;
     }
 
     // ── Users ─────────────────────────────────────────────────────────────

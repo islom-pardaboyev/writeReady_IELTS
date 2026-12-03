@@ -26,7 +26,7 @@ import { DraftRestoredNotice } from "@/components/ui/DraftRestoredNotice";
 import { Button } from "@/components/ui/Button";
 import WritingTask2Preview from "@/components/writingTask2Preview/WritingTask2Preview";
 import { encodeReport } from "@/lib/reportEncoding";
-import { BarChart3, CheckIcon, ChevronRightIcon, ClockIcon, MoveHorizontal, PenLine, ZapIcon, Bot, GraduationCap, FlaskConical } from "lucide-react";
+import { BarChart3, CheckIcon, ChevronRightIcon, ClockIcon, MoveHorizontal, PenLine, ZapIcon, Bot, FlaskConical } from "lucide-react";
 import { ModeBrand } from "@/components/writing/ModeBrand";
 import { ModeMenu } from "@/components/writing/ModeMenu";
 import { SegmentedControl } from "@/components/appearance/SegmentedControl";
@@ -34,13 +34,11 @@ import { clockText, countdown, TARGET_MINUTES } from "@/lib/practiceClock";
 import { PlanNotes } from "@/components/writing/PlanNotes";
 import { readPlans, type PlanLines } from "@/lib/planNotes";
 import { PromptSource } from "@/components/writing/PromptSource";
-import { useHumanCheck } from "@/hooks/useHumanCheck";
-import { useFeatureFlag } from "@/hooks/useFeatureFlag";
 import { ModalCard, ModalTitle, ModalDescription } from "@/components/ui/ModalCard";
-import { HumanCheckDialogs } from "@/components/writing/HumanCheckDialogs";
 import { ShortAnswerConfirm } from "@/components/writing/ShortAnswerConfirm";
 import { FullscreenButton } from "@/components/ui/FullscreenButton";
 import { WritingSettingsButton } from "@/components/appearance/WritingSettingsButton";
+import { WritingThemeButton } from "@/components/appearance/WritingThemeButton";
 import { ScoreTestButton, ScoreTestDialog, type ScoreTestTask } from "@/components/writing/ScoreTestDialog";
 import { useScoreTest } from "@/lib/scoreTest";
 import { answerTextStyle, useWritingSettings } from "@/lib/writingSettings";
@@ -144,8 +142,6 @@ function Quick({ source = "bank" }: { source?: QuickSource }) {
   // Asked first when the answer is under the word count for its task.
   const [showShortConfirm, setShowShortConfirm] = useState(false);
   const [checkingAccess, setCheckingAccess] = useState(false);
-  const humanCheck = useHumanCheck("quick");
-  const humanCheckEnabled = useFeatureFlag("humanCheck");
   const writing = useWritingSettings();
   // Admin -> Settings -> Score test: a scores-only check for the chosen account.
   const scoreTest = useScoreTest();
@@ -379,15 +375,6 @@ function Quick({ source = "bank" }: { source?: QuickSource }) {
     }
   };
 
-  const handleHumanCheck = () => {
-    if (!selectedTaskType) return;
-    setShowFeedbackModal(false);
-    humanCheck.requestHumanCheck(
-      selectedTaskType === 1
-        ? { task1: task1 && userText.trim() ? { questionText: task1.report, essayText: userText, imagePromptId: task1.id } : undefined }
-        : { task2: task2 && userText.trim() ? { questionText: task2.report, essayText: userText } : undefined },
-    );
-  };
 
   /* ── Loading ── */
   if (loading) {
@@ -581,6 +568,7 @@ function Quick({ source = "bank" }: { source?: QuickSource }) {
               </>
             )}
             <WritingSettingsButton className={iconButton} examLookSetting />
+            <WritingThemeButton className={iconButton} />
             <FullscreenButton className={`${iconButton} max-sm:hidden`} />
             <ModeMenu current="quick" tone="slate" confirmLeave={confirmLeave} />
           </div>
@@ -751,16 +739,6 @@ function Quick({ source = "bank" }: { source?: QuickSource }) {
                     Scores only (test)
                   </Button>
                 )}
-                {humanCheckEnabled && (
-                  <Button
-                    onClick={handleHumanCheck}
-                    variant="outline"
-                    className="w-full"
-                  >
-                    <GraduationCap className="w-4 h-4 mr-1.5" />
-                    Human Check
-                  </Button>
-                )}
                 <Button
                   variant="secondary"
                   onClick={() => setShowFeedbackModal(false)}
@@ -776,7 +754,6 @@ function Quick({ source = "bank" }: { source?: QuickSource }) {
 
       <ScoreTestDialog open={scoreTestOpen} onClose={() => setScoreTestOpen(false)} tasks={scoreTestTasks} />
 
-      <HumanCheckDialogs humanCheck={humanCheck} accent="violet" />
       <DraftRestoredNotice savedAt={draft.restoredAt} onStartOver={startOver} onDismiss={draft.dismiss} />
     </div>
   );

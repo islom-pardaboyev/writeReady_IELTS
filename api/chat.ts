@@ -127,7 +127,7 @@ After a paid report, the Practice tab lets the student write their own sentence 
 Besides AI feedback, a student can send one essay to a real certified IELTS teacher. After finishing an essay, tap Human Check next to Get AI feedback, see the price, confirm, then pick a teacher from the list (each shows their IELTS overall and writing band). The essay and any Task 1 chart go to that teacher. The teacher writes feedback in a Word document and uploads it. The student gets a notification and downloads it from the Human Check section of their dashboard. It is paid from the **account balance**, not from the monthly report allowance. Turnaround depends on the teacher. A Human Check that a teacher has already started is not refundable.
 
 ## Account balance
-A balance in UZS, used for pay-per-use features like Human Check. It is shown in the header account menu, on the Account page and on the Pricing page. To top up: go to Pricing, enter an amount (minimum 50,000 UZS), transfer to the card shown, and send the receipt to @writeready_admin on Telegram. It is added within 24 hours. The balance is separate from the monthly report allowance and is not paid back in cash.
+A balance in UZS, used for pay-per-use features like Human Check. It is shown in the header account menu, on the Account page and on the Pricing page. To top up: go to Pricing, enter an amount (minimum 35,000 UZS), transfer to the card shown, and send the receipt to @writeready_admin on Telegram. It is added within 24 hours. The balance is separate from the monthly report allowance and is not paid back in cash.
 
 ## Keyboard shortcuts
 Every shortcut is **Alt** (Option on a Mac) plus one key, so it never fires by accident while typing an essay. They work even with the cursor in the answer box.
@@ -174,7 +174,32 @@ If a student reports a bug, a band score that looks clearly wrong, a payment or 
 - If asked to review a sentence or paragraph, give specific feedback and an improved version
 - Answer questions about the site, its features, prices and how to use it from the information above, accurately
 - If the information above does not cover it, say so and point the student to @writeready_admin on Telegram rather than inventing an answer
-- Do not answer questions unrelated to IELTS, English writing, or this site`;
+- Do not answer questions unrelated to IELTS, English writing, or this site
+- Write plain text only: no markdown, no # headings, no ** bold. Use "- " at the start of a line for list items`;
+
+/**
+ * What the page knows about the student, sent with each question so advice
+ * fits them: their estimated band and the four criteria from their recent
+ * reports. Every field is checked and capped; anything else is dropped.
+ */
+function studentContext(raw: unknown): string | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const r = raw as { band?: unknown; criteria?: unknown; name?: unknown };
+  const lines: string[] = [];
+  const name = typeof r.name === 'string' ? r.name.replace(/[^\p{L}\p{M}' -]/gu, '').slice(0, 40).trim() : '';
+  if (name) lines.push(`The student's first name is ${name}.`);
+  if (typeof r.band === 'number' && r.band >= 0 && r.band <= 9) lines.push(`Their estimated overall band from recent reports is ${r.band.toFixed(1)}.`);
+  if (Array.isArray(r.criteria)) {
+    const parts = r.criteria.slice(0, 4).flatMap((c: unknown) => {
+      const x = c as { name?: unknown; score?: unknown };
+      return typeof x.name === 'string' && typeof x.score === 'number' && x.score >= 0 && x.score <= 9
+        ? [`${x.name.replace(/[^A-Za-z &]/g, '').slice(0, 40)} ${x.score.toFixed(1)}`]
+        : [];
+    });
+    if (parts.length) lines.push(`Their criteria averages: ${parts.join(', ')}.`);
+  }
+  return lines.length ? `About this student (from their own reports on the site):\n${lines.join('\n')}` : null;
+}
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   res.setHeader('Access-Control-Allow-Origin', '*');
@@ -184,7 +209,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method === 'OPTIONS') return res.status(200).end();
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
 
-  const { messages } = req.body ?? {};
+  const { messages, student } = req.body ?? {};
+  const context = studentContext(student);
   if (!Array.isArray(messages) || !messages.length) {
     return res.status(400).json({ error: 'messages array is required' });
   }
@@ -233,7 +259,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       // breakpoint: repeat reads bill at about a tenth of the price. (If the
       // text is ever shorter than the model's minimum cache size, this is
       // simply ignored.)
-      system: [{ type: 'text', text: SYSTEM_PROMPT, cache_control: { type: 'ephemeral' } }],
+      system: [
+        { type: 'text', text: SYSTEM_PROMPT, cache_control: { type: 'ephemeral' } },
+        ...(context ? [{ type: 'text' as const, text: context }] : []),
+      ],
       messages: recent.map((m: { role: 'user' | 'assistant'; content: string }) => ({ role: m.role, content: m.content })),
     });
 

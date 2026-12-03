@@ -26,7 +26,10 @@ export type AdminActionKind =
   | "promo_redeem"
   | "discount_used"
   | "bot_message"
-  | "settings";
+  | "settings"
+  /** Written by the server (api/_lib/routes/staffSetup.ts). */
+  | "setup_link"
+  | "password_set";
 
 export const ACTION_LABELS: Record<AdminActionKind, string> = {
   balance_add: "Balance top-up",
@@ -46,6 +49,8 @@ export const ACTION_LABELS: Record<AdminActionKind, string> = {
   discount_used: "Discount used",
   bot_message: "Telegram message sent",
   settings: "Setting changed",
+  setup_link: "Setup link made",
+  password_set: "Password set",
 };
 
 export interface AdminLogInput {
@@ -58,6 +63,9 @@ export interface AdminLogInput {
   /** The learning center it was done to. */
   centerId?: string;
   centerName?: string;
+  /** The teacher it was done to. */
+  teacherId?: string;
+  teacherName?: string;
   /** Money involved, in UZS. */
   amountUZS?: number;
   /**
@@ -119,6 +127,8 @@ export function entryFromDoc(id: string, data: Record<string, unknown>): AdminLo
     email: str(data.email),
     centerId: str(data.centerId),
     centerName: str(data.centerName),
+    teacherId: str(data.teacherId),
+    teacherName: str(data.teacherName),
     amountUZS: typeof data.amountUZS === "number" && Number.isFinite(data.amountUZS) ? data.amountUZS : undefined,
     income: data.income === true,
   };

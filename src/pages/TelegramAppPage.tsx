@@ -152,7 +152,7 @@ function QuestionCard({
 const card = 'rounded-[18px] border border-[var(--mx-border)] bg-[var(--mx-card)]';
 
 /** The home screen's header gradient starts with this colour; Telegram's own top bar takes it. */
-const HERO_TOP = { light: '#4A40DC', dark: '#312e81' } as const;
+const HERO_TOP = { light: '#4A40DC', dark: '#4b3cf0' } as const;
 
 type TgUser = NonNullable<NonNullable<TelegramWebApp['initDataUnsafe']>['user']>;
 

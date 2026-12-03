@@ -40,6 +40,8 @@ export interface DashboardStats {
   task2Average: number | null;
   /** The lowest of the four criteria, averaged over the same recent reports; null when there is nothing to compare. */
   weakest: { criterion: Criterion; average: number } | null;
+  /** Each criterion's average over the same recent reports, on the half-band scale, in the examiner's order. */
+  criteria: { criterion: Criterion; average: number }[];
 }
 
 /**
@@ -47,11 +49,15 @@ export interface DashboardStats {
  * reports. Null with no scores, or when every criterion averages the same,
  * since then none is the one to work on.
  */
-function weakestCriterion(reports: StatReport[]): { criterion: Criterion; average: number } | null {
-  const averages = CRITERIA.flatMap((criterion) => {
+function criterionAverages(reports: StatReport[]): { criterion: Criterion; average: number }[] {
+  return CRITERIA.flatMap((criterion) => {
     const values = reports.map((r) => r.scores[criterion]).filter((v): v is number => typeof v === 'number');
     return values.length ? [{ criterion, average: values.reduce((a, b) => a + b, 0) / values.length }] : [];
   });
+}
+
+function weakestCriterion(reports: StatReport[]): { criterion: Criterion; average: number } | null {
+  const averages = criterionAverages(reports);
   if (averages.length < 2) return null;
   const lowest = averages.reduce((a, b) => (b.average < a.average ? b : a));
   return averages.every((a) => Math.abs(a.average - lowest.average) < 0.01) ? null : lowest;
@@ -174,6 +180,7 @@ export function dashboardStats(reports: StatReport[], now = new Date(), finished
     task1Average: halfOrNull(average(scored.filter((s) => isTask1(s.report.taskType)).map((s) => s.band))),
     task2Average: halfOrNull(average(scored.filter((s) => !isTask1(s.report.taskType)).map((s) => s.band))),
     weakest: halfWeakest(weakestCriterion(recent.map((s) => s.report))),
+    criteria: criterionAverages(recent.map((s) => s.report)).map((c) => ({ criterion: c.criterion, average: toHalfBand(c.average) })),
   };
 }
 

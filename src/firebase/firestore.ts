@@ -63,7 +63,6 @@ export async function getUserProfile(uid: string): Promise<UserProfile | null> {
     centerId,
     centerName: typeof d.centerName === 'string' ? d.centerName : undefined,
     studentLogin: typeof d.studentLogin === 'string' ? d.studentLogin : undefined,
-    balanceUZS: typeof d.balanceUZS === 'number' ? d.balanceUZS : 0,
     photoVersion: typeof d.photoVersion === 'number' ? d.photoVersion : undefined,
     promoDiscount: readDiscount(d.promoDiscount) ?? undefined,
     usage: usageOf(uid, d),
@@ -103,17 +102,17 @@ export async function createUserProfile(uid: string, email: string): Promise<voi
 }
 
 // Wipes every Firestore record tied to a user (profile, feedback reports,
-// saved reports, score-card verifications, submissions, human-check reviews,
+// saved reports, score-card verifications, submissions,
 // notifications). A deleted verification makes its QR code read "not found".
 // Score locks (score_locks) hold no account id, only the bands an exact text
 // earned, so they stay. Does NOT remove the
 // Firebase Auth account itself — that needs a server-side Admin SDK call,
 // which this project doesn't have; the admin panel only has Firestore access.
 // Takes an optional Firestore instance so the admin panel (which runs under
-// its own isolated Firebase app/auth session, see teachers.ts) can pass its
+// its own isolated Firebase app/auth session, see adminConfig.ts) can pass its
 // own `adminDb` instead of the main site's `db`.
 export async function deleteUserAccount(uid: string, dbInstance: Firestore = db): Promise<void> {
-  const uidFilteredCollections = ['feedback_reports', 'saved_reports', 'report_archive', 'score_verifications', 'submissions', 'humanReviews'];
+  const uidFilteredCollections = ['feedback_reports', 'saved_reports', 'report_archive', 'score_verifications', 'submissions'];
   for (const col of uidFilteredCollections) {
     const snap = await getDocs(query(collection(dbInstance, col), where('uid', '==', uid)));
     await Promise.all(snap.docs.map((d) => deleteDoc(d.ref)));

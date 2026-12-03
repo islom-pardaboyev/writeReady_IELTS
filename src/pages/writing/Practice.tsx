@@ -27,16 +27,14 @@ import { effectivePlan } from "@/lib/plans";
 import { Button } from "@/components/ui/Button";
 import WritingTask2Preview from "@/components/writingTask2Preview/WritingTask2Preview";
 import { encodeReport } from "@/lib/reportEncoding";
-import { CheckIcon, ClockIcon, ArrowLeft, ArrowRight, MoveHorizontal, Bot, GraduationCap, FlaskConical } from "lucide-react";
+import { CheckIcon, ClockIcon, ArrowLeft, ArrowRight, MoveHorizontal, Bot, FlaskConical } from "lucide-react";
 import { ModeBrand } from "@/components/writing/ModeBrand";
 import { ModeMenu } from "@/components/writing/ModeMenu";
 import { PromptSource } from "@/components/writing/PromptSource";
-import { useHumanCheck } from "@/hooks/useHumanCheck";
-import { useFeatureFlag } from "@/hooks/useFeatureFlag";
 import { ModalCard, ModalTitle, ModalDescription } from "@/components/ui/ModalCard";
-import { HumanCheckDialogs } from "@/components/writing/HumanCheckDialogs";
 import { FullscreenButton } from "@/components/ui/FullscreenButton";
 import { WritingSettingsButton } from "@/components/appearance/WritingSettingsButton";
+import { WritingThemeButton } from "@/components/appearance/WritingThemeButton";
 import { ScoreTestButton, ScoreTestDialog, type ScoreTestTask } from "@/components/writing/ScoreTestDialog";
 import { useScoreTest } from "@/lib/scoreTest";
 import { answerTextStyle, useWritingSettings } from "@/lib/writingSettings";
@@ -99,8 +97,6 @@ function Practice() {
   const [spent, setSpent] = useState<Record<1 | 2, number>>({ 1: 0, 2: 0 });
   const [showFeedbackModal, setShowFeedbackModal] = useState(false);
   const [checkingAccess, setCheckingAccess] = useState(false);
-  const humanCheck = useHumanCheck("practice");
-  const humanCheckEnabled = useFeatureFlag("humanCheck");
   const writing = useWritingSettings();
   // Admin -> Settings -> Score test: a scores-only check for the chosen account.
   const scoreTest = useScoreTest();
@@ -266,13 +262,6 @@ function Practice() {
     }
   };
 
-  const handleHumanCheck = () => {
-    setShowFeedbackModal(false);
-    humanCheck.requestHumanCheck({
-      task1: task1 && userText1.trim() ? { questionText: task1.report, essayText: userText1, imagePromptId: task1.id } : undefined,
-      task2: task2 && userText2.trim() ? { questionText: task2.report, essayText: userText2 } : undefined,
-    });
-  };
 
   if (loading) {
     return (
@@ -319,6 +308,7 @@ function Practice() {
               New question
             </button>
             <WritingSettingsButton className={iconButton} examLookSetting />
+            <WritingThemeButton className={iconButton} />
             <FullscreenButton className={`${iconButton} max-sm:hidden`} />
             <ModeMenu current="practice" tone="slate" confirmLeave={confirmLeave} />
           </div>
@@ -535,16 +525,6 @@ function Practice() {
                     Scores only (test)
                   </Button>
                 )}
-                {humanCheckEnabled && (
-                  <Button
-                    onClick={handleHumanCheck}
-                    variant="outline"
-                    className="w-full"
-                  >
-                    <GraduationCap aria-hidden="true" className="w-4 h-4 mr-1.5" />
-                    Human Check
-                  </Button>
-                )}
                 <Button
                   variant="secondary"
                   onClick={() => setShowFeedbackModal(false)}
@@ -560,7 +540,6 @@ function Practice() {
 
       <ScoreTestDialog open={scoreTestOpen} onClose={() => setScoreTestOpen(false)} tasks={scoreTestTasks} />
 
-      <HumanCheckDialogs humanCheck={humanCheck} />
       <DraftRestoredNotice savedAt={draft.restoredAt} onStartOver={startOver} onDismiss={draft.dismiss} />
     </div>
   );

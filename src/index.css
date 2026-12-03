@@ -4,20 +4,20 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  /* The grey scale is slate, the same blue-grey family as the light theme and
-     the dashboard design. Dark surfaces step 950 page, 900 card, 800 raised,
-     700 hairline, so the many dark:bg-neutral-* classes land on the palette. */
-  --color-neutral-50: #f8fafc;
-  --color-neutral-100: #f1f5f9;
-  --color-neutral-200: #e2e8f0;
-  --color-neutral-300: #cbd5e1;
-  --color-neutral-400: #94a3b8;
-  --color-neutral-500: #64748b;
-  --color-neutral-600: #475569;
-  --color-neutral-700: #334155;
-  --color-neutral-800: #273449;
-  --color-neutral-900: #1e293b;
-  --color-neutral-950: #0f172a;
+  /* The grey scale follows the dark palette (the --ds-* tokens): a grey with
+     a little violet. Dark surfaces step 950 page, 900 card, 800 raised, 700
+     hairline, so the many dark:bg-neutral-* classes land on the palette. */
+  --color-neutral-50: #f6f6f9;
+  --color-neutral-100: #ececf5;
+  --color-neutral-200: #d4d4e4;
+  --color-neutral-300: #b8b8cf;
+  --color-neutral-400: #a3a3bd;
+  --color-neutral-500: #73738f;
+  --color-neutral-600: #4a4a66;
+  --color-neutral-700: #2a2a42;
+  --color-neutral-800: #1f1f33;
+  --color-neutral-900: #171726;
+  --color-neutral-950: #0f0f1a;
 
   --font-mono: "IBM Plex Mono", monospace;
   --font-sans: "Inter", sans-serif;
@@ -25,47 +25,44 @@
      is loaded; use it through .font-accent, which sets the style and weight. */
   --font-accent: "Playfair Display", Georgia, "Times New Roman", serif;
 
-  /* Brand ink that follows the student's accent colour (see "Accent colours"
-     below). brand-* replaces indigo, brand-blue-* the blue of Mock, Practice
-     and Relax, brand-violet-* the violet of Quick Write. With no accent chosen
-     each one falls back to the exact Tailwind colour it replaces. Colours that
-     carry a meaning (band scores, criteria, plan tiers) keep plain Tailwind
-     names, so an accent can never change what they say. */
-  --color-brand-50: var(--acc-50, oklch(96.2% 0.018 272.314));
-  --color-brand-100: var(--acc-100, oklch(93% 0.034 272.788));
-  --color-brand-200: var(--acc-200, oklch(87% 0.065 274.039));
-  --color-brand-300: var(--acc-300, oklch(78.5% 0.115 274.713));
-  --color-brand-400: var(--acc-400, oklch(67.3% 0.182 276.935));
-  --color-brand-500: var(--acc-500, oklch(58.5% 0.233 277.117));
-  --color-brand-600: var(--acc-600, oklch(51.1% 0.262 276.966));
-  --color-brand-700: var(--acc-700, oklch(45.7% 0.24 277.023));
-  --color-brand-800: var(--acc-800, oklch(39.8% 0.195 277.366));
-  --color-brand-900: var(--acc-900, oklch(35.9% 0.144 278.697));
-  --color-brand-950: var(--acc-950, oklch(25.7% 0.09 281.288));
+  /* Brand ink. brand-* is the indigo, brand-blue-* the blue of Mock, Practice
+     and Relax, brand-violet-* the violet of Quick Write. Colours that carry a
+     meaning (band scores, criteria, plan tiers) keep plain Tailwind names. */
+  --color-brand-50: oklch(96.2% 0.018 272.314);
+  --color-brand-100: oklch(93% 0.034 272.788);
+  --color-brand-200: oklch(87% 0.065 274.039);
+  --color-brand-300: oklch(78.5% 0.115 274.713);
+  --color-brand-400: oklch(67.3% 0.182 276.935);
+  --color-brand-500: oklch(58.5% 0.233 277.117);
+  --color-brand-600: oklch(51.1% 0.262 276.966);
+  --color-brand-700: oklch(45.7% 0.24 277.023);
+  --color-brand-800: oklch(39.8% 0.195 277.366);
+  --color-brand-900: oklch(35.9% 0.144 278.697);
+  --color-brand-950: oklch(25.7% 0.09 281.288);
 
-  --color-brand-blue-50: var(--acc-50, oklch(97% 0.014 254.604));
-  --color-brand-blue-100: var(--acc-100, oklch(93.2% 0.032 255.585));
-  --color-brand-blue-200: var(--acc-200, oklch(88.2% 0.059 254.128));
-  --color-brand-blue-300: var(--acc-300, oklch(80.9% 0.105 251.813));
-  --color-brand-blue-400: var(--acc-400, oklch(70.7% 0.165 254.624));
-  --color-brand-blue-500: var(--acc-500, oklch(62.3% 0.214 259.815));
-  --color-brand-blue-600: var(--acc-600, oklch(54.6% 0.245 262.881));
-  --color-brand-blue-700: var(--acc-700, oklch(48.8% 0.243 264.376));
-  --color-brand-blue-800: var(--acc-800, oklch(42.4% 0.199 265.638));
-  --color-brand-blue-900: var(--acc-900, oklch(37.9% 0.146 265.522));
-  --color-brand-blue-950: var(--acc-950, oklch(28.2% 0.091 267.935));
+  --color-brand-blue-50: oklch(97% 0.014 254.604);
+  --color-brand-blue-100: oklch(93.2% 0.032 255.585);
+  --color-brand-blue-200: oklch(88.2% 0.059 254.128);
+  --color-brand-blue-300: oklch(80.9% 0.105 251.813);
+  --color-brand-blue-400: oklch(70.7% 0.165 254.624);
+  --color-brand-blue-500: oklch(62.3% 0.214 259.815);
+  --color-brand-blue-600: oklch(54.6% 0.245 262.881);
+  --color-brand-blue-700: oklch(48.8% 0.243 264.376);
+  --color-brand-blue-800: oklch(42.4% 0.199 265.638);
+  --color-brand-blue-900: oklch(37.9% 0.146 265.522);
+  --color-brand-blue-950: oklch(28.2% 0.091 267.935);
 
-  --color-brand-violet-50: var(--acc-50, oklch(96.9% 0.016 293.756));
-  --color-brand-violet-100: var(--acc-100, oklch(94.3% 0.029 294.588));
-  --color-brand-violet-200: var(--acc-200, oklch(89.4% 0.057 293.283));
-  --color-brand-violet-300: var(--acc-300, oklch(81.1% 0.111 293.571));
-  --color-brand-violet-400: var(--acc-400, oklch(70.2% 0.183 293.541));
-  --color-brand-violet-500: var(--acc-500, oklch(60.6% 0.25 292.717));
-  --color-brand-violet-600: var(--acc-600, oklch(54.1% 0.281 293.009));
-  --color-brand-violet-700: var(--acc-700, oklch(49.1% 0.27 292.581));
-  --color-brand-violet-800: var(--acc-800, oklch(43.2% 0.232 292.759));
-  --color-brand-violet-900: var(--acc-900, oklch(38% 0.189 293.745));
-  --color-brand-violet-950: var(--acc-950, oklch(28.3% 0.141 291.089));
+  --color-brand-violet-50: oklch(96.9% 0.016 293.756);
+  --color-brand-violet-100: oklch(94.3% 0.029 294.588);
+  --color-brand-violet-200: oklch(89.4% 0.057 293.283);
+  --color-brand-violet-300: oklch(81.1% 0.111 293.571);
+  --color-brand-violet-400: oklch(70.2% 0.183 293.541);
+  --color-brand-violet-500: oklch(60.6% 0.25 292.717);
+  --color-brand-violet-600: oklch(54.1% 0.281 293.009);
+  --color-brand-violet-700: oklch(49.1% 0.27 292.581);
+  --color-brand-violet-800: oklch(43.2% 0.232 292.759);
+  --color-brand-violet-900: oklch(38% 0.189 293.745);
+  --color-brand-violet-950: oklch(28.3% 0.141 291.089);
 }
 
 html,
@@ -125,7 +122,7 @@ button:disabled {
   --white: #ffffff;
 
   /* Semantic surface tokens */
-  --bg-base: #f8f9fa;
+  --bg-base: #f6f6f9;
   --bg-card: #ffffff;
   --bg-subtle: #f1f5f9;
   --bg-input: #ffffff;
@@ -137,7 +134,7 @@ button:disabled {
   --warning: #f59e0b;
   --sidebar-bg-dark: #0f172a;
 
-  /* Band numbers and the Task 1 / Task 2 bars on the dashboard (the Calm colors setting swaps them). */
+  /* Band numbers and the Task 1 / Task 2 bars on the dashboard. */
   --band-high: oklch(59.6% 0.145 163.225);
   --band-mid-high: oklch(54.6% 0.245 262.881);
   --band-mid: oklch(66.6% 0.179 58.318);
@@ -159,7 +156,7 @@ button:disabled {
 
   --radius: 0.75rem;
   --radius-lg: 14px;
-  --background: #f8f9fa;
+  --background: #f6f6f9;
   --foreground: #0f172a;
   --card: #ffffff;
   --card-foreground: #0f172a;
@@ -196,7 +193,7 @@ button:disabled {
      writing modes stay on Inter. */
   --font-display: "Wix Madefor Display", "Inter", sans-serif;
   /* Colour fields: a pastel ground that holds a white card or dark text
-     (field-ink). The indigo field is bg-brand-600, so it follows the accent. */
+     (field-ink). The indigo field is bg-brand-600. */
   --color-field-amber: var(--field-amber);
   --color-field-mint: var(--field-mint);
   --color-field-lilac: var(--field-lilac);
@@ -244,311 +241,318 @@ button:disabled {
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
+/* Dark mode, for the whole site (landing, app, admin, Mini App): every
+   older token points at the --ds-* dark palette below (the owner's
+   violet-black one), so a dark colour is changed in one place, the .dark
+   block of the --ds-* tokens. */
 .dark {
   color-scheme: dark;
 
-  /* Brand — adjusted for dark bg */
-  --ink-blue: #818cf8;
-  /* Stays deep in dark mode: white on #4f46e5 is 6.29:1, white on #818cf8 is
-     2.98:1 and fails WCAG AA. */
-  --ink-blue-solid: #4f46e5;
-  --ink-light: #a5b4fc;
-  --paper: #0f172a;
-  --slate: #e2e8f0;
-  --coral: #f87171;
-  --gold: #fbbf24;
-  --mist: #273449;
-  --paper-dark: #1e293b;
+  /* Brand: lifted indigo as text and borders, the deep indigo under white text. */
+  --ink-blue: var(--ds-primary);
+  --ink-blue-solid: var(--ds-hero);
+  --ink-light: #a39bff;
+  --paper: var(--ds-bg);
+  --slate: var(--ds-ink);
+  --coral: var(--ds-danger);
+  --gold: var(--ds-warning-icon);
+  --mist: var(--ds-border);
+  --paper-dark: var(--ds-raised);
   --border: var(--border-color);
-  --text-muted: #94a3b8;
-  --white: #1e293b;
+  --text-muted: var(--ds-muted);
+  --white: var(--ds-surface);
 
   /* Semantic surface tokens */
-  --bg-base: #0f172a;
-  --bg-card: #1e293b;
-  --bg-subtle: #273449;
-  --bg-input: #0f172a;
-  --text-primary: #f1f5f9;
-  --text-secondary: #94a3b8;
-  --border-color: #334155;
-  --border-strong: #475569;
-  --success: #22c55e;
-  --warning: #fbbf24;
-  --sidebar-bg-dark: #0f172a;
+  --bg-base: var(--ds-bg);
+  --bg-card: var(--ds-surface);
+  --bg-subtle: var(--ds-raised);
+  --bg-input: var(--ds-bg);
+  --text-primary: var(--ds-ink);
+  --text-secondary: var(--ds-muted);
+  --border-color: var(--ds-border);
+  --border-strong: var(--ds-border-hover);
+  --success: var(--ds-success);
+  --warning: var(--ds-warning-icon);
+  --sidebar-bg-dark: var(--ds-bg);
 
-  --band-high: oklch(76.5% 0.177 163.223);
-  --band-mid-high: oklch(70.7% 0.165 254.624);
-  --band-mid: oklch(82.8% 0.189 84.429);
-  --band-low: oklch(70.4% 0.191 22.216);
-  --bar-task1: oklch(71.4% 0.203 305.504);
-  --bar-task2: oklch(67.3% 0.182 276.935);
+  /* Bands: green, indigo, amber, red */
+  --band-high: var(--ds-success);
+  --band-mid-high: var(--ds-primary);
+  --band-mid: var(--ds-warning-icon);
+  --band-low: var(--ds-danger);
+  --bar-task1: #c084fc;
+  --bar-task2: var(--ds-primary);
 
   /* Colour fields and the tinted section ground */
-  --field-amber: #4a390b;
-  --field-mint: #103c2e;
-  --field-lilac: #30256a;
-  --field-ink: #f5f5f5;
-  --bg-tint: #111113;
+  --field-amber: #3d3214;
+  --field-mint: #123b2e;
+  --field-lilac: #2c2662;
+  --field-ink: var(--ds-ink);
+  --bg-tint: #141424;
 
   /* Shadows */
-  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.3);
-  --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.4);
-  --shadow-lg: 0 8px 32px rgba(0, 0, 0, 0.5);
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.35);
+  --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.45);
+  --shadow-lg: 0 8px 32px rgba(0, 0, 0, 0.55);
 
-  --background: #0f172a;
-  --foreground: #f1f5f9;
-  --card: #1e293b;
-  --card-foreground: #f1f5f9;
-  --popover: #1e293b;
-  --popover-foreground: #f1f5f9;
-  --primary: #818cf8;
-  --primary-foreground: #0f172a;
-  --secondary: #273449;
-  --secondary-foreground: #f1f5f9;
-  --muted: #273449;
-  --muted-foreground: #94a3b8;
-  --accent: #312e81;
-  --accent-foreground: #e0e7ff;
-  --destructive: #f87171;
-  --input: #334155;
-  --ring: #818cf8;
-  --chart-1: #818cf8;
-  --chart-2: #22c55e;
-  --chart-3: #fbbf24;
-  --chart-4: #f87171;
-  --chart-5: #94a3b8;
-  --sidebar: #172033;
-  --sidebar-foreground: #f1f5f9;
-  --sidebar-primary: #818cf8;
-  --sidebar-primary-foreground: #0f172a;
-  --sidebar-accent: #312e81;
-  --sidebar-accent-foreground: #e0e7ff;
-  --sidebar-border: #334155;
-  --sidebar-ring: #818cf8;
-}
-
-/* ── Accent colours (student side) ────────────────────────────────────────
-   A student can swap the indigo ink for another colour on My Account
-   (src/lib/appearance.ts). The choice sets <html data-accent="…">; indigo sets
-   nothing. Staff portals never get the attribute.
-
-   Each accent is one 50–950 scale (--acc-*). Every step has the same
-   lightness as the indigo step it replaces, so text and buttons keep indigo's
-   contrast: white on 600 and 600 on white are 5.4:1 or better, 400 on the
-   dark card is 5.4:1 or better. Hues stay clear of emerald, amber and red,
-   which only ever mean done, waiting and wrong. The swatch colours in
-   src/lib/appearance.ts are --acc-600 (graphite: --acc-800); change both
-   together. */
-html[data-accent="ocean"] {
-  --acc-50: #ebf4fa;
-  --acc-100: #d8ebf7;
-  --acc-200: #aedcf4;
-  --acc-300: #65c6f3;
-  --acc-400: #00a3dd;
-  --acc-500: #0085be;
-  --acc-600: #006da5;
-  --acc-700: #005c8f;
-  --acc-800: #004c74;
-  --acc-900: #004164;
-  --acc-950: #00263f;
+  --background: var(--ds-bg);
+  --foreground: var(--ds-ink);
+  --card: var(--ds-surface);
+  --card-foreground: var(--ds-ink);
+  --popover: var(--ds-raised);
+  --popover-foreground: var(--ds-ink);
+  --primary: var(--ds-primary);
+  --primary-foreground: #ffffff;
+  --secondary: var(--ds-raised);
+  --secondary-foreground: var(--ds-ink);
+  --muted: var(--ds-raised);
+  --muted-foreground: var(--ds-muted);
+  --accent: #26224a;
+  --accent-foreground: #d9d5ff;
+  --destructive: var(--ds-danger);
+  --input: var(--ds-border);
+  --ring: var(--ds-primary);
+  --chart-1: var(--ds-primary);
+  --chart-2: var(--ds-success);
+  --chart-3: var(--ds-warning-icon);
+  --chart-4: var(--ds-danger);
+  --chart-5: var(--ds-muted);
+  --sidebar: var(--ds-surface);
+  --sidebar-foreground: var(--ds-ink);
+  --sidebar-primary: var(--ds-primary);
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #26224a;
+  --sidebar-accent-foreground: #d9d5ff;
+  --sidebar-border: var(--ds-border);
+  --sidebar-ring: var(--ds-primary);
 }
 
-html[data-accent="teal"] {
-  --acc-50: #e9f6f3;
-  --acc-100: #c4f4ea;
-  --acc-200: #88e9d7;
-  --acc-300: #1bd5be;
-  --acc-400: #00ae9c;
-  --acc-500: #009081;
-  --acc-600: #00776d;
-  --acc-700: #00655e;
-  --acc-800: #00534e;
-  --acc-900: #004743;
-  --acc-950: #002a29;
+/* ── App redesign tokens (design_handoff_writeready_app, 2026-12-03) ──────
+   Light values are the handoff README's. Dark is the owner's own palette:
+   a near-black with a little violet, lifted indigo #7B6DFF for buttons and
+   links, lime unchanged, band colours one step lighter. Use them as
+   Tailwind colours: bg-ds-surface, text-ds-muted, border-ds-border… */
+:root {
+  --ds-bg: #f6f6f9;
+  --ds-surface: #ffffff;
+  --ds-raised: #ffffff;
+  --ds-border: #e8e8ef;
+  --ds-border-soft: #f0f0f5;
+  --ds-border-hover: #cfcfe0;
+  --ds-ink: #14142b;
+  --ds-ink-2: #2e2e48;
+  --ds-muted: #5b5b76;
+  --ds-subtle: #6b6b85;
+  --ds-faint: #8a8aa3;
+  --ds-faint-2: #9a9ab0;
+  --ds-track: #ededf3;
+  --ds-chip: #f2f2f7;
+  --ds-chip-2: #f4f4f8;
+  --ds-panel: #f8f8fb;
+  --ds-thead: #fafafc;
+  --ds-row-hover: #fafafd;
+  --ds-seg-on: #ffffff;
+  --ds-primary: #4b3cf0;
+  --ds-primary-hover: #3d2ee0;
+  --ds-primary-text: #4b3cf0;
+  --ds-primary-soft: #eeedfe;
+  --ds-primary-tint: #f4f3ff;
+  --ds-primary-mid: #b4acfa;
+  --ds-hero: #4b3cf0;
+  --ds-lime: #c8f03c;
+  --ds-lime-hover: #d6f75e;
+  --ds-success: #0e9f6e;
+  --ds-success-text: #0b7a55;
+  --ds-success-bg: #e3f7ee;
+  --ds-warning-text: #8a5a00;
+  --ds-warning-text-2: #9a6a00;
+  --ds-warning-bg: #fff4d6;
+  --ds-warning-bg-2: #fff8e6;
+  --ds-warning-ink: #7a5300;
+  --ds-warning-icon: #e0a100;
+  --ds-danger: #e5484d;
+  --ds-danger-text: #c0392b;
+  --ds-danger-bg: #fdecec;
+  --ds-task1-bg: #f5e8ff;
+  --ds-task1-text: #8a2bd6;
+  --ds-mode-practice-bg: #d4f5e6;
+  --ds-mode-practice-fg: #0b7a55;
+  --ds-mode-quick-bg: #fff0c2;
+  --ds-mode-quick-fg: #9a6a00;
+  --ds-mode-relax-bg: #ece6ff;
+  --ds-mode-relax-fg: #6a48d9;
+  --ds-relax: #7c5ce6;
+  --ds-telegram: #229ed9;
+  --ds-telegram-bg: #eaf6fd;
+  --ds-telegram-border: #d2ecfa;
+  --ds-telegram-text: #3f5a6b;
+  --ds-telegram-link: #147cb0;
+  --ds-telegram-close: #5b7383;
+  --ds-tooltip: #14142b;
+  --ds-tooltip-sub: #b9b9cf;
+  --ds-shadow-seg: 0 1px 2px rgba(20, 20, 43, 0.08);
+  --ds-nav-hover: #f1f0fb;
+  --ds-kbd: #a0a0b8;
+  --ds-input-border: #e1e1ea;
+  --ds-icon-mock: #4b3cf0;
+  --ds-icon-practice: #0e9f6e;
+  --ds-icon-quick: #c98a00;
+  --ds-icon-relax: #7c5ce6;
+  --ds-plan-track: #e6e6ee;
+  --ds-ai-text: #24243d;
+  --ds-ai-suggest-text: #3424c9;
+  --ds-send-off: #c9c5f5;
+  --ds-fab: #14142b;
+  --ds-fab-hover: #26264a;
+  --ds-shadow-panel: 0 20px 60px rgba(20, 20, 43, 0.18);
+  --ds-shadow-fab: 0 8px 24px rgba(20, 20, 43, 0.22);
 }
 
-html[data-accent="violet"] {
-  --acc-50: #f3f1fd;
-  --acc-100: #e9e5fa;
-  --acc-200: #d5cef7;
-  --acc-300: #bcabfa;
-  --acc-400: #9b82e7;
-  --acc-500: #845be5;
-  --acc-600: #7239d8;
-  --acc-700: #6229c1;
-  --acc-800: #50219f;
-  --acc-900: #442282;
-  --acc-950: #271154;
+.dark {
+  --ds-bg: #0f0f1a;
+  --ds-surface: #171726;
+  --ds-raised: #1f1f33;
+  --ds-border: #2a2a42;
+  --ds-border-soft: #22223a;
+  --ds-border-hover: #3a3a58;
+  --ds-ink: #ececf5;
+  --ds-ink-2: #d4d4e4;
+  --ds-muted: #a3a3bd;
+  --ds-subtle: #a3a3bd;
+  --ds-faint: #73738f;
+  --ds-faint-2: #73738f;
+  --ds-track: #2a2a42;
+  --ds-chip: #1f1f33;
+  --ds-chip-2: #1f1f33;
+  --ds-panel: #1f1f33;
+  --ds-thead: #1b1b2d;
+  --ds-row-hover: #1c1c2f;
+  --ds-seg-on: #2e2e48;
+  --ds-primary: #7b6dff;
+  --ds-primary-hover: #8d81ff;
+  --ds-primary-text: #7b6dff;
+  --ds-primary-soft: rgba(123, 109, 255, 0.16);
+  --ds-primary-tint: rgba(123, 109, 255, 0.1);
+  --ds-primary-mid: #4a40a8;
+  --ds-hero: #4b3cf0;
+  --ds-success: #34d399;
+  --ds-success-text: #34d399;
+  --ds-success-bg: rgba(52, 211, 153, 0.14);
+  --ds-warning-text: #f5c04a;
+  --ds-warning-text-2: #f5c04a;
+  --ds-warning-bg: rgba(245, 192, 74, 0.14);
+  --ds-warning-bg-2: rgba(245, 192, 74, 0.1);
+  --ds-warning-ink: #f5c04a;
+  --ds-warning-icon: #f5c04a;
+  --ds-danger: #f87171;
+  --ds-danger-text: #f87171;
+  --ds-danger-bg: rgba(248, 113, 113, 0.14);
+  --ds-task1-bg: rgba(192, 132, 252, 0.16);
+  --ds-task1-text: #d0a6ff;
+  --ds-mode-practice-bg: rgba(52, 211, 153, 0.16);
+  --ds-mode-practice-fg: #34d399;
+  --ds-mode-quick-bg: rgba(245, 192, 74, 0.16);
+  --ds-mode-quick-fg: #f5c04a;
+  --ds-mode-relax-bg: rgba(167, 139, 250, 0.18);
+  --ds-mode-relax-fg: #b9a4ff;
+  --ds-relax: #a78bfa;
+  --ds-telegram: #229ed9;
+  --ds-telegram-bg: rgba(34, 158, 217, 0.1);
+  --ds-telegram-border: rgba(34, 158, 217, 0.28);
+  --ds-telegram-text: #a3a3bd;
+  --ds-telegram-link: #5cc0f0;
+  --ds-telegram-close: #a3a3bd;
+  --ds-tooltip: #2e2e48;
+  --ds-tooltip-sub: #a3a3bd;
+  --ds-shadow-seg: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --ds-nav-hover: #1f1f33;
+  --ds-kbd: #5c5c78;
+  --ds-input-border: #2a2a42;
+  --ds-icon-mock: #7b6dff;
+  --ds-icon-practice: #34d399;
+  --ds-icon-quick: #f5c04a;
+  --ds-icon-relax: #a78bfa;
+  --ds-plan-track: #2a2a42;
+  --ds-ai-text: #ececf5;
+  --ds-ai-suggest-text: #b3aaff;
+  --ds-send-off: #3a3566;
+  --ds-fab: #1f1f33;
+  --ds-fab-hover: #2a2a42;
+  --ds-shadow-panel: 0 20px 60px rgba(0, 0, 0, 0.55);
+  --ds-shadow-fab: 0 8px 24px rgba(0, 0, 0, 0.5);
 }
 
-html[data-accent="berry"] {
-  --acc-50: #faeff5;
-  --acc-100: #f6e1ed;
-  --acc-200: #f2c5df;
-  --acc-300: #f099c9;
-  --acc-400: #eb55a8;
-  --acc-500: #dc0085;
-  --acc-600: #ba0060;
-  --acc-700: #a1004b;
-  --acc-800: #85003d;
-  --acc-900: #730036;
-  --acc-950: #47001e;
-}
-
-html[data-accent="graphite"] {
-  --acc-50: #f2f4f5;
-  --acc-100: #e4e8ec;
-  --acc-200: #cfd5dd;
-  --acc-300: #afbac7;
-  --acc-400: #8798af;
-  --acc-500: #45566f;
-  --acc-600: #324157;
-  --acc-700: #243349;
-  --acc-800: #1d293d;
-  --acc-900: #111a2e;
-  --acc-950: #050c1f;
-}
-
-html:not(.dark)[data-accent],
-html:not(.dark)[data-calm] {
-  --ink-blue: var(--acc-600);
-  --ink-blue-solid: var(--acc-600);
-  --ink-light: var(--acc-500);
-  --primary: var(--acc-600);
-  --accent: var(--acc-50);
-  --accent-foreground: var(--acc-600);
-  --ring: var(--acc-600);
-  --chart-1: var(--acc-600);
-  --sidebar-primary: var(--acc-600);
-  --sidebar-accent: var(--acc-50);
-  --sidebar-accent-foreground: var(--acc-600);
-  --sidebar-ring: var(--acc-600);
-}
-
-html.dark[data-accent],
-html.dark[data-calm] {
-  --ink-blue: var(--acc-400);
-  --ink-blue-solid: var(--acc-600);
-  --ink-light: var(--acc-300);
-  --primary: var(--acc-400);
-  --accent: var(--acc-900);
-  --accent-foreground: var(--acc-100);
-  --ring: var(--acc-400);
-  --chart-1: var(--acc-400);
-  --sidebar-primary: var(--acc-400);
-  --sidebar-accent: var(--acc-900);
-  --sidebar-accent-foreground: var(--acc-100);
-  --sidebar-ring: var(--acc-400);
-}
-
-/* ── Calm colors (optional) ───────────────────────────────────────────────
-   My Account > Preferences > Calm colors sets <html data-calm="on"> for a
-   student whose eyes tire on bright, mixed colours (src/lib/appearance.ts;
-   staff portals never get it). It swaps the indigo for a muted steel blue,
-   softens the colour fields and the light button, mutes band numbers and
-   badges, and stops the Ask AI button changing colour. While it is on, the
-   accent choice is ignored (the attribute is not set), so the ink tokens come
-   from the --acc-* scale below through the shared rules above. */
-html[data-calm] {
-  --acc-50: oklch(97.5% .008 235);
-  --acc-100: oklch(94.5% .015 235);
-  --acc-200: oklch(89% .028 235);
-  --acc-300: oklch(80% .045 235);
-  --acc-400: oklch(69% .06 235);
-  --acc-500: oklch(58% .068 235);
-  --acc-600: oklch(48% .07 238);
-  --acc-700: oklch(42% .065 240);
-  --acc-800: oklch(36% .055 242);
-  --acc-900: oklch(31% .045 244);
-  --acc-950: oklch(24% .035 245);
-  --lime: #e3ece7;
-  --lime-hover: #d3e0d9;
-}
-html[data-calm]:not(.dark) {
-  --field-amber: #ece7dc;
-  --field-mint: #dcebe4;
-  --field-lilac: #dce6ef;
-  --field-ink: #1f2f3a;
-  --bg-tint: #f4f6f8;
-  --band-high: #3f7a63;
-  --band-mid-high: var(--acc-600);
-  --band-mid: #8f6f35;
-  --band-low: #a2584c;
-  --bar-task1: var(--acc-300);
-  --bar-task2: var(--acc-600);
-}
-html[data-calm].dark {
-  --field-amber: #3a3527;
-  --field-mint: #213a31;
-  --field-lilac: #243649;
-  --band-high: #7fb59d;
-  --band-mid-high: var(--acc-300);
-  --band-mid: #d1b277;
-  --band-low: #d79a8f;
-  --bar-task1: var(--acc-400);
-  --bar-task2: var(--acc-300);
-}
-html[data-calm]:not(.dark) [data-variant="success"] { background: #e0ece6; color: #3f7a63; }
-html[data-calm]:not(.dark) [data-variant="warning"] { background: #efe8d9; color: #8f6f35; }
-html[data-calm]:not(.dark) [data-variant="info"] { background: var(--acc-100); color: var(--acc-700); }
-html[data-calm]:not(.dark) [data-variant="purple"] { background: #e6ece9; color: #476a5d; }
-html[data-calm].dark [data-variant="success"] { background: #213a31; color: #9ccab4; }
-html[data-calm].dark [data-variant="warning"] { background: #3a3527; color: #d9c08a; }
-html[data-calm].dark [data-variant="info"] { background: var(--acc-900); color: var(--acc-200); }
-html[data-calm].dark [data-variant="purple"] { background: #243349; color: #a9c6da; }
-html[data-calm] .ai-launcher {
-  background-image: none;
-  background-color: var(--ink-blue-solid);
-  animation: none;
-  box-shadow: 0 10px 24px -10px rgb(40 70 95 / 0.5);
-}
-html[data-calm] .ai-launcher svg { animation: none; }
-
-/* Graphite is ink without a hue: near-black in light mode, near-white in dark
-   mode, with a grey wash one step deeper than the hover grey so a selected
-   item never looks merely hovered. Its greys follow each theme's own
-   neutrals: slate in light mode, and plain grey in dark mode, where the page
-   itself is plain grey. */
-html.dark[data-accent="graphite"] {
-  --acc-50: #f3f3f3;
-  --acc-100: #e8e8e8;
-  --acc-200: #d4d4d4;
-  --acc-300: #b9b9b9;
-  --acc-400: #969696;
-  --acc-500: #555555;
-  --acc-600: #404040;
-  --acc-700: #333333;
-  --acc-800: #292929;
-  --acc-900: #1b1b1b;
-  --acc-950: #0d0d0d;
-}
-
-html:not(.dark)[data-accent="graphite"] {
-  --ink-blue: var(--acc-800);
-  --ink-blue-solid: var(--acc-800);
-  --primary: var(--acc-800);
-  --accent: var(--acc-100);
-  --accent-foreground: var(--acc-800);
-  --ring: var(--acc-800);
-  --chart-1: var(--acc-800);
-  --sidebar-primary: var(--acc-800);
-  --sidebar-accent: var(--acc-100);
-  --sidebar-accent-foreground: var(--acc-800);
-  --sidebar-ring: var(--acc-800);
-}
-
-html.dark[data-accent="graphite"] {
-  --ink-blue: var(--acc-200);
-  --ink-light: var(--acc-100);
-  --primary: var(--acc-200);
-  --accent: var(--acc-700);
-  --accent-foreground: var(--acc-100);
-  --ring: var(--acc-200);
-  --chart-1: var(--acc-200);
-  --sidebar-primary: var(--acc-200);
-  --sidebar-accent: var(--acc-700);
-  --sidebar-accent-foreground: var(--acc-100);
-  --sidebar-ring: var(--acc-200);
+@theme inline {
+  --color-ds-bg: var(--ds-bg);
+  --color-ds-surface: var(--ds-surface);
+  --color-ds-raised: var(--ds-raised);
+  --color-ds-border: var(--ds-border);
+  --color-ds-border-soft: var(--ds-border-soft);
+  --color-ds-border-hover: var(--ds-border-hover);
+  --color-ds-ink: var(--ds-ink);
+  --color-ds-ink-2: var(--ds-ink-2);
+  --color-ds-muted: var(--ds-muted);
+  --color-ds-subtle: var(--ds-subtle);
+  --color-ds-faint: var(--ds-faint);
+  --color-ds-faint-2: var(--ds-faint-2);
+  --color-ds-track: var(--ds-track);
+  --color-ds-chip: var(--ds-chip);
+  --color-ds-chip-2: var(--ds-chip-2);
+  --color-ds-panel: var(--ds-panel);
+  --color-ds-thead: var(--ds-thead);
+  --color-ds-row-hover: var(--ds-row-hover);
+  --color-ds-seg-on: var(--ds-seg-on);
+  --color-ds-primary: var(--ds-primary);
+  --color-ds-primary-hover: var(--ds-primary-hover);
+  --color-ds-primary-text: var(--ds-primary-text);
+  --color-ds-primary-soft: var(--ds-primary-soft);
+  --color-ds-primary-tint: var(--ds-primary-tint);
+  --color-ds-primary-mid: var(--ds-primary-mid);
+  --color-ds-hero: var(--ds-hero);
+  --color-ds-lime: var(--ds-lime);
+  --color-ds-lime-hover: var(--ds-lime-hover);
+  --color-ds-success: var(--ds-success);
+  --color-ds-success-text: var(--ds-success-text);
+  --color-ds-success-bg: var(--ds-success-bg);
+  --color-ds-warning-text: var(--ds-warning-text);
+  --color-ds-warning-text-2: var(--ds-warning-text-2);
+  --color-ds-warning-bg: var(--ds-warning-bg);
+  --color-ds-warning-bg-2: var(--ds-warning-bg-2);
+  --color-ds-warning-ink: var(--ds-warning-ink);
+  --color-ds-warning-icon: var(--ds-warning-icon);
+  --color-ds-danger: var(--ds-danger);
+  --color-ds-danger-text: var(--ds-danger-text);
+  --color-ds-danger-bg: var(--ds-danger-bg);
+  --color-ds-task1-bg: var(--ds-task1-bg);
+  --color-ds-task1-text: var(--ds-task1-text);
+  --color-ds-mode-practice-bg: var(--ds-mode-practice-bg);
+  --color-ds-mode-practice-fg: var(--ds-mode-practice-fg);
+  --color-ds-mode-quick-bg: var(--ds-mode-quick-bg);
+  --color-ds-mode-quick-fg: var(--ds-mode-quick-fg);
+  --color-ds-mode-relax-bg: var(--ds-mode-relax-bg);
+  --color-ds-mode-relax-fg: var(--ds-mode-relax-fg);
+  --color-ds-relax: var(--ds-relax);
+  --color-ds-telegram: var(--ds-telegram);
+  --color-ds-telegram-bg: var(--ds-telegram-bg);
+  --color-ds-telegram-border: var(--ds-telegram-border);
+  --color-ds-telegram-text: var(--ds-telegram-text);
+  --color-ds-telegram-link: var(--ds-telegram-link);
+  --color-ds-telegram-close: var(--ds-telegram-close);
+  --color-ds-tooltip: var(--ds-tooltip);
+  --color-ds-tooltip-sub: var(--ds-tooltip-sub);
+  --color-ds-nav-hover: var(--ds-nav-hover);
+  --color-ds-kbd: var(--ds-kbd);
+  --color-ds-input-border: var(--ds-input-border);
+  --color-ds-icon-mock: var(--ds-icon-mock);
+  --color-ds-icon-practice: var(--ds-icon-practice);
+  --color-ds-icon-quick: var(--ds-icon-quick);
+  --color-ds-icon-relax: var(--ds-icon-relax);
+  --color-ds-plan-track: var(--ds-plan-track);
+  --color-ds-ai-text: var(--ds-ai-text);
+  --color-ds-ai-suggest-text: var(--ds-ai-suggest-text);
+  --color-ds-send-off: var(--ds-send-off);
+  --color-ds-fab: var(--ds-fab);
+  --color-ds-fab-hover: var(--ds-fab-hover);
 }
 
 /* ── Global base ──────────────────────────────────────────────────────────── */
@@ -578,7 +582,7 @@ html.dark[data-accent="graphite"] {
     color: var(--text-primary);
   }
   html.dark {
-    background-color: #0f172a;
+    background-color: var(--ds-bg);
   }
 }
 
@@ -587,10 +591,10 @@ html.dark[data-accent="graphite"] {
    grey-and-indigo palette, cards with a 1px border and no shadow. The tokens are
    set here so every staff section (and the buttons, inputs and badges it uses)
    follows them; the --ad-* ones are the design's own extra surfaces. Dark mode
-   keeps the site's slate. */
+   keeps the site's slate. Text is drawn like the dashboard's: no
+   -webkit-font-smoothing here, or Inter looks thinner than on the student side. */
 .staff-shell {
   caret-color: var(--ink-blue);
-  -webkit-font-smoothing: antialiased;
   --bg-base: #f6f6f7;
   --bg-card: #ffffff;
   --bg-subtle: #f3f3f5;
@@ -643,46 +647,46 @@ html.dark[data-accent="graphite"] {
 /* The shared dark theme sets --bg-subtle equal to --bg-card, which hides
    hover states, skeletons and inset areas on staff cards. */
 .dark .staff-shell {
-  --bg-base: #0f172a;
-  --bg-card: #1e293b;
-  --bg-subtle: #273449;
-  --text-primary: #f1f5f9;
-  --text-secondary: #94a3b8;
-  --border-color: #334155;
-  --border-strong: #475569;
-  --ink-blue: #818cf8;
-  --ink-blue-solid: #4f46e5;
-  --accent: #312e81;
-  --accent-foreground: #e0e7ff;
-  --ring: #818cf8;
-  --field-lilac: #30256a;
-  --field-mint: #103c2e;
-  --field-amber: #4a390b;
-  --field-ink: #f5f5f5;
-  --ad-surface: #172033;
-  --ad-input: #3b4a61;
-  --ad-divider: #2a3649;
-  --ad-row: #273449;
-  --ad-hover: #2a3649;
-  --ad-row-hover: #223049;
-  --ad-text-2: #cbd5e1;
-  --ad-text-3: #aab4c3;
-  --ad-faint: #7d8aa0;
-  --ad-soft: #312e81;
-  --ad-soft-2: #4f46a8;
-  --ad-tint: #26235a;
-  --ad-primary-text: #c7d2fe;
-  --ad-ok: #34d399;
-  --ad-ok-bg: #0f3a2c;
-  --ad-ok-dot: #10b981;
-  --ad-warn-dot: #f59e0b;
-  --ad-warn-bg: #4a390b;
-  --ad-warn-text: #fcd34d;
-  --ad-danger: #f87171;
+  --bg-base: var(--ds-bg);
+  --bg-card: var(--ds-surface);
+  --bg-subtle: var(--ds-raised);
+  --text-primary: var(--ds-ink);
+  --text-secondary: var(--ds-muted);
+  --border-color: var(--ds-border);
+  --border-strong: var(--ds-border-hover);
+  --ink-blue: var(--ds-primary);
+  --ink-blue-solid: var(--ds-hero);
+  --accent: #26224a;
+  --accent-foreground: #d9d5ff;
+  --ring: var(--ds-primary);
+  --field-lilac: #2c2662;
+  --field-mint: #123b2e;
+  --field-amber: #3d3214;
+  --field-ink: var(--ds-ink);
+  --ad-surface: #141424;
+  --ad-input: var(--ds-border-hover);
+  --ad-divider: var(--ds-border-soft);
+  --ad-row: var(--ds-raised);
+  --ad-hover: #25253c;
+  --ad-row-hover: #1b1b2d;
+  --ad-text-2: var(--ds-ink-2);
+  --ad-text-3: #b8b8cf;
+  --ad-faint: var(--ds-faint);
+  --ad-soft: #26224a;
+  --ad-soft-2: #4a40a8;
+  --ad-tint: #1d1a3d;
+  --ad-primary-text: #b9b2ff;
+  --ad-ok: var(--ds-success);
+  --ad-ok-bg: rgba(52, 211, 153, 0.14);
+  --ad-ok-dot: var(--ds-success);
+  --ad-warn-dot: var(--ds-warning-icon);
+  --ad-warn-bg: rgba(245, 192, 74, 0.14);
+  --ad-warn-text: var(--ds-warning-text);
+  --ad-danger: var(--ds-danger);
   --ad-danger-strong: #fca5a5;
-  --ad-danger-bg: #3b1d24;
+  --ad-danger-bg: rgba(248, 113, 113, 0.14);
   --ad-danger-border: #7f1d1d;
-  --ad-tg-bg: #1b2636;
+  --ad-tg-bg: #1b1b2d;
   --ad-tg-link: #60a5fa;
 }
 
@@ -795,7 +799,7 @@ html.dark[data-accent="graphite"] {
    Exam screen sets [data-exam-look] on its root: every word turns to Arial and
    the brand ink turns to plain black, grey and white, like a test screen.
    Emerald, amber and red stay, because they still mean done, time running out
-   and time up. Dialogs render outside this root and keep the accent.
+   and time up. Dialogs render outside this root and keep the brand ink.
    The two neutral scales mirror the indigo steps' roles: in light mode 600 is
    near-black under white text; in dark mode 600 stays mid-grey so white text
    still reads on it, and 400 is light enough to read on the dark card. */
@@ -969,15 +973,15 @@ html.dark [data-exam-look] .exam-answer {
   }
 
   .dark .mock-question-scroll {
-    scrollbar-color: #475569 #1e293b;
+    scrollbar-color: var(--ds-border-hover) var(--ds-surface);
   }
 
   .dark .mock-question-scroll::-webkit-scrollbar-track {
-    background: #1e293b;
+    background: var(--ds-surface);
   }
 
   .dark .mock-question-scroll::-webkit-scrollbar-thumb {
-    background: #475569;
+    background: var(--ds-border-hover);
   }
 
   .dark .mock-question-scroll::-webkit-scrollbar-thumb:hover {
@@ -1248,9 +1252,10 @@ html.tg-fullscreen .min-h-screen {
 /* ── Telegram Mini App (/app) ─────────────────────────────────────────────
    The colours of the Mini App design (handoff "Vocabulary Mini App"), used by
    src/pages/TelegramAppPage.tsx and src/components/miniapp/. Light is the
-   design's exact values; dark is the same roles on the site's slate. */
+   design's values with the site's page colour and type; dark is the same
+   roles on the site's slate. */
 [data-miniapp] {
-  --mx-page: #f6f7fb;
+  --mx-page: var(--ds-bg);
   --mx-card: #ffffff;
   --mx-ink: #111827;
   --mx-body: #1f2937;
@@ -1291,47 +1296,53 @@ html.tg-fullscreen .min-h-screen {
   --mx-cta-shadow: 0 8px 20px -8px rgba(63, 53, 201, 0.6);
   background: var(--mx-page);
   color: var(--mx-ink);
-  font-family: "Plus Jakarta Sans", system-ui, sans-serif;
+  /* The site's faces: Inter for text, Wix Madefor Display for screen titles
+     (like the dashboard's font-display), drawn without font smoothing like
+     the rest of the site. */
+  font-family: "Inter", sans-serif;
   /* The design leaves line height to the browser; sizes that need more set it themselves. */
   line-height: normal;
-  -webkit-font-smoothing: antialiased;
+}
+[data-miniapp] :is(h1, h2) {
+  font-family: "Wix Madefor Display", "Inter", sans-serif;
 }
 .dark [data-miniapp] {
-  --mx-page: #0f172a;
-  --mx-card: #1e293b;
-  --mx-ink: #f1f5f9;
-  --mx-body: #e2e8f0;
-  --mx-body-2: #cbd5e1;
-  --mx-muted: #94a3b8;
-  --mx-subtle: #94a3b8;
-  --mx-icon: #64748b;
-  --mx-border: #334155;
-  --mx-border-2: #3b4a60;
-  --mx-border-3: #3b4a60;
-  --mx-divider: #273449;
-  --mx-badge: #273449;
-  --mx-track: #273449;
-  --mx-tab: #334155;
-  --mx-primary: #4f46e5;
-  --mx-primary-text: #a5b4fc;
-  --mx-primary-dark: #4338ca;
-  --mx-tint: rgba(99, 102, 241, 0.18);
-  --mx-tint-2: rgba(99, 102, 241, 0.12);
-  --mx-tint-border: rgba(129, 140, 248, 0.45);
-  --mx-ok: #22c55e;
-  --mx-ok-text: #4ade80;
+  /* The site's dark palette (the --ds-* tokens). */
+  --mx-page: var(--ds-bg);
+  --mx-card: var(--ds-surface);
+  --mx-ink: var(--ds-ink);
+  --mx-body: var(--ds-ink-2);
+  --mx-body-2: #b8b8cf;
+  --mx-muted: var(--ds-muted);
+  --mx-subtle: var(--ds-muted);
+  --mx-icon: var(--ds-faint);
+  --mx-border: var(--ds-border);
+  --mx-border-2: var(--ds-border-hover);
+  --mx-border-3: var(--ds-border-hover);
+  --mx-divider: var(--ds-border-soft);
+  --mx-badge: var(--ds-raised);
+  --mx-track: var(--ds-border);
+  --mx-tab: var(--ds-raised);
+  --mx-primary: var(--ds-primary);
+  --mx-primary-text: #b9b2ff;
+  --mx-primary-dark: var(--ds-hero);
+  --mx-tint: rgba(123, 109, 255, 0.18);
+  --mx-tint-2: rgba(123, 109, 255, 0.12);
+  --mx-tint-border: rgba(123, 109, 255, 0.45);
+  --mx-ok: var(--ds-success);
+  --mx-ok-text: var(--ds-success);
   --mx-ok-strong: #86efac;
-  --mx-ok-bg: rgba(34, 197, 94, 0.14);
-  --mx-err: #ef4444;
-  --mx-err-text: #f87171;
+  --mx-ok-bg: rgba(52, 211, 153, 0.14);
+  --mx-err: var(--ds-danger);
+  --mx-err-text: var(--ds-danger);
   --mx-err-strong: #fca5a5;
-  --mx-err-bg: rgba(239, 68, 68, 0.14);
-  --mx-warn-text: #fcd34d;
-  --mx-warn-bg: rgba(245, 165, 36, 0.14);
-  --mx-dark-card: #020617;
-  --mx-dark-card-text: #94a3b8;
-  --mx-disabled: #475569;
-  --mx-hero: linear-gradient(160deg, #312e81, #1e1b4b);
+  --mx-err-bg: rgba(248, 113, 113, 0.14);
+  --mx-warn-text: var(--ds-warning-text);
+  --mx-warn-bg: rgba(245, 192, 74, 0.14);
+  --mx-dark-card: #09090f;
+  --mx-dark-card-text: var(--ds-muted);
+  --mx-disabled: var(--ds-border-hover);
+  --mx-hero: linear-gradient(160deg, #4b3cf0, #3424c9);
   --mx-hero-shadow: 0 10px 30px -12px rgba(0, 0, 0, 0.6);
   --mx-cta-shadow: 0 8px 20px -8px rgba(0, 0, 0, 0.6);
 }

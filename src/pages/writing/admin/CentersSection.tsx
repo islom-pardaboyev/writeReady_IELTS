@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { addDoc, collection, deleteDoc, doc, getDocs, query, serverTimestamp, updateDoc, where, writeBatch } from "firebase/firestore";
-import { Building2, Eye, EyeOff, Pencil, Plus, RefreshCw, Trash2, UserPlus } from "lucide-react";
+import { Building2, Loader2, Pencil, Plus, RefreshCw, Trash2, UserPlus } from "lucide-react";
 import { adminDb as db } from "@/firebase/adminConfig";
 import { logAdminAction } from "./adminLog";
 import { useConfirm } from "@/hooks/useConfirm";
@@ -31,6 +31,9 @@ import {
   type SeatPlans,
 } from "@/lib/centerPricing";
 import type { SectionProps } from "./types";
+import { NumberInput } from "@/components/ui/number-input";
+import { AccessBadge, AccessPanel } from "@/components/staff/AccessPanel";
+import { getAccessStates, type AccessState } from "@/lib/staffSetup";
 
 interface Center {
   id: string;
@@ -41,7 +44,6 @@ interface Center {
   paymentAmount: number;
   studentLimit: number;
   login: string;
-  password: string;
   expiresAt: string;
   studentCount: number;
   /** The plan most of this center's places are on (the one older records and the join page fall back to). */
@@ -113,7 +115,7 @@ const STATUS_BADGE: Record<Status, { label: string; variant: "success" | "warnin
 };
 
 const EMPTY_CENTER: Partial<Center> = {
-  name: "", contactPerson: "", phone: "", contractNumber: "", paymentAmount: 0, studentLimit: 30, login: "", password: "", expiresAt: "",
+  name: "", contactPerson: "", phone: "", contractNumber: "", paymentAmount: 0, studentLimit: 30, login: "", expiresAt: "",
   plan: DEFAULT_CENTER_PLAN, contractMonths: 0, extraDiscountPercent: 0,
   seatPlans: { basic: 0, standard: 0, premium: 30 }, paymentStatus: "pending", poolUsed: 0,
 };
@@ -132,7 +134,6 @@ export function CentersSection({ intent, clearIntent }: SectionProps) {
   const [saveNotice, setSaveNotice] = useState("");
   const [paymentTouched, setPaymentTouched] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [showPassword, setShowPassword] = useState(false);
 
   const [students, setStudents] = useState<CenterStudent[]>([]);
   const [studentsLoading, setStudentsLoading] = useState(false);
@@ -143,6 +144,7 @@ export function CentersSection({ intent, clearIntent }: SectionProps) {
   const [newTier, setNewTier] = useState<CenterPlanId | "">("");
   const [adding, setAdding] = useState(false);
   const [movingId, setMovingId] = useState<string | null>(null);
+  const [removingId, setRemovingId] = useState<string | null>(null);
   const [payments, setPayments] = useState<{ id: string; amount: number; months: number; at: string }[]>([]);
   const [recording, setRecording] = useState(false);
   const [studentError, setStudentError] = useState("");
@@ -152,6 +154,19 @@ export function CentersSection({ intent, clearIntent }: SectionProps) {
   const [esPass, setEsPass] = useState("");
   const [esError, setEsError] = useState("");
   const [esSaving, setEsSaving] = useState(false);
+
+  // Whether each center has set its own password (api/_lib/routes/staffSetup.ts).
+  const [access, setAccess] = useState<Record<string, AccessState>>({});
+  const [accessFailed, setAccessFailed] = useState(false);
+  const loadAccess = useCallback(async () => {
+    const r = await getAccessStates();
+    if (r.ok) {
+      setAccess(r.centers);
+      setAccessFailed(false);
+    } else {
+      setAccessFailed(true);
+    }
+  }, []);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -171,7 +186,6 @@ export function CentersSection({ intent, clearIntent }: SectionProps) {
           paymentAmount: data.paymentAmount ?? 0,
           studentLimit: seatTotal(seatPlans),
           login: data.login ?? "",
-          password: data.password ?? "",
           expiresAt: data.expiresAt ?? "",
           studentCount: studSnap.size,
           // Centers added before plans existed keep the premium allowance
@@ -188,12 +202,13 @@ export function CentersSection({ intent, clearIntent }: SectionProps) {
       rows.sort((a, b) => a.name.localeCompare(b.name));
       setCenters(rows);
       setLoadFailed(false);
+      void loadAccess();
     } catch (e) {
       console.error(e);
       setLoadFailed(true);
     }
     setLoading(false);
-  }, []);
+  }, [loadAccess]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -274,7 +289,6 @@ export function CentersSection({ intent, clearIntent }: SectionProps) {
     setFormError("");
     setSaveNotice("");
     setPaymentTouched(false);
-    setShowPassword(false);
     setStudentError("");
     setEditStudentId(null);
     setNewName(""); setNewLogin(""); setNewPassword("");
@@ -378,8 +392,8 @@ export function CentersSection({ intent, clearIntent }: SectionProps) {
 
   const saveCenter = async () => {
     if (!editing) return;
-    if (!editing.name?.trim() || !editing.login?.trim() || !editing.password || !editing.expiresAt) {
-      setFormError("Fill in the name, login, password and contract end date.");
+    if (!editing.name?.trim() || !editing.login?.trim() || !editing.expiresAt) {
+      setFormError("Fill in the name, login and contract end date.");
       return;
     }
     setFormError("");
@@ -412,7 +426,6 @@ export function CentersSection({ intent, clearIntent }: SectionProps) {
         seatPlans,
         paymentStatus: editing.paymentStatus === "pending" ? "pending" : "paid",
         login: editing.login.trim(),
-        password: editing.password,
         expiresAt,
         plan,
         contractMonths: monthsUntil(expiresAt) ?? (Number(editing.contractMonths) || 0),
@@ -440,6 +453,8 @@ export function CentersSection({ intent, clearIntent }: SectionProps) {
       if (moved > 0) {
         setStudentError("");
         setSaveNotice(`Saved. ${moved} student${moved === 1 ? "" : "s"} now on their plan until ${formatDate(expiresAt)}.`);
+      } else if (!editing.id) {
+        setSaveNotice("Center added. Make a setup link under Portal access so they can choose their password.");
       }
     } catch (e) {
       console.error(e);
@@ -488,10 +503,16 @@ export function CentersSection({ intent, clearIntent }: SectionProps) {
     if (!(await confirm(`Remove ${s.fullName} from ${c.name}? They lose the access the center gives them and move to the free plan.`, { title: "Remove student?", destructive: true, confirmLabel: "Remove" }))) return;
     // The server also takes the center's plan off their account
     // (api/center-student.ts); deleting this record alone left it in place.
-    const result = await removeCenterStudent(c.id, s.id);
-    if (!result.ok) { setStudentError(result.error); return; }
-    setStudents((prev) => prev.filter((x) => x.id !== s.id));
-    patchCount(c.id, -1);
+    setRemovingId(s.id);
+    setStudentError("");
+    try {
+      const result = await removeCenterStudent(c.id, s.id);
+      if (!result.ok) { setStudentError(result.error); return; }
+      setStudents((prev) => prev.filter((x) => x.id !== s.id));
+      patchCount(c.id, -1);
+    } finally {
+      setRemovingId(null);
+    }
   };
 
   const moveStudent = async (c: Center, s: CenterStudent, tier: CenterPlanId) => {
@@ -586,6 +607,7 @@ export function CentersSection({ intent, clearIntent }: SectionProps) {
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">
                     <span className="min-w-0 flex-1 truncate text-sm font-medium text-[var(--text-primary)]">{c.name}</span>
+                    <AccessBadge access={access[c.id]} />
                     <Badge variant={st.variant} className="shrink-0 text-[0.7rem]">{st.label}</Badge>
                   </div>
                   <p className="mt-0.5 truncate text-xs text-[var(--text-secondary)]">
@@ -613,7 +635,7 @@ export function CentersSection({ intent, clearIntent }: SectionProps) {
           </>
         }
       >
-        <DetailHeader title={isNew ? "New learning center" : `Edit ${editing.name || "center"}`} meta="The center signs in to its portal with this login and password." />
+        <DetailHeader title={isNew ? "New learning center" : `Edit ${editing.name || "center"}`} meta="The center signs in to its portal with this login and a password it chooses itself." />
 
         <div className="mt-6">
           <p id="c-plan-label" className="text-sm font-medium text-[var(--text-primary)]">{SEAT_ORDER_LABEL}</p>
@@ -632,14 +654,13 @@ export function CentersSection({ intent, clearIntent }: SectionProps) {
                   <label htmlFor={`c-seats-${id}`} className="block text-sm font-semibold text-[var(--text-primary)]">{info.label}</label>
                   <span className="mt-0.5 block font-mono text-xs tabular-nums text-[var(--text-secondary)]">{uzs(info.monthlyPriceUZS)} a place a month</span>
                   <span className="block text-xs text-[var(--text-secondary)]">{info.monthlyAnalyses} AI checks a month each</span>
-                  <Input
+                  <NumberInput
                     id={`c-seats-${id}`}
                     name={`c-seats-${id}`}
                     autoComplete="off"
-                    type="number"
                     min={0}
                     value={places}
-                    onChange={(e) => set({ seatPlans: { ...editSeats, [id]: Math.max(0, Math.floor(Number(e.target.value) || 0)) } })}
+                    onValueChange={(n) => set({ seatPlans: { ...editSeats, [id]: n ?? 0 } })}
                     className="mt-2 font-mono"
                   />
                 </div>
@@ -665,9 +686,6 @@ export function CentersSection({ intent, clearIntent }: SectionProps) {
           <Field label="Portal login" htmlFor="c-login">
             <Input name="c-login" id="c-login" autoComplete="off" value={editing.login ?? ""} onChange={(e) => set({ login: e.target.value })} />
           </Field>
-          <Field label="Portal password" htmlFor="c-password">
-            <PasswordInput name="c-password" id="c-password" autoComplete="new-password" value={editing.password ?? ""} onChange={(e) => set({ password: e.target.value })} />
-          </Field>
           <Field label="Contract ends" htmlFor="c-expires" hint="Status is set from this date: ending soon within 14 days, expired after it passes.">
             <Input name="c-expires" autoComplete="off" id="c-expires" type="date" value={editing.expiresAt ?? ""} onChange={(e) => set({ expiresAt: e.target.value })} />
           </Field>
@@ -691,14 +709,13 @@ export function CentersSection({ intent, clearIntent }: SectionProps) {
             htmlFor="c-payment"
             hint={paymentTouched || !isNew ? "What the center actually pays. The calculator below suggests a price." : "Filled in by the calculator below until you type your own figure."}
           >
-            <Input
+            <NumberInput
               name="c-payment"
               autoComplete="off"
               id="c-payment"
-              type="number"
               min={0}
               value={editing.paymentAmount ?? 0}
-              onChange={(e) => { setPaymentTouched(true); set({ paymentAmount: Number(e.target.value) }); }}
+              onValueChange={(n) => { setPaymentTouched(true); set({ paymentAmount: n ?? 0 }); }}
               className="font-mono"
             />
           </Field>
@@ -799,15 +816,15 @@ export function CentersSection({ intent, clearIntent }: SectionProps) {
 
               <div className="mt-3 flex flex-wrap items-end gap-3">
                 <Field label="Extra discount (%)" htmlFor="c-extra" className="w-32" hint={`Up to ${MAX_EXTRA_DISCOUNT}%`}>
-                  <Input
+                  <NumberInput
                     name="c-extra"
                     id="c-extra"
                     autoComplete="off"
-                    type="number"
+                    decimal
                     min={0}
                     max={MAX_EXTRA_DISCOUNT}
                     value={editing.extraDiscountPercent ?? 0}
-                    onChange={(e) => set({ extraDiscountPercent: Number(e.target.value) })}
+                    onValueChange={(n) => set({ extraDiscountPercent: n ?? 0 })}
                     className="font-mono"
                   />
                 </Field>
@@ -919,23 +936,19 @@ export function CentersSection({ intent, clearIntent }: SectionProps) {
               { label: "Phone", value: selected.phone ? <a href={`tel:${selected.phone}`} className="underline underline-offset-2">{selected.phone}</a> : "Not set" },
               { label: "Contract number", value: selected.contractNumber || "Not set" },
               { label: "Portal login", value: <span className="font-mono">{selected.login}</span> },
-              {
-                label: "Portal password",
-                value: (
-                  <span className="inline-flex items-center gap-2">
-                    <span className="font-mono">{showPassword ? selected.password : "••••••••"}</span>
-                    <button
-                      type="button"
-                      onClick={() => setShowPassword((v) => !v)}
-                      aria-label={showPassword ? "Hide password" : "Show password"}
-                      className="rounded p-1 text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
-                    >
-                      {showPassword ? <EyeOff size={14} aria-hidden="true" /> : <Eye size={14} aria-hidden="true" />}
-                    </button>
-                  </span>
-                ),
-              },
             ]}
+          />
+        </DetailSection>
+
+        <DetailSection title="Portal access" description="The center chooses its own password with a one-time setup link. Nobody else can see it.">
+          <AccessPanel
+            kind="center"
+            targetId={selected.id}
+            name={selected.name}
+            access={access[selected.id]}
+            loadFailed={accessFailed}
+            onRetry={loadAccess}
+            onChanged={loadAccess}
           />
         </DetailSection>
 
@@ -945,8 +958,16 @@ export function CentersSection({ intent, clearIntent }: SectionProps) {
         >
           <form
             className="grid gap-3 rounded-xl border border-[var(--border-color)] bg-[var(--bg-subtle)] p-4 sm:grid-cols-3"
+            aria-busy={adding}
             onSubmit={(e) => { e.preventDefault(); addStudent(selected); }}
           >
+            {adding && (
+              <div role="status" className="flex items-center gap-2 text-sm font-medium text-[var(--text-primary)] sm:col-span-3">
+                <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+                Adding the student. This can take a few seconds.
+              </div>
+            )}
+            <fieldset disabled={adding} className="contents">
             <Field label="Full name" htmlFor="ns-name">
               <Input name="ns-name" id="ns-name" autoComplete="off" value={newName} onChange={(e) => setNewName(e.target.value)} />
             </Field>
@@ -979,6 +1000,7 @@ export function CentersSection({ intent, clearIntent }: SectionProps) {
               <span className="text-sm text-[var(--text-secondary)]">The contract has ended, so a student added now starts on the free plan.</span>
             )}
             </div>
+            </fieldset>
             {studentError && <Notice tone="error" className="sm:col-span-3">{studentError}</Notice>}
           </form>
 
@@ -1019,6 +1041,12 @@ export function CentersSection({ intent, clearIntent }: SectionProps) {
                           {s.addedAt && ` · added ${formatDate(s.addedAt)}`}
                         </p>
                       </div>
+                      {movingId === s.id && (
+                        <span role="status" className="inline-flex items-center gap-1.5 text-xs text-[var(--text-secondary)]">
+                          <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+                          Changing plan…
+                        </span>
+                      )}
                       <select
                         aria-label={`Plan of ${s.fullName}`}
                         value={s.tier}
@@ -1033,8 +1061,8 @@ export function CentersSection({ intent, clearIntent }: SectionProps) {
                       <Button size="sm" variant="ghost" onClick={() => startEditStudent(s)} aria-label={`Edit ${s.fullName}`}>
                         <Pencil aria-hidden="true" />
                       </Button>
-                      <Button size="sm" variant="ghost" onClick={() => removeStudent(selected, s)} aria-label={`Remove ${s.fullName}`} className="text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/40">
-                        <Trash2 aria-hidden="true" />
+                      <Button size="sm" variant="ghost" onClick={() => removeStudent(selected, s)} disabled={removingId === s.id} aria-label={`Remove ${s.fullName}`} className="text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/40">
+                        {removingId === s.id ? <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <Trash2 aria-hidden="true" />}
                       </Button>
                     </div>
                   )}

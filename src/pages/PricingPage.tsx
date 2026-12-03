@@ -1,15 +1,14 @@
-import { useCallback, useRef, useEffect, useState, useId } from "react";
+import { useRef, useEffect, useState, useId } from "react";
 import { Link } from "react-router";
-import { X, Copy, Send, Check, CircleCheck, Gift, TicketPercent } from "lucide-react";
+import { X, Copy, Send, Check, Gift, Infinity as InfinityIcon, TicketPercent } from "lucide-react";
 import { Layout } from "../components/layout/Layout";
 import { AppShell } from "../components/layout/AppShell";
 import { Button } from "../components/ui/Button";
 import { useAuth } from "../hooks/useAuth";
 import { CUSTOM_PLAN_PRICES, PLAN_INFO, REPORT_PACKS, customPriceFor } from "../lib/plans";
-import { formatSum, formatUZS } from "@/lib/money";
+import { formatSum } from "@/lib/money";
 import { cn } from "@/lib/utils";
-import { CapacityScale, StudyCalendar } from "../components/pricing/StudyMonth";
-import { PRESETS, presetDays, spanTitle, useStudyMonth, type CoveringPlan } from "../lib/studyMonth";
+import type { CoveringPlan } from "../lib/studyMonth";
 import { discounted } from "@shared/promoRules";
 import { ModalCard, ModalDescription, ModalTitle } from "../components/ui/ModalCard";
 import { NOTIFICATIONS_CHANGED } from "@/lib/notificationEvents";
@@ -17,7 +16,6 @@ import { NOTIFICATIONS_CHANGED } from "@/lib/notificationEvents";
 const CARD_NUMBER = "9860 1606 4046 4600";
 const CARDHOLDER = "PI";
 const TELEGRAM_USERNAME = "writeready_admin";
-const MIN_TOPUP_UZS = 50000;
 
 type PlanId = "basic" | "standard" | "premium";
 
@@ -54,7 +52,6 @@ interface SelectedPlan {
 
 type PaymentTarget =
   | { kind: "plan"; plan: SelectedPlan }
-  | { kind: "balance"; amount: number }
   | { kind: "custom"; analyses: number; price: number }
   | { kind: "pack"; analyses: number; price: number };
 
@@ -118,22 +115,16 @@ const TAGLINE: Record<CoveringPlan, string> = {
 
 const PLAN_ORDER: CoveringPlan[] = ["free", "basic", "standard", "premium"];
 
-/** The colour field of each plan column, the same fields as the home page's band strip. Standard wears the brand ink. */
-const PLAN_FIELD: Record<CoveringPlan, string> = {
-  free: "bg-tint text-[var(--text-primary)]",
-  basic: "bg-field-mint text-field-ink",
-  standard: "bg-brand-600 text-white",
-  premium: "bg-field-lilac text-field-ink",
-};
-const planOf = (id: Exclude<CoveringPlan, "free">) => PLANS.find((p) => p.id === id)!;
+/** How often a student writes, and the smallest plan that covers about that many essays a month. */
+const FREQS: { label: string; plan: CoveringPlan }[] = [
+  { label: "1 a week", plan: "free" },
+  { label: "1–2 a week", plan: "basic" },
+  { label: "3 a week", plan: "standard" },
+  { label: "5 a week", plan: "premium" },
+  { label: "Every day", plan: "premium" },
+];
 
-/** How many essays a month the student's current plan already holds (Free: one a week). */
-function currentAllowance(plan: string, customAnalyses?: number): number | null {
-  if (plan === "forever") return Infinity;
-  if (plan === "custom") return customAnalyses ?? null;
-  if (plan === "basic" || plan === "standard" || plan === "premium") return PLAN_INFO[plan].monthlyAnalyses;
-  return null;
-}
+const planOf = (id: Exclude<CoveringPlan, "free">) => PLANS.find((p) => p.id === id)!;
 
 /** A visitor sees the public header, sitting on the page's brand band. */
 function PublicFrame({ children }: { children: React.ReactNode }) {
@@ -144,16 +135,9 @@ export function PricingPage() {
   const { user, profile, refreshProfile } = useAuth();
   const [paymentTarget, setPaymentTarget] = useState<PaymentTarget | null>(null);
   const [copied, setCopied] = useState(false);
-  const [topUpAmount, setTopUpAmount] = useState("");
   const [customAnalyses, setCustomAnalyses] = useState(10);
-  const { span, selected, setSelected, activePreset, recommendation } = useStudyMonth();
-  // The calendar opens on "3 a week". Until the student marks days of their
-  // own, no card claims to fit a month they never described.
-  const [touched, setTouched] = useState(false);
-  const mark = useCallback((days: Set<number>) => {
-    setTouched(true);
-    setSelected(days);
-  }, [setSelected]);
+  // How often the student means to write; "3 a week" until they pick (Standard fits it).
+  const [freq, setFreq] = useState(2);
   const modalTitleId = useId();
   const modalRef = useRef<HTMLDivElement>(null);
   const lastFocusedRef = useRef<HTMLElement | null>(null);
@@ -197,16 +181,9 @@ export function PricingPage() {
 
   // A visitor who is not signed in has no plan yet, so Free reads "Start for free".
   const currentPlan: string = user ? profile?.plan ?? "free" : "none";
-  const balance = profile?.balanceUZS ?? 0;
 
   const openPaymentModal = (plan: SelectedPlan) => {
     setPaymentTarget({ kind: "plan", plan });
-  };
-
-  const openBalanceTopUp = () => {
-    const amount = Number(topUpAmount);
-    if (!amount || amount < MIN_TOPUP_UZS) return;
-    setPaymentTarget({ kind: "balance", amount });
   };
 
   const customPrice = customPriceFor(customAnalyses);
@@ -220,19 +197,11 @@ export function PricingPage() {
     setPaymentTarget({ kind: "custom", analyses: customAnalyses, price: customPrice });
   };
 
-  // A promo code's discount comes off any plan or pack, not off a balance top-up.
+  // A promo code's discount comes off any plan or pack.
   const discount = profile?.promoDiscount ?? null;
 
   const baseReceipt: Receipt | null = !paymentTarget
     ? null
-    : paymentTarget.kind === "balance"
-    ? {
-        item: "Balance top-up",
-        detail: "For Human Check and other pay-per-use features",
-        amount: paymentTarget.amount,
-        billing: "One-time payment",
-        done: "We top up your balance",
-      }
     : paymentTarget.kind === "pack"
     ? {
         item: `${paymentTarget.analyses} report pack`,
@@ -257,12 +226,9 @@ export function PricingPage() {
         done: `We activate your ${paymentTarget.plan.name} plan`,
       };
 
-  const receipt: Receipt | null = baseReceipt && discount && paymentTarget?.kind !== "balance"
+  const receipt: Receipt | null = baseReceipt && discount
     ? { ...baseReceipt, fullAmount: baseReceipt.amount, amount: discounted(baseReceipt.amount, discount.percent) }
     : baseReceipt;
-
-  const topUpValue = Number(topUpAmount);
-  const topUpTooLow = topUpAmount !== "" && topUpValue < MIN_TOPUP_UZS;
 
   const handleCopyCard = async () => {
     try {
@@ -278,398 +244,223 @@ export function PricingPage() {
   // dashboard; a visitor gets the public site's header and footer.
   const Frame = user ? AppShell : PublicFrame;
 
-  const rec = recommendation;
-  const allowance = currentAllowance(currentPlan, profile?.customAnalyses);
   const lifetime = currentPlan === "forever";
-  // A paid plan the student already holds that covers the marked month.
-  const covered = rec.count > 0 && allowance !== null && allowance >= rec.count;
-  const recLabel = rec.plan ? PLAN_INFO[rec.plan].label : "";
-  const spare = rec.plan && rec.plan !== "free" ? PLAN_INFO[rec.plan].monthlyAnalyses - rec.count : 0;
-  const summary =
-    rec.count === 0 ? "Mark the days you'll write, or start from a pattern."
-    : covered ? `Your ${PLAN_INFO[currentPlan as keyof typeof PLAN_INFO]?.label ?? "current"} plan already covers this.`
-    : rec.plan === "free" ? "One essay a week at most: the Free plan covers that."
-    : rec.over ? `More than any plan holds. Premium gives you ${PLAN_INFO.premium.monthlyAnalyses}, nearly one a day.`
-    : spare === 0 ? `${recLabel} covers exactly that.`
-    : `${recLabel} covers them, with ${spare} to spare.`;
+  const fitting = FREQS[freq].plan;
 
-  // The one card that carries the solid button: the plan that fits the marked
-  // month, or Standard before any day has been marked.
-  const featured: CoveringPlan = touched && rec.plan ? rec.plan : "standard";
-
-  const planButton = (id: CoveringPlan, variant: "default" | "outline", className?: string) => {
+  const planButton = (id: CoveringPlan, className: string) => {
     if (currentPlan === id) {
       return (
-        <Button variant="outline" className={className} disabled>
+        <button type="button" className={className} disabled>
           Your current plan
-        </Button>
+        </button>
       );
     }
     if (id === "free") {
       return (
-        <Button asChild variant="outline" className={className}>
-          <Link to={user ? "/dashboard" : "/auth?mode=signup"}>{user ? "Switch to Free" : "Start for free"}</Link>
-        </Button>
+        <Link to={user ? "/dashboard" : "/auth?mode=signup"} className={className}>
+          {user ? "Current free features" : "Start for free"}
+        </Link>
       );
     }
     return (
-      <Button variant={variant} className={className} onClick={() => openPaymentModal(planOf(id))}>
-        Get {PLAN_INFO[id].label}
-      </Button>
+      <button type="button" className={className} onClick={() => openPaymentModal(planOf(id))}>
+        Choose {PLAN_INFO[id].label}
+      </button>
     );
   };
 
-  const priceLine = (id: CoveringPlan) =>
-    id === "free" ? "No card needed" : (
-      <>
-        About {perWeek(id)} {perWeek(id) === 1 ? "essay" : "essays"} a week
-        <span className="mt-1 block text-xs font-normal opacity-80">{perAnalysisText(id)} UZS per analysis</span>
-      </>
-    );
+  const customIndex = Math.max(0, CUSTOM_PLAN_PRICES.findIndex((c) => c.analyses === customAnalyses));
+  const packBase = REPORT_PACKS[0] ? REPORT_PACKS[0].priceUZS / REPORT_PACKS[0].analyses : 0;
 
   return (
     <Frame>
-      <div className="bg-[var(--bg-base)] pb-20 sm:pb-24">
-        {/* Header band, on the brand field like the home page */}
-        <header className="bg-brand-700 text-white dark:bg-brand-900">
-          <div className="mx-auto max-w-[900px] px-4 py-12 text-center sm:px-6 sm:py-16">
-            <h1 className="mx-auto max-w-[16ch] font-display text-[clamp(2.25rem,5.4vw,4rem)] font-extrabold leading-[1.03] tracking-[-0.04em] text-balance">
-              Pick the plan that fits your month
-            </h1>
-            <p className="mx-auto mt-5 max-w-[52ch] text-[1.0625rem] leading-relaxed text-white/85 sm:text-lg">
-              Examiner-close band scores on every plan. Bigger plans give you more AI analyses. Pay monthly, nothing renews.
+      <div className="min-h-screen bg-ds-bg px-4 pb-[56px] pt-[24px] leading-[normal] text-ds-ink sm:px-[32px] sm:pt-[32px]">
+        <div className="mx-auto flex max-w-[1200px] flex-col gap-[24px]">
+          <header className="mx-auto max-w-[680px] text-center">
+            <h1 className="m-0 text-balance font-display text-[36px] font-extrabold tracking-[-0.035em] max-sm:text-[30px]">Pick the plan that fits your month</h1>
+            <p className="m-0 mt-[8px] text-[15px] text-ds-muted">
+              Examiner-close band scores on every plan. Bigger plans give you more AI analyses. Pay monthly, nothing renews automatically.
             </p>
-          </div>
-        </header>
+          </header>
 
-        {/* Every plan, side by side, as four colour fields */}
-        <section aria-labelledby="all-plans">
-          <h2 id="all-plans" className="sr-only">Every plan</h2>
-          <ul className="m-0 grid list-none p-0 md:grid-cols-2 xl:grid-cols-4">
-            {PLAN_ORDER.map((id) => {
-              const fits = touched && rec.plan === id;
-              const lead = featured === id;
-              return (
-                <li
-                  key={id}
-                  className={cn(
-                    "flex flex-col px-6 py-10 sm:px-9 xl:px-10 xl:py-12",
-                    PLAN_FIELD[id],
-                    // The plan most students pick: raised, ringed in lime, with a slow glow
-                    id === "standard" &&
-                      "relative z-10 rounded-3xl ring-4 ring-[var(--lime)] shadow-[0_28px_80px_rgb(8_4_70/0.55)] motion-safe:animate-[standard-glow_3.2s_ease-in-out_infinite] max-xl:rounded-none max-xl:ring-inset xl:-mb-7 xl:-mt-7 xl:pb-[4.5rem] xl:pt-[4.5rem]",
-                  )}
-                >
-                  <div className="flex min-h-6 flex-wrap items-center gap-2">
-                    {id === "standard" && (
-                      <span className="inline-flex items-center rounded-full bg-[var(--lime)] px-3.5 py-1.5 text-xs font-extrabold uppercase tracking-[0.12em] text-[#14132b]">★ Most popular</span>
-                    )}
-                    {(id === "standard" || id === "premium") && (
-                      <span className="inline-flex items-center rounded-full bg-[var(--lime)] px-3 py-1 text-xs font-extrabold text-[#14132b]">Save {savingVsBasic(id)}%</span>
-                    )}
-                    {fits && (
-                      <span className="inline-flex items-center rounded-md bg-[var(--bg-card)] px-2.5 py-0.5 text-xs font-extrabold text-[var(--text-primary)]">Fits your month</span>
-                    )}
-                  </div>
-                  <h3 className="mt-2 font-display text-[1.625rem] font-extrabold tracking-[-0.02em]">{PLAN_INFO[id].label}</h3>
-                  <p className="mt-0.5 text-[0.9375rem] opacity-80">{TAGLINE[id]}</p>
-                  <p className="m-0 mt-7">
-                    {id === "free" ? (
-                      <span className="font-display text-[3.5rem] font-extrabold leading-none tracking-[-0.04em]">Free</span>
-                    ) : (
-                      <>
-                        <span className="font-mono text-[clamp(2.75rem,4.2vw,3.5rem)] font-semibold leading-none tracking-[-0.05em] tabular-nums">{formatSum(PLAN_INFO[id].monthlyPriceUZS)}</span>
-                        <span className="mt-2 block text-[0.8125rem] font-semibold opacity-80">UZS / month</span>
-                      </>
-                    )}
-                  </p>
-                  <p className="m-0 mt-3 text-sm font-semibold [&_span]:text-current">{priceLine(id)}</p>
-                  <ul className="m-0 mt-6 mb-8 flex list-none flex-col gap-2.5 p-0 text-[0.9375rem]">
-                    {FEATURES[id].map((f) => (
-                      <li key={f} className="flex items-start gap-2.5">
-                        <Check className="mt-0.5 size-4 shrink-0" strokeWidth={3} aria-hidden="true" />
-                        {f}
-                      </li>
-                    ))}
-                  </ul>
-                  {!lifetime && (
-                    <div className="mt-auto">
-                      {planButton(
-                        id,
-                        "default",
-                        cn(
-                          "h-[52px] w-full rounded-xl border-0 text-base font-bold disabled:opacity-60",
-                          lead
-                            ? "bg-[var(--lime)] text-[#14132b] hover:bg-[var(--lime-hover)]"
-                            : "bg-[var(--text-primary)] text-[var(--bg-card)] hover:opacity-90",
-                        ),
-                      )}
-                    </div>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        </section>
+          {lifetime && (
+            <div className="flex items-center gap-[12px] rounded-[12px] border border-[#F7E3AE] bg-ds-warning-bg-2 px-[16px] py-[12px] text-[14px] text-[#6B4A00] dark:border-ds-warning-icon/30 dark:text-ds-warning-text">
+              <InfinityIcon className="size-[20px] shrink-0 text-ds-warning-icon" aria-hidden="true" />
+              <span className="flex-1">
+                You&rsquo;re on <b>Lifetime</b>: {formatSum(PLAN_INFO.forever.monthlyAnalyses)} analyses every month. You don&rsquo;t need to buy a plan.
+              </span>
+              <Link to="/account" className="font-bold text-[#6B4A00] hover:text-[#6B4A00] dark:text-ds-warning-text">Manage</Link>
+            </div>
+          )}
 
-        <div className="mx-auto max-w-[1280px] px-4 sm:px-6">
-          <p className="mt-5 max-w-[72ch] text-xs leading-relaxed text-[var(--text-secondary)]">
-            Price per analysis is the monthly price divided by the analyses in the plan. Savings compare with Basic and assume you use the whole month. Payments are final; see <Link to="/terms" className="font-semibold underline underline-offset-2">Terms</Link>.
-          </p>
-
-          {/* The month first: mark the days, read the plan that covers them */}
-          <section id="planner" aria-labelledby="planner-title" className="mt-16 scroll-mt-24 sm:mt-24">
-            <h2 id="planner-title" className="font-display text-[clamp(1.75rem,3.4vw,2.5rem)] font-extrabold leading-[1.08] tracking-[-0.03em] text-[var(--text-primary)]">
-              Not sure which plan fits? Plan your writing month
-            </h2>
-            <p className="mt-2 max-w-[52ch] text-[1.0625rem] leading-relaxed text-[var(--text-secondary)]">
-              Mark the days you&rsquo;ll write an essay in the next four weeks. The plan that covers them is shown beside the calendar and marked <strong className="font-semibold text-[var(--text-primary)]">Fits your month</strong> in the plans above.
-            </p>
-            <div className="mt-8 grid gap-6 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:gap-10">
-
-            {/* The study month */}
-            <section aria-labelledby="study-title" className="rounded-[20px] bg-tint p-5 sm:p-8">
-              <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-                <h3 id="study-title" className="font-display text-[1.375rem] font-extrabold tracking-[-0.02em] text-[var(--text-primary)]">Your next 4 weeks</h3>
-                <p className="font-mono text-xs tabular-nums text-[var(--text-secondary)]">{spanTitle(span)}</p>
-              </div>
-
-              <div role="group" aria-label="Writing patterns" className="mt-4 flex flex-wrap items-center gap-2">
-                {PRESETS.map((preset) => {
-                  const on = activePreset === preset.id;
-                  return (
-                    <button
-                      key={preset.id}
-                      type="button"
-                      aria-pressed={on}
-                      onClick={() => mark(presetDays(span, preset.weekdays))}
-                      className={cn(
-                        "h-9 rounded-full px-4 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg-tint)]",
-                        on
-                          ? "bg-[var(--accent)] text-[var(--accent-foreground)] shadow-[inset_0_0_0_1.5px_var(--ink-blue)]"
-                          : "bg-[var(--bg-card)] text-[var(--text-secondary)] shadow-[inset_0_0_0_1px_var(--border-color)] hover:text-[var(--text-primary)]",
-                      )}
-                    >
-                      {preset.label}
-                    </button>
-                  );
-                })}
-                {selected.size > 0 && (
+          <section aria-labelledby="freq-title" className="flex flex-wrap items-center gap-[16px] rounded-[16px] border border-ds-border bg-ds-surface p-[20px]">
+            <div className="flex-[1_1_240px]">
+              <h2 id="freq-title" className="m-0 text-[15px] font-bold">How often will you write?</h2>
+              <p className="m-0 mt-[2px] text-[13px] text-ds-subtle">We&rsquo;ll highlight the plan that covers it.</p>
+            </div>
+            <div role="group" aria-labelledby="freq-title" className="flex flex-wrap gap-[4px] rounded-[10px] bg-ds-chip p-[3px]">
+              {FREQS.map((f, i) => {
+                const on = freq === i;
+                return (
                   <button
+                    key={f.label}
                     type="button"
-                    onClick={() => mark(new Set())}
-                    className="ml-auto h-8 rounded-md px-2 text-[0.8125rem] font-medium text-[var(--text-secondary)] underline-offset-4 hover:text-[var(--text-primary)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
-                  >
-                    Clear
-                  </button>
-                )}
-              </div>
-
-              <div className="mt-6">
-                <StudyCalendar span={span} selected={selected} onChange={mark} />
-              </div>
-              <p className="mt-4 text-xs text-[var(--text-secondary)]">
-                Tap a day to mark it. With a mouse, drag across days to mark several at once.
-              </p>
-              {/* On phones the plan sits below the calendar, so the count and the
-                  plan it lands on stay pinned to the bottom of the screen while the
-                  calendar is in view, beside the chat button rather than under it. */}
-              <div className="sticky bottom-0 -mx-5 -mb-5 mt-1 rounded-b-[20px] bg-[linear-gradient(to_bottom,transparent,var(--bg-tint)_20px)] px-5 pt-5 pb-[30px] sm:-mx-8 sm:-mb-8 sm:px-8 lg:hidden">
-                <a
-                  href="#month-plan"
-                  className="mr-14 flex min-h-11 items-center justify-between gap-3 rounded-full border border-[var(--border-color)] bg-[var(--bg-card)] px-4 py-2 text-sm text-[var(--text-primary)] no-underline shadow-[var(--shadow-md)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
-                >
-                  <span className="min-w-0 truncate">
-                    <span className="font-mono font-semibold tabular-nums">{rec.count}</span> {rec.count === 1 ? "essay" : "essays"}
-                    {rec.plan ? <>: <span className="font-semibold">{recLabel}</span></> : ": mark a day"}
-                  </span>
-                  {rec.plan && <span className="shrink-0 text-xs font-medium text-[var(--ink-blue)]">See the plan</span>}
-                </a>
-              </div>
-            </section>
-
-            {/* What covers it: the result, on the brand field */}
-            <aside id="month-plan" aria-label="The plan for your month" className="scroll-mt-24 lg:sticky lg:top-24 lg:self-start">
-              <div className="flex flex-col rounded-[20px] bg-brand-600 p-6 text-white sm:p-9 dark:bg-brand-700">
-                <p aria-live="polite" className="m-0">
-                  <span className="font-mono text-[clamp(3.75rem,7vw,5.25rem)] font-semibold leading-none tracking-[-0.05em] tabular-nums">
-                    {rec.count}
-                  </span>
-                  <span className="ml-3 text-lg font-medium text-white/85">
-                    {rec.count === 1 ? "essay" : "essays"} in 4 weeks
-                  </span>
-                </p>
-                <h3 className="mt-6 font-display text-[clamp(1.5rem,2.6vw,2.125rem)] font-extrabold leading-[1.1] tracking-[-0.03em] text-balance">{summary}</h3>
-
-                <div className="mt-7">
-                  <CapacityScale plan={rec.plan} over={rec.over} />
-                </div>
-
-                {rec.plan ? (
-                  <div key={rec.plan} className="plan-sheet-in mt-8">
-                    <p className="m-0 text-base text-white/85">
-                      {rec.plan === "free" ? TAGLINE.free : `${recLabel}: ${TAGLINE[rec.plan].charAt(0).toLowerCase()}${TAGLINE[rec.plan].slice(1)}`}
-                    </p>
-                    <p className="m-0 mt-3">
-                      {rec.plan === "free" ? (
-                        <span className="font-display text-[2.75rem] font-extrabold leading-none tracking-[-0.03em]">Free</span>
-                      ) : (
-                        <>
-                          <span className="font-mono text-[clamp(2.25rem,4vw,2.75rem)] font-semibold leading-none tracking-[-0.04em] tabular-nums">
-                            {formatSum(PLAN_INFO[rec.plan].monthlyPriceUZS)}
-                          </span>
-                          <span className="ml-2 text-sm font-medium text-white/85">UZS / month</span>
-                        </>
-                      )}
-                    </p>
-                    <p className="m-0 mt-2 text-sm text-white/85 [&_span]:text-[var(--lime)]">{priceLine(rec.plan)}</p>
-
-                    <div className="mt-6">
-                      {lifetime ? (
-                        <p className="m-0 flex items-center gap-2 rounded-xl bg-white/15 px-3.5 py-3 text-sm">
-                          <CircleCheck className="size-4 shrink-0" aria-hidden="true" />
-                          You&rsquo;re on Lifetime: every month is covered.
-                        </p>
-                      ) : (
-                        planButton(rec.plan, "default", "h-[52px] w-full rounded-xl border-0 bg-[var(--lime)] text-base font-bold text-[#14132b] hover:bg-[var(--lime-hover)] disabled:bg-white/20 disabled:text-white")
-                      )}
-                    </div>
-
-                    {rec.exact && !lifetime && ownCustom !== rec.exact.analyses && (
-                      <button
-                        type="button"
-                        onClick={() => setPaymentTarget({ kind: "custom", analyses: rec.exact!.analyses, price: rec.exact!.price })}
-                        className="mt-3 w-full rounded-md text-center text-xs text-white/80 underline-offset-4 hover:text-white hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
-                      >
-                        Or exactly {rec.exact.analyses} analyses for {formatUZS(rec.exact.price)} a month (Customizable)
-                      </button>
+                    aria-pressed={on}
+                    onClick={() => setFreq(i)}
+                    className={cn(
+                      "h-[34px] cursor-pointer rounded-[8px] border-0 px-[12px] font-[inherit] text-[13px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-primary",
+                      on ? "bg-ds-seg-on text-ds-ink shadow-[var(--ds-shadow-seg)]" : "bg-transparent text-ds-subtle hover:text-ds-ink",
                     )}
-                  </div>
-                ) : (
-                  <p className="m-0 mt-8 text-base text-white/85">The plan that fits appears here once you mark a day.</p>
-                )}
-              </div>
-            </aside>
+                  >
+                    {f.label}
+                  </button>
+                );
+              })}
             </div>
           </section>
 
+          <section aria-labelledby="all-plans">
+            <h2 id="all-plans" className="sr-only">Every plan</h2>
+            <ul className="m-0 grid list-none grid-cols-[repeat(auto-fit,minmax(min(100%,240px),1fr))] items-stretch gap-[14px] p-0">
+              {PLAN_ORDER.map((id) => {
+                const fits = fitting === id;
+                const save = id === "standard" || id === "premium" ? savingVsBasic(id) : null;
+                return (
+                  <li
+                    key={id}
+                    className={cn(
+                      "relative flex flex-col gap-[14px] rounded-[16px] border-2 p-[22px]",
+                      fits ? "border-ds-hero bg-ds-hero text-white" : "border-ds-border bg-ds-surface text-ds-ink",
+                    )}
+                  >
+                    <div className="flex min-h-[22px] flex-wrap gap-[6px]">
+                      {fits && (
+                        <span className="rounded-full bg-ds-lime px-[9px] py-[3px] text-[11px] font-extrabold tracking-[0.05em] text-[#14142B]">FITS YOUR MONTH</span>
+                      )}
+                      {save !== null && (
+                        <span className={cn("rounded-full px-[9px] py-[3px] text-[11px] font-bold", fits ? "bg-white/[0.18] text-white" : "bg-ds-success-bg text-ds-success-text")}>
+                          Save {save}%
+                        </span>
+                      )}
+                    </div>
+                    <div>
+                      <h3 className="m-0 text-[20px] font-extrabold">{PLAN_INFO[id].label}</h3>
+                      <p className="m-0 mt-[2px] text-[13px] opacity-75">{TAGLINE[id]}</p>
+                    </div>
+                    <div>
+                      <span className="font-mono text-[34px] font-semibold tracking-[-0.04em] tabular-nums">{id === "free" ? "Free" : formatSum(PLAN_INFO[id].monthlyPriceUZS)}</span>{" "}
+                      <span className="text-[13px] opacity-75">{id === "free" ? "no card needed" : "UZS / month"}</span>
+                      <div className="mt-[6px] text-[13px] font-bold">
+                        {id === "free" ? "1 score-only report a week" : `About ${perWeek(id)} ${perWeek(id) === 1 ? "essay" : "essays"} a week`}
+                      </div>
+                      {id !== "free" && <div className="text-[12px] opacity-70">{perAnalysisText(id)} UZS per analysis</div>}
+                    </div>
+                    <ul className="m-0 flex flex-1 list-none flex-col gap-[8px] p-0 text-[14px]">
+                      {FEATURES[id].map((f) => (
+                        <li key={f} className="flex items-start gap-[8px] leading-[1.4]">
+                          <Check className={cn("mt-px size-[18px] shrink-0", fits ? "text-ds-lime" : "text-ds-success")} strokeWidth={2.5} aria-hidden="true" />
+                          {f}
+                        </li>
+                      ))}
+                    </ul>
+                    {!lifetime &&
+                      planButton(
+                        id,
+                        cn(
+                          "flex h-[44px] cursor-pointer items-center justify-center rounded-[10px] border border-solid font-[inherit] text-[14px] font-bold no-underline transition-colors hover:no-underline disabled:cursor-default disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-primary focus-visible:ring-offset-2",
+                          fits
+                            ? "border-ds-lime bg-ds-lime text-[#14142B] hover:bg-ds-lime-hover hover:text-[#14142B]"
+                            : "border-ds-input-border bg-ds-surface text-ds-ink hover:border-ds-border-hover hover:text-ds-ink",
+                        ),
+                      )}
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+          <p className="m-0 -mt-[8px] text-center text-[12px] text-ds-faint">
+            Savings are compared with Basic, assuming you use the whole month. Pay by card transfer. Payments are final; see{" "}
+            <Link to="/terms" className="text-ds-primary-text">Terms</Link>.
+          </p>
 
-          {/* Customizable and report packs */}
-          <div className="mt-14 grid gap-12 border-t border-[var(--border-color)] pt-10 md:grid-cols-2 md:gap-16">
-            <section aria-labelledby="custom-title">
-              <h2 id="custom-title" className="font-display text-2xl font-extrabold tracking-[-0.02em] text-[var(--text-primary)]">Customizable</h2>
-              <p className="mt-1.5 max-w-[44ch] text-base text-[var(--text-secondary)]">
-                {ownCustom ? `You're on ${ownCustom} analyses a month.` : "Pick the exact number you need."}
-              </p>
-              <div className="mt-5 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
-                <label htmlFor="custom-analyses" className="text-[var(--text-primary)]">AI analyses a month</label>
-                <select
-                  id="custom-analyses"
-                  name="custom-analyses"
-                  value={customAnalyses}
-                  onChange={(e) => setCustomAnalyses(Number(e.target.value))}
-                  className="h-10 rounded-xl border border-[var(--border-color)] bg-[var(--bg-card)] px-3 font-mono text-sm tabular-nums text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
-                >
-                  {CUSTOM_PLAN_PRICES.map(({ analyses }) => (
-                    <option key={analyses} value={analyses}>{analyses}</option>
-                  ))}
-                </select>
-                <span className="text-xs text-[var(--text-secondary)]">
-                  {customPerAnalysisText(customPrice, customAnalyses)} UZS per analysis
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,340px),1fr))] gap-[16px]">
+            <section aria-labelledby="packs-title" className="flex flex-col gap-[14px] rounded-[16px] border border-ds-border bg-ds-surface p-[22px]">
+              <div>
+                <h2 id="packs-title" className="m-0 text-[16px] font-bold">Just need a few reports?</h2>
+                <p className="m-0 mt-[2px] text-[13px] text-ds-subtle">One-time packs. They never expire.</p>
+              </div>
+              {REPORT_PACKS.map((pack) => {
+                const each = pack.priceUZS / pack.analyses;
+                const off = packBase ? Math.floor((1 - each / packBase) * 100) : 0;
+                return (
+                  <div key={pack.analyses} className="flex items-center justify-between gap-[12px] border-t border-ds-border-soft pt-[12px]">
+                    <div>
+                      <div className="font-bold">
+                        {pack.analyses} reports
+                        {off > 0 && <span className="ml-[4px] rounded-full bg-ds-success-bg px-[7px] py-[2px] text-[11px] text-ds-success-text">−{off}%</span>}
+                      </div>
+                      <div className="text-[12px] text-ds-subtle">
+                        <span className="font-mono">{formatSum(pack.priceUZS)}</span> UZS · {formatSum(each)} each
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setPaymentTarget({ kind: "pack", analyses: pack.analyses, price: pack.priceUZS })}
+                      className="h-[36px] shrink-0 cursor-pointer rounded-[9px] border border-ds-border bg-ds-surface px-[14px] font-[inherit] text-[13px] font-bold text-ds-ink transition-colors hover:border-ds-border-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-primary"
+                    >
+                      Buy {pack.analyses}
+                    </button>
+                  </div>
+                );
+              })}
+            </section>
+
+            <section aria-labelledby="custom-title" className="flex flex-col gap-[14px] rounded-[16px] border border-ds-border bg-ds-surface p-[22px]">
+              <div>
+                <h2 id="custom-title" className="m-0 text-[16px] font-bold">Custom monthly plan</h2>
+                <p className="m-0 mt-[2px] text-[13px] text-ds-subtle">
+                  {ownCustom ? `You're on ${ownCustom} analyses a month.` : "Pick the exact number of analyses."}
+                </p>
+              </div>
+              <input
+                type="range"
+                aria-label="AI analyses a month"
+                min={0}
+                max={CUSTOM_PLAN_PRICES.length - 1}
+                step={1}
+                value={customIndex}
+                aria-valuetext={`${customAnalyses} analyses a month`}
+                onChange={(e) => setCustomAnalyses(CUSTOM_PLAN_PRICES[Number(e.target.value)].analyses)}
+                className="w-full cursor-pointer accent-[var(--ds-primary)]"
+              />
+              <div className="flex items-baseline justify-between gap-[12px]">
+                <span className="text-[14px]"><b className="font-mono">{customAnalyses}</b> analyses / month</span>
+                <span>
+                  <span className="font-mono text-[22px] font-semibold tabular-nums">{formatSum(customPrice)}</span>{" "}
+                  <span className="text-[12px] text-ds-subtle">UZS</span>
                 </span>
               </div>
-              <div className="mt-5 flex flex-wrap items-center justify-between gap-4 border-t border-[var(--border-color)] pt-5">
-                <p className="m-0">
-                  <span className="font-mono text-2xl font-semibold tabular-nums text-[var(--text-primary)]">{formatSum(customPrice)}</span>
-                  <span className="ml-1.5 text-xs text-[var(--text-secondary)]">UZS / month</span>
-                </p>
+              <div className="flex flex-wrap items-center justify-between gap-[12px]">
+                <span className="text-[12px] text-ds-subtle">{customPerAnalysisText(customPrice, customAnalyses)} UZS per analysis</span>
                 {!lifetime && (
-                  ownCustom === customAnalyses ? (
-                    <Button variant="outline" className="h-11 rounded-xl px-6" disabled>Your current plan</Button>
-                  ) : (
-                    <Button variant="outline" className="h-11 rounded-xl px-6" onClick={openCustomPayment}>Get Customizable</Button>
-                  )
+                  <button
+                    type="button"
+                    disabled={ownCustom === customAnalyses}
+                    onClick={openCustomPayment}
+                    className="h-[36px] cursor-pointer rounded-[9px] border border-ds-border bg-ds-surface px-[14px] font-[inherit] text-[13px] font-bold text-ds-ink transition-colors hover:border-ds-border-hover disabled:cursor-default disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-primary"
+                  >
+                    {ownCustom === customAnalyses ? "Your current plan" : `Get ${customAnalyses} a month`}
+                  </button>
                 )}
               </div>
             </section>
-
-            <section aria-labelledby="packs-title">
-              <h2 id="packs-title" className="font-display text-2xl font-extrabold tracking-[-0.02em] text-[var(--text-primary)]">Just need a few reports?</h2>
-              <p className="mt-1.5 max-w-[48ch] text-base text-[var(--text-secondary)]">
-                Buy reports once and use them whenever you like. They never expire and nothing renews. Each one is a full report, the same as on a plan.
-              </p>
-              <ul className="m-0 mt-5 list-none p-0">
-                {REPORT_PACKS.map((pack) => (
-                  <li key={pack.analyses} className="flex items-center justify-between gap-4 border-t border-[var(--border-color)] py-4 first:mt-0">
-                    <div className="min-w-0">
-                      <p className="m-0 text-base font-bold text-[var(--text-primary)]">{pack.analyses} reports</p>
-                      <p className="m-0 mt-0.5 text-xs text-[var(--text-secondary)]">
-                        <span className="font-mono tabular-nums">{formatSum(pack.priceUZS)}</span> UZS · {formatSum(pack.priceUZS / pack.analyses)} per report
-                      </p>
-                    </div>
-                    <Button
-                      variant="outline"
-                      className="h-11 shrink-0 rounded-xl px-5"
-                      onClick={() => setPaymentTarget({ kind: "pack", analyses: pack.analyses, price: pack.priceUZS })}
-                    >
-                      Buy {pack.analyses}
-                    </Button>
-                  </li>
-                ))}
-              </ul>
-            </section>
           </div>
 
-          {/* Balance */}
           {user && (
-            <section
-              aria-labelledby="balance-title"
-              className="mt-14 grid gap-5 border-t border-[var(--border-color)] pt-10 md:grid-cols-[minmax(0,1fr)_minmax(0,420px)] md:items-end md:gap-10"
-            >
-              <div>
-                <h2 id="balance-title" className="font-display text-2xl font-extrabold tracking-[-0.02em] text-[var(--text-primary)]">Account balance</h2>
-                <p className="mt-1 text-sm text-[var(--text-secondary)]">Used for pay-per-use features like Human Check.</p>
-                <p className="m-0 mt-4 font-mono text-[1.875rem] font-semibold leading-none tabular-nums text-[var(--text-primary)]">
-                  {formatSum(balance)}
-                  <span className="ml-1.5 font-sans text-sm font-medium text-[var(--text-secondary)]">UZS</span>
-                </p>
-              </div>
-              <form
-                onSubmit={(e) => { e.preventDefault(); openBalanceTopUp(); }}
-                className="min-w-0"
-              >
-                <label htmlFor="top-up-amount" className="text-sm font-medium text-[var(--text-primary)]">Top up</label>
-                <div className="mt-1.5 flex gap-2">
-                  <input
-                    id="top-up-amount"
-                    autoComplete="off"
-                    name="top-up-amount"
-                    type="number"
-                    inputMode="numeric"
-                    min={MIN_TOPUP_UZS}
-                    step="1000"
-                    aria-describedby="top-up-hint"
-                    aria-invalid={topUpTooLow}
-                    placeholder={`e.g. ${formatSum(100000)}…`}
-                    value={topUpAmount}
-                    onChange={(e) => setTopUpAmount(e.target.value)}
-                    className={cn(
-                      "h-10 min-w-0 flex-1 rounded-md border bg-[var(--bg-card)] px-3 font-mono text-sm tabular-nums text-[var(--text-primary)] placeholder:font-sans placeholder:text-[var(--text-secondary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]",
-                      topUpTooLow ? "border-red-400 dark:border-red-500" : "border-[var(--border-color)]",
-                    )}
-                  />
-                  <Button type="submit" variant="outline" disabled={!topUpAmount || topUpValue < MIN_TOPUP_UZS}>
-                    Top up
-                  </Button>
-                </div>
-                <p id="top-up-hint" className={cn("mt-1.5 text-xs", topUpTooLow ? "text-red-600 dark:text-red-400" : "text-[var(--text-secondary)]")}>
-                  The minimum is {formatUZS(MIN_TOPUP_UZS)}.
-                </p>
-              </form>
+            <section className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,320px),1fr))] gap-[24px] rounded-[16px] border border-ds-border bg-ds-surface p-[22px]">
+              <PromoCodeForm discount={discount} onUsed={refreshProfile} />
             </section>
           )}
-
-          {user && <PromoCodeForm discount={discount} onUsed={refreshProfile} />}
         </div>
       </div>
 
@@ -922,52 +713,46 @@ function PromoCodeForm({ discount, onUsed }: { discount: { code: string; percent
         </div>
       )}
     </ModalCard>
-    <section
-      aria-labelledby="promo-title"
-      className="mt-14 grid gap-5 border-t border-[var(--border-color)] pt-10 md:grid-cols-[minmax(0,1fr)_minmax(0,420px)] md:items-start md:gap-10"
-    >
-      <div>
-        <h2 id="promo-title" className="font-display text-2xl font-extrabold tracking-[-0.02em] text-[var(--text-primary)]">Promo code</h2>
-        <p className="mt-1 text-sm text-[var(--text-secondary)]">Got a code from WriteReady? Enter it here.</p>
-        {discount && (
-          <p className="m-0 mt-4 flex max-w-[44ch] items-start gap-2 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200">
-            <TicketPercent size={16} aria-hidden="true" className="mt-0.5 shrink-0" />
-            <span>
-              <span className="font-semibold">{discount.percent}% off</span> your next plan or pack, from code{" "}
-              <span className="font-mono font-semibold">{discount.code}</span>.
-            </span>
-          </p>
-        )}
-      </div>
-      <form onSubmit={(e) => { e.preventDefault(); apply(); }} className="min-w-0">
-        <label htmlFor="promo-code" className="text-sm font-medium text-[var(--text-primary)]">Code</label>
-        <div className="mt-1.5 flex gap-2">
-          <input
-            id="promo-code"
-            name="promo-code"
-            autoComplete="off"
-            autoCapitalize="characters"
-            spellCheck={false}
-            translate="no"
-            maxLength={24}
-            placeholder="e.g. WRK7P2QX…"
-            aria-invalid={error ? true : undefined}
-            aria-describedby={error ? "promo-message" : undefined}
-            value={code}
-            onChange={(e) => setCode(e.target.value.toUpperCase())}
-            className="h-10 min-w-0 flex-1 rounded-md border border-[var(--border-color)] bg-[var(--bg-card)] px-3 font-mono text-sm uppercase tracking-wide text-[var(--text-primary)] placeholder:font-sans placeholder:normal-case placeholder:tracking-normal placeholder:text-[var(--text-secondary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
-          />
-          <Button type="submit" variant="outline" loading={busy} disabled={!code.trim()}>Apply</Button>
-        </div>
-        <p
-          id="promo-message"
-          role="status"
-          className="mt-1.5 min-h-[1.25rem] text-xs text-red-600 dark:text-red-400"
-        >
-          {error}
+    <form aria-labelledby="promo-title" onSubmit={(e) => { e.preventDefault(); apply(); }} className="flex min-w-0 flex-col gap-[10px]">
+      <h2 id="promo-title" className="m-0 text-[16px] font-bold">Promo code</h2>
+      <p className="m-0 text-[13px] text-ds-subtle">Got a code from WriteReady? Enter it here.</p>
+      {discount && (
+        <p className="m-0 flex items-start gap-[8px] rounded-[9px] bg-ds-success-bg px-[12px] py-[8px] text-[13px] text-ds-success-text">
+          <TicketPercent className="mt-px size-[16px] shrink-0" aria-hidden="true" />
+          <span>
+            <b>{discount.percent}% off</b> your next plan or pack, from code <span className="font-mono font-semibold">{discount.code}</span>.
+          </span>
         </p>
-      </form>
-    </section>
+      )}
+      <div className="flex gap-[8px]">
+        <label htmlFor="promo-code" className="sr-only">Code</label>
+        <input
+          id="promo-code"
+          name="promo-code"
+          autoComplete="off"
+          autoCapitalize="characters"
+          spellCheck={false}
+          translate="no"
+          maxLength={24}
+          placeholder="e.g. WRK7P2QX"
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? "promo-message" : undefined}
+          value={code}
+          onChange={(e) => setCode(e.target.value.toUpperCase())}
+          className="h-[40px] min-w-0 flex-1 rounded-[9px] border border-ds-input-border bg-ds-surface px-[12px] font-mono text-[14px] uppercase text-ds-ink outline-none placeholder:text-ds-faint focus:border-ds-primary"
+        />
+        <button
+          type="submit"
+          disabled={busy || !code.trim()}
+          className="h-[40px] shrink-0 cursor-pointer rounded-[9px] border border-ds-border bg-ds-surface px-[14px] font-[inherit] text-[13px] font-bold text-ds-ink transition-colors hover:border-ds-border-hover disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-primary"
+        >
+          {busy ? "Applying…" : "Apply"}
+        </button>
+      </div>
+      {error && (
+        <p id="promo-message" role="status" className="m-0 text-[12px] text-ds-danger-text">{error}</p>
+      )}
+    </form>
     </>
   );
 }

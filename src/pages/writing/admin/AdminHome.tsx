@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/Button";
 import { LoadError, StatStrip } from "@/components/staff/parts";
 import { Segmented, Tag, type TagTone } from "@/components/staff/kit";
 import { daysUntil, isExpiredPaid, isPaying, localDayKey, planLabel, timeAgo } from "./format";
-import type { AdminSection, Intent, PendingReview, RegisterRefresh, UserRow } from "./types";
+import type { AdminSection, Intent, RegisterRefresh, UserRow } from "./types";
 import { reportBand } from "@shared/bandScore";
 
 interface CenterLite { id: string; name: string; expiresAt: string }
@@ -84,7 +84,6 @@ export function AdminHome({
   usersLoading,
   task1Count,
   task2Count,
-  pending,
   failed,
   go,
   refresh,
@@ -95,8 +94,7 @@ export function AdminHome({
   /** null until the totals arrive. */
   task1Count: number | null;
   task2Count: number | null;
-  pending: PendingReview[];
-  failed: { users: boolean; prompts: boolean; pending: boolean };
+  failed: { users: boolean; prompts: boolean };
   go: (section: AdminSection, extra?: Omit<Intent, "section">) => void;
   refresh: () => void;
   registerRefresh: RegisterRefresh;
@@ -187,7 +185,7 @@ export function AdminHome({
   const barMax = Math.max(1, ...bars.map((b) => b.n));
   const barTotal = bars.reduce((t, b) => t + b.n, 0);
 
-  const issues = pending.length + renewals.length;
+  const issues = renewals.length;
   const today = new Date();
 
   const weekAgo = Date.now() - 7 * 86_400_000;
@@ -209,7 +207,6 @@ export function AdminHome({
   const dotOk = "var(--ad-ok-dot)";
   const dotWarn = "var(--ad-warn-dot)";
   const rows: Row[] = [
-    { key: "reviews", label: "Reviews waiting", value: failed.pending ? "Not loaded" : String(pending.length), dot: failed.pending || pending.length ? dotWarn : dotOk, onClick: () => go("teachers") },
     { key: "contracts", label: "Contracts to renew", value: own.centers ? "Not loaded" : String(renewals.length), dot: own.centers || renewals.length ? dotWarn : dotOk, onClick: () => go("centers") },
     { key: "bot", label: "Essay checks in bot", value: botChecksOn === null ? (own.flags ? "Not loaded" : "…") : botChecksOn ? "On" : "Paused", dot: botChecksOn === true ? dotOk : dotWarn, onClick: () => go("telegram") },
     { key: "score", label: "Score test", value: scoreTest === null ? (own.flags ? "Not loaded" : "…") : scoreTest.enabled ? "1 account" : "Off", dot: scoreTest?.enabled ? dotWarn : "var(--border-strong)", onClick: () => go("settings") },
@@ -223,7 +220,7 @@ export function AdminHome({
   if (failed.users) rows.push({ key: "f-users", label: "Users and paid plans", value: "Not loaded", dot: dotWarn, onClick: refresh });
 
   const open = maintenance && !maintenance.enabled;
-  const allClear = issues === 0 && !failed.users && !failed.pending && !own.centers && !own.maintenance && maintenance && !maintenance.enabled;
+  const allClear = issues === 0 && !failed.users && !own.centers && !own.maintenance && maintenance && !maintenance.enabled;
 
   return (
     <div className="mx-auto flex w-full max-w-[1240px] flex-col gap-5 px-4 py-7 min-[900px]:p-7">
@@ -309,7 +306,7 @@ export function AdminHome({
           {maintenance?.enabled ? (
             <div className="mt-auto rounded-lg bg-[var(--ad-danger-bg)] px-3 py-2.5 text-[12.5px] text-[var(--ad-danger-strong)]">Site is closed to visitors · maintenance mode is on</div>
           ) : open ? (
-            <div className="mt-auto rounded-lg bg-[var(--ad-ok-bg)] px-3 py-2.5 text-[12.5px] text-[var(--ad-ok)]">Site is open · {pending.length} {pending.length === 1 ? "review" : "reviews"} waiting</div>
+            <div className="mt-auto rounded-lg bg-[var(--ad-ok-bg)] px-3 py-2.5 text-[12.5px] text-[var(--ad-ok)]">Site is open</div>
           ) : null}
         </Card>
       </div>

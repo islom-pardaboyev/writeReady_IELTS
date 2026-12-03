@@ -1,68 +1,59 @@
-import { useState, useRef, useEffect, type ReactNode } from 'react';
-import { Plus, Send, Sparkles, X } from 'lucide-react';
-import { TOGGLE_ASSISTANT_EVENT, useShortcutBindings, useShortcutHints } from '@/lib/shortcuts';
-import { ShortcutKeys } from '@/components/shortcuts/ShortcutKeys';
+import { useState, useRef, useEffect, useMemo } from 'react';
+import { ArrowUp, Check, GitCompareArrows, GraduationCap, ListTree, MoreHorizontal, Sparkles, SquarePen, X, type LucideIcon } from 'lucide-react';
+import { TOGGLE_ASSISTANT_EVENT, compactShortcut, useShortcutBindings, useShortcutHints } from '@/lib/shortcuts';
 import { useAuth } from '@/hooks/useAuth';
 import { cn } from '@/lib/utils';
-import {
-  readAssistantHistory,
-  saveAssistantHistory,
-  type AssistantMessage as Message,
-} from '@/lib/assistantHistory';
+import { readAssistantHistory, saveAssistantHistory, type AssistantMessage as Message } from '@/lib/assistantHistory';
+import { readProgressCache } from '@/lib/progressCache';
+import { dashboardStats, isTask1, nextHalfBand, RECENT } from '@/lib/dashboardStats';
+import { profileName } from '@/lib/profileInfo';
+import { criterionLabel } from '@/components/dashboard/EstimatedBandCard';
 
-function renderMarkdown(text: string): ReactNode[] {
-  const lines = text.split('\n');
-  return lines.map((line, li) => {
-    // numbered list
-    const numMatch = line.match(/^(\d+)\.\s+(.*)/);
-    // bullet list
-    const bulletMatch = line.match(/^[-*]\s+(.*)/);
+// Ask AI, from the redesign (design_handoff_writeready_app, Sidebar.dc.html):
+// a dark pill at the bottom right, and a 400px panel 24px from the edges.
+// It knows the student's band and criteria from the reports this device
+// already holds (src/lib/progressCache.ts) and sends them with each question.
 
-    const parseLine = (raw: string): ReactNode[] => {
-      // bold+italic ***text***, italic+bold
-      // bold **text**, italic *text*, inline code `text`
-      const parts: ReactNode[] = [];
-      const re = /(\*\*\*(.+?)\*\*\*|\*\*(.+?)\*\*|__(.+?)__|_(.+?)_|\*(.+?)\*|`(.+?)`)/g;
-      let last = 0, m: RegExpExecArray | null;
-      while ((m = re.exec(raw)) !== null) {
-        if (m.index > last) parts.push(raw.slice(last, m.index));
-        if (m[2]) parts.push(<strong key={m.index}><em>{m[2]}</em></strong>);
-        else if (m[3]) parts.push(<strong key={m.index}>{m[3]}</strong>);
-        else if (m[4]) parts.push(<strong key={m.index}>{m[4]}</strong>);
-        else if (m[5]) parts.push(<em key={m.index}>{m[5]}</em>);
-        else if (m[6]) parts.push(<em key={m.index}>{m[6]}</em>);
-        else if (m[7]) parts.push(<code key={m.index} className="bg-black/10 dark:bg-white/10 rounded px-1 font-mono text-[0.8em]">{m[7]}</code>);
-        last = m.index + m[0].length;
-      }
-      if (last < raw.length) parts.push(raw.slice(last));
-      return parts;
-    };
-
-    if (numMatch) {
-      return <div key={li} className="flex gap-1.5 my-0.5"><span className="shrink-0 font-semibold">{numMatch[1]}.</span><span>{parseLine(numMatch[2])}</span></div>;
-    }
-    if (bulletMatch) {
-      return <div key={li} className="flex gap-1.5 my-0.5"><span className="shrink-0">•</span><span>{parseLine(bulletMatch[1])}</span></div>;
-    }
-    if (line === '') return <div key={li} className="h-2" />;
-    return <div key={li}>{parseLine(line)}</div>;
-  });
+/** Leftover markdown the model may still write: headings, bold, star bullets. */
+function plain(text: string): string {
+  return text
+    .replace(/^#+\s*/gm, '')
+    .replace(/\*\*(.+?)\*\*/g, '$1')
+    .replace(/__(.+?)__/g, '$1')
+    .replace(/^\s*\*\s+/gm, '- ');
 }
 
-const SUGGESTIONS = [
-  'How do I improve my band score?',
-  'What is a good essay structure?',
-  'Check my sentence: "The graph show…"',
-  'Difference between Task 1 and Task 2?',
-];
+interface Snapshot {
+  firstName: string;
+  band: number | null;
+  next: number | null;
+  criteria: { name: string; score: number }[];
+  lowest: { name: string; score: number } | null;
+}
 
-/** The assistant's picture: a mint square with a sparkle, so it never reads as a lock. */
-function AssistantMark({ className = 'size-7 rounded-lg' }: { className?: string }) {
-  return (
-    <span aria-hidden="true" className={cn('grid shrink-0 place-items-center bg-field-mint text-field-ink', className)}>
-      <Sparkles className="size-[55%]" />
-    </span>
-  );
+/** The student's band and criteria from the reports saved on this device. */
+function useStudentSnapshot(open: boolean): Snapshot | null {
+  const { user, profile } = useAuth();
+  return useMemo(() => {
+    if (!user) return null;
+    const firstName = profileName(user, profile).split(' ')[0];
+    const saved = readProgressCache(user.uid);
+    const reports = saved?.reports ?? [];
+    const stats = reports.length ? dashboardStats(reports) : null;
+    const anyTask1 = reports.slice(-RECENT).some((r) => isTask1(r.taskType));
+    const criteria = (stats?.criteria ?? []).map((c) => ({ name: criterionLabel(c.criterion, anyTask1).name, score: c.average }));
+    const w = stats?.weakest;
+    const band = stats?.currentBand ?? null;
+    return {
+      firstName,
+      band,
+      next: band === null ? null : nextHalfBand(band)?.next ?? null,
+      criteria,
+      lowest: w ? { name: criterionLabel(w.criterion, anyTask1).name, score: w.average } : null,
+    };
+    // Read again each time the panel opens, so a new report shows.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user, profile, open]);
 }
 
 export function ChatBot({ hideOverId }: {
@@ -97,9 +88,10 @@ export function ChatBot({ hideOverId }: {
   const [messages, setMessages] = useState<Message[]>(readAssistantHistory);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
-  const bottomRef = useRef<HTMLDivElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const toggleRef = useRef<HTMLButtonElement>(null);
+  const me = useStudentSnapshot(open);
 
   // The conversation follows the student from page to page (src/lib/assistantHistory.ts).
   useEffect(() => {
@@ -109,11 +101,12 @@ export function ChatBot({ hideOverId }: {
   // Hand focus back to the launcher so keyboard users don't land on <body>.
   const close = () => {
     setOpen(false);
-    toggleRef.current?.focus();
+    requestAnimationFrame(() => toggleRef.current?.focus());
   };
 
-  // The "open or close the AI assistant" keyboard shortcut. Cancelling the
-  // event tells the shortcut this page has an assistant.
+  // The "open or close the AI assistant" keyboard shortcut (and the
+  // Dashboard's Ask AI button). Cancelling the event tells the sender this
+  // page has an assistant.
   const openRef = useRef(open);
   useEffect(() => {
     openRef.current = open;
@@ -121,23 +114,30 @@ export function ChatBot({ hideOverId }: {
   useEffect(() => {
     const onToggle = (e: Event) => {
       e.preventDefault();
-      if (openRef.current) {
-        setOpen(false);
-        toggleRef.current?.focus();
-      } else {
-        setOpen(true);
-      }
+      if (openRef.current) close();
+      else setOpen(true);
     };
     window.addEventListener(TOGGLE_ASSISTANT_EVENT, onToggle);
     return () => window.removeEventListener(TOGGLE_ASSISTANT_EVENT, onToggle);
   }, []);
 
+  // Esc closes from anywhere on the page.
   useEffect(() => {
-    if (open) {
-      bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
-      inputRef.current?.focus();
-    }
-  }, [open, messages]);
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') close();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open]);
+
+  useEffect(() => {
+    if (open) setTimeout(() => inputRef.current?.focus(), 30);
+  }, [open]);
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [messages, loading, open]);
 
   const send = async (text: string) => {
     const trimmed = text.trim();
@@ -154,18 +154,19 @@ export function ChatBot({ hideOverId }: {
       const headers: Record<string, string> = { 'Content-Type': 'application/json' };
       const token = await user?.getIdToken().catch(() => null);
       if (token) headers.Authorization = `Bearer ${token}`;
+      const student = me && me.band !== null ? { name: me.firstName, band: me.band, criteria: me.criteria } : me ? { name: me.firstName } : undefined;
       const res = await fetch('/api/chat', {
         method: 'POST',
         headers,
-        body: JSON.stringify({ messages: newMessages }),
+        body: JSON.stringify({ messages: newMessages, student }),
       });
       const data = await res.json() as { reply?: string; error?: string };
       setMessages((prev) => [...prev, {
         role: 'assistant',
-        content: data.reply ?? data.error ?? 'Something went wrong.',
+        content: plain(data.reply ?? data.error ?? 'Sorry, I could not answer right now. Please try again in a moment.').trim(),
       }]);
     } catch {
-      setMessages((prev) => [...prev, { role: 'assistant', content: 'Network error. Please try again.' }]);
+      setMessages((prev) => [...prev, { role: 'assistant', content: 'Sorry, I could not answer right now. Please try again in a moment.' }]);
     } finally {
       setLoading(false);
     }
@@ -178,202 +179,173 @@ export function ChatBot({ hideOverId }: {
     inputRef.current?.focus();
   };
 
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
-      e.preventDefault();
-      send(input);
-    }
-  };
-
   // The keyboard shortcut still opens the assistant while the launcher is tucked away.
   const tucked = overBlock && !open;
 
-  // After the first answer, the questions not yet asked stay one tap away.
-  const followUps = SUGGESTIONS.filter((s) => !messages.some((m) => m.role === 'user' && m.content === s)).slice(0, 3);
+  const suggestions: { icon: LucideIcon; text: string }[] = [
+    me?.lowest
+      ? { icon: GraduationCap, text: `How do I raise my ${me.lowest.name.split(' ')[0].toLowerCase()} from ${me.lowest.score.toFixed(1)} to ${(me.lowest.score + 1 > 9 ? 9 : me.lowest.score + 1).toFixed(1)}?` }
+      : { icon: GraduationCap, text: 'How do I improve my band score?' },
+    { icon: Check, text: 'Check my sentence: "The graph show a increase."' },
+    { icon: ListTree, text: 'What is a good Task 2 essay structure?' },
+    { icon: GitCompareArrows, text: 'Difference between Task 1 and Task 2?' },
+  ];
+
+  const contextLine = me?.band != null
+    ? `Knows your reports · band ${me.band.toFixed(1)}${me.next ? `, next ${me.next.toFixed(1)}` : ''}`
+    : 'Ask about IELTS Writing';
+  const canSend = input.trim().length > 0 && !loading;
 
   return (
     <>
-      {/* Launcher: a labelled pill, a round close button while the window is open */}
-      <button
-        ref={toggleRef}
-        type="button"
-        onClick={() => setOpen((o) => !o)}
-        aria-expanded={open}
-        aria-controls="ielts-assistant"
-        aria-hidden={tucked || undefined}
-        tabIndex={tucked ? -1 : undefined}
-        className={cn(
-          'fixed bottom-4 right-4 z-[200] inline-flex h-13 items-center justify-center gap-2 rounded-full bg-[var(--ink-blue-solid)] text-white shadow-[0_12px_28px_-10px_rgba(79,70,229,0.7)] transition-[opacity,transform] hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] focus-visible:ring-offset-2 motion-reduce:transition-none sm:bottom-6 sm:right-6',
-          open ? 'w-13' : 'ai-launcher pl-4 pr-5',
-          tucked && 'pointer-events-none translate-y-4 opacity-0',
-        )}
-        aria-label={open ? 'Close IELTS assistant' : 'Open IELTS assistant'}
-      >
-        {open ? (
-          <X className="size-5" aria-hidden="true" />
-        ) : (
-          <>
-            <Sparkles className="size-5" aria-hidden="true" />
-            <span className="text-sm font-bold">Ask AI</span>
-            {assistantKey && showHints && (
-              <span className="hidden opacity-80 md:inline-flex" aria-hidden="true">
-                <ShortcutKeys code={assistantKey} compact />
-              </span>
-            )}
-          </>
-        )}
-      </button>
+      {/* Launcher: a dark pill, hidden while the panel is open */}
+      {!open && (
+        <button
+          ref={toggleRef}
+          type="button"
+          onClick={() => setOpen(true)}
+          aria-expanded={false}
+          aria-controls="ielts-assistant"
+          aria-hidden={tucked || undefined}
+          tabIndex={tucked ? -1 : undefined}
+          aria-label="Open IELTS assistant"
+          className={cn(
+            'fixed bottom-[24px] right-[24px] z-50 flex h-[48px] cursor-pointer items-center gap-[8px] rounded-full border-0 bg-ds-fab pl-[14px] pr-[18px] font-sans text-[14px] font-bold text-white shadow-[var(--ds-shadow-fab)] transition-[background-color,opacity,transform] hover:bg-ds-fab-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-primary focus-visible:ring-offset-2 motion-reduce:transition-none dark:border dark:border-solid dark:border-ds-border max-sm:bottom-[16px] max-sm:right-[16px]',
+            tucked && 'pointer-events-none translate-y-4 opacity-0',
+          )}
+        >
+          <Sparkles className="size-[20px] fill-ds-lime text-ds-lime" aria-hidden="true" />
+          Ask AI
+          {assistantKey && showHints && (
+            <kbd aria-hidden="true" className="hidden rounded-[5px] border border-[#3A3A5C] px-[5px] py-[1px] font-mono text-[11px] font-normal text-[#B9B9CF] md:inline">
+              {compactShortcut(assistantKey)}
+            </kbd>
+          )}
+        </button>
+      )}
 
-      {/* Chat window */}
+      {/* Panel */}
       {open && (
         <div
           id="ielts-assistant"
           role="dialog"
-          aria-label="IELTS assistant"
-          onKeyDown={(e) => {
-            if (e.key === 'Escape') {
-              e.stopPropagation();
-              close();
-            }
-          }}
-          className="fixed bottom-[5.25rem] right-4 z-[200] flex h-[min(42rem,calc(100dvh-7rem))] w-[400px] max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-[22px] border border-[var(--border-color)] bg-[var(--bg-card)] shadow-[0_24px_60px_-16px_rgba(20,19,43,0.35)] sm:bottom-24 sm:right-6"
+          aria-label="IELTS Writing assistant"
+          className="fixed bottom-[24px] right-[24px] top-[24px] z-[60] flex w-[400px] max-w-[calc(100vw-48px)] flex-col overflow-hidden rounded-[18px] border border-ds-border bg-ds-raised font-sans text-ds-ink shadow-[var(--ds-shadow-panel)] max-sm:bottom-[12px] max-sm:right-[12px] max-sm:top-[12px] max-sm:max-w-[calc(100vw-24px)]"
         >
-          {/* Header */}
-          <div className="flex shrink-0 items-center gap-3 border-b border-[var(--border-color)] px-4 py-3.5">
-            <AssistantMark className="size-10 rounded-xl" />
+          <div className="flex shrink-0 items-center gap-[12px] border-b border-ds-border-soft px-[16px] pb-[14px] pt-[16px]">
+            <span aria-hidden="true" className="grid size-[38px] shrink-0 place-items-center rounded-[11px] bg-[#14142B] dark:bg-ds-bg">
+              <Sparkles className="size-[20px] fill-ds-lime text-ds-lime" />
+            </span>
             <div className="min-w-0 flex-1">
-              <p className="text-[0.9375rem] font-bold leading-tight text-[var(--text-primary)]">IELTS assistant</p>
-              <p className="text-xs text-[var(--text-secondary)]">Ask about Writing</p>
+              <div className="text-[15px] font-extrabold">IELTS Writing assistant</div>
+              <div className="truncate text-[12px] text-ds-subtle">{contextLine}</div>
             </div>
-            {messages.length > 0 && (
-              <button
-                type="button"
-                onClick={newChat}
-                disabled={loading}
-                aria-label="Start a new chat"
-                title="New chat"
-                className="grid size-9 cursor-pointer place-items-center rounded-lg border border-[var(--border-color)] bg-transparent text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] disabled:cursor-default disabled:opacity-50"
-              >
-                <Plus className="size-4" aria-hidden="true" />
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={newChat}
+              disabled={loading}
+              title="New chat"
+              aria-label="Start a new chat"
+              className="grid size-[32px] cursor-pointer place-items-center rounded-[8px] border-0 bg-transparent text-ds-subtle transition-colors hover:bg-ds-nav-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-primary disabled:cursor-default disabled:opacity-50"
+            >
+              <SquarePen className="size-[19px]" aria-hidden="true" />
+            </button>
             <button
               type="button"
               onClick={close}
+              title="Close (Esc)"
               aria-label="Close IELTS assistant"
-              className="grid size-9 cursor-pointer place-items-center rounded-lg border border-[var(--border-color)] bg-transparent text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+              className="grid size-[32px] cursor-pointer place-items-center rounded-[8px] border-0 bg-transparent text-ds-subtle transition-colors hover:bg-ds-nav-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-primary"
             >
-              <X className="size-4" aria-hidden="true" />
+              <X className="size-[20px]" aria-hidden="true" />
             </button>
           </div>
 
-          {/* Messages */}
-          <div className="flex flex-1 flex-col gap-4 overflow-y-auto px-4 py-4" aria-live="polite">
-            {messages.length === 0 ? (
-              <>
-                <div className="flex gap-2.5">
-                  <AssistantMark className="mt-0.5 size-7 rounded-lg" />
-                  <p className="text-[0.9375rem] leading-relaxed text-[var(--text-primary)]">
-                    Hi! I'm your IELTS Writing assistant. Ask me about essay structure, vocabulary, grammar, or band
-                    scores.
-                  </p>
+          <div ref={scrollRef} aria-live="polite" className="flex flex-1 flex-col gap-[12px] overflow-y-auto p-[16px]">
+            {messages.length === 0 && (
+              <div className="flex flex-col gap-[14px]">
+                <div className="text-[15px] leading-[1.55] text-ds-ai-text">
+                  Hi{me?.firstName ? ` ${me.firstName}` : ''}! Ask me about essay structure, vocabulary, grammar or band scores. I can also check a sentence for you.
                 </div>
-                <div>
-                  <p className="mb-2 text-xs font-semibold text-[var(--text-secondary)]">Try asking</p>
-                  <div className="flex flex-wrap gap-2">
-                    {SUGGESTIONS.map((s) => (
-                      <button
-                        key={s}
-                        type="button"
-                        onClick={() => send(s)}
-                        className="cursor-pointer rounded-full border border-brand-200 bg-brand-50 px-3 py-2 text-left text-[0.8125rem] font-semibold text-[var(--ink-blue)] transition-colors hover:bg-brand-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] dark:border-brand-800 dark:bg-brand-900/20 dark:text-brand-300 dark:hover:bg-brand-900/40"
-                      >
-                        {s}
-                      </button>
-                    ))}
+                {me?.lowest && (
+                  <div className="rounded-[12px] bg-ds-primary-tint px-[14px] py-[12px] text-[13px] leading-[1.5] text-ds-ai-suggest-text">
+                    <b>Suggested for you:</b> your lowest criterion is {me.lowest.name} ({me.lowest.score.toFixed(1)}).
                   </div>
-                </div>
-              </>
-            ) : (
-              messages.map((m, i) =>
-                m.role === 'user' ? (
-                  <div key={i} className="flex justify-end">
-                    <div className="max-w-[80%] rounded-2xl rounded-br-md bg-[var(--ink-blue-solid)] px-3.5 py-2.5 text-sm leading-relaxed text-white [overflow-wrap:anywhere]">
-                      {m.content}
-                    </div>
-                  </div>
-                ) : (
-                  <div key={i} className="flex gap-2.5">
-                    <AssistantMark className="mt-0.5 size-7 rounded-lg" />
-                    <div className="min-w-0 flex-1 text-[0.9375rem] leading-relaxed text-[var(--text-primary)] [overflow-wrap:anywhere]">
-                      {renderMarkdown(m.content)}
-                    </div>
-                  </div>
-                ),
-              )
-            )}
-
-            {loading && (
-              <div className="flex gap-2.5" role="status" aria-label="The assistant is writing">
-                <AssistantMark className="size-7 rounded-lg" />
-                <div className="flex items-center gap-1 pt-2.5">
-                  {[0, 150, 300].map((d) => (
-                    <span
-                      key={d}
-                      className="size-1.5 animate-bounce rounded-full bg-[var(--text-secondary)] motion-reduce:animate-none"
-                      style={{ animationDelay: `${d}ms` }}
-                    />
+                )}
+                <div className="text-[12px] font-bold uppercase tracking-[0.05em] text-ds-faint">Try asking</div>
+                <div className="flex flex-col gap-[6px]">
+                  {suggestions.map(({ icon: Icon, text }) => (
+                    <button
+                      key={text}
+                      type="button"
+                      onClick={() => send(text)}
+                      className="flex cursor-pointer items-center gap-[10px] rounded-[10px] border border-ds-border bg-ds-surface px-[12px] py-[10px] text-left font-[inherit] text-[14px] font-medium text-ds-ink transition-colors hover:border-ds-primary hover:bg-ds-primary-tint focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-primary"
+                    >
+                      <Icon className="size-[18px] shrink-0 text-ds-primary-text" aria-hidden="true" />
+                      {text}
+                    </button>
                   ))}
                 </div>
               </div>
             )}
-            <div ref={bottomRef} />
-          </div>
-
-          {/* Input */}
-          <div className="shrink-0 border-t border-[var(--border-color)] px-3.5 pb-3 pt-3">
-            {messages.length > 0 && !loading && followUps.length > 0 && (
-              <div className="mb-2.5 flex flex-wrap gap-1.5">
-                {followUps.map((s) => (
-                  <button
-                    key={s}
-                    type="button"
-                    onClick={() => send(s)}
-                    className="cursor-pointer rounded-full border border-brand-200 bg-brand-50 px-2.5 py-1.5 text-xs font-semibold text-[var(--ink-blue)] transition-colors hover:bg-brand-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] dark:border-brand-800 dark:bg-brand-900/20 dark:text-brand-300 dark:hover:bg-brand-900/40"
-                  >
-                    {s}
-                  </button>
-                ))}
+            {messages.map((m, i) => (
+              <div key={i} className={cn('flex', m.role === 'user' ? 'justify-end' : 'justify-start')}>
+                <div
+                  className={cn(
+                    'max-w-[85%] whitespace-pre-wrap text-pretty rounded-[14px] px-[13px] py-[10px] text-[14px] leading-[1.55] [overflow-wrap:anywhere]',
+                    m.role === 'user' ? 'bg-ds-primary text-white' : 'bg-ds-chip-2 text-ds-ink',
+                  )}
+                >
+                  {m.role === 'user' ? m.content : plain(m.content)}
+                </div>
+              </div>
+            ))}
+            {loading && (
+              <div role="status" className="flex items-center gap-[8px] text-[13px] text-ds-subtle">
+                <MoreHorizontal className="size-[18px] text-ds-primary-text" aria-hidden="true" />
+                Thinking…
               </div>
             )}
-            <div className="flex items-end gap-2 rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-card)] py-2 pl-4 pr-2 focus-within:border-[var(--ink-blue)] focus-within:ring-2 focus-within:ring-[var(--ink-blue)]/25">
-              <textarea name="message-to-ielts-assistant" autoComplete="off"
+          </div>
+
+          <div className="shrink-0 border-t border-ds-border-soft px-[14px] pb-[14px] pt-[12px]">
+            <div className="flex items-end gap-[8px] rounded-[14px] border-[1.5px] border-solid border-ds-input-border bg-ds-surface py-[6px] pl-[12px] pr-[6px] focus-within:border-ds-primary">
+              <textarea
+                name="message-to-ielts-assistant"
+                autoComplete="off"
                 ref={inputRef}
                 rows={1}
                 value={input}
                 onChange={(e) => {
                   setInput(e.target.value);
                   e.target.style.height = 'auto';
-                  e.target.style.height = Math.min(e.target.scrollHeight, 96) + 'px';
+                  e.target.style.height = Math.min(e.target.scrollHeight, 120) + 'px';
                 }}
-                onKeyDown={handleKeyDown}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && !e.shiftKey) {
+                    e.preventDefault();
+                    send(input);
+                  }
+                }}
                 placeholder="Ask about IELTS Writing…"
                 aria-label="Message to IELTS assistant"
-                className="min-h-6 max-h-24 flex-1 resize-none self-center overflow-hidden bg-transparent text-[0.9375rem] leading-relaxed text-[var(--text-primary)] outline-none placeholder:text-[var(--text-secondary)]"
+                className="max-h-[120px] flex-1 resize-none border-0 bg-transparent py-[6px] font-[inherit] text-[14px] leading-[1.5] text-ds-ink outline-none placeholder:text-ds-faint"
               />
               <button
                 type="button"
                 onClick={() => send(input)}
-                disabled={!input.trim() || loading}
+                disabled={!canSend}
+                title="Send"
                 aria-label="Send message"
-                className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-xl border-0 bg-[var(--ink-blue-solid)] text-white transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-40"
+                className={cn(
+                  'grid size-[36px] shrink-0 place-items-center rounded-[10px] border-0 text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-primary focus-visible:ring-offset-2',
+                  canSend ? 'cursor-pointer bg-ds-primary hover:bg-ds-primary-hover' : 'cursor-not-allowed bg-ds-send-off',
+                )}
               >
-                <Send className="size-[1.0625rem]" aria-hidden="true" />
+                <ArrowUp className="size-[19px]" aria-hidden="true" />
               </button>
             </div>
-            <p className="mt-2 text-center text-[0.6875rem] text-[var(--text-secondary)]">
-              AI can make mistakes. Enter to send, Shift+Enter for a new line.
-            </p>
+            <div className="mt-[8px] text-center text-[11px] text-ds-faint">AI can make mistakes. Enter to send, Shift+Enter for a new line.</div>
           </div>
         </div>
       )}
