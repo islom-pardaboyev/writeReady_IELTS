@@ -917,6 +917,15 @@ html.dark [data-exam-look][data-contrast="yellow"] .exam-answer {
   caret-color: #ffff00;
 }
 
+/* Selected text on the exam screens: white on the real test's blue
+   (measured #204aa9), in the question and in the answer box, in every
+   contrast. The rest of the site keeps its own light blue. */
+[data-exam-look] ::selection,
+[data-exam-look]::selection {
+  background-color: #204aa9;
+  color: #ffffff;
+}
+
 /* Highlight and notes on the question (src/components/writing/exam/Highlightable.tsx).
    Black text on yellow in every contrast, as on the real test. A noted
    highlight is underlined too, so it reads as "click me". */

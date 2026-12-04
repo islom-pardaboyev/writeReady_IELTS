@@ -40,7 +40,7 @@ const MOCK_STEPS: TourStep[] = [
   },
   {
     title: "The question",
-    body: "Read the task and the chart here. Select words and right-click to highlight them or add a note, as on the real test.",
+    body: "Read the task and the chart here. Select words and right-click to highlight them or add a note, as on the real test. Right-click a highlight to clear it.",
     place: "right",
     target: "question",
   },
@@ -79,7 +79,7 @@ const OPTIONS: TourStep = MOCK_STEPS.find((s) => s.target === "options")!;
 const DIVIDER: TourStep = MOCK_STEPS.find((s) => s.target === "divider")!;
 const question = (body: string): TourStep => ({ title: "The question", body, place: "right", target: "question" });
 const words = (body: string): TourStep => ({ title: "Word count", body, place: "above", target: "words" });
-const MARKING = "Select words and right-click to highlight them or add a note.";
+const MARKING = "Select words and right-click to highlight them or add a note. Right-click a highlight to clear it.";
 
 const PRACTICE_STEPS: TourStep[] = [
   intro("Practice"),

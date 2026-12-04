@@ -3,8 +3,10 @@ import { Highlighter, StickyNote, Eraser, X } from "lucide-react";
 
 /*
  * Highlight and notes on the question, as on the real computer test: select
- * words, right-click, and choose Highlight or Notes. Right-click a highlight
- * to clear it; click a note's words to read or change it.
+ * words, right-click, and choose Highlight or Notes. To remove them,
+ * right-click a highlight (or select highlighted words and right-click) and
+ * choose Clear, or Clear all for every highlight on the question. Click a
+ * note's words to read or change it.
  *
  * The browser's Custom Highlight API colours the text without touching the
  * page's HTML (React owns that HTML), so a highlight is kept as character
@@ -73,6 +75,9 @@ function caretAt(x: number, y: number): { node: Node; offset: number } | null {
 type Menu =
   | { kind: "selection"; x: number; y: number; start: number; end: number }
   | { kind: "mark"; x: number; y: number; id: string };
+
+/** Marks that share at least one character with start..end. */
+const overlapping = (list: Mark[], start: number, end: number) => list.filter((m) => m.start < end && m.end > start);
 
 const menuItem =
   "flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-[15px] text-black hover:bg-[#e6e6e6] focus-visible:bg-[#e6e6e6] focus-visible:outline-none";
@@ -194,6 +199,24 @@ export function Highlightable({ id, children }: { id: string; children: ReactNod
     setNoteFor(null);
   };
 
+  /** Clear on a selection: every highlight the selected words touch. */
+  const clearSelected = () => {
+    if (menu?.kind !== "selection") return;
+    const { start, end } = menu;
+    setMarks((list) => list.filter((m) => !(m.start < end && m.end > start)));
+    window.getSelection()?.removeAllRanges();
+    setMenu(null);
+    setNoteFor(null);
+  };
+
+  /** Clear all: every highlight and note on this question. */
+  const clearAll = () => {
+    setMarks(() => []);
+    window.getSelection()?.removeAllRanges();
+    setMenu(null);
+    setNoteFor(null);
+  };
+
   const saveNote = () => {
     if (!noteFor) return;
     const text = draft.trim();
@@ -251,7 +274,7 @@ export function Highlightable({ id, children }: { id: string; children: ReactNod
           role="menu"
           aria-label={menu.kind === "selection" ? "Mark the selected words" : "Highlighted words"}
           className="fixed z-[250] w-44 overflow-hidden rounded-[4px] border border-[#c1c1c1] bg-white py-1 shadow-lg"
-          style={place(menu.x, menu.y, 176, 90)}
+          style={place(menu.x, menu.y, 176, 170)}
         >
           {menu.kind === "selection" ? (
             <>
@@ -261,6 +284,16 @@ export function Highlightable({ id, children }: { id: string; children: ReactNod
               <button type="button" role="menuitem" className={menuItem} onClick={() => addMark(true)}>
                 <StickyNote aria-hidden="true" className="size-4" /> Notes
               </button>
+              {overlapping(marks, menu.start, menu.end).length > 0 && (
+                <button type="button" role="menuitem" className={menuItem} onClick={clearSelected}>
+                  <Eraser aria-hidden="true" className="size-4" /> Clear
+                </button>
+              )}
+              {marks.length > 0 && (
+                <button type="button" role="menuitem" className={menuItem} onClick={clearAll}>
+                  <Eraser aria-hidden="true" className="size-4" /> Clear all
+                </button>
+              )}
             </>
           ) : (
             <>
@@ -279,6 +312,11 @@ export function Highlightable({ id, children }: { id: string; children: ReactNod
               <button type="button" role="menuitem" className={menuItem} onClick={() => clearMark(menu.id)}>
                 <Eraser aria-hidden="true" className="size-4" /> Clear
               </button>
+              {marks.length > 1 && (
+                <button type="button" role="menuitem" className={menuItem} onClick={clearAll}>
+                  <Eraser aria-hidden="true" className="size-4" /> Clear all
+                </button>
+              )}
             </>
           )}
         </div>
