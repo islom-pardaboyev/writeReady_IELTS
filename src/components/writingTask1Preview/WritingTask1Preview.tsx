@@ -25,7 +25,7 @@ interface Props {
   zoomable?: boolean;
 }
 
-// Pictures that have already been drawn once this visit. The shuffle bag comes
+// Pictures that have already been drawn once this visit. The question picker comes
 // back round to the same chart, and the loader should not flash over one the
 // browser already has. These are the same strings task1Chart.ts caches, so
 // this holds references, not copies.

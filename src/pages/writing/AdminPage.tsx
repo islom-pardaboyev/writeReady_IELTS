@@ -29,6 +29,7 @@ import type { PaletteItem, PaletteSection } from "@/components/staff/CommandPale
 import { AdminLogin } from "./admin/AdminLogin";
 import { AdminHome } from "./admin/AdminHome";
 import { PromptsSection, type Prompt } from "./admin/PromptsSection";
+import { byNewest, giveEveryPromptTheArchiveField, loadWrittenCounts, poolFieldsOf } from "./admin/promptPool";
 import { UsersSection } from "./admin/UsersSection";
 import { LeaderboardSection } from "./admin/LeaderboardSection";
 import { PromoSection } from "./admin/PromoSection";
@@ -216,13 +217,17 @@ function AdminPanel() {
   const loadPrompts = useCallback(async () => {
     setPromptsLoading(true);
     try {
-      const [s1, s2] = await Promise.all([
-        getDocs(query(collection(db, "task1_reports"), orderBy("createdAt", "desc"))),
-        getDocs(query(collection(db, "task2_reports"), orderBy("createdAt", "desc"))),
+      // Not ordered by the database: a where/orderBy on createdAt would skip a
+      // question without one, and every question must get its archive field.
+      const [s1, s2, written] = await Promise.all([
+        getDocs(collection(db, "task1_reports")),
+        getDocs(collection(db, "task2_reports")),
+        loadWrittenCounts(db),
       ]);
       // Thumbnails only — the full chart is fetched when a prompt is opened.
-      setTask1(s1.docs.map((d) => ({ id: d.id, thumb: d.data().thumb ?? "", report: d.data().report ?? "" })));
-      setTask2(s2.docs.map((d) => ({ id: d.id, report: d.data().report ?? "" })));
+      setTask1(s1.docs.map((d) => ({ id: d.id, thumb: d.data().thumb ?? "", report: d.data().report ?? "", ...poolFieldsOf(d), written: written[d.id] ?? 0 })).sort(byNewest));
+      setTask2(s2.docs.map((d) => ({ id: d.id, report: d.data().report ?? "", ...poolFieldsOf(d), written: written[d.id] ?? 0 })).sort(byNewest));
+      giveEveryPromptTheArchiveField(db, [...s1.docs, ...s2.docs]).catch((e) => console.error("Could not mark the prompts as active:", e));
       setPromptsLoaded(true);
       setListFailed(false);
       markFailed("prompts", false);

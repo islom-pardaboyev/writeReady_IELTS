@@ -364,12 +364,33 @@ service cloud.firestore {
     // written by the writing pages when a long enough essay is saved as a PDF
     // (src/lib/activity.ts). It only feeds the student's own dashboard streak,
     // so the student may write it; the rules keep it to that one map.
+    //
+    // It also keeps { written: { <question id>: <ms> } }, the bank questions
+    // the student finished an essay on, so the writing pages stop giving
+    // them again (src/lib/questionPool.ts).
     match /activity/{uid} {
       allow read: if isSelf(uid);
       allow create, update: if isSelf(uid)
-        && request.resource.data.keys().hasOnly(['days', 'updatedAt'])
-        && request.resource.data.days is map
-        && request.resource.data.days.size() <= 4000;
+        && request.resource.data.keys().hasOnly(['days', 'updatedAt', 'written'])
+        && request.resource.data.get('days', {}) is map
+        && request.resource.data.get('days', {}).size() <= 4000
+        && request.resource.data.get('written', {}) is map
+        && request.resource.data.get('written', {}).size() <= 5000;
+    }
+
+    // How many times each bank question was written, for Admin → Prompts.
+    // A student may only add one, and only to a question that exists.
+    match /question_stats/{id} {
+      allow create: if isStudent()
+        && (exists(/databases/$(database)/documents/task1_reports/$(id))
+          || exists(/databases/$(database)/documents/task2_reports/$(id)))
+        && request.resource.data.keys().hasOnly(['count', 'lastAt'])
+        && request.resource.data.count == 1
+        && request.resource.data.lastAt == request.time;
+      allow update: if isStudent()
+        && request.resource.data.keys().hasOnly(['count', 'lastAt'])
+        && request.resource.data.count == resource.data.count + 1
+        && request.resource.data.lastAt == request.time;
     }
 
     // ── Drafts ────────────────────────────────────────────────────────────

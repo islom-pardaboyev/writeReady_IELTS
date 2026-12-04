@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { addDoc, collection, deleteDoc, doc, getDocs, query, updateDoc, where } from "firebase/firestore";
-import { FileText, ImagePlus, Loader2, Plus, Trash2, Upload } from "lucide-react";
+import { Archive, ArchiveRestore, FileText, ImagePlus, Loader2, Lock, LockOpen, Plus, Trash2, Upload } from "lucide-react";
 import { adminDb as db } from "@/firebase/adminConfig";
 import { compressChartFile, deleteTask1Chart, forgetTask1Chart, loadTask1Chart, saveTask1Chart } from "@/lib/task1Chart";
 import { bumpPromptsVersion } from "@/lib/promptCache";
@@ -18,8 +18,11 @@ import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { ListDetail, ListPane, RowList, ListRow, DetailView, DetailHeader } from "@/components/staff/ListDetail";
 import { EmptyState, Field, FileButton, LoadError, Notice, RowSkeletons, SearchField } from "@/components/staff/parts";
 import type { SectionProps, SetState } from "./types";
+import { Segmented, Tag } from "@/components/staff/kit";
+import { isNewQuestion } from "@/lib/questionPool";
+import { applyActiveLimit, loadActiveLimit, saveActiveLimit, setArchived, setLocked, type PoolFields } from "./promptPool";
 
-export interface Prompt { id: string; report: string; thumb?: string; /** Full chart, fetched when the prompt is opened. Not stored here. */ chart?: string }
+export interface Prompt extends PoolFields { id: string; report: string; thumb?: string; /** Full chart, fetched when the prompt is opened. Not stored here. */ chart?: string }
 
 // A chart may be uploaded as a PDF, which an <img> cannot render.
 function ChartPreview({ src, className, pdfHeight }: { src: string; className: string; pdfHeight: string }) {
@@ -43,6 +46,8 @@ const COPY = {
     empty: "Add the first essay question for Task 2 practice.",
   },
 } as const;
+
+const dateText = (at: number) => new Date(at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 
 export function PromptsSection({
   task,
@@ -80,6 +85,29 @@ export function PromptsSection({
   const [adding, setAdding] = useState(false);
   const [newError, setNewError] = useState("");
   const [preview, setPreview] = useState<string | null>(null);
+  // Active questions are the ones students get; archived ones stay for sample pages and old reports.
+  const [view, setView] = useState<"active" | "archived">("active");
+  const [busy, setBusy] = useState(false);
+  const [limit, setLimit] = useState<number | null>(null);
+  const [limitOpen, setLimitOpen] = useState(false);
+  const [limitDraft, setLimitDraft] = useState("");
+  const [limitSaving, setLimitSaving] = useState(false);
+  const [limitError, setLimitError] = useState("");
+
+  useEffect(() => {
+    loadActiveLimit(db).then(setLimit, () => setLimit(0));
+  }, []);
+
+  const activeCount = list.filter((p) => !p.archived).length;
+  const archivedCount = list.length - activeCount;
+
+  /** After a question joins the active pool, archive the oldest if a limit is set, and say so. */
+  const keepToLimit = async (next: Prompt[]): Promise<string> => {
+    const archivedIds = await applyActiveLimit(db, task, next, limit ?? undefined);
+    if (archivedIds.length === 0) return "";
+    setList((prev) => prev.map((p) => (archivedIds.includes(p.id) ? { ...p, archived: true } : p)));
+    return ` The active limit is ${limit}, so the ${archivedIds.length === 1 ? "oldest question was" : `${archivedIds.length} oldest questions were`} archived.`;
+  };
 
   const selected = list.find((p) => p.id === selectedId) ?? null;
 
@@ -125,8 +153,8 @@ export function PromptsSection({
   }, [intent]);
 
   const filtered = useMemo(
-    () => list.filter((p) => p.report.toLowerCase().includes(search.toLowerCase())),
-    [list, search],
+    () => list.filter((p) => (view === "archived") === !!p.archived && p.report.toLowerCase().includes(search.toLowerCase())),
+    [list, search, view],
   );
 
   const dirty = !!selected && (draftReport !== selected.report || (hasImage && draftImage !== (selected.chart ?? "")));
@@ -145,15 +173,20 @@ export function PromptsSection({
         return;
       }
       const data = hasImage
-        ? { thumb: newThumb, report: newReport, createdAt: new Date() }
-        : { report: newReport, createdAt: new Date() };
+        ? { thumb: newThumb, report: newReport, createdAt: new Date(), archived: false }
+        : { report: newReport, createdAt: new Date(), archived: false };
       const ref = await addDoc(collection(db, copy.collection), data);
       if (hasImage) await saveTask1Chart(db, ref.id, newImage);
       await markPromptsChanged();
       const created: Prompt = hasImage
-        ? { id: ref.id, chart: newImage, thumb: newThumb, report: newReport }
-        : { id: ref.id, report: newReport };
+        ? { id: ref.id, chart: newImage, thumb: newThumb, report: newReport, createdAt: Date.now(), archived: false, written: 0 }
+        : { id: ref.id, report: newReport, createdAt: Date.now(), archived: false, written: 0 };
       setList((p) => [created, ...p]);
+      setView("active");
+      const limited = await keepToLimit([created, ...list]).catch((e) => {
+        console.error("Could not apply the active limit:", e);
+        return "";
+      });
       setNewImage("");
       setNewThumb("");
       setNewReport("");
@@ -161,7 +194,7 @@ export function PromptsSection({
       setDraftImage(created.chart ?? "");
       setDraftThumb(created.thumb ?? "");
       setDraftReport(created.report);
-      setNotice({ tone: "success", text: "Prompt added. Students can get it from now on." });
+      setNotice({ tone: "success", text: `Prompt added. Students can get it from now on.${limited}` });
     } catch (e) {
       console.error(e);
       setNewError("Could not add the prompt. Try again.");
@@ -195,7 +228,7 @@ export function PromptsSection({
 
   const remove = async () => {
     if (!selected) return;
-    if (!(await confirm(`Delete this ${copy.singular}? Students will stop getting it. This cannot be undone.`, { title: "Delete prompt?", destructive: true, confirmLabel: "Delete" }))) return;
+    if (!(await confirm(`Delete this ${copy.singular}? This cannot be undone. Sample answer pages and reports that use it lose their question. To only stop giving it to students, archive it instead.`, { title: "Delete prompt?", destructive: true, confirmLabel: "Delete" }))) return;
     await deleteDoc(doc(db, copy.collection, selected.id));
     await markPromptsChanged();
     if (hasImage) {
@@ -204,6 +237,88 @@ export function PromptsSection({
     }
     setList((p) => p.filter((t) => t.id !== selected.id));
     setSelectedId(null);
+  };
+
+  const toggleArchived = async () => {
+    if (!selected) return;
+    const archive = !selected.archived;
+    setBusy(true);
+    setNotice(null);
+    try {
+      const patch = await setArchived(db, task, selected.id, archive);
+      const next = list.map((p) => (p.id === selected.id ? { ...p, ...patch } : p));
+      setList(next);
+      setView(archive ? "archived" : "active");
+      const limited = archive ? "" : await keepToLimit(next);
+      setNotice({
+        tone: "success",
+        text: archive
+          ? "Archived. Students no longer get it; sample pages and old reports still show it."
+          : `Back in the active list. Students get it again, shown as a new question for two weeks.${limited}`,
+      });
+    } catch (e) {
+      console.error(e);
+      setNotice({ tone: "error", text: "Could not change it. Try again." });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const toggleLocked = async () => {
+    if (!selected) return;
+    const lock = !selected.locked;
+    setBusy(true);
+    setNotice(null);
+    try {
+      await setLocked(db, task, selected.id, lock);
+      setList((prev) => prev.map((p) => (p.id === selected.id ? { ...p, locked: lock } : p)));
+      setNotice({ tone: "success", text: lock ? "Locked. The active limit never archives it." : "Unlocked. The active limit may archive it when it is among the oldest." });
+    } catch (e) {
+      console.error(e);
+      setNotice({ tone: "error", text: "Could not change it. Try again." });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const openLimit = () => {
+    setLimitDraft(limit ? String(limit) : "");
+    setLimitError("");
+    setLimitOpen(true);
+  };
+
+  const saveLimit = async () => {
+    const text = limitDraft.trim();
+    const value = text === "" ? 0 : Number(text);
+    if (!Number.isInteger(value) || value < 0 || (value > 0 && value < 20)) {
+      setLimitError("Write a whole number of at least 20, or leave it empty for no limit.");
+      return;
+    }
+    setLimitSaving(true);
+    setLimitError("");
+    try {
+      await saveActiveLimit(db, value);
+      setLimit(value);
+      setLimitOpen(false);
+      if (value > 0) {
+        const extra = activeCount - value;
+        if (extra > 0) {
+          const ok = await confirm(
+            `There are ${activeCount} active ${copy.title.toLowerCase()}. Archive the ${extra} oldest unlocked ones now? From now on, adding a question archives the oldest one.`,
+            { title: "Archive the oldest now?", confirmLabel: `Archive ${extra}` },
+          );
+          if (ok) {
+            const archivedIds = await applyActiveLimit(db, task, list, value);
+            setList((prev) => prev.map((p) => (archivedIds.includes(p.id) ? { ...p, archived: true } : p)));
+          }
+        }
+      }
+    } catch (e) {
+      console.error(e);
+      setLimitError("Could not save the limit. Try again.");
+    } finally {
+      setLimitSaving(false);
+    }
   };
 
   const uploadTo = async (file: File, set: (full: string, thumb: string) => void) => {
@@ -224,13 +339,37 @@ export function PromptsSection({
   const listPane = (
     <ListPane
       title={copy.title}
-      count={list.length}
+      count={activeCount}
       action={
         <Button size="sm" onClick={() => guard(startNew)}>
           <Plus aria-hidden="true" /> New
         </Button>
       }
-      toolbar={<SearchField value={search} onChange={setSearch} placeholder="Search questions…" label={`Search ${copy.title}`} inputRef={searchRef} />}
+      toolbar={
+        <>
+          <Segmented
+            label="Which questions"
+            size="sm"
+            value={view}
+            onChange={setView}
+            className="self-start"
+            options={[
+              { value: "active", label: `Active ${activeCount}` },
+              { value: "archived", label: `Archived ${archivedCount}` },
+            ]}
+          />
+          <SearchField value={search} onChange={setSearch} placeholder="Search questions…" label={`Search ${copy.title}`} inputRef={searchRef} />
+        </>
+      }
+      footer={
+        <div className="flex items-center justify-between gap-3 text-[12.5px] text-[var(--text-secondary)]">
+          <span>
+            Active limit:{" "}
+            <span className="font-medium text-[var(--text-primary)]">{limit === null ? "…" : limit > 0 ? `${limit}, oldest archived first` : "Off"}</span>
+          </span>
+          <Button variant="ghost" size="sm" onClick={openLimit} disabled={limit === null}>Change</Button>
+        </div>
+      }
     >
       {loading && list.length === 0 ? (
         <RowSkeletons />
@@ -241,6 +380,8 @@ export function PromptsSection({
           <EmptyState icon={FileText} title="No matching prompts" action={<Button variant="outline" size="sm" onClick={() => setSearch("")}>Clear search</Button>}>
             Nothing contains “{search}”.
           </EmptyState>
+        ) : view === "archived" ? (
+          <EmptyState icon={Archive} title="Nothing archived">Archived questions stay here. Students do not get them, but sample pages and old reports still show them.</EmptyState>
         ) : (
           <EmptyState icon={FileText} title="No prompts yet">{copy.empty}</EmptyState>
         )
@@ -255,7 +396,18 @@ export function PromptsSection({
                   <span className="h-10 w-14 shrink-0 rounded-md bg-[var(--bg-subtle)]" />
                 )
               )}
-              <span className="line-clamp-2 min-w-0 flex-1 text-sm text-[var(--text-primary)]">{p.report}</span>
+              <span className="min-w-0 flex-1">
+                <span className="line-clamp-2 text-sm text-[var(--text-primary)]">{p.report}</span>
+                <span className="mt-1 flex flex-wrap items-center gap-1.5 text-[11.5px] text-[var(--ad-faint)]">
+                  {!p.archived && isNewQuestion(p) && <Tag tone="plan">New</Tag>}
+                  {p.locked && (
+                    <span className="inline-flex items-center gap-0.5" title="Locked: the active limit never archives it">
+                      <Lock size={11} aria-hidden="true" /> Locked
+                    </span>
+                  )}
+                  <span className="tabular-nums">Written {p.written ?? 0}×</span>
+                </span>
+              </span>
             </ListRow>
           ))}
         </RowList>
@@ -324,11 +476,30 @@ export function PromptsSection({
       >
         <DetailHeader
           title={copy.singular}
-          meta={`Number ${index + 1} of ${list.length}, newest first`}
+          badges={
+            <>
+              {selected.archived ? <Tag>Archived</Tag> : <Tag tone="success">Active</Tag>}
+              {!selected.archived && isNewQuestion(selected) && <Tag tone="plan">New</Tag>}
+              {selected.locked && <Tag tone="warning">Locked</Tag>}
+            </>
+          }
+          meta={[
+            selected.createdAt ? `Added ${dateText(selected.createdAt)}` : `Number ${index + 1} of ${list.length}, newest first`,
+            selected.activatedAt ? `back from the archive ${dateText(selected.activatedAt)}` : "",
+            `written ${selected.written ?? 0} ${selected.written === 1 ? "time" : "times"}`,
+          ].filter(Boolean).join(" · ")}
           actions={
-            <Button variant="dangerOutline" size="sm" onClick={remove}>
-              <Trash2 aria-hidden="true" /> Delete
-            </Button>
+            <>
+              <Button variant="outline" size="sm" onClick={toggleLocked} disabled={busy}>
+                {selected.locked ? <LockOpen aria-hidden="true" /> : <Lock aria-hidden="true" />} {selected.locked ? "Unlock" : "Lock"}
+              </Button>
+              <Button variant="outline" size="sm" onClick={toggleArchived} disabled={busy}>
+                {selected.archived ? <ArchiveRestore aria-hidden="true" /> : <Archive aria-hidden="true" />} {selected.archived ? "Bring back" : "Archive"}
+              </Button>
+              <Button variant="dangerOutline" size="sm" onClick={remove} disabled={busy}>
+                <Trash2 aria-hidden="true" /> Delete
+              </Button>
+            </>
           }
         />
         {notice && <Notice tone={notice.tone} className="mt-5">{notice.text}</Notice>}
@@ -387,6 +558,30 @@ export function PromptsSection({
         <DialogContent className="max-w-5xl p-3">
           <DialogTitle className="sr-only">Task 1 image</DialogTitle>
           {preview && <ChartPreview src={preview} pdfHeight="h-[82vh]" className="max-h-[82vh] w-full rounded-lg object-contain" />}
+        </DialogContent>
+      </Dialog>
+      <Dialog open={limitOpen} onOpenChange={(open) => { if (!open && !limitSaving) setLimitOpen(false); }}>
+        <DialogContent className="max-w-md">
+          <DialogTitle>Active limit</DialogTitle>
+          <p className="text-sm text-[var(--text-secondary)]">
+            The most questions students get, for Task 1 and for Task 2 each. When adding a question goes over it, the oldest unlocked one is archived. Leave it empty for no limit.
+          </p>
+          <Field label="Most active questions" htmlFor="active-limit">
+            <input
+              id="active-limit"
+              inputMode="numeric"
+              autoComplete="off"
+              placeholder="No limit"
+              value={limitDraft}
+              onChange={(e) => setLimitDraft(e.target.value)}
+              className="h-9 w-40 rounded-lg border border-[var(--ad-input)] bg-[var(--bg-card)] px-3 text-sm tabular-nums text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+            />
+          </Field>
+          {limitError && <Notice tone="error">{limitError}</Notice>}
+          <div className="flex justify-end gap-2">
+            <Button variant="ghost" onClick={() => setLimitOpen(false)} disabled={limitSaving}>Cancel</Button>
+            <Button onClick={saveLimit} loading={limitSaving}>Save</Button>
+          </div>
         </DialogContent>
       </Dialog>
       {dialog}

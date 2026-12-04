@@ -4,6 +4,7 @@ import { timingSafeEqual } from 'crypto';
 import { botApi, esc, TelegramError } from '../telegramApi.js';
 import { drawChart, pictureToChart } from './chart.js';
 import { readPost, ReadError, type AskModel, type ReadPost, type Visual } from './read.js';
+import { overLimit, readActiveLimit } from '../questionPoolRules.js';
 
 /**
  * New exam questions, from the admin's own Telegram channel into the bank.
@@ -26,7 +27,7 @@ import { readPost, ReadError, type AskModel, type ReadPost, type Visual } from '
  *      with @writeready_bot (reviewChatId) with ✅ Publish / ⏭ Skip.
  *
  * Publish saves it the way Admin → Prompts does: task1_reports or
- * task2_reports, the chart in task1_images, and a new promptsVersion so
+ * task2_reports (active, with `archived: false`; see questionPoolRules.ts), the chart in task1_images, and a new promptsVersion so
  * students' browsers fetch the list again (src/lib/promptCache.ts).
  *
  * The admin can reply to a preview: with a picture to use it as the chart
@@ -404,7 +405,7 @@ function readInboxPress(data: string | undefined): { action: 'publish' | 'skip';
   return m ? { action: m[1] === 'p' ? 'publish' : 'skip', id: m[2] } : null;
 }
 
-type Outcome = { label: string };
+type Outcome = { label: string; publishedTo?: string };
 
 async function applyPress(action: 'publish' | 'skip', id: string): Promise<Outcome> {
   const store = db();
@@ -432,14 +433,36 @@ async function applyPress(action: 'publish' | 'skip', id: string): Promise<Outco
     }
     const bankRef = store.collection(collection).doc();
     tx.create(bankRef, item.task === 'task1'
-      ? { report: item.question, thumb: item.thumb ?? '', createdAt: new Date(), source: 'telegram' }
-      : { report: item.question, createdAt: new Date(), source: 'telegram' });
+      ? { report: item.question, thumb: item.thumb ?? '', createdAt: new Date(), archived: false, source: 'telegram' }
+      : { report: item.question, createdAt: new Date(), archived: false, source: 'telegram' });
     if (item.task === 'task1') tx.set(store.collection(CHARTS).doc(bankRef.id), { data: item.chart, updatedAt: new Date() });
     // Students' browsers fetch the prompt list again (src/lib/promptCache.ts).
     tx.set(store.collection('config').doc('featureFlags'), { promptsVersion: String(Date.now()) }, { merge: true });
     tx.set(ref, { status: 'published', bankId: bankRef.id, publishedAt: now, updatedAt: now, chart: FieldValue.delete(), thumb: FieldValue.delete() }, { merge: true });
-    return { label: '✅ Published · students get it now' };
+    return { label: '✅ Published · students get it now', publishedTo: collection };
   });
+}
+
+/**
+ * Admin → Prompts can cap the active questions per task (activePromptLimit).
+ * A question published here counts too: archive the oldest unlocked ones that
+ * no longer fit, the same as adding one in the admin panel does. A failure
+ * only leaves the pool a little over the limit until the next add.
+ */
+async function keepToActiveLimit(collection: string): Promise<void> {
+  const store = db();
+  const flags = (await store.collection('config').doc('featureFlags').get()).data();
+  const limit = readActiveLimit(flags);
+  if (!limit) return;
+  const snap = await store.collection(collection).where('archived', '==', false).get();
+  const ms = (v: unknown) => (v && typeof v === 'object' && 'toMillis' in v && typeof v.toMillis === 'function' ? (v.toMillis() as number) : undefined);
+  const active = snap.docs.map((d) => ({ id: d.id, createdAt: ms(d.get('createdAt')), activatedAt: ms(d.get('activatedAt')), locked: d.get('locked') === true }));
+  const extra = overLimit(active, limit);
+  if (extra.length === 0) return;
+  const batch = store.batch();
+  for (const q of extra) batch.update(store.collection(collection).doc(q.id), { archived: true, archivedAt: new Date() });
+  batch.set(store.collection('config').doc('featureFlags'), { promptsVersion: String(Date.now()) }, { merge: true });
+  await batch.commit();
 }
 
 async function handlePress(cb: InboxCallback): Promise<boolean> {
@@ -459,6 +482,9 @@ async function handlePress(cb: InboxCallback): Promise<boolean> {
     console.error(`inbox: ${press.action} on ${press.id} failed:`, e);
     await answer('Something went wrong. Try again.');
     return true;
+  }
+  if (outcome.publishedTo) {
+    await keepToActiveLimit(outcome.publishedTo).catch((e) => console.error('inbox: could not apply the active limit:', e));
   }
   const snap = await db().collection(INBOX).doc(press.id).get().catch(() => null);
   const html = snap?.exists ? snap.get('review.buttonHtml') : undefined;

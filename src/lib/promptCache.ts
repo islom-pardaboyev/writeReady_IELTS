@@ -1,27 +1,35 @@
-import { collection, getDocs, type Firestore } from "firebase/firestore";
+import { collection, getDocs, query, where, type Firestore } from "firebase/firestore";
 import { loadFlags, writeFlags } from "./flags";
 
 /**
  * The writing prompts, kept in the browser between visits.
  *
  * Mock, Practice and Quick each need every Task 1 and Task 2 prompt to fill
- * their shuffle bags. Downloading both collections on every visit cost one
+ * their question pickers. Downloading both collections on every visit cost one
  * Firestore read per prompt per visit, which was most of the site's daily
  * reads (the Spark plan allows 50,000 a day, then stops serving). Now a visit
  * reads one small number, `promptsVersion` on config/featureFlags, and
  * downloads the prompts again only when the admin has changed them since.
  * A repeat visit is also faster: the list comes from the phone, not the network.
  *
- * Only the id and the question are kept, because that is all the writing
- * pages use. The thumbnail on each Task 1 prompt is for the admin list, so it
+ * Only active questions are kept: an archived one (Admin → Prompts) stays in
+ * the database for sample pages and old reports, but students no longer get
+ * it. Once the admin panel has given every question its `archived` field it
+ * sets `promptsArchiveReady`, and from then on only active ones are
+ * downloaded, so a bank that keeps growing does not make every visit heavier.
+ *
+ * Only the id, the question and its dates are kept, because that is all the
+ * writing pages use. The thumbnail on each Task 1 prompt is for the admin list, so it
  * stays out of the browser, and out of the report links built from a prompt.
  */
 
 interface PromptItem {
   id: string;
   report: string;
-  /** When the admin added it, in ms; the shuffle bags use it to mix old and new prompts. Absent on a prompt that predates the date. */
+  /** When the admin added it, in ms; the question picker (src/lib/questionPool.ts) uses it to favour new prompts. Absent on a prompt that predates the date. */
   createdAt?: number;
+  /** When it was last brought back from the archive, in ms. */
+  activatedAt?: number;
 }
 
 interface PromptLists {
@@ -29,7 +37,7 @@ interface PromptLists {
   task2: PromptItem[];
 }
 
-const KEY = "writeready.prompts.v2";
+const KEY = "writeready.prompts.v3";
 /** No version set yet (the admin has not changed a prompt since this shipped): trust a saved copy for a day. */
 const UNVERSIONED_MAX_AGE = 24 * 60 * 60 * 1000;
 /** Even with a matching version, fetch again after a week, in case a change was made some other way. */
@@ -83,16 +91,23 @@ function firestoreSource(db: Firestore): PromptSource {
       }
     },
     async fetchAll() {
-      const [t1, t2] = await Promise.all([
-        getDocs(collection(db, "task1_reports")),
-        getDocs(collection(db, "task2_reports")),
-      ]);
+      // Before the admin panel has marked every question, the field may be
+      // missing, and a where() would skip those: read all and filter here.
+      const ready = await loadFlags(db).then((f) => f.promptsArchiveReady === true, () => false);
+      const read = (name: string) =>
+        getDocs(ready ? query(collection(db, name), where("archived", "==", false)) : collection(db, name));
+      const [t1, t2] = await Promise.all([read("task1_reports"), read("task2_reports")]);
+      const ms = (v: unknown) => {
+        const t = v && typeof v === "object" && "toMillis" in v && typeof v.toMillis === "function" ? v.toMillis() : v instanceof Date ? v.getTime() : undefined;
+        return typeof t === "number" ? t : undefined;
+      };
       const pick = (docs: typeof t1.docs) =>
         docs.flatMap((d) => {
-          const { report, createdAt } = d.data();
-          if (typeof report !== "string" || !report.trim()) return [];
-          const at = createdAt?.toMillis?.() ?? (createdAt instanceof Date ? createdAt.getTime() : undefined);
-          return [{ id: d.id, report, ...(typeof at === "number" ? { createdAt: at } : {}) }];
+          const { report, createdAt, activatedAt, archived } = d.data();
+          if (archived === true || typeof report !== "string" || !report.trim()) return [];
+          const made = ms(createdAt);
+          const back = ms(activatedAt);
+          return [{ id: d.id, report, ...(made !== undefined ? { createdAt: made } : {}), ...(back !== undefined ? { activatedAt: back } : {}) }];
         });
       return { task1: pick(t1.docs), task2: pick(t2.docs) };
     },

@@ -9,7 +9,7 @@ import { doc, getDoc } from "firebase/firestore";
 import { loadPrompts } from "@/lib/promptCache";
 import type { EssayPdfTask } from "@/lib/essayPdf";
 import { loadEssayPdf } from "@/lib/pdfLoad";
-import { recordFinishedEssays } from "@/lib/activity";
+import { loadWrittenQuestions, recordFinishedEssays } from "@/lib/activity";
 import { useSingleRun } from "@/hooks/useSingleRun";
 import { PdfAgainButton, PdfSendingOverlay, pdfSentText } from "@/components/writing/PdfDelivery";
 import { fullscreenForWriting } from "@/lib/telegramWebApp";
@@ -42,7 +42,8 @@ import { ModalCard, ModalTitle, ModalDescription } from "@/components/ui/ModalCa
 import { ScoreTestDialog, type ScoreTestTask } from "@/components/writing/ScoreTestDialog";
 import { useScoreTest } from "@/lib/scoreTest";
 import { answerTextStyle, useWritingSettings } from "@/lib/writingSettings";
-import { ShuffleBag } from "@/lib/shuffleBag";
+import { QuestionPicker, isNewQuestion } from "@/lib/questionPool";
+import { NewQuestionLabel } from "@/components/writing/NewQuestionLabel";
 import { useTask1ChartState } from "@/lib/task1Chart";
 import { hasAccess } from "@/lib/reportAccess";
 import { allowFeedbackStart } from "@/lib/feedbackIntent";
@@ -53,11 +54,13 @@ interface Task1 {
   id: string;
   report: string;
   createdAt?: number;
+  activatedAt?: number;
 }
 interface Task2 {
-  id?: string;
+  id: string;
   report: string;
   createdAt?: number;
+  activatedAt?: number;
 }
 
 /**
@@ -164,10 +167,10 @@ function Quick({ source = "bank" }: { source?: QuickSource }) {
   );
   // Counts "New question" presses: each one starts the clock again from 0:00.
   const [questionRun, setQuestionRun] = useState(0);
-  const task1BagRef = useRef(new ShuffleBag<Task1>((t) => t.createdAt));
-  const task2BagRef = useRef(new ShuffleBag<Task2>((t) => t.createdAt));
+  const task1BagRef = useRef(new QuestionPicker<Task1>());
+  const task2BagRef = useRef(new QuestionPicker<Task2>());
   // Charts live in their own Firestore documents, so only the one on screen is
-  // fetched — the shuffle bag holds prompts, not pictures.
+  // fetched — the picker holds prompts, not pictures.
   const { src: task1Chart, status: chartStatus, retry: retryChart } = useTask1ChartState(db, task1);
 
   const minWords = selectedTaskType === 1 ? 150 : 250;
@@ -197,7 +200,10 @@ function Quick({ source = "bank" }: { source?: QuickSource }) {
       }
       try {
         // Saved in the browser between visits; see src/lib/promptCache.ts.
-        const { task1: t1Docs, task2: t2Docs } = await loadPrompts(db);
+        // With the questions this student already wrote, which come last.
+        const [{ task1: t1Docs, task2: t2Docs }, written] = await Promise.all([loadPrompts(db), loadWrittenQuestions(user.uid)]);
+        task1BagRef.current.setWritten(written);
+        task2BagRef.current.setWritten(written);
         task1BagRef.current.setItems(t1Docs);
         task2BagRef.current.setItems(t2Docs);
         setTask1(task1BagRef.current.next());
@@ -318,7 +324,7 @@ function Quick({ source = "bank" }: { source?: QuickSource }) {
     return runFinish(async () => {
       const tasks = pdfTasks(task);
       await savePdf(task, tasks);
-      recordFinishedEssays(user?.uid, tasks);
+      recordFinishedEssays(user?.uid, tasks.map((t) => ({ ...t, questionId: (t.taskNum === 1 ? task1 : task2)?.id })));
       setShowFeedbackModal(true);
     });
   };
@@ -557,7 +563,7 @@ function Quick({ source = "bank" }: { source?: QuickSource }) {
 
       {/* ── Part instructions ── */}
       <div className="exam-zoom mx-3 mt-4 shrink-0 rounded-[4px] border border-[#d5d5d5] bg-[#f1f2ec] px-4 py-3 text-base leading-snug text-black sm:mx-4 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100">
-        <p className="font-bold">Part {selectedTaskType}</p>
+        <p className="font-bold">Part {selectedTaskType}{isNewQuestion(selectedTaskType === 1 ? task1 : task2) && <NewQuestionLabel />}</p>
         <p className="mt-1">Write at least {minWords} words.{limit !== null && " When the clock reaches 0 you can keep writing."}</p>
       </div>
 
