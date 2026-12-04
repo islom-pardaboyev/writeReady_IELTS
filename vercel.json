@@ -35,7 +35,7 @@
     { "source": "/level-test", "destination": "/level-test/index.html" },
     { "source": "/questions/:task(task1|task2)/:slug([a-z0-9-]+)", "destination": "/questions/:task/:slug/index.html" },
 
-    { "source": "/((?!api/|@|src/|node_modules/|.*\\.[a-zA-Z0-9]+$).*)", "destination": "/api/not-found" }
+    { "source": "/((?!api/|_vercel/|@|src/|node_modules/|.*\\.[a-zA-Z0-9]+$).*)", "destination": "/api/not-found" }
   ],
   "headers": [
     {
