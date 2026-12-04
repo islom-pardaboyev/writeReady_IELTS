@@ -1,4 +1,5 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
+import { setCors } from '../cors.js';
 import { getFirestore } from 'firebase-admin/firestore';
 import { initFirebase, getUid, resolvePaidStatus } from '../shared.js';
 import { listArchive, loadArchived, pdfHistoryLimit } from '../reportArchive.js';
@@ -13,9 +14,7 @@ import { listArchive, loadArchived, pdfHistoryLimit } from '../reportArchive.js'
  * ended or shrunk loses the older downloads straight away.
  */
 export default async function handler(req: VercelRequest, res: VercelResponse) {
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+  setCors(req, res, 'POST, OPTIONS');
   res.setHeader('Cache-Control', 'no-store');
 
   if (req.method === 'OPTIONS') return res.status(200).end();

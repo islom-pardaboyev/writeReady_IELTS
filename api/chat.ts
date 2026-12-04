@@ -1,8 +1,10 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { createHash } from 'crypto';
+import { setCors } from './_lib/cors.js';
 import Anthropic from '@anthropic-ai/sdk';
 import { getFirestore } from 'firebase-admin/firestore';
 import { initFirebase, currentDayKey, getUid } from './_lib/shared.js';
+import { underGlobalCap } from './_lib/globalCap.js';
 import { recordAiUsage } from './_lib/aiUsage.js';
 
 // Claude Haiku 5.5: fast and cheap (about $0.0045 a message), and it uses the
@@ -26,6 +28,11 @@ const MAX_MESSAGE_CHARS = 4000;
 const MAX_HISTORY_CHARS = 12000;
 const VISITOR_DAILY_LIMIT = 10; // messages per day for a visitor who is not signed in, per IP address
 const STUDENT_DAILY_LIMIT = 150; // messages per day for a signed-in account
+// Site-wide ceilings per day (api/_lib/globalCap.ts), for someone using many
+// IP addresses or many accounts. At about 53 som a message, 500 visitor
+// messages is the most a stranger can cost in a day.
+const ALL_VISITORS_DAILY_LIMIT = 500;
+const ALL_MESSAGES_DAILY_LIMIT = 5000;
 
 /** The signed-in student, or null for a visitor. A missing, bad or expired token is a visitor, never an error. */
 async function signedInUid(req: VercelRequest): Promise<string | null> {
@@ -38,7 +45,8 @@ async function signedInUid(req: VercelRequest): Promise<string | null> {
   }
 }
 
-type DailyLimit = 'ok' | 'limit' | 'error';
+/** 'busy': the site-wide ceiling for today is reached, not this visitor's own. */
+type DailyLimit = 'ok' | 'limit' | 'busy' | 'error';
 
 /**
  * One counter per day: per account for a signed-in student, and per visitor
@@ -61,13 +69,17 @@ async function checkDailyLimit(req: VercelRequest, uid: string | null): Promise<
     const db = getFirestore();
     const ref = db.collection('chat_limits').doc(key);
     const dayKey = currentDayKey();
-    return await db.runTransaction(async (tx): Promise<DailyLimit> => {
+    const own = await db.runTransaction(async (tx): Promise<DailyLimit> => {
       const d = (await tx.get(ref)).data() as { dayKey?: string; count?: number } | undefined;
       const used = d?.dayKey === dayKey ? (d.count ?? 0) : 0;
       if (used >= limit) return 'limit';
       tx.set(ref, { dayKey, count: used + 1 });
       return 'ok';
     });
+    if (own !== 'ok') return own;
+    if (!uid && !(await underGlobalCap('chat_visitors', dayKey, ALL_VISITORS_DAILY_LIMIT))) return 'busy';
+    if (!(await underGlobalCap('chat_all', dayKey, ALL_MESSAGES_DAILY_LIMIT))) return 'busy';
+    return 'ok';
   } catch (e) {
     console.error('chat: could not check the daily limit, so no message was sent:', e);
     return 'error';
@@ -203,9 +215,7 @@ function studentContext(raw: unknown): string | null {
 }
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+  setCors(req, res, 'POST, OPTIONS');
 
   if (req.method === 'OPTIONS') return res.status(200).end();
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
@@ -241,6 +251,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const daily = await checkDailyLimit(req, uid);
   if (daily === 'error') {
     return res.status(503).json({ error: 'The assistant is busy right now. Please try again in a minute.' });
+  }
+  if (daily === 'busy') {
+    return res.status(429).json({
+      error: uid
+        ? 'The assistant has reached its limit for today. Please come back tomorrow.'
+        : 'The assistant is very busy today. Sign in (it\'s free) to keep chatting, or come back tomorrow.',
+    });
   }
   if (daily === 'limit') {
     return res.status(429).json({

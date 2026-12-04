@@ -10,7 +10,8 @@ export function AdminLogin({ onLogin }: { onLogin: (user: string) => void }) {
   const submit = async (login: string, password: string): Promise<string | null> => {
     try {
       // The server wants the owner's own signed-in session with the password
-      // (api/staff-login.ts): this page only opens for that account anyway.
+      // (api/staff-login.ts). Anyone may see this form; without that session
+      // the server refuses even the right password.
       const ownerToken = await auth.currentUser?.getIdToken().catch(() => null);
       const res = await fetch("/api/staff-login", {
         method: "POST",

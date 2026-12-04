@@ -1,4 +1,5 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
+import { setCors } from '../cors.js';
 import { getFirestore, FieldValue, type Firestore } from 'firebase-admin/firestore';
 import { getAuth, type Auth } from 'firebase-admin/auth';
 import { initFirebase, readStaffToken, isAdminToken, type StaffToken } from '../shared.js';
@@ -192,9 +193,7 @@ async function setPassword(db: Db, deps: Deps, token: string, password: string) 
 
 export function createHandler(deps: Deps) {
   return async function handler(req: VercelRequest, res: VercelResponse) {
-    res.setHeader('Access-Control-Allow-Origin', '*');
-    res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
-    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+    setCors(req, res, 'POST, OPTIONS');
     res.setHeader('Cache-Control', 'no-store');
 
     if (req.method === 'OPTIONS') return res.status(200).end();

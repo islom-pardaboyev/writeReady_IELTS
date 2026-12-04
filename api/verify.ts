@@ -1,5 +1,8 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
+import { createHash } from 'crypto';
 import { initFirebase, getUid } from './_lib/shared.js';
+import { getFirestore } from 'firebase-admin/firestore';
+import { setCors } from './_lib/cors.js';
 import {
   VerificationError, activateVerification, buildVerification, listVerifications, readVerification, revokeVerification,
   type Verification,
@@ -38,10 +41,27 @@ const ERRORS: Record<VerificationError['code'], [number, string]> = {
   MISMATCH: [400, 'A full test needs one Task 1 report and one Task 2 report.'],
 };
 
+/** Public verification-card lookups: per-IP rate limit so a scanner cannot
+ *  enumerate codes. 60 per hour per address is plenty for real users. */
+const VERIFY_GET_PER_HOUR = 60;
+async function verifyGetAllowed(ip: string): Promise<boolean> {
+  const db = getFirestore();
+  const key = `verify_${createHash('sha256').update(ip || 'unknown').digest('hex').slice(0, 24)}`;
+  const hour = Math.floor(Date.now() / 3_600_000);
+  let allowed = true;
+  await db.runTransaction(async (tx) => {
+    const ref = db.collection('verify_limits').doc(key);
+    const snap = await tx.get(ref);
+    const d = (snap.data() ?? {}) as { hour?: number; count?: number };
+    const used = d.hour === hour ? (d.count ?? 0) : 0;
+    if (used >= VERIFY_GET_PER_HOUR) { allowed = false; return; }
+    tx.set(ref, { hour, count: used + 1 }, { merge: true });
+  });
+  return allowed;
+}
+
 export default async function handler(req: VercelRequest, res: VercelResponse) {
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+  setCors(req, res, 'GET, POST, OPTIONS');
   // A verification is someone's name and score: never for search engines.
   res.setHeader('X-Robots-Tag', 'noindex');
 
@@ -57,6 +77,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
 
   if (req.method === 'GET') {
+    const ip = String(req.headers['x-real-ip'] ?? req.headers['x-forwarded-for'] ?? '').split(',')[0].trim();
+    if (!(await verifyGetAllowed(ip))) {
+      return res.status(429).json({ status: 'too_many', error: 'Too many verification lookups. Please try again later.' });
+    }
     const code = parseCode(typeof req.query.code === 'string' ? req.query.code : '');
     if (!code) return res.status(404).json({ status: 'not_found' });
     try {

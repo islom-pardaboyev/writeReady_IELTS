@@ -1,4 +1,5 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
+import { setCors } from './_lib/cors.js';
 import { getFirestore, FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { getApps } from 'firebase-admin/app';
 import { createHmac, timingSafeEqual } from 'crypto';
@@ -188,9 +189,7 @@ async function keepCharge(uid: string, chargeId: string): Promise<void> {
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   const startedAt = Date.now();
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+  setCors(req, res, 'POST, OPTIONS');
 
   if (req.method === 'OPTIONS') return res.status(200).end();
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });

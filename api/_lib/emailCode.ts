@@ -21,6 +21,14 @@ const SENDS_PER_HOUR = 5;
 /** Codes one network can ask for in an hour: a whole class on one connection still fits. */
 const IP_SENDS_PER_HOUR = 30;
 /**
+ * Codes the whole site may send in an hour. Someone with many IP addresses
+ * passes the network limit above every time; this is what stops them using
+ * the site to flood inboxes or burn the email allowance. Counted over
+ * ALL_SENDS_SHARDS documents so a busy minute does not jam one of them.
+ */
+const ALL_SENDS_PER_HOUR = 150;
+const ALL_SENDS_SHARDS = 10;
+/**
  * Wrong codes one address may have in a day, across all its codes. Without
  * it, five codes an hour with five tries each let a stranger make 600 guesses
  * a day at someone's account; with it, 20, about a 1-in-50,000 chance a day.
@@ -146,6 +154,16 @@ export async function sendCode(deps: Deps, rawEmail: unknown, ip: string): Promi
   });
 
   try {
+    const shard = Math.floor(Math.random() * ALL_SENDS_SHARDS);
+    const hour = Math.floor(now / HOUR);
+    const perShard = Math.ceil(ALL_SENDS_PER_HOUR / ALL_SENDS_SHARDS);
+    await deps.update('email_code_ips', keyFor(`all:${shard}`), (cur) => {
+      const count = cur && Number(cur.hour) === hour ? Number(cur.count) || 0 : 0;
+      if (count >= perShard) {
+        throw new CodeError(429, 'Too many sign-in emails are being sent right now. Try again later, or sign in with Google or your password.');
+      }
+      return { next: { hour, count: count + 1 }, result: undefined };
+    });
     await deps.send(email, code);
   } catch (e) {
     // The email never left: give back this send, so the student is not made to wait.

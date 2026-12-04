@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { useLocation } from 'react-router';
 import { onAuthStateChanged } from 'firebase/auth';
-import { adminAuth, ADMIN_EMAIL } from '@/firebase/adminConfig';
+import { adminAuth, staffSessionOf } from '@/firebase/adminConfig';
 import { loadSiteStatus, type MaintenanceStatus } from '@/hooks/useFeatureFlag';
 // Rarely shown, so its own download rather than part of every page's first load.
 const MaintenancePage = lazy(() => import('@/pages/MaintenancePage').then((m) => ({ default: m.MaintenancePage })));
@@ -37,8 +37,10 @@ export function MaintenanceGate({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    return onAuthStateChanged(adminAuth, (user) => {
-      setIsAdmin(user?.email === ADMIN_EMAIL);
+    return onAuthStateChanged(adminAuth, async (user) => {
+      if (!user) { setIsAdmin(false); return; }
+      const session = await staffSessionOf(user);
+      setIsAdmin(session?.role === 'admin');
     });
   }, []);
 

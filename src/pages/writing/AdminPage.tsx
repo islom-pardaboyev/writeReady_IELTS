@@ -21,13 +21,12 @@ import {
   Wallet,
   TicketPercent,
 } from "lucide-react";
-import { adminDb as db, adminAuth, ADMIN_EMAIL, OWNER_EMAIL, endSessionWithoutRole, staffSessionOf } from "@/firebase/adminConfig";
+import { adminDb as db, adminAuth, endSessionWithoutRole, staffSessionOf } from "@/firebase/adminConfig";
 import { useAuth } from "@/hooks/useAuth";
 import { LogoLoader } from "@/components/ui/LogoLoader";
 import { StaffShell, type StaffNavGroup } from "@/components/staff/StaffShell";
 import type { PaletteItem, PaletteSection } from "@/components/staff/CommandPalette";
 import { AdminLogin } from "./admin/AdminLogin";
-import { AccessDenied } from "./admin/AccessDenied";
 import { AdminHome } from "./admin/AdminHome";
 import { PromptsSection, type Prompt } from "./admin/PromptsSection";
 import { UsersSection } from "./admin/UsersSection";
@@ -60,12 +59,14 @@ const latest = (...times: (string | undefined)[]) =>
   times.filter(Boolean).sort().at(-1) ?? "";
 
 /**
- * Checks the Google account signed in on the main site before anything else.
- * Only the owner's account sees the admin sign-in form; everyone else sees
- * "Access denied", and the panel below never mounts or loads any data.
+ * The /admin page opens its sign-in form to anyone who reaches it — the real
+ * gate is server-side: api/staff-login.ts checks the admin password and
+ * requires the site owner's own signed-in session on the main site before
+ * minting an admin custom token. Nothing on this page is accessible without
+ * that token, so showing the form to everyone leaks nothing.
  */
 export default function Admin() {
-  const { user, loading } = useAuth();
+  const { loading } = useAuth();
   if (loading) {
     return (
       <div className="flex min-h-dvh items-center justify-center bg-[var(--bg-base)]">
@@ -73,8 +74,6 @@ export default function Admin() {
       </div>
     );
   }
-  const isOwner = !!user?.emailVerified && user.email?.toLowerCase() === OWNER_EMAIL;
-  if (!isOwner) return <AccessDenied email={user?.email ?? null} />;
   return <AdminPanel />;
 }
 
@@ -145,11 +144,10 @@ function AdminPanel() {
       // Someone signed in or out while the role was being read: that newer
       // session is handled where it was made.
       if (adminAuth.currentUser?.uid !== fbUser.uid) return;
-      // Offline with an expired token the role cannot be read: the email is
-      // enough to show the screen, and every request is checked anyway.
-      const isAdmin = session === undefined
-        ? fbUser.email?.toLowerCase() === ADMIN_EMAIL
-        : session?.role === "admin";
+      // Offline with an expired token the role cannot be read: do not fall
+      // back to an email comparison — that address was in the client bundle
+      // and can be guessed. Every request is checked server-side anyway.
+      const isAdmin = session?.role === "admin";
       if (isAdmin) {
         setIsLoggedIn(true);
         if (u) setAdminUser(u);

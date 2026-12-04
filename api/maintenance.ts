@@ -1,6 +1,7 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { getFirestore, Timestamp } from 'firebase-admin/firestore';
 import { initFirebase, readStaffToken, isAdminToken } from './_lib/shared.js';
+import { setCors } from './_lib/cors.js';
 
 // Site-wide maintenance flag, stored on the same `config/featureFlags` doc
 // the client already reads for other flags. Reads go through this endpoint
@@ -85,9 +86,7 @@ export function planMaintenanceUpdate(
 }
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+  setCors(req, res, 'GET, POST, OPTIONS');
   if (req.method === 'OPTIONS') return res.status(200).end();
 
   try { initFirebase(); } catch (e: unknown) {

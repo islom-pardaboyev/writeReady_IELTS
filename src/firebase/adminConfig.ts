@@ -34,15 +34,10 @@ export const adminAuth = (() => {
 })();
 export const adminDb = getFirestore(adminApp);
 
-// Fixed internal email the admin role's Firebase Auth account always uses
-// (minted server-side in api/staff-login.ts) — used client-side to recognize
-// an admin session, e.g. to bypass the maintenance gate.
-export const ADMIN_EMAIL = 'admin@writeready.internal';
-
-// The site owner's own account on the main site. /admin shows its sign-in form
-// only when this account is signed in; everyone else gets "Access denied".
-// This only hides the page — the admin password is still checked on the server.
-export const OWNER_EMAIL = 'ipardaboyev574@gmail.com';
+// The admin role's Firebase Auth account always uses a fixed internal email
+// (minted server-side in api/staff-login.ts). Recognizing an admin session is
+// done from the role claim in the ID token (staffSessionOf below), never from
+// comparing email addresses client-side.
 
 type StaffSession =
   | { role: 'admin' }

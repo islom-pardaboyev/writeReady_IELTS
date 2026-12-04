@@ -2,6 +2,7 @@ import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import { createHash } from 'crypto';
 import { initFirebase, getUid, currentDayKey, resolvePaidStatus } from './_lib/shared.js';
+import { setCors } from './_lib/cors.js';
 
 /**
  * User feedback and crash reports: saved to Firestore, then pushed to Telegram
@@ -15,6 +16,24 @@ import { initFirebase, getUid, currentDayKey, resolvePaidStatus } from './_lib/s
 const TELEGRAM_LIMIT = 4096; // Telegram rejects anything longer
 const MAX_MESSAGE = 2000; // what we accept from the user
 const DAILY_REPORT_LIMIT = 5; // per account, or per IP when signed out
+// All signed-out reports together, per hour. The per-IP limit alone lets
+// someone with many addresses fill the admin's Telegram; this caps the total.
+const ANON_HOURLY_LIMIT = 20;
+
+/**
+ * The site only ever sends `location.pathname + location.search`. Anything
+ * else (HTML, spaces, quotes) was typed by hand, so it is not kept.
+ */
+const PAGE_PATTERN = /^\/[\w\-.~!$&'()*+,;=:@%/?]*$/;
+
+/**
+ * Every report the site sends comes from a browser, and every browser
+ * (Telegram's in-app one included) says "Mozilla/" in its User-Agent. A
+ * report from curl, Python or a bare script is still saved, but it does not
+ * ring the admin's phone. A User-Agent can be faked, so this only stops the
+ * lazy case; the limits above are what stop the rest.
+ */
+const looksLikeBrowser = (ua: string) => /^Mozilla\/\d/.test(ua);
 
 type ReportType = 'crash' | 'bug' | 'idea' | 'other' | 'rating';
 const TYPES: ReportType[] = ['crash', 'bug', 'idea', 'other', 'rating'];
@@ -57,29 +76,26 @@ async function sendToTelegram(html: string): Promise<void> {
 }
 
 /**
- * One report bucket per day, keyed by account when signed in and by a hashed IP
+ * One report bucket per period, keyed by account when signed in and by a hashed IP
  * when not. Returns false once the bucket is full. The IP is hashed so a raw
  * address is never stored next to a user's words.
  */
-async function withinDailyLimit(key: string): Promise<boolean> {
+async function withinLimit(key: string, period: string, limit: number): Promise<boolean> {
   const db = getFirestore();
   const ref = db.collection('report_limits').doc(key);
-  const dayKey = currentDayKey();
   let allowed = true;
   await db.runTransaction(async (tx) => {
     const snap = await tx.get(ref);
     const d = (snap.data() ?? {}) as { dayKey?: string; count?: number };
-    const used = d.dayKey === dayKey ? (d.count ?? 0) : 0;
-    if (used >= DAILY_REPORT_LIMIT) { allowed = false; return; }
-    tx.set(ref, { dayKey, count: used + 1 }, { merge: true });
+    const used = d.dayKey === period ? (d.count ?? 0) : 0;
+    if (used >= limit) { allowed = false; return; }
+    tx.set(ref, { dayKey: period, count: used + 1 }, { merge: true });
   });
   return allowed;
 }
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+  setCors(req, res, 'POST, OPTIONS');
 
   if (req.method === 'OPTIONS') return res.status(200).end();
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
@@ -118,8 +134,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const ipHash = ip ? createHash('sha256').update(ip).digest('hex').slice(0, 16) : 'unknown';
 
   try {
-    if (!(await withinDailyLimit(uid ? `uid_${uid}` : `ip_${ipHash}`))) {
+    if (!(await withinLimit(uid ? `uid_${uid}` : `ip_${ipHash}`, currentDayKey(), DAILY_REPORT_LIMIT))) {
       return res.status(429).json({ error: `You have sent ${DAILY_REPORT_LIMIT} reports today. Thank you — please try again tomorrow.` });
+    }
+    if (!uid && !(await withinLimit('anon_all', `${currentDayKey()}T${new Date().getHours()}`, ANON_HOURLY_LIMIT))) {
+      return res.status(429).json({ error: 'Too many reports right now. Please sign in, or try again in an hour.' });
     }
   } catch (e) {
     // Not let through: the counter is one document per account or address, so a
@@ -147,8 +166,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   // A feedback page's address ends in the whole encoded essay: hundreds of
   // unreadable characters in the Telegram message, and a copy of the student's
   // writing in the reports collection. Keep the route, drop the payload.
-  const page = clip(String(body.page ?? '').trim().replace(/^(\/feedback\/)[^/?#]+/, '$1…'), 200);
+  const rawPage = String(body.page ?? '').trim();
+  const page = PAGE_PATTERN.test(rawPage)
+    ? clip(rawPage.replace(/^(\/feedback\/)[^/?#]+/, '$1…'), 200)
+    : '';
   const userAgent = clip(String(req.headers['user-agent'] ?? ''), 200);
+  const fromBrowser = looksLikeBrowser(userAgent);
   const errorText = clip(String(body.error ?? '').trim(), 500);
   const stack = clip(String(body.stack ?? '').trim(), 900);
 
@@ -159,6 +182,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       stack: stack || null,
       uid: uid ?? null,
       ipHash,
+      fromBrowser,
       handled: false,
       createdAt: FieldValue.serverTimestamp(),
     });
@@ -179,6 +203,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     stack ? `<pre>${esc(stack)}</pre>` : '',
     userAgent ? `\n<i>${esc(userAgent)}</i>` : '',
   ].filter(Boolean);
+
+  // A script's report is in user_reports (fromBrowser: false) for the admin
+  // panel, but is not pushed to the phone.
+  if (!fromBrowser) return res.status(200).json({ ok: true });
 
   try {
     await sendToTelegram(lines.join('\n'));

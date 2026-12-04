@@ -85,6 +85,10 @@ async function enlarge(file: File | Blob): Promise<Blob> {
 
 /** Runs the OCR on an image file and returns just the question ("" if none was found). */
 export async function detectQuestion(file: File | Blob): Promise<string> {
+  // Tesseract downloads its worker, engine and English data from
+  // cdn.jsdelivr.net. The Content-Security-Policy in vercel.json allows only
+  // those folders, by version (tesseract.js@v7.0.0, tesseract.js-core@v7.0.0):
+  // after updating tesseract.js, change the versions there too, or this stops.
   const { createWorker, PSM } = await import("tesseract.js");
   const worker = await createWorker("eng");
   try {
