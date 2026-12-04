@@ -207,6 +207,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   // A script's report is in user_reports (fromBrowser: false) for the admin
   // panel, but is not pushed to the phone.
   if (!fromBrowser) return res.status(200).json({ ok: true });
+  // A bare 👍/👎 is one tap with no words: it stays in user_reports (admin panel), not in the Telegram chat.
+  if (rating && !message) return res.status(200).json({ ok: true });
 
   try {
     await sendToTelegram(lines.join('\n'));

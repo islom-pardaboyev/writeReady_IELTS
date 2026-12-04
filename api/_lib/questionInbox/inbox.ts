@@ -137,9 +137,15 @@ function pictureOf(post: TgPost): { fileId: string; mime: ImageType } | null {
   return null;
 }
 
-const say = (text: string) => {
+/**
+ * A short notice in the review chat. Silent by default (no phone buzz): these
+ * are logs of what happened, not something to act on. The setup hint is loud.
+ */
+const say = (text: string, loud = false) => {
   const chat = reviewChatId();
-  return chat ? tg('sendMessage', { chat_id: chat, text, parse_mode: 'HTML', disable_web_page_preview: true }).catch((e) => console.error('inbox: could not message the admin:', e)) : Promise.resolve();
+  return chat
+    ? tg('sendMessage', { chat_id: chat, text, parse_mode: 'HTML', disable_web_page_preview: true, disable_notification: !loud }).catch((e) => console.error('inbox: could not message the admin:', e))
+    : Promise.resolve();
 };
 
 const VISUAL_LABEL: Record<Visual, string> = {
@@ -231,7 +237,7 @@ async function handleChannelPost(post: TgPost, ask: () => AskModel): Promise<voi
   const expected = channelId();
   if (!expected) {
     // Not set up yet: tell the admin which id to use, so they need not look it up.
-    await say(`📥 A post came in from the channel <b>${esc(post.chat.title ?? 'untitled')}</b>.\nTo take questions from it, add <code>QUESTION_CHANNEL_ID=${post.chat.id}</code> in Vercel and redeploy.`);
+    await say(`📥 A post came in from the channel <b>${esc(post.chat.title ?? 'untitled')}</b>.\nTo take questions from it, add <code>QUESTION_CHANNEL_ID=${post.chat.id}</code> in Vercel and redeploy.`, true);
     return;
   }
   if (String(post.chat.id) !== expected) return;
@@ -257,7 +263,7 @@ async function handleChannelPost(post: TgPost, ask: () => AskModel): Promise<voi
   } catch (e) {
     console.error(`inbox: could not read post ${id}:`, e);
     await ref.set({ status: 'failed', error: String(e instanceof ReadError ? e.message : e).slice(0, 300) }, { merge: true });
-    await say(`⚠️ Could not read <a href="${source.link}">this post</a>${e instanceof ReadError ? `: ${esc(e.message)}` : ''}. Forward it to the channel again to retry.`);
+    await say(`⚠️ Could not read <a href="${source.link}">this post</a>${e instanceof ReadError ? `: ${esc(e.message)}` : ''}. Forward it to the channel again to retry.`, true);
     return;
   }
 
