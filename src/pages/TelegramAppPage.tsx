@@ -5,6 +5,7 @@ import { Loader2, LogIn, LogOut, Megaphone, Link2 } from 'lucide-react';
 import { auth } from '@/firebase/config';
 import { useAuth } from '@/hooks/useAuth';
 import { LogoLoader } from '@/components/ui/LogoLoader';
+import { useTheme } from '@/hooks/useTheme';
 import { Button } from '@/components/ui/Button';
 import { Vocabulary } from '@/components/miniapp/Vocabulary';
 import { HomeScreen, type WriteMode } from '@/components/miniapp/HomeScreen';
@@ -90,6 +91,7 @@ type VocabList = { topics: TopicSummary[]; continueId: string | null };
 export function TelegramAppPage() {
   const navigate = useNavigate();
   const { user, profile, logOut } = useAuth();
+  const { theme, setTheme, resolvedTheme } = useTheme();
   const [app, setApp] = useState<TelegramWebApp | null>(null);
   const [phase, setPhase] = useState<'loading' | 'outside' | 'ready' | 'failed'>(inTelegram() ? 'loading' : 'outside');
   const [state, setState] = useState<AppState | null>(null);
@@ -239,7 +241,7 @@ export function TelegramAppPage() {
   useEffect(() => {
     if (!app || view === 'words') return;
     matchTelegramColours(app);
-  }, [app, view, phase]);
+  }, [app, view, phase, resolvedTheme]);
 
   // Back on Home from Vocabulary: its progress, as it kept it on the phone, for the Continue card.
   useEffect(() => {
@@ -621,6 +623,8 @@ export function TelegramAppPage() {
           { label: 'Right this week', value: state.week.right },
         ]}
         links={profileLinks}
+        theme={theme}
+        onTheme={setTheme}
       >
         {errorLine}
         {accountBlock}

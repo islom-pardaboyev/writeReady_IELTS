@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { ChevronRight, Loader2 } from 'lucide-react';
+import type { Theme } from '@/contexts/themeContextDef';
 import { cn } from '@/lib/utils';
 import type { TelegramWebApp } from '@/lib/telegramWebApp';
 import { Avatar } from './HomeScreen';
@@ -26,6 +27,8 @@ export function ProfileScreen({
   plan,
   stats,
   links,
+  theme,
+  onTheme,
   children,
 }: {
   tgUser: TgUser | undefined;
@@ -34,6 +37,9 @@ export function ProfileScreen({
   plan?: string;
   stats: { label: string; value: number }[];
   links: ProfileLink[];
+  /** The colour mode the student picked: light, dark, or the phone's (Telegram's) own. */
+  theme: Theme;
+  onTheme: (t: Theme) => void;
   children: ReactNode;
 }) {
   const full = fullNameOf(tgUser, name);
@@ -81,8 +87,45 @@ export function ProfileScreen({
         </div>
       )}
 
+      <AppearanceSwitch value={theme} onChange={onTheme} />
+
       {children}
     </div>
+  );
+}
+
+const MODES: { value: Theme; label: string }[] = [
+  { value: 'light', label: 'Light' },
+  { value: 'dark', label: 'Dark' },
+  { value: 'system', label: 'System' },
+];
+
+/** Light, Dark or System: the same choice as the site's menu, kept on this phone. */
+export function AppearanceSwitch({ value, onChange }: { value: Theme; onChange: (t: Theme) => void }) {
+  return (
+    <section aria-label="Appearance" className="flex flex-col gap-2.5 rounded-[18px] border border-[var(--ma-line)] bg-[var(--ma-surface)] p-3.5">
+      <span className="text-[15px] font-semibold text-[var(--ma-text)]">Appearance</span>
+      <div role="radiogroup" aria-label="Colour mode" className="grid grid-cols-3 gap-1 rounded-[14px] bg-[var(--ma-raised)] p-1">
+        {MODES.map((m) => {
+          const on = value === m.value;
+          return (
+            <button
+              key={m.value}
+              type="button"
+              role="radio"
+              aria-checked={on}
+              onClick={() => onChange(m.value)}
+              className={cn(
+                'h-9 rounded-[10px] text-[14px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ma-lilac)]',
+                on ? 'bg-[var(--ma-surface)] font-bold text-[var(--ma-text)] shadow-[0_1px_2px_rgba(0,0,0,.08)]' : 'font-semibold text-[var(--ma-muted)]',
+              )}
+            >
+              {m.label}
+            </button>
+          );
+        })}
+      </div>
+    </section>
   );
 }
 
