@@ -216,9 +216,11 @@ interface NotificationBellProps {
   /** Which side of the bell the panel opens on; it flips if there's no room. */
   side?: 'top' | 'right' | 'bottom' | 'left';
   align?: 'start' | 'center' | 'end';
+  /** "exam": a plain black bell for the writing modes' IELTS-style top bar. */
+  variant?: 'default' | 'exam';
 }
 
-export function NotificationBell({ side = 'bottom', align = 'end' }: NotificationBellProps) {
+export function NotificationBell({ side = 'bottom', align = 'end', variant = 'default' }: NotificationBellProps) {
   const { user, profile } = useAuth();
   // The account's own message (a bonus, a note from the team), written on the
   // user document. Free plans only, as the dashboard banner was.
@@ -310,11 +312,22 @@ export function NotificationBell({ side = 'bottom', align = 'end' }: Notificatio
           ref={triggerRef}
           type="button"
           aria-label={badgeCount > 0 ? `Notifications, ${badgeCount} unread` : 'Notifications'}
-          className="relative grid size-[40px] shrink-0 cursor-pointer place-items-center rounded-[10px] border border-ds-border bg-ds-surface text-ds-ink-2 transition-colors hover:border-ds-border-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-primary data-[state=open]:border-ds-border-hover"
+          className={
+            variant === 'exam'
+              ? 'relative flex h-full w-12 cursor-pointer items-center justify-center text-current transition-colors hover:bg-black/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-blue-500 data-[state=open]:bg-black/5 dark:hover:bg-white/10 dark:data-[state=open]:bg-white/10'
+              : 'relative grid size-[40px] shrink-0 cursor-pointer place-items-center rounded-[10px] border border-ds-border bg-ds-surface text-ds-ink-2 transition-colors hover:border-ds-border-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-primary data-[state=open]:border-ds-border-hover'
+          }
         >
-          <Bell size={20} strokeWidth={1.75} aria-hidden="true" />
+          <Bell size={variant === 'exam' ? 24 : 20} strokeWidth={1.75} aria-hidden="true" />
           {badgeCount > 0 && (
-            <span aria-hidden="true" className="absolute right-[10px] top-[9px] size-[7px] rounded-full border-2 border-solid border-ds-surface bg-ds-danger" />
+            <span
+              aria-hidden="true"
+              className={
+                variant === 'exam'
+                  ? 'absolute right-[11px] top-[14px] size-[9px] rounded-full bg-[#e31837]'
+                  : 'absolute right-[10px] top-[9px] size-[7px] rounded-full border-2 border-solid border-ds-surface bg-ds-danger'
+              }
+            />
           )}
         </button>
       </Popover.Trigger>

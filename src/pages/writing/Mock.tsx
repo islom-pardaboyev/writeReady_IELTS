@@ -32,12 +32,13 @@ import {
   ClockIcon,
   Bot,
   FlaskConical,
+  Maximize,
+  Minimize,
   MoveHorizontal,
+  RotateCcw,
 } from "lucide-react";
-import { FullscreenButton } from "@/components/ui/FullscreenButton";
-import { WritingSettingsButton } from "@/components/appearance/WritingSettingsButton";
-import { WritingThemeButton } from "@/components/appearance/WritingThemeButton";
-import { ScoreTestButton, ScoreTestDialog, type ScoreTestTask } from "@/components/writing/ScoreTestDialog";
+import { ExamHeader, useExamScreenProps } from "@/components/writing/exam/ExamHeader";
+import { ScoreTestDialog, type ScoreTestTask } from "@/components/writing/ScoreTestDialog";
 import { useScoreTest } from "@/lib/scoreTest";
 import { answerTextStyle, useWritingSettings } from "@/lib/writingSettings";
 import { ShuffleBag } from "@/lib/shuffleBag";
@@ -45,14 +46,14 @@ import { useTask1ChartState } from "@/lib/task1Chart";
 import { ModalCard, ModalTitle, ModalDescription } from "@/components/ui/ModalCard";
 import { hasAccess } from "@/lib/reportAccess";
 import { allowFeedbackStart } from "@/lib/feedbackIntent";
-import { ModeBrand } from "@/components/writing/ModeBrand";
-import { ModeMenu } from "@/components/writing/ModeMenu";
 import { PromptSource } from "@/components/writing/PromptSource";
 import { useWritingTrace } from "@/lib/writingTrace";
 import { useFullscreen } from "@/hooks/useFullscreen";
 import { fullscreenForWriting, inTelegram } from "@/lib/telegramWebApp";
-import { MockTour } from "@/components/writing/mock/MockTour";
-import { shouldShowMockTour } from "@/lib/mockTour";
+import { ExamTour } from "@/components/writing/exam/ExamTour";
+import { ExamReview } from "@/components/writing/exam/ExamReview";
+import { Highlightable } from "@/components/writing/exam/Highlightable";
+import { shouldShowTour } from "@/lib/examTour";
 import { countWords, MIN_WORDS } from "@/lib/wordCount";
 import {
   EXAM_SECONDS,
@@ -64,7 +65,6 @@ import {
   type PartSeconds,
 } from "@/lib/mockExam";
 import { MockStartScreen } from "@/components/writing/mock/MockStartScreen";
-import { MockFinishConfirm } from "@/components/writing/mock/MockFinishConfirm";
 import { fetchReportsExam, REPORTS_SITE_URL, ReportsLoadError, type ReportsExam } from "@/lib/reportsQuestions";
 
 interface Task1 {
@@ -81,7 +81,7 @@ interface Task2 {
 
 // "ready" is the start screen: no clock, no questions. "ended" is after the
 // student finished or the time ran out: the answers are locked.
-/** "tour": the exam screen is up but the clock waits while the first-time guide (MockTour) is open. */
+/** "tour": the exam screen is up but the clock waits while the first-time guide (ExamTour) is open. */
 type Phase = "ready" | "tour" | "running" | "ended";
 
 /**
@@ -142,7 +142,7 @@ function Mock({ source = "bank" }: { source?: MockSource }) {
   const [phase, setPhase] = useState<Phase>("ready");
   // Seconds with each part on screen, for the time split shown at the end.
   const [spent, setSpent] = useState<PartSeconds>({ 1: 0, 2: 0 });
-  const [showFinishConfirm, setShowFinishConfirm] = useState(false);
+  const [reviewOpen, setReviewOpen] = useState(false);
   const [showFeedbackModal, setShowFeedbackModal] = useState(false);
   const [checkingAccess, setCheckingAccess] = useState(false);
   const [autoSubmittedByTimer, setAutoSubmittedByTimer] = useState(false);
@@ -151,6 +151,7 @@ function Mock({ source = "bank" }: { source?: MockSource }) {
   const finishedRef = useRef(false);
   const { isFullscreen, toggle: toggleFullscreen } = useFullscreen();
   const writing = useWritingSettings();
+  const examScreen = useExamScreenProps();
   // Admin -> Settings -> Score test: a scores-only check for the chosen account.
   const scoreTest = useScoreTest();
   const [scoreTestOpen, setScoreTestOpen] = useState(false);
@@ -276,7 +277,7 @@ function Mock({ source = "bank" }: { source?: MockSource }) {
   };
 
   const startExam = (fullscreen: boolean) => {
-    setPhase(shouldShowMockTour() ? "tour" : "running");
+    setPhase(shouldShowTour("mock") ? "tour" : "running");
     if (fullscreen && !isFullscreen) toggleFullscreen();
   };
 
@@ -312,7 +313,7 @@ function Mock({ source = "bank" }: { source?: MockSource }) {
   const minWords = MIN_WORDS[activeTask];
 
   const ended = phase === "ended";
-  // Amber from 10 minutes, red from 5, as the real test warns.
+  // Red from 5 minutes left, as on the real test.
   const alert = ended && !autoSubmittedByTimer ? "none" : timerAlert(timeLeft);
   const timerLabel = ended ? (autoSubmittedByTimer ? "Time is up" : "Exam finished") : timerText(timeLeft);
 
@@ -331,7 +332,7 @@ function Mock({ source = "bank" }: { source?: MockSource }) {
   const finishExam = (byTimer: boolean) => {
     if (finishedRef.current) return;
     finishedRef.current = true;
-    setShowFinishConfirm(false);
+    setReviewOpen(false);
     setAutoSubmittedByTimer(byTimer);
     setPhase("ended");
     handleDownloadPDF();
@@ -459,65 +460,46 @@ function Mock({ source = "bank" }: { source?: MockSource }) {
     );
   }
 
-  const iconButton =
-    "inline-flex items-center justify-center p-1.5 text-slate-500 dark:text-neutral-400 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-neutral-700 hover:border-slate-300 dark:hover:border-neutral-600 rounded-md transition-colors";
   const [part1Minutes, part2Minutes] = splitMinutes(spent);
   const advice = splitAdvice(spent);
 
   return (
     <div
-      className="flex flex-col min-h-screen bg-white dark:bg-neutral-900 font-sans md:h-dvh md:min-h-0 md:overflow-hidden"
-      // Arial and a black-and-white screen; see "Mock Exam: exam look" in index.css.
-      data-exam-look={writing.examLook ? "" : undefined}
+      className="flex flex-col min-h-screen bg-white dark:bg-neutral-900 md:h-dvh md:min-h-0 md:overflow-hidden"
+      // The chosen font, contrast and text size; see "Writing modes: exam look" in index.css.
+      {...examScreen}
     >
       <div role="status" aria-live="polite" className="sr-only">
         {timerAnnouncement}
       </div>
 
-      {/* ── Top bar ── */}
-      <div className="sticky top-0 z-30 border-b border-slate-200 bg-white text-slate-900 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-100">
-        <div className="flex items-center justify-between gap-2 px-5 py-2.5 sm:gap-4">
-          <ModeBrand label="Mock Exam" confirmLeave={confirmLeave} />
-
-          {/* Centre: the countdown, ticking every second. Tabular digits keep it from jiggling. */}
-          <div
-            data-tour="timer"
-            className={`flex items-center gap-2 whitespace-nowrap rounded-md px-3 py-1.5 text-[15px] font-bold transition-colors duration-500 ${
-              alert === "five" || alert === "up"
-                ? "bg-red-50 text-red-700 dark:bg-red-950/50 dark:text-red-300"
-                : alert === "ten"
-                  ? "bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300"
-                  : "text-slate-900 dark:text-neutral-100"
+      {/* ── Top bar, as on the real test (IELTS mark, name, ☰ Options) ── */}
+      <ExamHeader
+        mode="mock"
+        confirmLeave={confirmLeave}
+        status={
+          <span
+            className={`inline-flex items-center gap-[0.4em] whitespace-nowrap font-bold transition-colors duration-500 ${
+              // Red from 5 minutes left, as on the real test.
+              alert === "five" || alert === "up" ? "text-red-600 dark:text-red-400" : ""
             }`}
           >
-            <ClockIcon aria-hidden="true" className="hidden size-4 sm:block" />
+            <ClockIcon aria-hidden="true" className="size-[1em]" strokeWidth={2.25} />
             <span className="tabular-nums">{timerLabel}</span>
-          </div>
-
-          <div id="right-actions" className="flex items-center gap-2">
-            {scoreTest && (
-              <ScoreTestButton onClick={() => setScoreTestOpen(true)} disabled={scoreTestTasks.length === 0} />
-            )}
-            {ended && (
-              <button
-                type="button"
-                onClick={newExam}
-                className="inline-flex items-center whitespace-nowrap rounded-md border border-slate-200 px-3 py-1.5 text-xs text-slate-600 transition-colors hover:border-slate-300 hover:text-slate-900 dark:border-neutral-700 dark:text-neutral-300 dark:hover:border-neutral-600 dark:hover:text-white"
-              >
-                New exam
-              </button>
-            )}
-            <WritingSettingsButton className={iconButton} examLookSetting />
-            <WritingThemeButton className={iconButton} />
-            <FullscreenButton className={`${iconButton} max-sm:hidden`} />
-            {/* Hidden while the clock runs: a started exam is not left from here. */}
-            {ended && <ModeMenu current="mock" tone="slate" confirmLeave={confirmLeave} />}
-          </div>
-        </div>
-      </div>
+          </span>
+        }
+        submitLabel={ended ? "Show your result" : "Go to submission page"}
+        onSubmit={() => (ended ? setShowFeedbackModal(true) : setReviewOpen(true))}
+        submitDisabled={finishing}
+        actions={[
+          ...(ended ? [{ label: "New exam", icon: RotateCcw, onClick: newExam }] : []),
+          ...(scoreTest ? [{ label: "Scores only (test)", icon: FlaskConical, onClick: () => setScoreTestOpen(true), disabled: scoreTestTasks.length === 0 }] : []),
+          { label: isFullscreen ? "Exit full screen" : "Full screen", icon: isFullscreen ? Minimize : Maximize, onClick: toggleFullscreen },
+        ]}
+      />
 
       {/* ── Part instructions ── */}
-      <div className="mx-3 mt-3 shrink-0 rounded-[3px] border border-neutral-300 bg-neutral-100 px-4 py-3 text-[15px] leading-snug text-neutral-900 sm:mx-5 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100">
+      <div className="exam-zoom mx-3 mt-4 shrink-0 rounded-[4px] border border-[#d5d5d5] bg-[#f1f2ec] px-4 py-3 text-base leading-snug text-black sm:mx-4 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100">
         <p className="font-bold">Part {activeTask}</p>
         <p className="mt-1">
           You should spend about {activeTask === 1 ? "20" : "40"} minutes on this task. Write at least {minWords} words.
@@ -532,6 +514,8 @@ function Mock({ source = "bank" }: { source?: MockSource }) {
       >
         {/* Question panel */}
         <div data-tour="question" className="mock-question-scroll max-h-[42vh] w-full overflow-y-auto border-b border-slate-200 px-3 pb-5 pt-1 text-slate-900 sm:px-5 md:max-h-none md:w-[calc(var(--split)*100%)] md:border-b-0 md:pb-6 dark:border-neutral-800 dark:text-neutral-100">
+          <div className="exam-zoom">
+          <Highlightable id={(activeTask === 1 ? task1?.report : task2?.report) ?? ""}>
           {activeTask === 1 && task1 ? (
             <WritingTask1Preview paper task1={{ image: task1Chart, report: task1.report }} chartStatus={chartStatus} onRetryChart={retryChart} />
           ) : activeTask === 2 && task2 ? (
@@ -541,6 +525,7 @@ function Mock({ source = "bank" }: { source?: MockSource }) {
               No question available yet.
             </p>
           )}
+          </Highlightable>
           {(activeTask === 1 ? task1 : task2) &&
             (fromReports ? (
               <p className="mt-6 text-[11px] italic text-slate-400 dark:text-neutral-500">
@@ -553,16 +538,17 @@ function Mock({ source = "bank" }: { source?: MockSource }) {
             ) : (
               <PromptSource />
             ))}
+          </div>
         </div>
 
         {/* Drag handle */}
         <div
           {...split.handleProps}
           data-tour="divider"
-          className="group relative z-10 hidden w-2 shrink-0 cursor-col-resize touch-none select-none items-center justify-center bg-neutral-300 transition-colors hover:bg-neutral-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue-500 md:flex dark:bg-neutral-700 dark:hover:bg-neutral-600"
+          className="group relative z-10 hidden w-3 shrink-0 cursor-col-resize touch-none select-none items-center justify-center before:absolute before:inset-y-0 before:left-1/2 before:w-[2px] before:-translate-x-1/2 before:bg-[#535353] hover:before:bg-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue-500 md:flex dark:before:bg-neutral-400 dark:hover:before:bg-white"
         >
-          <span className="absolute flex size-7 items-center justify-center border border-neutral-500 bg-white text-neutral-900 dark:border-neutral-500 dark:bg-neutral-900 dark:text-neutral-100">
-            <MoveHorizontal aria-hidden="true" className="size-3.5" />
+          <span className="absolute flex size-9 items-center justify-center border-2 border-[#535353] bg-[#f9f9f9] text-[#535353] dark:border-neutral-400 dark:bg-neutral-900 dark:text-neutral-200">
+            <MoveHorizontal aria-hidden="true" className="size-4" strokeWidth={2.5} />
           </span>
         </div>
 
@@ -589,7 +575,7 @@ function Mock({ source = "bank" }: { source?: MockSource }) {
             data-gramm="false"
             data-gramm_editor="false"
             data-enable-grammarly="false"
-            style={answerTextStyle(writing, writing.examLook)}
+            style={answerTextStyle(writing, true)}
             className="exam-answer min-h-[300px] w-full flex-1 resize-none rounded-[3px] border border-neutral-400 bg-white px-4 py-3.5 text-slate-800 caret-[var(--ink-blue)] outline-none [scrollbar-gutter:stable] focus-visible:border-brand-blue-600 focus-visible:ring-1 focus-visible:ring-brand-blue-600 read-only:bg-slate-50 dark:border-neutral-600 dark:bg-neutral-900 dark:text-neutral-200 dark:read-only:bg-neutral-950"
           />
 
@@ -616,9 +602,9 @@ function Mock({ source = "bank" }: { source?: MockSource }) {
                   onClick={() => setActiveTask(part)}
                   disabled={activeTask === part}
                   aria-label={part === 1 ? "Previous: Part 1" : "Next: Part 2"}
-                  className="flex size-13 items-center justify-center rounded-[3px] bg-brand-blue-600 text-white transition-colors hover:bg-brand-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue-500 focus-visible:ring-offset-2 disabled:bg-neutral-200 disabled:text-white dark:disabled:bg-neutral-800 dark:disabled:text-neutral-600"
+                  className="flex h-[55px] w-14 items-center justify-center bg-black text-white transition-colors hover:bg-neutral-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue-500 focus-visible:ring-offset-2 disabled:bg-[#dddddd] disabled:text-white dark:bg-neutral-100 dark:text-black dark:hover:bg-white dark:disabled:bg-neutral-800 dark:disabled:text-neutral-600"
                 >
-                  <Icon aria-hidden="true" className="size-5" />
+                  <Icon aria-hidden="true" className="size-7" strokeWidth={3} />
                 </button>
               );
             })}
@@ -629,7 +615,7 @@ function Mock({ source = "bank" }: { source?: MockSource }) {
       {/* ── Parts and finish, along the bottom as on the real test ── */}
       <nav
         aria-label="Exam parts"
-        className="sticky bottom-0 z-20 mt-3 flex h-13 shrink-0 border-t border-neutral-300 bg-white md:mt-0 dark:border-neutral-700 dark:bg-neutral-900"
+        className="sticky bottom-0 z-20 mt-3 flex h-[54px] shrink-0 border-t border-neutral-300 bg-white md:mt-0 dark:border-neutral-700 dark:bg-neutral-900"
       >
         {([1, 2] as const).map((part) => (
           <button
@@ -638,7 +624,7 @@ function Mock({ source = "bank" }: { source?: MockSource }) {
             data-tour="parts"
             onClick={() => setActiveTask(part)}
             aria-current={activeTask === part ? "true" : undefined}
-            className={`-mt-px flex min-w-0 flex-1 items-center gap-3 border-t-[3px] px-5 text-left text-[15px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-blue-500 ${
+            className={`-mt-px flex min-w-0 flex-1 items-center gap-3 border-t-[3px] px-5 text-left text-base transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-blue-500 ${
               activeTask === part
                 ? "border-brand-blue-600 font-bold text-slate-900 dark:border-neutral-100 dark:text-neutral-100"
                 : "border-transparent text-slate-600 hover:bg-slate-50 dark:text-neutral-400 dark:hover:bg-neutral-800"
@@ -654,13 +640,13 @@ function Mock({ source = "bank" }: { source?: MockSource }) {
         ))}
         <button
           type="button"
-          onClick={() => (ended ? setShowFeedbackModal(true) : setShowFinishConfirm(true))}
+          onClick={() => (ended ? setShowFeedbackModal(true) : setReviewOpen(true))}
           disabled={finishing}
           aria-busy={finishing}
           aria-label={ended ? "Show your result" : "Finish exam"}
           data-tour="finish"
           title={ended ? "Show your result" : "Finish exam"}
-          className="flex w-16 shrink-0 items-center justify-center border-l border-neutral-300 bg-neutral-100 text-neutral-900 transition-colors hover:bg-neutral-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-blue-500 disabled:opacity-60 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100 dark:hover:bg-neutral-700"
+          className="flex w-[77px] shrink-0 items-center justify-center border-l border-neutral-300 bg-[#efefef] text-[#535353] transition-colors hover:bg-neutral-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-blue-500 disabled:opacity-60 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100 dark:hover:bg-neutral-700"
         >
           <CheckIcon aria-hidden="true" strokeWidth={3} className="size-5" />
         </button>
@@ -668,15 +654,22 @@ function Mock({ source = "bank" }: { source?: MockSource }) {
 
       <PdfSendingOverlay show={finishing && !showFeedbackModal} />
 
-      {phase === "tour" && <MockTour onDone={() => setPhase("running")} />}
+      {phase === "tour" && <ExamTour mode="mock" onDone={() => setPhase("running")} />}
 
-      <MockFinishConfirm
-        open={showFinishConfirm}
-        timeLeft={timeLeft}
-        words={words}
-        onKeepWriting={() => setShowFinishConfirm(false)}
-        onFinish={() => finishExam(false)}
-      />
+      {reviewOpen && (
+        <ExamReview
+          parts={[{ part: 1, words: words[1] }, { part: 2, words: words[2] }]}
+          note={`You still have ${timerText(timeLeft)} on the clock. After you submit, you cannot change your answers.`}
+          submitLabel="Submit"
+          submitting={finishing}
+          onGoTo={(part) => {
+            setActiveTask(part);
+            setReviewOpen(false);
+          }}
+          onBack={() => setReviewOpen(false)}
+          onSubmit={() => finishExam(false)}
+        />
+      )}
 
       {/* ── Feedback modal ── */}
       <ModalCard open={showFeedbackModal} onClose={() => { if (!checkingAccess) setShowFeedbackModal(false); }}>

@@ -8,13 +8,19 @@ import { useSyncExternalStore, type CSSProperties } from "react";
 export type TextSize = "s" | "m" | "l" | "xl";
 export type WritingFont = "sans" | "serif" | "exam";
 export type LineSpacing = "compact" | "normal" | "relaxed";
+/** The real test's Options -> Text size: the whole exam screen grows, not only the answer. */
+export type ExamZoom = "regular" | "large" | "xl";
 
 interface WritingSettings {
   size: TextSize;
   font: WritingFont;
   spacing: LineSpacing;
-  /** Mock Exam only: Arial and a black-and-white screen instead of the accent. On unless switched off. */
+  /** Every writing mode: a plain black-and-white screen instead of the accent. On unless switched off. */
   examLook: boolean;
+  /** Options -> Text size on the exam screen. */
+  zoom: ExamZoom;
+  /** Options -> Contrast -> Yellow on black. Only shows while the theme is dark. */
+  yellow: boolean;
 }
 
 export const TEXT_SIZES: { id: TextSize; label: string; px: number }[] = [
@@ -25,6 +31,7 @@ export const TEXT_SIZES: { id: TextSize; label: string; px: number }[] = [
 ];
 
 export const WRITING_FONTS: { id: WritingFont; label: string; hint: string; family: string }[] = [
+  { id: "exam", label: "Arial", hint: "Arial, as on the real test.", family: 'Arial, "Helvetica Neue", Helvetica, sans-serif' },
   { id: "sans", label: "Sans", hint: "Inter, the site's own font.", family: '"Inter", sans-serif' },
   {
     id: "serif",
@@ -32,7 +39,13 @@ export const WRITING_FONTS: { id: WritingFont; label: string; hint: string; fami
     hint: "Source Serif, a calm book font for long answers.",
     family: '"Source Serif 4", Georgia, "Times New Roman", serif',
   },
-  { id: "exam", label: "Arial", hint: "Plain Arial, simple and familiar.", family: 'Arial, "Helvetica Neue", Helvetica, sans-serif' },
+];
+
+/** The real test's three text sizes: 16, 19 and 22 px. */
+export const EXAM_ZOOMS: { id: ExamZoom; label: string; factor: number }[] = [
+  { id: "regular", label: "Regular", factor: 1 },
+  { id: "large", label: "Large", factor: 19 / 16 },
+  { id: "xl", label: "Extra large", factor: 22 / 16 },
 ];
 
 export const LINE_SPACINGS: { id: LineSpacing; label: string; value: number }[] = [
@@ -43,15 +56,19 @@ export const LINE_SPACINGS: { id: LineSpacing; label: string; value: number }[] 
 
 export const DEFAULT_WRITING: WritingSettings = {
   size: "m",
-  font: "sans",
+  font: "exam",
   spacing: "normal",
   examLook: true,
+  zoom: "regular",
+  yellow: false,
 };
 
 const STORAGE_KEY = "writingSettings";
 // Version 2 turned the exam look on by default. A value saved before that
 // holds "off" only because off was the default then, so it is not a choice.
-const STORAGE_VERSION = 2;
+// Version 3 made Arial the default font, for the same reason: a saved "sans"
+// from before is the old default, not a choice.
+const STORAGE_VERSION = 3;
 
 const pick = <T extends string>(options: { id: T }[], value: unknown, fallback: T): T =>
   options.some((o) => o.id === value) ? (value as T) : fallback;
@@ -62,11 +79,14 @@ function readSettings(): WritingSettings {
   try {
     const raw: unknown = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "{}");
     const s = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
+    const v = typeof s.v === "number" ? s.v : 1;
     return {
       size: pick(TEXT_SIZES, s.size, DEFAULT_WRITING.size),
-      font: pick(WRITING_FONTS, s.font, DEFAULT_WRITING.font),
+      font: v < 3 && s.font === "sans" ? DEFAULT_WRITING.font : pick(WRITING_FONTS, s.font, DEFAULT_WRITING.font),
       spacing: pick(LINE_SPACINGS, s.spacing, DEFAULT_WRITING.spacing),
-      examLook: s.v === STORAGE_VERSION ? s.examLook !== false : DEFAULT_WRITING.examLook,
+      examLook: v >= 2 ? s.examLook !== false : DEFAULT_WRITING.examLook,
+      zoom: pick(EXAM_ZOOMS, s.zoom, DEFAULT_WRITING.zoom),
+      yellow: s.yellow === true,
     };
   } catch {
     return DEFAULT_WRITING;
@@ -94,7 +114,9 @@ export const isDefaultWriting = (s: WritingSettings) =>
   s.size === DEFAULT_WRITING.size &&
   s.font === DEFAULT_WRITING.font &&
   s.spacing === DEFAULT_WRITING.spacing &&
-  s.examLook === DEFAULT_WRITING.examLook;
+  s.examLook === DEFAULT_WRITING.examLook &&
+  s.zoom === DEFAULT_WRITING.zoom &&
+  s.yellow === DEFAULT_WRITING.yellow;
 
 // Another tab changed the settings.
 const onStorage = (e: StorageEvent) => {
@@ -114,13 +136,16 @@ function subscribe(listener: () => void) {
 
 export const useWritingSettings = () => useSyncExternalStore(subscribe, () => settings);
 
+export const fontFamilyOf = (s: WritingSettings) => (WRITING_FONTS.find((f) => f.id === s.font) ?? WRITING_FONTS[0]).family;
+export const zoomOf = (s: WritingSettings) => (EXAM_ZOOMS.find((z) => z.id === s.zoom) ?? EXAM_ZOOMS[0]).factor;
+
 /**
- * Inline style for an answer box. `examLook` is true only on the Mock Exam
- * screen with the exam look on, where Arial replaces the chosen font.
+ * Inline style for an answer box. `onExamScreen` adds the Options -> Text size
+ * step on top of the chosen size, as the rest of the exam screen grows with it.
  */
-export function answerTextStyle(s: WritingSettings, examLook = false): CSSProperties {
+export function answerTextStyle(s: WritingSettings, onExamScreen = false): CSSProperties {
   const size = TEXT_SIZES.find((t) => t.id === s.size) ?? TEXT_SIZES[1];
   const spacing = LINE_SPACINGS.find((l) => l.id === s.spacing) ?? LINE_SPACINGS[1];
-  const font = WRITING_FONTS.find((f) => f.id === (examLook ? "exam" : s.font)) ?? WRITING_FONTS[0];
-  return { fontSize: `${size.px}px`, lineHeight: spacing.value, fontFamily: font.family };
+  const px = onExamScreen ? Math.round(size.px * zoomOf(s)) : size.px;
+  return { fontSize: `${px}px`, lineHeight: spacing.value, fontFamily: fontFamilyOf(s) };
 }

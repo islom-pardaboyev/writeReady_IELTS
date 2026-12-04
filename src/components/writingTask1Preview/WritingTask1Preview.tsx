@@ -156,7 +156,7 @@ export default function WritingTask1Preview({ task1, chartStatus, onRetryChart, 
     onRetryChart();
   });
   return (
-    <div className={cn("space-y-4", paper ? "text-[15px]" : "text-sm")}>
+    <div className={cn("space-y-4", paper ? "text-base" : "text-sm")}>
       <div className={cn("font-bold text-gray-900 dark:text-neutral-100 leading-relaxed", !paper && "border border-gray-200 dark:border-neutral-800 p-4")}>
         <p className="mb-4">{task1.report}</p>
         <p>Summarise the information by selecting and reporting the main features, and make comparisons where relevant.</p>

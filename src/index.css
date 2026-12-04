@@ -825,19 +825,16 @@ button:disabled {
   }
 }
 
-/* ── Mock Exam: exam look ──────────────────────────────────────────────────
-   A switch in the writing settings (src/lib/writingSettings.ts). The Mock
-   Exam screen sets [data-exam-look] on its root: every word turns to Arial and
-   the brand ink turns to plain black, grey and white, like a test screen.
+/* ── Writing modes: exam look ──────────────────────────────────────────────
+   A switch in the writing settings (src/lib/writingSettings.ts). Each writing
+   mode's screen sets [data-exam-look] on its root: the brand ink turns to
+   plain black, grey and white, like a test screen. The font is set inline on
+   the same root from the chosen font (Arial unless changed).
    Emerald, amber and red stay, because they still mean done, time running out
    and time up. Dialogs render outside this root and keep the brand ink.
    The two neutral scales mirror the indigo steps' roles: in light mode 600 is
    near-black under white text; in dark mode 600 stays mid-grey so white text
    still reads on it, and 400 is light enough to read on the dark card. */
-[data-exam-look] {
-  font-family: Arial, "Helvetica Neue", Helvetica, sans-serif;
-}
-
 html:not(.dark) [data-exam-look] {
   --color-brand-blue-50: #f5f5f5;
   --color-brand-blue-100: #e5e5e5;
@@ -879,6 +876,65 @@ html:not(.dark) [data-exam-look] .exam-answer {
 html.dark [data-exam-look] .exam-answer {
   color: #ffffff;
   caret-color: #ffffff;
+}
+
+/* Options -> Contrast -> "White on black": the real test is pure black with
+   plain greys, so the two darkest greys become black and the next ones lose
+   the site's violet tint. */
+html.dark [data-exam-look] {
+  --color-neutral-600: #525252;
+  --color-neutral-700: #404040;
+  --color-neutral-800: #262626;
+  --color-neutral-900: #000000;
+  --color-neutral-950: #000000;
+}
+
+/* Options -> Contrast -> "Yellow on black". Every light text grey used on the
+   dark screen turns yellow; backgrounds and lines stay as they are. Charts
+   are pictures and keep their own colours. */
+html.dark [data-exam-look][data-contrast="yellow"] {
+  --color-neutral-100: #ffff00;
+  --color-neutral-200: #ffff00;
+  --color-neutral-300: #ffff00;
+  --color-neutral-400: #ffff00;
+  --color-slate-100: #ffff00;
+  --color-slate-200: #ffff00;
+  --color-slate-300: #ffff00;
+  --color-slate-400: #ffff00;
+  --color-gray-100: #ffff00;
+  --color-gray-200: #ffff00;
+  --color-gray-300: #ffff00;
+  --color-gray-400: #ffff00;
+  --ink-blue: #ffff00;
+  --ring: #ffff00;
+  --ds-ink: #ffff00;
+  --text-primary: #ffff00;
+  color: #ffff00;
+}
+
+html.dark [data-exam-look][data-contrast="yellow"] .exam-answer {
+  color: #ffff00;
+  caret-color: #ffff00;
+}
+
+/* Highlight and notes on the question (src/components/writing/exam/Highlightable.tsx).
+   Black text on yellow in every contrast, as on the real test. A noted
+   highlight is underlined too, so it reads as "click me". */
+::highlight(exam-mark) {
+  background-color: #fff200;
+  color: #000000;
+}
+
+::highlight(exam-note) {
+  background-color: #fff200;
+  color: #000000;
+  text-decoration: underline dotted 2px;
+}
+
+/* Options -> Text size: the part box and the question grow (16, 19 or 22 px
+   as on the real test). The answer box grows through its own font size. */
+.exam-zoom {
+  zoom: var(--exam-zoom, 1);
 }
 
 /* ── Article text (blog posts and the blog editor) ─────────────────────────

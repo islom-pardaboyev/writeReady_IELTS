@@ -8,7 +8,7 @@ interface Props {
 
 export default function WritingTask2Preview({ task2, paper = false }: Props) {
   return (
-    <div className={cn("space-y-4", paper ? "text-[15px] leading-relaxed" : "text-sm")}>
+    <div className={cn("space-y-4", paper ? "text-base leading-relaxed" : "text-sm")}>
       <p className="text-black! dark:text-neutral-200!">Write about the following topic:</p>
       <p className={cn("font-bold text-gray-900 dark:text-neutral-100 leading-relaxed", !paper && "border border-gray-200 dark:border-neutral-800 p-4")}>{task2}</p>
       <p className="text-black! dark:text-neutral-200!">

@@ -76,16 +76,10 @@ function Field({
  */
 export function WritingSettingsFields({
   showExamLook,
-  examLookLocksFont = false,
   rows = false,
 }: {
-  /** Show the exam look switch (My Account and Mock Exam only). */
+  /** Show the exam look switch (My Account). */
   showExamLook: boolean;
-  /**
-   * On the Mock Exam screen the exam look replaces the font with Arial, so the
-   * font choice is locked there while it is on, instead of silently doing nothing.
-   */
-  examLookLocksFont?: boolean;
   /** Lay the settings out as label-and-control rows, for a wide card. */
   rows?: boolean;
 }) {
@@ -93,7 +87,6 @@ export function WritingSettingsFields({
   const id = useId();
   const size = TEXT_SIZES.find((t) => t.id === s.size) ?? TEXT_SIZES[1];
   const font = WRITING_FONTS.find((f) => f.id === s.font) ?? WRITING_FONTS[0];
-  const fontLocked = examLookLocksFont && s.examLook;
 
   return (
     <div className={rows ? "flex flex-col" : "flex flex-col gap-4"}>
@@ -120,13 +113,12 @@ export function WritingSettingsFields({
         labelId={`${id}-font`}
         label="Font"
         noteId={`${id}-font-hint`}
-        note={fontLocked ? "The exam look always uses Arial. Turn it off to use your own font." : font.hint}
+        note={font.hint}
       >
         <SegmentedControl<WritingFont>
           labelledBy={`${id}-font`}
           describedBy={`${id}-font-hint`}
           value={s.font}
-          disabled={fontLocked}
           onChange={(v) => updateWritingSettings({ font: v })}
           options={WRITING_FONTS.map((f) => ({
             value: f.id,
@@ -154,10 +146,10 @@ export function WritingSettingsFields({
         >
           <div className="min-w-0">
             <p id={`${id}-exam`} className="text-sm font-medium text-[var(--text-primary)]">
-              Exam look in Mock Exam
+              Exam look in the writing modes
             </p>
             <p id={`${id}-exam-hint`} className="mt-0.5 text-xs leading-relaxed text-[var(--text-secondary)]">
-              Arial text on a plain black and white screen, like the real test. Turn it off for WriteReady colors.
+              A plain black and white screen, like the real test. Turn it off for WriteReady colors.
             </p>
           </div>
           <button

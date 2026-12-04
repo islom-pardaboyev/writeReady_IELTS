@@ -27,15 +27,17 @@ import { effectivePlan } from "@/lib/plans";
 import { Button } from "@/components/ui/Button";
 import WritingTask2Preview from "@/components/writingTask2Preview/WritingTask2Preview";
 import { encodeReport } from "@/lib/reportEncoding";
-import { CheckIcon, ClockIcon, ArrowLeft, ArrowRight, MoveHorizontal, Bot, FlaskConical } from "lucide-react";
-import { ModeBrand } from "@/components/writing/ModeBrand";
-import { ModeMenu } from "@/components/writing/ModeMenu";
+import { CheckIcon, ClockIcon, ArrowLeft, ArrowRight, MoveHorizontal, Bot, FlaskConical, Maximize, Minimize, Shuffle } from "lucide-react";
+import { ExamHeader, useExamScreenProps } from "@/components/writing/exam/ExamHeader";
+import { ExamTour } from "@/components/writing/exam/ExamTour";
+import { ExamReview } from "@/components/writing/exam/ExamReview";
+import { Highlightable } from "@/components/writing/exam/Highlightable";
+import { shouldShowTour } from "@/lib/examTour";
+import { countWords } from "@/lib/wordCount";
+import { useFullscreen } from "@/hooks/useFullscreen";
 import { PromptSource } from "@/components/writing/PromptSource";
 import { ModalCard, ModalTitle, ModalDescription } from "@/components/ui/ModalCard";
-import { FullscreenButton } from "@/components/ui/FullscreenButton";
-import { WritingSettingsButton } from "@/components/appearance/WritingSettingsButton";
-import { WritingThemeButton } from "@/components/appearance/WritingThemeButton";
-import { ScoreTestButton, ScoreTestDialog, type ScoreTestTask } from "@/components/writing/ScoreTestDialog";
+import { ScoreTestDialog, type ScoreTestTask } from "@/components/writing/ScoreTestDialog";
 import { useScoreTest } from "@/lib/scoreTest";
 import { answerTextStyle, useWritingSettings } from "@/lib/writingSettings";
 import { ShuffleBag } from "@/lib/shuffleBag";
@@ -98,6 +100,11 @@ function Practice() {
   const [showFeedbackModal, setShowFeedbackModal] = useState(false);
   const [checkingAccess, setCheckingAccess] = useState(false);
   const writing = useWritingSettings();
+  const examScreen = useExamScreenProps();
+  // First visit: a short guide over the writing screen; the clock waits for it.
+  const [tourOpen, setTourOpen] = useState(() => shouldShowTour("practice"));
+  const [reviewOpen, setReviewOpen] = useState(false);
+  const { isFullscreen, toggle: toggleFullscreen } = useFullscreen();
   // Admin -> Settings -> Score test: a scores-only check for the chosen account.
   const scoreTest = useScoreTest();
   const [scoreTestOpen, setScoreTestOpen] = useState(false);
@@ -142,10 +149,10 @@ function Practice() {
   // The clock runs from the moment the writing screen is shown, for the task on
   // screen. It is not saved with the draft: a tick a second is not worth a save.
   useEffect(() => {
-    if (loading) return;
+    if (loading || tourOpen) return;
     const id = window.setInterval(() => setSpent((p) => ({ ...p, [activeTask]: p[activeTask] + 1 })), 1000);
     return () => window.clearInterval(id);
-  }, [loading, activeTask]);
+  }, [loading, activeTask, tourOpen]);
 
   // The essays as they stand, kept in this browser, so a page the browser
   // reloads (a laptop waking from sleep) opens with them (src/hooks/useDraft.ts).
@@ -276,47 +283,40 @@ function Practice() {
     );
   }
 
-  const iconButton =
-    "inline-flex items-center justify-center p-1.5 text-slate-500 dark:text-neutral-400 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-neutral-700 hover:border-slate-300 dark:hover:border-neutral-600 rounded-md transition-colors";
   return (
     <div
-      className="flex flex-col min-h-screen bg-white dark:bg-neutral-900 font-sans md:h-dvh md:min-h-0 md:overflow-hidden"
-      data-exam-look={writing.examLook ? "" : undefined}
+      className="flex flex-col min-h-screen bg-white dark:bg-neutral-900 md:h-dvh md:min-h-0 md:overflow-hidden"
+      {...examScreen}
     >
-      {/* ── Top bar ── */}
-      <div className="sticky top-0 z-30 border-b border-slate-200 bg-white text-slate-900 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-100">
-        <div className="flex items-center justify-between gap-2 px-5 py-2.5 sm:gap-4">
-          <ModeBrand label="Practice Mode" confirmLeave={confirmLeave} />
-
-          {/* Centre: time on this task, against the exam's suggestion. Nothing happens when it is passed. */}
-          <div
-            className={`flex items-center gap-2 whitespace-nowrap rounded-md px-3 py-1.5 text-[15px] font-bold transition-colors duration-500 ${
-              overTarget ? "bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300" : "text-slate-900 dark:text-neutral-100"
-            }`}
+      {/* ── Top bar, as on the real test (IELTS mark, name, ☰ Options) ── */}
+      <ExamHeader
+        mode="practice"
+        confirmLeave={confirmLeave}
+        status={
+          // Time on this task, against the exam's suggestion. Nothing happens when it is passed.
+          <span
             title={`The exam suggests about ${TARGET_MINUTES[activeTask]} minutes for Part ${activeTask}. Nothing happens when you pass it.`}
+            className={`inline-flex items-center gap-[0.4em] whitespace-nowrap font-bold transition-colors duration-500 ${
+              overTarget ? "text-amber-700 dark:text-amber-300" : ""
+            }`}
           >
-            <ClockIcon aria-hidden="true" className="hidden size-4 sm:block" />
+            <ClockIcon aria-hidden="true" className="size-[1em]" strokeWidth={2.25} />
             <span className="tabular-nums">{clockText(spent[activeTask])}</span>
-            <span className="hidden text-xs font-normal md:inline">aim for {TARGET_MINUTES[activeTask]} min</span>
-          </div>
-
-          <div id="right-actions" className="flex items-center gap-2">
-            {scoreTest && (
-              <ScoreTestButton onClick={() => setScoreTestOpen(true)} disabled={scoreTestTasks.length === 0} />
-            )}
-            <button type="button" onClick={handleGetAnother} className="inline-flex items-center whitespace-nowrap rounded-md border border-slate-200 px-3 py-1.5 text-xs text-slate-600 transition-colors hover:border-slate-300 hover:text-slate-900 dark:border-neutral-700 dark:text-neutral-300 dark:hover:border-neutral-600 dark:hover:text-white">
-              New question
-            </button>
-            <WritingSettingsButton className={iconButton} examLookSetting />
-            <WritingThemeButton className={iconButton} />
-            <FullscreenButton className={`${iconButton} max-sm:hidden`} />
-            <ModeMenu current="practice" tone="slate" confirmLeave={confirmLeave} />
-          </div>
-        </div>
-      </div>
+            <span className="font-normal">· aim for {TARGET_MINUTES[activeTask]} min</span>
+          </span>
+        }
+        submitLabel="Go to submission page"
+        onSubmit={() => setReviewOpen(true)}
+        submitDisabled={finishing}
+        actions={[
+          { label: "New question", icon: Shuffle, onClick: handleGetAnother },
+          ...(scoreTest ? [{ label: "Scores only (test)", icon: FlaskConical, onClick: () => setScoreTestOpen(true), disabled: scoreTestTasks.length === 0 }] : []),
+          { label: isFullscreen ? "Exit full screen" : "Full screen", icon: isFullscreen ? Minimize : Maximize, onClick: toggleFullscreen },
+        ]}
+      />
 
       {/* ── Part instructions ── */}
-      <div className="mx-3 mt-3 shrink-0 rounded-[3px] border border-neutral-300 bg-neutral-100 px-4 py-3 text-[15px] leading-snug text-neutral-900 sm:mx-5 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100">
+      <div className="exam-zoom mx-3 mt-4 shrink-0 rounded-[4px] border border-[#d5d5d5] bg-[#f1f2ec] px-4 py-3 text-base leading-snug text-black sm:mx-4 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100">
         <p className="font-bold">Part {activeTask}</p>
         <p className="mt-1">You should spend about {TARGET_MINUTES[activeTask]} minutes on this task. Write at least {minWords} words.</p>
       </div>
@@ -328,7 +328,9 @@ function Practice() {
         style={split.containerStyle}
       >
         {/* Question panel */}
-        <div className="mock-question-scroll max-h-[42vh] w-full overflow-y-auto border-b border-slate-200 px-3 pb-5 pt-1 text-slate-900 sm:px-5 md:max-h-none md:w-[calc(var(--split)*100%)] md:border-b-0 md:pb-6 dark:border-neutral-800 dark:text-neutral-100">
+        <div data-tour="question" className="mock-question-scroll max-h-[42vh] w-full overflow-y-auto border-b border-slate-200 px-3 pb-5 pt-1 text-slate-900 sm:px-5 md:max-h-none md:w-[calc(var(--split)*100%)] md:border-b-0 md:pb-6 dark:border-neutral-800 dark:text-neutral-100">
+          <div className="exam-zoom">
+            <Highlightable id={(activeTask === 1 ? task1?.report : task2?.report) ?? ""}>
             {activeTask === 1 && task1 ? (
               <WritingTask1Preview paper zoomable task1={{ image: task1Chart, report: task1.report }} chartStatus={chartStatus} onRetryChart={retryChart} />
             ) : activeTask === 2 && task2 ? (
@@ -338,6 +340,7 @@ function Practice() {
                 No question available yet.
               </p>
             )}
+            </Highlightable>
             {(activeTask === 1 ? task1 : task2) && <PromptSource />}
             {(activeTask === 1 ? task1 : task2) && (
               <PlanNotes
@@ -355,15 +358,17 @@ function Practice() {
                 onToggle={() => setPlanOpen((o) => !o)}
               />
             )}
+          </div>
         </div>
 
         {/* Drag handle */}
         <div
           {...split.handleProps}
-          className="group relative z-10 hidden w-2 shrink-0 cursor-col-resize touch-none select-none items-center justify-center bg-neutral-300 transition-colors hover:bg-neutral-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue-500 md:flex dark:bg-neutral-700 dark:hover:bg-neutral-600"
+          data-tour="divider"
+          className="group relative z-10 hidden w-3 shrink-0 cursor-col-resize touch-none select-none items-center justify-center before:absolute before:inset-y-0 before:left-1/2 before:w-[2px] before:-translate-x-1/2 before:bg-[#535353] hover:before:bg-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue-500 md:flex dark:before:bg-neutral-400 dark:hover:before:bg-white"
         >
-          <span className="absolute flex size-7 items-center justify-center border border-neutral-500 bg-white text-neutral-900 dark:border-neutral-500 dark:bg-neutral-900 dark:text-neutral-100">
-            <MoveHorizontal aria-hidden="true" className="size-3.5" />
+          <span className="absolute flex size-9 items-center justify-center border-2 border-[#535353] bg-[#f9f9f9] text-[#535353] dark:border-neutral-400 dark:bg-neutral-900 dark:text-neutral-200">
+            <MoveHorizontal aria-hidden="true" className="size-4" strokeWidth={2.5} />
           </span>
         </div>
 
@@ -391,7 +396,7 @@ function Practice() {
             data-gramm="false"
             data-gramm_editor="false"
             data-enable-grammarly="false"
-            style={answerTextStyle(writing, writing.examLook)}
+            style={answerTextStyle(writing, true)}
             className="exam-answer min-h-[300px] w-full flex-1 resize-none rounded-[3px] border border-neutral-400 bg-white px-4 py-3.5 text-slate-800 caret-[var(--ink-blue)] outline-none [scrollbar-gutter:stable] focus-visible:border-brand-blue-600 focus-visible:ring-1 focus-visible:ring-brand-blue-600 dark:border-neutral-600 dark:bg-neutral-900 dark:text-neutral-200"
           />
 
@@ -399,7 +404,7 @@ function Practice() {
             <span className="text-slate-600 dark:text-neutral-400">
               {draft.savedAt === false ? <DraftSavedStatus pending={draft.pending} savedAt={draft.savedAt} /> : null}
             </span>
-            <span>Words: {wordCount}</span>
+            <span data-tour="words">Words: {wordCount}</span>
           </div>
 
           {/* Previous / next part */}
@@ -413,9 +418,9 @@ function Practice() {
                   onClick={() => setActiveTask(part)}
                   disabled={activeTask === part}
                   aria-label={part === 1 ? "Previous: Part 1" : "Next: Part 2"}
-                  className="flex size-13 items-center justify-center rounded-[3px] bg-brand-blue-600 text-white transition-colors hover:bg-brand-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue-500 focus-visible:ring-offset-2 disabled:bg-neutral-200 disabled:text-white dark:disabled:bg-neutral-800 dark:disabled:text-neutral-600"
+                  className="flex h-[55px] w-14 items-center justify-center bg-black text-white transition-colors hover:bg-neutral-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue-500 focus-visible:ring-offset-2 disabled:bg-[#dddddd] disabled:text-white dark:bg-neutral-100 dark:text-black dark:hover:bg-white dark:disabled:bg-neutral-800 dark:disabled:text-neutral-600"
                 >
-                  <Icon aria-hidden="true" className="size-5" />
+                  <Icon aria-hidden="true" className="size-7" strokeWidth={3} />
                 </button>
               );
             })}
@@ -426,7 +431,8 @@ function Practice() {
       {/* ── Parts and finish, along the bottom as on the real test ── */}
       <nav
         aria-label="Exam parts"
-        className="sticky bottom-0 z-20 mt-3 flex h-13 shrink-0 border-t border-neutral-300 bg-white md:mt-0 dark:border-neutral-700 dark:bg-neutral-900"
+        data-tour="parts"
+        className="sticky bottom-0 z-20 mt-3 flex h-[54px] shrink-0 border-t border-neutral-300 bg-white md:mt-0 dark:border-neutral-700 dark:bg-neutral-900"
       >
         {([1, 2] as const).map((part) => (
           <button
@@ -434,7 +440,7 @@ function Practice() {
             type="button"
             onClick={() => setActiveTask(part)}
             aria-current={activeTask === part ? "true" : undefined}
-            className={`-mt-px flex min-w-0 flex-1 items-center gap-3 border-t-[3px] px-5 text-left text-[15px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-blue-500 ${
+            className={`-mt-px flex min-w-0 flex-1 items-center gap-3 border-t-[3px] px-5 text-left text-base transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-blue-500 ${
               activeTask === part
                 ? "border-brand-blue-600 font-bold text-slate-900 dark:border-neutral-100 dark:text-neutral-100"
                 : "border-transparent text-slate-600 hover:bg-slate-50 dark:text-neutral-400 dark:hover:bg-neutral-800"
@@ -450,18 +456,39 @@ function Practice() {
         ))}
         <button
           type="button"
-          onClick={handleDownloadPDF}
+          onClick={() => setReviewOpen(true)}
+          data-tour="finish"
           disabled={finishing}
           aria-busy={finishing}
           aria-label="Finish and save PDF"
           title="Finish and save PDF"
-          className="flex w-16 shrink-0 items-center justify-center border-l border-neutral-300 bg-neutral-100 text-neutral-900 transition-colors hover:bg-neutral-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-blue-500 disabled:opacity-60 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100 dark:hover:bg-neutral-700"
+          className="flex w-[77px] shrink-0 items-center justify-center border-l border-neutral-300 bg-[#efefef] text-[#535353] transition-colors hover:bg-neutral-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-blue-500 disabled:opacity-60 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100 dark:hover:bg-neutral-700"
         >
           <CheckIcon aria-hidden="true" strokeWidth={3} className="size-5" />
         </button>
       </nav>
 
       <PdfSendingOverlay show={finishing && !showFeedbackModal} />
+
+      {tourOpen && <ExamTour mode="practice" onDone={() => setTourOpen(false)} />}
+
+      {reviewOpen && (
+        <ExamReview
+          parts={[{ part: 1, words: countWords(userText1) }, { part: 2, words: countWords(userText2) }]}
+          note="Submitting saves both parts as a PDF and offers AI feedback. You can keep practising afterwards."
+          submitLabel="Submit"
+          submitting={finishing}
+          onGoTo={(part) => {
+            setActiveTask(part);
+            setReviewOpen(false);
+          }}
+          onBack={() => setReviewOpen(false)}
+          onSubmit={() => {
+            setReviewOpen(false);
+            handleDownloadPDF();
+          }}
+        />
+      )}
 
       {/* ── Feedback modal ── */}
       <ModalCard open={showFeedbackModal} onClose={() => { if (!checkingAccess) setShowFeedbackModal(false); }}>
