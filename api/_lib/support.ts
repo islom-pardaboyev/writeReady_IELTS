@@ -3,6 +3,7 @@ import { FieldValue, type Timestamp } from 'firebase-admin/firestore';
 import { db } from './db.js';
 import { esc, tg } from './telegramApi.js';
 import { adminChatId, pressAllowed, type ReviewCallback } from './samples/review.js';
+import { emailProblem } from './emailShape.js';
 
 /**
  * Gifts from /support-the-project (src/pages/SupportProjectPage.tsx), and what
@@ -17,6 +18,9 @@ import { adminChatId, pressAllowed, type ReviewCallback } from './samples/review
  *      income (so Admin -> Revenue counts it under Donations), and the giver
  *      gets a thank-you email (decide).
  *
+ *   4. A confirmed gift can be taken off the wall (the money still counts), or
+ *      deleted, which also removes its Revenue entry (a test, or a mistake).
+ *
  * `supporters` and `support_ips` are read and written only by this server and
  * the admin panel: firestore.rules gives browsers no rule for them, so only the
  * admins' catch-all applies. The wall (wall) never sends an email or an amount.
@@ -27,7 +31,7 @@ const IPS = 'support_ips';
 
 export type Currency = 'UZS' | 'USD';
 export type SupportStatus = 'pending' | 'confirmed' | 'rejected';
-export type Decision = 'confirm' | 'quiet' | 'reject' | 'delete';
+export type Decision = 'confirm' | 'quiet' | 'reject' | 'unlist' | 'delete';
 
 const LIMITS: Record<Currency, { min: number; max: number }> = {
   UZS: { min: 5_000, max: 50_000_000 },
@@ -36,7 +40,6 @@ const LIMITS: Record<Currency, { min: number; max: number }> = {
 /** Sends from one address in an hour; more are refused. */
 const PER_HOUR = 5;
 const HOUR_MS = 60 * 60 * 1000;
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export class SupportError extends Error {
   constructor(public status: number, message: string) {
@@ -66,7 +69,9 @@ export function readGift(body: unknown): Gift {
   const email = text(b.email, 120).toLowerCase();
   const message = text(b.message, 200);
   if (!name) throw new SupportError(400, 'Please add your name.');
-  if (!EMAIL.test(email)) throw new SupportError(400, 'Please check your email address.');
+  // The same check as the sign-in code (api/_lib/emailShape.ts): a missing ending or a typo is named.
+  const problem = emailProblem(email);
+  if (problem) throw new SupportError(400, problem);
   return { amount, currency, name, email, message };
 }
 
@@ -116,6 +121,8 @@ interface StoredGift extends Gift {
   shownName: string;
   status: SupportStatus;
   hideMessage: boolean;
+  /** Confirmed, but taken off the wall: the money still counts. */
+  offWall?: boolean;
   createdAt?: Timestamp;
   confirmedAt?: Timestamp;
 }
@@ -134,7 +141,7 @@ export async function wall(limit = 20): Promise<{ count: number; supporters: Wal
   const snap = await db().collection(SUPPORTERS).where('status', '==', 'confirmed').get();
   const entries = snap.docs
     .map((d) => d.data() as StoredGift)
-    .filter((g) => g.confirmedAt)
+    .filter((g) => g.confirmedAt && !g.offWall)
     .sort((a, b) => b.confirmedAt!.toMillis() - a.confirmedAt!.toMillis());
   return {
     count: entries.length,
@@ -162,14 +169,16 @@ export const DECISION_LABEL: Record<Decision, string> = {
   confirm: '✅ Confirmed · on the wall',
   quiet: '✅ Confirmed · on the wall without the message',
   reject: '❌ Rejected · the money did not arrive',
+  unlist: '✅ Confirmed · taken off the wall',
   delete: '🗑 Deleted',
 };
 
 /**
- * Confirms, rejects or deletes a gift. Confirm and reject act only on a gift
- * still pending, so a button pressed twice (or in both Telegram and the panel)
- * does nothing the second time. A confirmed gift can still be deleted, which
- * takes it off the wall (for a giver who asks).
+ * Confirms, rejects, unlists or deletes a gift. Confirm and reject act only on a
+ * gift still pending, so a button pressed twice (or in both Telegram and the
+ * panel) does nothing the second time. Unlist takes a confirmed gift off the
+ * wall (for a giver who asks) and keeps its income. Delete removes the gift and
+ * its Revenue entry, for a gift that should never have counted.
  */
 export async function decide(id: string, decision: Decision, actor: string): Promise<DecideResult> {
   const store = db();
@@ -182,8 +191,21 @@ export async function decide(id: string, decision: Decision, actor: string): Pro
     if (!snap.exists) return { outcome: 'missing', status: 'deleted', emailed: false };
     const g = snap.data() as StoredGift;
     if (decision === 'delete') {
+      if (g.status === 'confirmed' && g.confirmedAt) {
+        // The log entry was written in the same commit as confirmedAt, so both
+        // carry the same server time. Every read comes before the first write.
+        const logged = await tx.get(store.collection('admin_log').where('at', '==', g.confirmedAt));
+        logged.docs
+          .filter((d) => d.get('kind') === 'donation' && d.get('email') === g.email)
+          .forEach((d) => tx.delete(d.ref));
+      }
       tx.delete(ref);
       return { outcome: 'done', status: 'deleted', emailed: false };
+    }
+    if (decision === 'unlist') {
+      if (g.status !== 'confirmed') return { outcome: 'already', status: g.status, emailed: false };
+      tx.update(ref, { offWall: true });
+      return { outcome: 'done', status: 'confirmed', emailed: false };
     }
     if (g.status !== 'pending') return { outcome: 'already', status: g.status, emailed: false };
     if (decision === 'reject') {
@@ -280,7 +302,7 @@ function giftHtml(g: Gift): string {
     `${esc(g.name)} · ${esc(g.email)}`,
     g.message ? `“${esc(g.message)}”` : '<i>No message</i>',
     '',
-    `Check that the money arrived on the ${g.currency === 'USD' ? 'Visa' : 'Uzcard'} card, then press a button.`,
+    `Check that the money arrived on the ${g.currency === 'USD' ? 'Visa' : 'Humo'} card, then press a button.`,
   ].join('\n');
 }
 

@@ -69,7 +69,7 @@ export function WriteScreen({
             type="button"
             onClick={() => onMode(mode)}
             disabled={!signedIn}
-            className="flex items-center gap-3.5 rounded-[18px] border border-[var(--ma-line)] bg-[var(--ma-surface)] p-3.5 text-left text-[var(--ma-text)] transition-colors active:bg-[var(--ma-raised)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ma-lilac)] disabled:opacity-60"
+            className="flex items-center gap-3.5 ma-card p-3.5 text-left text-[var(--ma-text)] transition-colors active:bg-[var(--ma-raised)] focus-ring-ma disabled:opacity-60"
           >
             <span className={cn('flex size-11 shrink-0 items-center justify-center rounded-[13px]', tile)}>
               <Icon className="size-[18px]" aria-hidden />

@@ -233,7 +233,7 @@ export function LeaderboardSection() {
                     type="button"
                     onClick={() => toggle(e.uid)}
                     aria-label={`Remove ${e.email}`}
-                    className="flex h-6 w-6 items-center justify-center rounded-full text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+                    className="flex h-6 w-6 items-center justify-center rounded-full text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] focus-ring"
                   >
                     <X size={14} aria-hidden="true" />
                   </button>

@@ -2,6 +2,8 @@ import qrcode from 'qrcode-generator';
 import { bandLabel, writingBand } from '@shared/bandScore';
 import { formatCode } from '@shared/verifyCode';
 import type { FeedbackScores } from '../types';
+import { sendToBotChat } from './pdfDeliver';
+import { inTelegram } from './telegramWebApp';
 
 // The score card a student saves or shares after a report: a story-size PNG
 // (1080 x 1920) that looks like a results slip on a sheet of indigo ink.
@@ -290,8 +292,26 @@ async function renderCard(page: CardPage, scale: number): Promise<HTMLCanvasElem
   return canvas;
 }
 
-/** Saves a card or report to the student's downloads. */
-export function saveFile(blob: Blob, fileName: string): void {
+/** A file as a data: address. */
+function asDataUri(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(blob);
+  });
+}
+
+/**
+ * Saves a card or report to the student's downloads. Inside the Telegram Mini
+ * App, which cannot download, the bot sends it to their chat instead, and
+ * Telegram's message box says whether it arrived.
+ */
+export async function saveFile(blob: Blob, fileName: string): Promise<void> {
+  if (inTelegram()) {
+    await sendToBotChat(() => asDataUri(blob), fileName, blob.type === 'image/png' ? 'image' : 'PDF');
+    return;
+  }
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;

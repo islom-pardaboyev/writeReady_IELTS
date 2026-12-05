@@ -126,7 +126,7 @@ export function ReportsTable({
                     aria-label={`Download PDF: ${r.topic}`}
                     disabled={downloadingId !== null}
                     onClick={() => onDownload(r.id)}
-                    className="grid size-[32px] cursor-pointer place-items-center rounded-[8px] border-0 bg-transparent text-ds-subtle transition-colors hover:bg-ds-primary-soft hover:text-ds-primary-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-primary disabled:cursor-default disabled:opacity-60"
+                    className="grid size-[32px] cursor-pointer place-items-center rounded-[8px] border-0 bg-transparent text-ds-subtle transition-colors hover:bg-ds-primary-soft hover:text-ds-primary-text focus-ring-ds disabled:cursor-default disabled:opacity-60"
                   >
                     {busy ? <Loader2 className="size-[19px] animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <Download className="size-[19px]" aria-hidden="true" />}
                   </button>
@@ -144,7 +144,7 @@ export function ReportsTable({
             type="button"
             onClick={() => setShowAll((v) => !v)}
             aria-expanded={showAll}
-            className="cursor-pointer border-0 bg-transparent p-0 font-[inherit] text-[13px] font-semibold text-ds-primary-text hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-primary"
+            className="cursor-pointer border-0 bg-transparent p-0 font-[inherit] text-[13px] font-semibold text-ds-primary-text hover:underline focus-ring-ds"
           >
             {showAll ? 'Show the newest 5' : `View all ${filtered.length} reports →`}
           </button>

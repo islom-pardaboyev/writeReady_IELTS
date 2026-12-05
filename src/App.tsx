@@ -1,4 +1,4 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { BrowserRouter, Routes, Route } from 'react-router';
 import { AuthProvider } from './contexts/AuthContext';
 import { MaintenanceGate } from './components/layout/MaintenanceGate';
@@ -20,9 +20,7 @@ import { inTelegram } from './lib/telegramWebApp';
 import { HomeRoute } from './components/layout/HomeRoute';
 import { WritingGate } from './components/writing/WritingGate';
 import { GoalRedirect } from './components/layout/GoalRedirect';
-// Not lazy: the build already put these pages in the HTML, and a lazy page
-// would show a loading spinner over them while its code downloads.
-import { QuestionPage, QuestionsIndexPage } from './pages/questions/QuestionPages';
+import { loadedQuestionPages, loadQuestionPages } from './pages/questions/loadQuestionPages';
 import { LogoLoader } from '@/components/ui/LogoLoader';
 import { SeasonEffect } from '@/components/layout/SeasonEffect';
 
@@ -67,6 +65,11 @@ const SupportProjectPage = lazy(() => import('./pages/SupportProjectPage').then(
 const TelegramAppPage = lazy(() => loadTelegramApp().then(m => ({ default: m.TelegramAppPage })));
 const LevelTestPage = lazy(() => import('./pages/LevelTestPage').then(m => ({ default: m.LevelTestPage })));
 
+const LazyQuestionPages = {
+  QuestionsIndexPage: lazy(() => loadQuestionPages().then(m => ({ default: m.QuestionsIndexPage }))),
+  QuestionPage: lazy(() => loadQuestionPages().then(m => ({ default: m.QuestionPage }))),
+};
+
 const PageSpinner = (
   <div className="min-h-screen flex items-center justify-center">
     <LogoLoader />
@@ -75,6 +78,18 @@ const PageSpinner = (
 
 function withSuspense(element: React.ReactNode) {
   return <Suspense fallback={PageSpinner}>{element}</Suspense>;
+}
+
+/**
+ * Drawn directly when the code is already here (a visit that started on a
+ * question address), because a lazy component shows its fallback for a moment
+ * even then.
+ */
+function QuestionRoute({ name }: { name: keyof typeof LazyQuestionPages }) {
+  const [Ready] = useState(() => loadedQuestionPages()?.[name]);
+  if (Ready) return <Ready />;
+  const Page = LazyQuestionPages[name];
+  return withSuspense(<Page />);
 }
 
 export default function App() {
@@ -142,8 +157,8 @@ export default function App() {
             <Route path="/terms" element={withSuspense(<TermsPage />)} />
             <Route path="/blog" element={withSuspense(<BlogIndexPage />)} />
             <Route path="/blog/:slug" element={withSuspense(<BlogPostPage />)} />
-            <Route path="/questions" element={<QuestionsIndexPage />} />
-            <Route path="/questions/:taskType/:slug" element={<QuestionPage />} />
+            <Route path="/questions" element={<QuestionRoute key="index" name="QuestionsIndexPage" />} />
+            <Route path="/questions/:taskType/:slug" element={<QuestionRoute key="question" name="QuestionPage" />} />
             <Route path="*" element={withSuspense(<NotFoundPage />)} />
           </Routes>
         </MaintenanceGate>

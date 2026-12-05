@@ -8,13 +8,13 @@ import { useAuth } from "../hooks/useAuth";
 import { CUSTOM_PLAN_PRICES, PLAN_INFO, REPORT_PACKS, customPriceFor } from "../lib/plans";
 import { formatSum } from "@/lib/money";
 import { FEATURES, PLAN_ORDER, TAGLINE } from "@/lib/planCopy";
+import type { CoveringPlan } from "../lib/planCopy";
 import { cn } from "@/lib/utils";
-import type { CoveringPlan } from "../lib/studyMonth";
 import { discounted } from "@shared/promoRules";
 import { ModalCard, ModalDescription, ModalTitle } from "../components/ui/ModalCard";
 import { NOTIFICATIONS_CHANGED } from "@/lib/notificationEvents";
 
-const CARD_NUMBER = "9860 1606 4046 4600";
+const CARD_NUMBER = "9860 1666 5596 7700";
 const CARDHOLDER = "PI";
 const TELEGRAM_USERNAME = "writeready_admin";
 
@@ -292,7 +292,7 @@ export function PricingPage() {
                     aria-pressed={on}
                     onClick={() => setFreq(i)}
                     className={cn(
-                      "h-[34px] cursor-pointer rounded-[8px] border-0 px-[12px] font-[inherit] text-[13px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-primary",
+                      "h-[34px] cursor-pointer rounded-[8px] border-0 px-[12px] font-[inherit] text-[13px] font-semibold transition-colors focus-ring-ds",
                       on ? "bg-ds-seg-on text-ds-ink shadow-[var(--ds-shadow-seg)]" : "bg-transparent text-ds-subtle hover:text-ds-ink",
                     )}
                   >
@@ -351,7 +351,7 @@ export function PricingPage() {
                       planButton(
                         id,
                         cn(
-                          "flex h-[44px] cursor-pointer items-center justify-center rounded-[10px] border border-solid font-[inherit] text-[14px] font-bold no-underline transition-colors hover:no-underline disabled:cursor-default disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-primary focus-visible:ring-offset-2",
+                          "flex h-[44px] cursor-pointer items-center justify-center rounded-[10px] border border-solid font-[inherit] text-[14px] font-bold no-underline transition-colors hover:no-underline disabled:cursor-default disabled:opacity-60 focus-ring-ds focus-visible:ring-offset-2",
                           fits
                             ? "border-ds-lime bg-ds-lime text-[#14142B] hover:bg-ds-lime-hover hover:text-[#14142B]"
                             : "border-ds-input-border bg-ds-surface text-ds-ink hover:border-ds-border-hover hover:text-ds-ink",
@@ -390,7 +390,7 @@ export function PricingPage() {
                     <button
                       type="button"
                       onClick={() => setPaymentTarget({ kind: "pack", analyses: pack.analyses, price: pack.priceUZS })}
-                      className="h-[36px] shrink-0 cursor-pointer rounded-[9px] border border-ds-border bg-ds-surface px-[14px] font-[inherit] text-[13px] font-bold text-ds-ink transition-colors hover:border-ds-border-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-primary"
+                      className="h-[36px] shrink-0 cursor-pointer rounded-[9px] border border-ds-border bg-ds-surface px-[14px] font-[inherit] text-[13px] font-bold text-ds-ink transition-colors hover:border-ds-border-hover focus-ring-ds"
                     >
                       Buy {pack.analyses}
                     </button>
@@ -431,7 +431,7 @@ export function PricingPage() {
                     type="button"
                     disabled={ownCustom === customAnalyses}
                     onClick={openCustomPayment}
-                    className="h-[36px] cursor-pointer rounded-[9px] border border-ds-border bg-ds-surface px-[14px] font-[inherit] text-[13px] font-bold text-ds-ink transition-colors hover:border-ds-border-hover disabled:cursor-default disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-primary"
+                    className="h-[36px] cursor-pointer rounded-[9px] border border-ds-border bg-ds-surface px-[14px] font-[inherit] text-[13px] font-bold text-ds-ink transition-colors hover:border-ds-border-hover disabled:cursor-default disabled:opacity-60 focus-ring-ds"
                   >
                     {ownCustom === customAnalyses ? "Your current plan" : `Get ${customAnalyses} a month`}
                   </button>
@@ -475,7 +475,7 @@ export function PricingPage() {
                     <button
                       type="button"
                       onClick={() => setPaymentTarget(null)}
-                      className="-mr-2.5 flex size-10 items-center justify-center rounded-[10px] text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] dark:hover:bg-[var(--bg-base)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+                      className="-mr-2.5 flex size-10 items-center justify-center rounded-[10px] text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] dark:hover:bg-[var(--bg-base)] focus-ring"
                       aria-label="Close"
                     >
                       <X size={18} aria-hidden="true" />
@@ -574,7 +574,7 @@ export function PricingPage() {
                             <button
                               type="button"
                               onClick={handleCopyCard}
-                              className="flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-[var(--border-color)] bg-[var(--bg-card)] px-3 text-xs font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-subtle)] dark:hover:bg-[var(--border-color)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+                              className="flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-[var(--border-color)] bg-[var(--bg-card)] px-3 text-xs font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-subtle)] dark:hover:bg-[var(--border-color)] focus-ring"
                             >
                               {copied ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
                               {copied ? "Copied" : "Copy number"}
@@ -607,7 +607,7 @@ export function PricingPage() {
                     href={`https://t.me/${TELEGRAM_USERNAME}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="mt-6 flex h-11 items-center justify-center gap-2 rounded-[10px] bg-[var(--ink-blue-solid)] text-sm font-semibold text-white no-underline transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg-card)]"
+                    className="mt-6 flex h-11 items-center justify-center gap-2 rounded-[10px] bg-[var(--ink-blue-solid)] text-sm font-semibold text-white no-underline transition-opacity hover:opacity-90 focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg-card)]"
                   >
                     <Send size={16} aria-hidden="true" />
                     Open Telegram
@@ -728,7 +728,7 @@ function PromoCodeForm({ discount, onUsed }: { discount: { code: string; percent
         <button
           type="submit"
           disabled={busy || !code.trim()}
-          className="h-[40px] shrink-0 cursor-pointer rounded-[9px] border border-ds-border bg-ds-surface px-[14px] font-[inherit] text-[13px] font-bold text-ds-ink transition-colors hover:border-ds-border-hover disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-primary"
+          className="h-[40px] shrink-0 cursor-pointer rounded-[9px] border border-ds-border bg-ds-surface px-[14px] font-[inherit] text-[13px] font-bold text-ds-ink transition-colors hover:border-ds-border-hover disabled:cursor-not-allowed disabled:opacity-50 focus-ring-ds"
         >
           {busy ? "Applying…" : "Apply"}
         </button>

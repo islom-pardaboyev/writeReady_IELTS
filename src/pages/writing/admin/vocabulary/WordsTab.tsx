@@ -59,7 +59,7 @@ export function WordsTab({ draft, setDraft, confirm }: TabProps) {
                   aria-current={active ? "true" : undefined}
                   onClick={() => setSelId(w.id)}
                   className={cn(
-                    "flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]",
+                    "flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left transition-colors focus-ring",
                     active ? TINT : "hover:bg-[var(--bg-subtle)]",
                   )}
                 >

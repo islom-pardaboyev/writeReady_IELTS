@@ -31,37 +31,6 @@ function criteriaFor(taskType: TestTaskType): [Criterion, string][] {
 }
 
 /**
- * "Test scores" in a writing mode's top bar, shown only while the admin's
- * score test is on for this account. It opens ScoreTestDialog straight away,
- * with no PDF first, so checking many sample essays is quick. Amber, like the
- * test's "On" state in the admin panel, so it never passes for a student
- * control. Icon only on phones, where the bar is full.
- */
-export function ScoreTestButton({
-  onClick,
-  disabled,
-  className = "",
-}: {
-  onClick: () => void;
-  disabled: boolean;
-  className?: string;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={disabled}
-      aria-label="Test scores"
-      title={disabled ? "Write your answer first" : "Test scores: band scores only, nothing saved"}
-      className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-amber-300 bg-amber-50 p-1.5 text-xs font-medium text-amber-800 transition-colors hover:border-amber-400 hover:bg-amber-100 disabled:cursor-not-allowed disabled:opacity-50 sm:px-2.5 dark:border-amber-800/70 dark:bg-amber-950/40 dark:text-amber-300 dark:hover:border-amber-700 dark:hover:bg-amber-950/70 ${className}`}
-    >
-      <FlaskConical size={15} aria-hidden="true" />
-      <span className="hidden sm:inline">Test scores</span>
-    </button>
-  );
-}
-
-/**
  * The admin's score test (src/lib/scoreTest.ts): marks the essays with the
  * same score-only prompt a free report uses and shows the bands, nothing
  * else. Opens over the writing page, so the essay stays where it was.

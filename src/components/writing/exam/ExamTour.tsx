@@ -249,7 +249,7 @@ export function ExamTour({ mode, onDone }: { mode: TourMode; onDone: () => void 
       {hole ? (
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute rounded-md ring-2 ring-brand-blue-500 transition-all duration-200 motion-reduce:transition-none"
+          className="pointer-events-none absolute rounded-md ring-2 ring-brand-blue-500 transition-[top,left,width,height] duration-200 motion-reduce:transition-none"
           style={{ ...hole, boxShadow: `0 0 0 9999px ${shade}` }}
         />
       ) : (
@@ -287,7 +287,7 @@ export function ExamTour({ mode, onDone }: { mode: TourMode; onDone: () => void 
           <button
             type="button"
             onClick={finish}
-            className="rounded text-sm text-slate-500 underline-offset-2 hover:text-slate-800 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue-500 dark:text-neutral-400 dark:hover:text-neutral-100"
+            className="rounded text-sm text-slate-500 underline-offset-2 hover:text-slate-800 hover:underline focus-ring-exam dark:text-neutral-400 dark:hover:text-neutral-100"
           >
             {step === 0 ? "Skip, start the clock" : "Skip tour"}
           </button>
@@ -296,7 +296,7 @@ export function ExamTour({ mode, onDone }: { mode: TourMode; onDone: () => void 
               <button
                 type="button"
                 onClick={() => setStep(step - 1)}
-                className="rounded-md border border-slate-300 px-3 py-1.5 text-sm text-slate-700 transition-colors hover:border-slate-400 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue-500 dark:border-neutral-600 dark:text-neutral-200 dark:hover:border-neutral-500"
+                className="rounded-md border border-slate-300 px-3 py-1.5 text-sm text-slate-700 transition-colors hover:border-slate-400 hover:text-slate-900 focus-ring-exam dark:border-neutral-600 dark:text-neutral-200 dark:hover:border-neutral-500"
               >
                 Back
               </button>
@@ -305,7 +305,7 @@ export function ExamTour({ mode, onDone }: { mode: TourMode; onDone: () => void 
               ref={primaryRef}
               type="button"
               onClick={() => (last ? finish() : setStep(step + 1))}
-              className="rounded-md bg-brand-blue-600 px-3.5 py-1.5 text-sm font-semibold text-white transition-colors hover:bg-brand-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-neutral-900"
+              className="rounded-md bg-brand-blue-600 px-3.5 py-1.5 text-sm font-semibold text-white transition-colors hover:bg-brand-blue-700 focus-ring-exam focus-visible:ring-offset-2 dark:focus-visible:ring-offset-neutral-900"
             >
               {step === 0 ? "Show me" : last ? "Start the clock" : "Next"}
             </button>

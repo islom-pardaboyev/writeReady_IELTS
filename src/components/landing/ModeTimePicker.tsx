@@ -31,7 +31,7 @@ export function ModeTimePicker({ picked, onPick }: { picked: TimeFit | null; onP
               type="button"
               aria-pressed={on}
               onClick={() => onPick(on ? null : fit)}
-              className={`cursor-pointer rounded-full border-0 px-3 py-2.5 text-sm font-bold sm:px-5 sm:text-[15px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-primary focus-visible:ring-offset-2 focus-visible:ring-offset-ds-surface ${
+              className={`cursor-pointer rounded-full border-0 px-3 py-2.5 text-sm font-bold sm:px-5 sm:text-[15px] transition-colors focus-ring-ds focus-visible:ring-offset-2 focus-visible:ring-offset-ds-surface ${
                 on ? 'bg-ds-ink text-ds-bg' : 'bg-transparent text-ds-muted hover:bg-ds-chip hover:text-ds-ink'
               }`}
             >

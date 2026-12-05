@@ -102,7 +102,7 @@ export function TelegramLinkPage() {
             </p>
             <Link
               to="/dashboard"
-              className="mt-8 inline-flex min-h-11 items-center rounded-full bg-[var(--ink-blue-solid)] px-6 font-semibold text-white no-underline transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg-base)]"
+              className="mt-8 inline-flex min-h-11 items-center rounded-full bg-[var(--ink-blue-solid)] px-6 font-semibold text-white no-underline transition-opacity hover:opacity-90 focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg-base)]"
             >
               Go to your dashboard
             </Link>
@@ -113,7 +113,7 @@ export function TelegramLinkPage() {
             <p role="alert" className="mt-3 text-pretty leading-relaxed text-[var(--text-secondary)]">{error}</p>
             <Link
               to="/dashboard"
-              className="mt-8 inline-flex min-h-11 items-center rounded-full bg-[var(--ink-blue-solid)] px-6 font-semibold text-white no-underline transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg-base)]"
+              className="mt-8 inline-flex min-h-11 items-center rounded-full bg-[var(--ink-blue-solid)] px-6 font-semibold text-white no-underline transition-opacity hover:opacity-90 focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg-base)]"
             >
               Go to your dashboard
             </Link>

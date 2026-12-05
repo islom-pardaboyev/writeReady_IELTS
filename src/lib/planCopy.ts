@@ -1,10 +1,13 @@
-import type { CoveringPlan } from './studyMonth';
+import type { Plan } from '../types';
 
 /*
  * The words each plan is sold with, shared by the landing's pricing section
  * (a visitor's) and /pricing (a signed-in student's), so the two never differ.
  * Prices and report counts come from PLAN_INFO (lib/plans.ts).
  */
+
+/** The plans sold on a price card (Lifetime and Customizable have none). */
+export type CoveringPlan = Extract<Plan, 'free' | 'basic' | 'standard' | 'premium'>;
 
 /** What each plan includes, word for word as the plans are sold. */
 export const FEATURES: Record<CoveringPlan, string[]> = {

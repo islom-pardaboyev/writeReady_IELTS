@@ -159,7 +159,7 @@ export function WritingSettingsFields({
             aria-labelledby={`${id}-exam`}
             aria-describedby={`${id}-exam-hint`}
             onClick={() => updateWritingSettings({ examLook: !s.examLook })}
-            className={`relative mt-0.5 inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors duration-200 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg-card)] ${
+            className={`relative mt-0.5 inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors duration-200 motion-reduce:transition-none focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg-card)] ${
               s.examLook ? "bg-[var(--ink-blue)]" : "bg-[var(--border-strong)]"
             }`}
           >

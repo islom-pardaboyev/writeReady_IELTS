@@ -40,7 +40,7 @@ export function LegalPage({ title, intro, sections, children }: LegalPageProps) 
               <li key={s.id} className="text-sm">
                 <a
                   href={`#${s.id}`}
-                  className="rounded text-[var(--ink-blue)] no-underline hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+                  className="rounded text-[var(--ink-blue)] no-underline hover:underline focus-ring"
                 >
                   {i + 1}. {s.title}
                 </a>

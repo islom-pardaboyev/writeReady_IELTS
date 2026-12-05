@@ -161,7 +161,7 @@ export function AppSidebar() {
             type="button"
             onClick={toggle}
             aria-label={open ? "Collapse sidebar" : "Expand sidebar"}
-            className="grid size-[28px] shrink-0 cursor-pointer place-items-center rounded-[8px] border-0 bg-transparent text-ds-faint transition-colors hover:bg-ds-nav-hover hover:text-ds-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-primary"
+            className="grid size-[28px] shrink-0 cursor-pointer place-items-center rounded-[8px] border-0 bg-transparent text-ds-faint transition-colors hover:bg-ds-nav-hover hover:text-ds-ink focus-ring-ds"
           >
             {open ? <ChevronLeft size={18} aria-hidden="true" /> : <Menu size={18} aria-hidden="true" />}
           </button>
@@ -178,7 +178,7 @@ export function AppSidebar() {
           }}
           title={collapsed ? "Search or jump to…" : undefined}
           className={cn(
-            "flex h-[36px] w-full cursor-pointer items-center gap-[8px] rounded-[10px] border border-ds-border bg-ds-panel px-[10px] font-[inherit] text-[13px] text-ds-subtle transition-colors hover:border-ds-border-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-primary",
+            "flex h-[36px] w-full cursor-pointer items-center gap-[8px] rounded-[10px] border border-ds-border bg-ds-panel px-[10px] font-[inherit] text-[13px] text-ds-subtle transition-colors hover:border-ds-border-hover focus-ring-ds",
             collapsed && "justify-center px-0",
           )}
         >
@@ -223,7 +223,7 @@ export function AppSidebar() {
                     if (!isActive) announceOpening(item.to);
                   }}
                   className={cn(
-                    "flex h-[36px] shrink-0 items-center gap-[10px] rounded-[9px] px-[10px] text-[14px] no-underline transition-colors hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-primary",
+                    "flex h-[36px] shrink-0 items-center gap-[10px] rounded-[9px] px-[10px] text-[14px] no-underline transition-colors hover:no-underline focus-ring-ds",
                     collapsed && "justify-center px-0",
                     isActive ? "bg-ds-primary-soft font-bold text-ds-primary-text" : "font-medium text-ds-ink-2 hover:bg-ds-nav-hover hover:text-ds-ink-2",
                   )}
@@ -254,7 +254,7 @@ export function AppSidebar() {
           title={collapsed ? "Support the project" : undefined}
           onClick={handleNavClick}
           className={cn(
-            "flex h-[36px] shrink-0 items-center gap-[10px] rounded-[9px] px-[10px] text-[13px] font-medium text-ds-muted no-underline transition-colors hover:bg-ds-nav-hover hover:text-ds-ink-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-primary",
+            "flex h-[36px] shrink-0 items-center gap-[10px] rounded-[9px] px-[10px] text-[13px] font-medium text-ds-muted no-underline transition-colors hover:bg-ds-nav-hover hover:text-ds-ink-2 hover:no-underline focus-ring-ds",
             collapsed && "justify-center px-0",
           )}
         >
@@ -322,7 +322,7 @@ export function AppSidebar() {
                 handleNavClick();
                 navigate("/account");
               }}
-              className="grid size-[32px] shrink-0 cursor-pointer place-items-center rounded-[8px] border-0 bg-transparent text-ds-subtle transition-colors hover:bg-ds-nav-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-primary"
+              className="grid size-[32px] shrink-0 cursor-pointer place-items-center rounded-[8px] border-0 bg-transparent text-ds-subtle transition-colors hover:bg-ds-nav-hover focus-ring-ds"
             >
               <Settings size={20} strokeWidth={1.75} aria-hidden="true" />
             </button>

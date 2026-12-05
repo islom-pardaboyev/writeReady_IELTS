@@ -3,6 +3,8 @@ import { Link, useLocation, useNavigate } from 'react-router';
 import { ArrowLeft, Check, Copy, Heart, PenLine, Server } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import { USD_CARD, UZS_CARD } from '@/lib/supportCards';
+// The same email check as the sign-in code (api/_lib/emailShape.ts), so a typo is caught here too.
+import { emailProblem } from '@shared/emailShape';
 // A plain address (a file in public/), like the site footer's.
 const Logo = '/logo.svg';
 
@@ -42,8 +44,6 @@ function shownName(full: string): string {
   const [first = '', second = ''] = full.trim().split(/\s+/);
   return second ? `${cap(first)} ${second.charAt(0).toLocaleUpperCase()}.` : cap(first);
 }
-
-const EMAIL = /\S+@\S+\.\S+/;
 
 interface WallEntry {
   shownName: string;
@@ -91,7 +91,7 @@ const GOES_TO = [
 // The dark panel matches the site footer: its colours in light mode, the footer's darker ground in dark mode.
 const RAISED = 'rounded-[18px] border border-[#2c2b4d] bg-[#1e1d3a]';
 const EYEBROW = 'm-0 text-[13px] font-bold uppercase tracking-[0.08em] text-[var(--lime)]';
-const FOCUS = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-primary focus-visible:ring-offset-2 focus-visible:ring-offset-ds-surface';
+const FOCUS = 'focus-ring-ds focus-visible:ring-offset-2 focus-visible:ring-offset-ds-surface';
 const FIELD =
   'h-11 w-full rounded-lg border border-ds-border-hover bg-ds-surface px-3.5 text-[15px] text-ds-ink placeholder:text-ds-faint focus:border-ds-primary focus:outline-none focus:ring-2 focus:ring-ds-primary/25';
 
@@ -162,7 +162,8 @@ export function SupportProjectPage() {
   const amount = custom ? Number(custom) : AMOUNTS[currency][picked];
   const { min, max } = LIMITS[currency];
   const amountOk = Number.isFinite(amount) && amount >= min && amount <= max;
-  const ready = name.trim().length > 0 && EMAIL.test(email.trim()) && amountOk;
+  const emailIssue = emailProblem(email);
+  const ready = name.trim().length > 0 && !emailIssue && amountOk;
   const preview = shownName(name) || 'Kamron I.';
 
   const switchCurrency = (next: Currency) => {
@@ -191,7 +192,12 @@ export function SupportProjectPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ amount, currency, name: name.trim(), email: email.trim(), message: message.trim(), website: honeypot }),
       });
-      if (!res.ok) throw new Error(String(res.status));
+      if (!res.ok) {
+        // The server says what is wrong (a bad address, too many sends from here).
+        const data = (await res.json().catch(() => null)) as { error?: unknown } | null;
+        setError(typeof data?.error === 'string' ? data.error : 'We could not send this just now. Check your connection and press the button again.');
+        return;
+      }
       setSent({ firstName: cap(name.trim().split(/\s+/)[0]), amount: moneyWithCode(amount, currency), email: email.trim() });
     } catch {
       setError('We could not send this just now. Check your connection and press the button again.');
@@ -210,7 +216,7 @@ export function SupportProjectPage() {
     ? `Enter an amount from ${moneyWithCode(min, currency)} to ${moneyWithCode(max, currency)}.`
     : ready
       ? 'Press after the transfer goes through. We confirm within 24 hours.'
-      : 'Add your name and email to continue.';
+      : (email.trim() && emailIssue) || 'Add your name and email to continue.';
 
   return (
     <div className="min-h-dvh bg-ds-bg font-sans text-ds-ink">

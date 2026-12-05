@@ -33,7 +33,7 @@ export function BlogPreview({ post, onClose }: { post: ArticleFields; onClose: (
 
   const seg = (on: boolean) =>
     cn(
-      "inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]",
+      "inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-sm font-semibold transition-colors focus-ring",
       on ? "bg-[var(--accent)] text-[var(--accent-foreground)]" : "text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]",
     );
 
@@ -58,7 +58,7 @@ export function BlogPreview({ post, onClose }: { post: ArticleFields; onClose: (
             type="button"
             onClick={onClose}
             aria-label="Close preview"
-            className="inline-flex size-9 items-center justify-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+            className="inline-flex size-9 items-center justify-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] focus-ring"
           >
             <X className="size-5" aria-hidden="true" />
           </button>

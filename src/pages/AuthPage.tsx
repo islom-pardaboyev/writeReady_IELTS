@@ -8,8 +8,7 @@ import { Input } from '../components/ui/input';
 import { PasswordInput } from '../components/ui/PasswordInput';
 import { Label } from '../components/ui/label';
 import { SegmentedControl } from '../components/appearance/SegmentedControl';
-import { getAuth, signInWithCustomToken, signInWithEmailAndPassword } from 'firebase/auth';
-import { isTesterEmail } from '@shared/testerAccount';
+import { getAuth, signInWithEmailAndPassword } from 'firebase/auth';
 // The server's own check (api/_lib/emailShape.ts): the browser lets "name@gmail" through.
 import { emailProblem } from '@shared/emailShape';
 import { AuthAside } from '../components/auth/AuthAside';
@@ -60,23 +59,6 @@ function authErrorMessage(err: unknown, fallback: string): string | null {
 const WRONG_PASSWORD = 'That email and password do not match. Check them and try again, or use "Forgot password?".';
 
 
-/**
- * Temporary: the shared test account (api/_lib/testerAccount.ts) gets straight
- * in, with no emailed code. The server checks the password and makes the
- * account the first time.
- */
-async function signInAsTester(email: string, password: string) {
-  const res = await fetch('/api/email-code', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ action: 'tester', email: email.trim(), password }),
-  });
-  const data = (await res.json().catch(() => ({}))) as { customToken?: unknown; error?: unknown };
-  if (!res.ok || typeof data.customToken !== 'string') {
-    throw new Error(typeof data.error === 'string' ? data.error : 'Sign-in failed. Try again in a minute.');
-  }
-  await signInWithCustomToken(getAuth(), data.customToken);
-}
 
 export function AuthPage() {
   const [params, setParams] = useSearchParams();
@@ -127,18 +109,6 @@ export function AuthPage() {
     e.preventDefault();
     setError('');
     setBadEmail(false);
-    if (isTesterEmail(email)) {
-      setLoading(true);
-      try {
-        await signInAsTester(email, password);
-        navigate(next, { replace: true });
-      } catch (err: unknown) {
-        setError(authErrorMessage(err, 'Sign-in failed. Try again in a minute.') ?? '');
-      } finally {
-        setLoading(false);
-      }
-      return;
-    }
     if (mode === 'signup') {
       // Before the code screen, so a typo is fixed here, on the form.
       const bad = emailProblem(email);
@@ -245,9 +215,8 @@ export function AuthPage() {
     setPending(null);
   };
 
-  // The rules a new password needs, under the field while signing up. Not for
-  // the test account, whose fixed password is checked on the server.
-  const showRules = mode === 'signup' && !isTesterEmail(email);
+  // The rules a new password needs, under the field while signing up.
+  const showRules = mode === 'signup';
 
   const title =
     mode === 'student'
@@ -275,7 +244,7 @@ export function AuthPage() {
         : `You're joining ${joinCenterName}. Its plan is added when you finish.`
       : mode === 'login'
       ? 'Sign in to pick up where you left off.'
-      : 'Your first mock exam is free — no card needed.';
+      : 'Your first mock exam is free. No card needed.';
 
   // A wrong email or password: both fields are marked, and typing clears it.
   const badCredentials = error === WRONG_PASSWORD;
@@ -295,7 +264,7 @@ export function AuthPage() {
           {/* The margin carries the logo from 1024px; below that it is here. */}
           <Link
             to="/"
-            className="flex items-center gap-2 rounded-lg font-display font-extrabold text-[var(--text-primary)] no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] focus-visible:ring-offset-2 lg:hidden"
+            className="flex items-center gap-2 rounded-lg font-display font-extrabold text-[var(--text-primary)] no-underline focus-ring focus-visible:ring-offset-2 lg:hidden"
           >
             <img src={Logo} width={32} height={32} className="size-8" alt="" />
             <span>
@@ -304,7 +273,7 @@ export function AuthPage() {
           </Link>
           <Link
             to="/"
-            className="hidden items-center gap-1.5 rounded-md text-sm font-medium text-[var(--text-secondary)] no-underline transition-colors hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] focus-visible:ring-offset-2 lg:inline-flex"
+            className="hidden items-center gap-1.5 rounded-md text-sm font-medium text-[var(--text-secondary)] no-underline transition-colors hover:text-[var(--text-primary)] focus-ring focus-visible:ring-offset-2 lg:inline-flex"
           >
             <ArrowLeft className="size-4" aria-hidden="true" />
             Back to home
@@ -529,7 +498,7 @@ const INVALID = 'border-red-500 focus-visible:ring-red-500/40 dark:border-red-40
 const BIG_BUTTON = 'h-[var(--auth-field,3rem)] w-full rounded-full text-[0.9375rem] font-bold';
 
 const LINK_BUTTON =
-  'cursor-pointer rounded border-0 bg-transparent p-0 font-semibold text-[var(--ink-blue)] underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60';
+  'cursor-pointer rounded border-0 bg-transparent p-0 font-semibold text-[var(--ink-blue)] underline-offset-4 hover:underline focus-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60';
 
 function GoogleIcon() {
   return (

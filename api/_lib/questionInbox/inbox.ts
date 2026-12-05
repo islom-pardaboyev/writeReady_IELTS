@@ -5,6 +5,7 @@ import { botApi, esc, TelegramError } from '../telegramApi.js';
 import { drawChart, pictureToChart } from './chart.js';
 import { readPost, ReadError, type AskModel, type ReadPost, type Visual } from './read.js';
 import { overLimit, readActiveLimit } from '../questionPoolRules.js';
+import { layoutTask2 } from '../questionLayout.js';
 
 /**
  * New exam questions, from the admin's own Telegram channel into the bank.
@@ -291,17 +292,18 @@ async function handleChannelPost(post: TgPost, ask: () => AskModel): Promise<voi
 async function offerQuestion(id: string, source: InboxItem['source'], read: ReadPost): Promise<void> {
   if (read.task === 'none') return;
   const ref = db().collection(INBOX).doc(id);
-  const match = await findMatch(read.task, read.question, id);
+  const question = read.task === 'task2' ? layoutTask2(read.question) : read.question;
+  const match = await findMatch(read.task, question, id);
   if (match?.exact) {
-    await ref.set({ status: 'duplicate', task: read.task, question: read.question }, { merge: true });
-    await say(`♻️ Already ${match.where === 'bank' ? 'in the bank' : 'waiting for you above'}, so skipped:\n<i>${esc(read.question.slice(0, 300))}</i>`);
+    await ref.set({ status: 'duplicate', task: read.task, question }, { merge: true });
+    await say(`♻️ Already ${match.where === 'bank' ? 'in the bank' : 'waiting for you above'}, so skipped:\n<i>${esc(question.slice(0, 300))}</i>`);
     return;
   }
 
   const item: InboxItem = {
     status: read.task === 'task2' ? 'pending' : 'needs_image',
     task: read.task,
-    question: read.question,
+    question,
     visual: read.visual,
     note: read.note,
     source,
@@ -431,16 +433,18 @@ async function applyPress(action: 'publish' | 'skip', id: string): Promise<Outco
     if (item.status !== 'pending' || (item.task === 'task1' && !item.chart)) return { label: '🖼 Reply with a picture first' };
 
     const collection = item.task === 'task1' ? TASK1 : TASK2;
+    // A preview made before questions were set out in paragraphs is set out here.
+    const wording = item.task === 'task2' ? layoutTask2(item.question) : item.question;
     // The same check Admin → Prompts makes, in case it was added there meanwhile.
-    const same = await tx.get(store.collection(collection).where('report', '==', item.question).limit(1));
+    const same = await tx.get(store.collection(collection).where('report', '==', wording).limit(1));
     if (!same.empty) {
       tx.set(ref, { status: 'duplicate', updatedAt: now }, { merge: true });
       return { label: '♻️ Already in the bank, so not added again' };
     }
     const bankRef = store.collection(collection).doc();
     tx.create(bankRef, item.task === 'task1'
-      ? { report: item.question, thumb: item.thumb ?? '', createdAt: new Date(), archived: false, source: 'telegram' }
-      : { report: item.question, createdAt: new Date(), archived: false, source: 'telegram' });
+      ? { report: wording, thumb: item.thumb ?? '', createdAt: new Date(), archived: false, source: 'telegram' }
+      : { report: wording, createdAt: new Date(), archived: false, source: 'telegram' });
     if (item.task === 'task1') tx.set(store.collection(CHARTS).doc(bankRef.id), { data: item.chart, updatedAt: new Date() });
     // Students' browsers fetch the prompt list again (src/lib/promptCache.ts).
     tx.set(store.collection('config').doc('featureFlags'), { promptsVersion: String(Date.now()) }, { merge: true });
@@ -536,7 +540,7 @@ async function handleReply(message: TgPost): Promise<boolean> {
       await say('That is too short for a question. Reply with the whole question text.');
       return true;
     }
-    update.question = text;
+    update.question = item.task === 'task2' ? layoutTask2(text) : text;
     const match = await findMatch(item.task as 'task1' | 'task2', text, doc.id);
     if (match?.exact) {
       await say(`♻️ That wording is already ${match.where === 'bank' ? 'in the bank' : 'waiting in another preview'}.`);

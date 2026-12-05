@@ -18,7 +18,7 @@ export function ResultCard({ result }: { result: StudentResult }) {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="block overflow-hidden rounded-lg border border-[var(--border-color)] bg-white transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] motion-reduce:transition-none"
+        className="block overflow-hidden rounded-lg border border-[var(--border-color)] bg-white transition-transform hover:-translate-y-0.5 focus-ring motion-reduce:transition-none"
       >
         <img src={result.imageUrl} alt={certAlt} loading="lazy" decoding="async" className="block h-auto w-full" />
         <span className="sr-only">See the certificate full size</span>
@@ -37,7 +37,7 @@ export function ResultCard({ result }: { result: StudentResult }) {
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className="mt-2.5 inline-flex items-center gap-1.5 rounded text-left text-[0.8125rem] font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+          className="mt-2.5 inline-flex items-center gap-1.5 rounded text-left text-[0.8125rem] font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] focus-ring"
         >
           <ZoomIn className="size-4" aria-hidden="true" /> See the certificate full size
         </button>

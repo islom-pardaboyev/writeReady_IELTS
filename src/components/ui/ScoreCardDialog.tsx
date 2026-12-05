@@ -9,6 +9,7 @@ import { useSingleRun } from '@/hooks/useSingleRun';
 import {
   cardFileName, cardImage, cardPdf, quotesFor, saveFile, taskPage, writingBandPage, type CardPage,
 } from '@/lib/scoreCard';
+import { inTelegram } from '@/lib/telegramWebApp';
 import { writingBand } from '@shared/bandScore';
 import { MAX_CARD_NAME, cleanCardName } from '@shared/verifyCode';
 import type { FeedbackScores } from '@/types';
@@ -36,6 +37,10 @@ interface ScoreCardDialogProps {
 }
 
 type Verify = { code: string; url: string };
+
+/** Inside the Telegram Mini App the file goes to the bot chat rather than the downloads. */
+const saveLabel = (what: 'PDF' | 'image') => (inTelegram() ? `Send ${what} to Telegram` : `Download ${what}`);
+const savingLabel = (what: 'PDF' | 'image') => (inTelegram() ? 'Sending…' : what === 'PDF' ? 'Saving PDF…' : 'Saving…');
 
 function buildPages(source: ScoreCardSource, name: string, quote: string, verify: Verify | undefined): CardPage[] {
   if (source.kind === 'task') return [{ ...taskPage(name, source.taskType, source.report.scores, { quote }), verify }];
@@ -185,13 +190,13 @@ export function ScoreCardDialog({ onClose, defaultName, source }: ScoreCardDialo
 
   const saveImage = () => runImage(async () => {
     if (!previews[0] || !(await activate())) return;
-    saveFile(previews[0].blob, imageName);
+    await saveFile(previews[0].blob, imageName);
   });
   const savePdf = () => runPdf(async () => {
     setPdfError(false);
     if (!(await activate())) return;
     try {
-      saveFile(await cardPdf(pages), cardFileName(pages, 'pdf'));
+      await saveFile(await cardPdf(pages), cardFileName(pages, 'pdf'));
     } catch {
       setPdfError(true);
     }
@@ -357,7 +362,7 @@ export function ScoreCardDialog({ onClose, defaultName, source }: ScoreCardDialo
         <DialogFooter className="gap-2 sm:gap-0">
           {isFull ? (
             <Button disabled={!ready} loading={savingPdf} onClick={savePdf}>
-              {!savingPdf && <FileDown aria-hidden />} {savingPdf ? 'Saving PDF…' : `Download PDF (${pages.length} ${pages.length === 1 ? 'page' : 'pages'})`}
+              {!savingPdf && <FileDown aria-hidden />} {savingPdf ? savingLabel('PDF') : `${saveLabel('PDF')} (${pages.length} ${pages.length === 1 ? 'page' : 'pages'})`}
             </Button>
           ) : (
             <>
@@ -367,10 +372,10 @@ export function ScoreCardDialog({ onClose, defaultName, source }: ScoreCardDialo
                 </Button>
               )}
               <Button variant="outline" disabled={!ready} loading={savingPdf} onClick={savePdf}>
-                {!savingPdf && <FileDown aria-hidden />} {savingPdf ? 'Saving PDF…' : 'Download PDF'}
+                {!savingPdf && <FileDown aria-hidden />} {savingPdf ? savingLabel('PDF') : saveLabel('PDF')}
               </Button>
               <Button disabled={!ready} loading={savingImage} onClick={saveImage}>
-                {!savingImage && <ImageDown aria-hidden />} {savingImage ? 'Saving…' : 'Download image'}
+                {!savingImage && <ImageDown aria-hidden />} {savingImage ? savingLabel('image') : saveLabel('image')}
               </Button>
             </>
           )}

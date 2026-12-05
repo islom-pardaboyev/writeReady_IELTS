@@ -42,7 +42,7 @@ export function QuestionCard({ q, grouped = false }: { q: QuestionSummary; /** U
   return (
     <Link
       to={questionPath(q.taskType, q.slug)}
-      className="group flex h-full flex-col overflow-hidden rounded-[16px] border border-ds-border bg-ds-surface leading-[normal] text-ds-ink no-underline transition-[border-color,box-shadow] duration-150 hover:border-ds-primary hover:text-ds-ink hover:no-underline hover:shadow-[0_6px_20px_rgba(75,60,240,0.08)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-primary focus-visible:ring-offset-2 motion-reduce:transition-none"
+      className="group flex h-full flex-col overflow-hidden rounded-[16px] border border-ds-border bg-ds-surface leading-[normal] text-ds-ink no-underline transition-[border-color,box-shadow] duration-150 hover:border-ds-primary hover:text-ds-ink hover:no-underline hover:shadow-[0_6px_20px_rgba(75,60,240,0.08)] focus-ring-ds focus-visible:ring-offset-2 motion-reduce:transition-none"
     >
       {chart ? (
         // The chart itself: students know a question by its picture. Charts are
@@ -205,7 +205,7 @@ export function QuestionList({ data, initialTask = 'all' }: { data: QuestionInde
                 id="question-topic"
                 value={topic}
                 onChange={(e) => setTopic(e.target.value)}
-                className="h-[38px] cursor-pointer rounded-[10px] border border-ds-border bg-ds-surface px-[10px] font-[inherit] text-[13px] font-semibold text-ds-ink-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-primary"
+                className="h-[38px] cursor-pointer rounded-[10px] border border-ds-border bg-ds-surface px-[10px] font-[inherit] text-[13px] font-semibold text-ds-ink-2 focus-ring-ds"
               >
                 <option value="">All topics</option>
                 {topics.map((t) => <option key={t} value={t}>{t}</option>)}
@@ -216,7 +216,7 @@ export function QuestionList({ data, initialTask = 'all' }: { data: QuestionInde
             type="button"
             onClick={() => setSort(sort === 'band' ? 'title' : 'band')}
             aria-label={`Sorted by ${sort === 'band' ? 'highest band' : 'title, A to Z'}. Change the order`}
-            className="flex h-[38px] cursor-pointer items-center gap-[6px] rounded-[10px] border border-ds-border bg-ds-surface px-[12px] font-[inherit] text-[13px] font-semibold text-ds-ink-2 hover:border-ds-border-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-primary"
+            className="flex h-[38px] cursor-pointer items-center gap-[6px] rounded-[10px] border border-ds-border bg-ds-surface px-[12px] font-[inherit] text-[13px] font-semibold text-ds-ink-2 hover:border-ds-border-hover focus-ring-ds"
           >
             <ArrowUpDown className="size-[18px]" aria-hidden />
             {sort === 'band' ? 'Highest band' : 'A–Z'}
@@ -234,7 +234,7 @@ export function QuestionList({ data, initialTask = 'all' }: { data: QuestionInde
                     type="button"
                     aria-pressed={on}
                     onClick={() => setEssay(e.type)}
-                    className={`h-[34px] cursor-pointer rounded-full border border-solid px-[14px] font-[inherit] text-[13px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-primary ${
+                    className={`h-[34px] cursor-pointer rounded-full border border-solid px-[14px] font-[inherit] text-[13px] font-semibold transition-colors focus-ring-ds ${
                       on ? 'border-ds-ink bg-ds-ink text-ds-bg' : 'border-ds-border bg-ds-surface text-ds-ink-2 hover:border-ds-border-hover'
                     }`}
                   >

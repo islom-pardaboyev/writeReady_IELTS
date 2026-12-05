@@ -34,7 +34,7 @@ export function ModeCards() {
               key={m.id}
               to={`/writing/${m.id}`}
               onClick={() => announceOpening(`/writing/${m.id}`)}
-              className={`gs-db-mode-card flex items-center gap-[12px] rounded-[14px] border border-ds-border bg-ds-surface p-[16px] text-left text-ds-ink no-underline transition-[border-color,box-shadow] duration-150 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-primary ${m.hover}`}
+              className={`gs-db-mode-card flex items-center gap-[12px] rounded-[14px] border border-ds-border bg-ds-surface p-[16px] text-left text-ds-ink no-underline transition-[border-color,box-shadow] duration-150 hover:no-underline focus-ring-ds ${m.hover}`}
             >
               <span className={`grid size-[40px] shrink-0 place-items-center rounded-[10px] ${m.tile}`} aria-hidden="true">
                 <m.Icon className="size-[22px]" strokeWidth={2} />

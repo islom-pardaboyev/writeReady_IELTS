@@ -1,6 +1,7 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { initFirebase, isAdminToken, readStaffToken } from '../shared.js';
 import { SupportError, createGift, decide, notifyAdmins, readGift, wall, type Decision } from '../support.js';
+import { mailboxProblem } from '../emailDomain.js';
 
 /**
  * Gifts from /support-the-project (api/_lib/support.ts has the rules).
@@ -10,11 +11,11 @@ import { SupportError, createGift, decide, notifyAdmins, readGift, wall, type De
  *        people never see: when a bot fills it in, nothing is saved, but the
  *        answer looks the same.
  *   POST { action: 'decide', id, decision }   Admins only (staff token).
- *        decision = confirm | quiet | reject | delete -> { outcome, status, emailed }
+ *        decision = confirm | quiet | reject | unlist | delete -> { outcome, status, emailed }
  *   GET  (/api/support-wall)   The wall: { count, supporters }. Cached for a minute.
  */
 
-const DECISIONS = new Set<Decision>(['confirm', 'quiet', 'reject', 'delete']);
+const DECISIONS = new Set<Decision>(['confirm', 'quiet', 'reject', 'unlist', 'delete']);
 
 function clientIp(req: VercelRequest): string {
   return String(req.headers['x-real-ip'] ?? req.headers['x-forwarded-for'] ?? '').split(',')[0].trim();
@@ -59,6 +60,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (typeof body.website === 'string' && body.website.trim()) return res.status(200).json({ ok: true });
   try {
     const gift = readGift(body);
+    // Throwaway inboxes and domains that take no mail are refused before anything is saved (api/_lib/emailDomain.ts).
+    const refused = await mailboxProblem(gift.email);
+    if (refused) return res.status(400).json({ error: refused });
     const id = await createGift(gift, clientIp(req));
     // Before answering: the server may be frozen once it has replied.
     await notifyAdmins(id, gift);

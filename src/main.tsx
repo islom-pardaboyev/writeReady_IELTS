@@ -6,6 +6,7 @@ import { ThemeProvider } from './contexts/ThemeContext.tsx'
 import { handleStaleBuilds } from './lib/staleBuild'
 import { Analytics } from '@vercel/analytics/react'
 import { beforeSend } from './lib/analyticsRedact'
+import { loadQuestionPages } from './pages/questions/loadQuestionPages'
 
 // Apply theme before first render to prevent FOUC
 ;(function () {
@@ -22,12 +23,18 @@ import { beforeSend } from './lib/analyticsRedact'
 // moves to the new build instead of crashing (src/lib/staleBuild.ts).
 handleStaleBuilds()
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <ThemeProvider>
-      <App />
-    </ThemeProvider>
-    {/* Vercel Web Analytics: page views, no cookies. Private parts of addresses are hidden first (src/lib/analyticsRedact.ts). */}
-    <Analytics beforeSend={beforeSend} />
-  </StrictMode>,
-)
+function start() {
+  createRoot(document.getElementById('root')!).render(
+    <StrictMode>
+      <ThemeProvider>
+        <App />
+      </ThemeProvider>
+      {/* Vercel Web Analytics: page views, no cookies. Private parts of addresses are hidden first (src/lib/analyticsRedact.ts). */}
+      <Analytics beforeSend={beforeSend} />
+    </StrictMode>,
+  )
+}
+
+// See src/pages/questions/loadQuestionPages.ts. A failed download still starts the app.
+if (window.location.pathname.startsWith('/questions')) void loadQuestionPages().then(start, start)
+else start()

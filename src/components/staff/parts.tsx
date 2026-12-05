@@ -39,7 +39,7 @@ export function Field({
 }
 
 export const selectClass =
-  "h-[var(--field-h,2.5rem)] w-full rounded-[var(--field-radius,0.375rem)] border border-[var(--border-color)] bg-[var(--bg-card)] px-3 text-sm text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] focus-visible:ring-offset-1";
+  "h-[var(--field-h,2.5rem)] w-full rounded-[var(--field-radius,0.375rem)] border border-[var(--border-color)] bg-[var(--bg-card)] px-3 text-sm text-[var(--text-primary)] focus-ring focus-visible:ring-offset-1";
 
 // ── Inline notice ────────────────────────────────────────────────────────────
 const NOTICE_TONES = {
@@ -100,7 +100,7 @@ export function Switch({
       className={cn(
         "relative inline-flex shrink-0 items-center rounded-full p-0.5 transition-colors duration-150",
         compact ? "h-[18px] w-8" : "h-[22px] w-[38px]",
-        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg-card)]",
+        "focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg-card)]",
         "disabled:cursor-not-allowed disabled:opacity-60",
         checked ? "bg-[var(--ink-blue-solid)]" : "bg-[var(--border-strong)]",
       )}
@@ -192,7 +192,7 @@ export function FilterChips<T extends string>({
             onClick={() => onChange(o.id)}
             className={cn(
               "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-[5px] text-[12.5px] transition-colors",
-              "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]",
+              "focus-ring",
               active
                 ? "border-[var(--ad-soft-2)] bg-[var(--ad-soft)] text-[var(--ad-primary-text)]"
                 : "border-[var(--ad-input)] bg-[var(--bg-card)] text-[var(--ad-text-2)] hover:bg-[var(--ad-row-hover)]",
@@ -351,7 +351,7 @@ export function PageHeading({ title, description, actions }: { title: string; de
   return (
     <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
       <div className="min-w-0">
-        <h1 className="font-display text-[1.75rem] font-extrabold leading-tight tracking-[-0.03em] text-[var(--text-primary)]">{title}</h1>
+        <h1 className="admin-title text-[var(--text-primary)]">{title}</h1>
         {description && <p className="mt-1 text-sm text-[var(--text-secondary)]">{description}</p>}
       </div>
       {actions && <div className="flex items-center gap-2">{actions}</div>}
@@ -445,7 +445,7 @@ export function Pager({
   if (total <= pageSize) return null;
   const from = (page - 1) * pageSize + 1;
   const to = Math.min(total, page * pageSize);
-  const step = "inline-flex h-8 min-w-8 items-center justify-center rounded-lg border px-2 text-xs font-semibold tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] disabled:pointer-events-none disabled:opacity-40";
+  const step = "inline-flex h-8 min-w-8 items-center justify-center rounded-lg border px-2 text-xs font-semibold tabular-nums transition-colors focus-ring disabled:pointer-events-none disabled:opacity-40";
   return (
     <nav aria-label="Pages" className={cn("flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-color)] px-5 py-3", className)}>
       <p className="text-xs text-[var(--text-secondary)]" aria-live="polite">

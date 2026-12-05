@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useParams, Link, useNavigate } from 'react-router';
 import { Loader2, Lock, AlertTriangle, CheckCircle2, Sparkles, Info, Repeat2 } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
@@ -16,10 +16,13 @@ import { db } from '../firebase/config';
 import { loadTask1Chart, useTask1Chart } from '../lib/task1Chart';
 import type { EnhancedFeedbackResult } from '../types';
 import { CRITERIA, extractJson, reportBand } from '@shared/bandScore';
+import { layoutTask2 } from '@shared/questionLayout';
 import { toFeedbackResult, withRealQuotes } from '../lib/feedbackResult';
 import { hasFreeReportThisWeek } from '../lib/weeklyFree';
 import { isPaidPlan } from '../lib/plans';
 import { loadFeedbackPdf } from '../lib/pdfLoad';
+import { autoSendPdf } from '../lib/autoSendPdf';
+import { inTelegram } from '../lib/telegramWebApp';
 import { useSingleRun } from '../hooks/useSingleRun';
 import { LogoLoader } from '@/components/ui/LogoLoader';
 import { ScoreCardDialog } from '@/components/ui/ScoreCardDialog';
@@ -188,6 +191,20 @@ function fromSaved(saved: SavedReport, taskType: 'Task 1' | 'Task 2'): EnhancedF
   }
 }
 
+/** What the PDF of one essay's report is made from. */
+function pdfOptions(taskKey: TaskKey, feedback: EnhancedFeedbackResult, data: ReportData, chart: string) {
+  const first = taskKey === 'task1';
+  return {
+    feedback,
+    taskNum: first ? 1 as const : 2 as const,
+    question: first ? data.task1?.report : data.task2?.report,
+    imageSrc: first ? chart : null,
+    essay: (first ? data.userText1 : data.userText2) ?? '',
+    fileName: `WriteReady_Feedback_Task${first ? 1 : 2}_${new Date().toISOString().slice(0, 10)}.pdf`,
+    reportUrl: `${window.location.origin}${window.location.pathname}`,
+  };
+}
+
 /** The fields sessionStorage keeps beside the report itself. */
 function withStoredMeta(result: EnhancedFeedbackResult, stored: EnhancedFeedbackResult): EnhancedFeedbackResult {
   return { ...result, reportId: stored.reportId, basis: stored.basis };
@@ -340,6 +357,12 @@ export function FeedbackPage() {
   }, [user, authLoading, navigate]);
 
   const isPro = isPaidPlan(profile?.plan);
+  // Read when a report arrives, by which time the profile may be newer than the
+  // one loadFeedback was made with.
+  const isProRef = useRef(isPro);
+  isProRef.current = isPro;
+  // Reports on their way to the bot chat by themselves.
+  const [autoSending, setAutoSending] = useState(0);
   // Free-plan users get 1 AI feedback report per week (or an admin-granted
   // bonus report) — they can request feedback just like paid users as long
   // as they haven't used it yet. pre-check.ts is the source of truth for
@@ -355,6 +378,19 @@ export function FeedbackPage() {
     (['task1', 'task2'] as const).find((t) => feedbacks[t]) ?? null;
   const hasAnyFeedback = markedTask !== null;
   const mustChooseTask = !isPro && hasBothTasks;
+
+  // Inside the Telegram Mini App a paid student's full report goes to their bot
+  // chat as a PDF by itself, without the Download PDF button.
+  const sendPdfToTelegram = (taskKey: TaskKey, result: EnhancedFeedbackResult, data: ReportData, chart: string) => {
+    if (!inTelegram() || !isProRef.current || result.limited) return;
+    const essay = (taskKey === 'task1' ? data.userText1 : data.userText2) ?? '';
+    // The report's own address: the student may have left the page while it was being written.
+    const options = { ...pdfOptions(taskKey, withRealQuotes(result, essay), data, chart), reportUrl: `${window.location.origin}/feedback/${id}` };
+    setAutoSending((n) => n + 1);
+    void autoSendPdf(result.reportId ?? `${id}_${taskKey}`, async () =>
+      (await loadFeedbackPdf()).downloadFeedbackPdf(options),
+    ).finally(() => setAutoSending((n) => n - 1));
+  };
 
   // `task` is passed explicitly when the student chooses which essay to spend
   // their free weekly report on: setSelectedTask would not have applied yet,
@@ -445,6 +481,7 @@ export function FeedbackPage() {
         if (!reopened) throw new Error('Your saved report could not be opened. Please try again.');
         setFeedbacks((p) => ({ ...p, [taskKey]: reopened }));
         sessionStorage.setItem(cacheKey, JSON.stringify(reopened));
+        sendPdfToTelegram(taskKey, reopened, reportData, chart);
         return;
       }
 
@@ -515,11 +552,12 @@ export function FeedbackPage() {
       } catch { /* handled below */ }
       if (!feedbackWithLimit) {
         // The server applies the same test and has already given the report back.
-        throw new Error('Feedback incomplete — you were not charged. Please try again.');
+        throw new Error('Feedback incomplete, so you were not charged. Please try again.');
       }
       const finished = feedbackWithLimit;
       setFeedbacks((p) => ({ ...p, [taskKey]: finished }));
       sessionStorage.setItem(cacheKey, JSON.stringify(finished));
+      sendPdfToTelegram(taskKey, finished, reportData, chart);
       // The dashboard chart has a new (or upgraded) report to show.
       forgetProgressCache();
       // And the sidebar's "Latest report" opens this one. A report made earlier
@@ -637,25 +675,16 @@ export function FeedbackPage() {
       const ok = Boolean(data.correct);
       const better = data.improved?.trim();
       const msg = `${data.feedback?.trim() ?? ''}${!ok && better ? ` Try: "${better}"` : ''}`.trim();
-      return { ok, msg: msg || (ok ? `Good — you used "${word}" in a full sentence.` : 'Not quite. Try again.') };
+      return { ok, msg: msg || (ok ? `Good. You used "${word}" in a full sentence.` : 'Not quite. Try again.') };
     } catch {
       return { ok: false, msg: 'Could not reach the checker. Check your connection and try again.' };
     }
   };
   const exportPDF = () => {
     if (!feedback || !reportData) return;
-    const isTask1 = selectedTask === 'task1';
-    return runExport(async () =>
-      (await loadFeedbackPdf()).downloadFeedbackPdf({
-        feedback,
-        taskNum: isTask1 ? 1 : 2,
-        question: isTask1 ? reportData.task1?.report : reportData.task2?.report,
-        imageSrc: isTask1 ? task1Chart : null,
-        essay: (isTask1 ? reportData.userText1 : reportData.userText2) ?? '',
-        fileName: `WriteReady_Feedback_Task${isTask1 ? 1 : 2}_${new Date().toISOString().slice(0, 10)}.pdf`,
-        reportUrl: `${window.location.origin}${window.location.pathname}`,
-      }),
-    );
+    return runExport(async () => {
+      await (await loadFeedbackPdf()).downloadFeedbackPdf(pdfOptions(selectedTask, feedback, reportData, task1Chart));
+    });
   };
 
   // ── Guards ─────────────────────────────────────────────────────────────────
@@ -733,6 +762,7 @@ export function FeedbackPage() {
   // page never shows two different numbers for one essay.
   const essayWords = essayForTask.trim().split(/\s+/).filter(Boolean).length;
   const questionText = (selectedTask === 'task1' ? reportData.task1?.report : reportData.task2?.report) ?? '';
+  const shownQuestion = selectedTask === 'task2' ? layoutTask2(questionText) : questionText;
   const reportKey = `${id ?? 'report'}.${selectedTask}`;
   const chip = 'rounded-[6px] bg-ds-chip px-2 py-[3px]';
   const chart = selectedTask === 'task1' && task1Chart ? (() => {
@@ -789,7 +819,7 @@ export function FeedbackPage() {
           questionOpen={questionOpen}
           onToggleQuestion={feedback ? () => setQuestionOpen((o) => !o) : undefined}
           onDownload={feedback ? exportPDF : undefined}
-          downloading={exporting}
+          downloading={exporting || autoSending > 0}
         />
       }
     >
@@ -856,7 +886,7 @@ export function FeedbackPage() {
             <div id="fr-question" className="rounded-[14px] border border-ds-border bg-ds-surface px-5 py-[18px] text-[15px] leading-[1.6] text-ds-ink-2">
               <div className="mb-1.5 text-[12px] font-semibold uppercase tracking-[0.06em] text-ds-faint">Question</div>
               {chart}
-              {questionText}
+              <div className="whitespace-pre-line">{shownQuestion}</div>
             </div>
           )}
 

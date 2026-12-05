@@ -115,7 +115,7 @@ export function ExamReview({
           <button
             type="button"
             onClick={onBack}
-            className="h-12 rounded-[4px] border border-[#595959] px-6 text-base transition-colors hover:bg-[#e6e6e6] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue-500 dark:border-neutral-500 dark:hover:bg-neutral-800"
+            className="h-12 rounded-[4px] border border-[#595959] px-6 text-base transition-colors hover:bg-[#e6e6e6] focus-ring-exam dark:border-neutral-500 dark:hover:bg-neutral-800"
           >
             Back to the test
           </button>

@@ -26,7 +26,7 @@ import { DraftRestoredNotice } from "@/components/ui/DraftRestoredNotice";
 import { Button } from "@/components/ui/Button";
 import WritingTask2Preview from "@/components/writingTask2Preview/WritingTask2Preview";
 import { encodeReport } from "@/lib/reportEncoding";
-import { ArrowLeftRight, BarChart3, CheckIcon, ChevronRightIcon, ClockIcon, MoveHorizontal, PenLine, ZapIcon, Bot, FlaskConical, Maximize, Minimize, Shuffle } from "lucide-react";
+import { ArrowLeftRight, BarChart3, CheckIcon, ChevronRightIcon, ClockIcon, PenLine, ZapIcon, Bot, FlaskConical, Maximize, Minimize, Shuffle } from "lucide-react";
 import { ExamHeader, useExamScreenProps } from "@/components/writing/exam/ExamHeader";
 import { ExamTour } from "@/components/writing/exam/ExamTour";
 import { ExamReview } from "@/components/writing/exam/ExamReview";
@@ -49,6 +49,8 @@ import { hasAccess } from "@/lib/reportAccess";
 import { allowFeedbackStart } from "@/lib/feedbackIntent";
 import { useWritingTrace } from "@/lib/writingTrace";
 import { fetchReportsQuestion, REPORTS_SITE_URL, ReportsLoadError, reportsDocId, reportsTypeLabel } from "@/lib/reportsQuestions";
+import { examUi } from "@/components/writing/exam/examStyles";
+import { ExamSplitHandle } from "@/components/writing/exam/ExamSplitHandle";
 
 interface Task1 {
   id: string;
@@ -520,7 +522,7 @@ function Quick({ source = "bank" }: { source?: QuickSource }) {
   /* ── Writing screen ── laid out like the Mock Exam screen (src/pages/writing/Mock.tsx) */
   return (
     <div
-      className="flex flex-col min-h-screen bg-white dark:bg-neutral-900 md:h-dvh md:min-h-0 md:overflow-hidden"
+      className={examUi.screen}
       {...examScreen}
     >
       {/* ── Top bar, as on the real test (IELTS mark, name, ☰ Options) ── */}
@@ -562,7 +564,7 @@ function Quick({ source = "bank" }: { source?: QuickSource }) {
       />
 
       {/* ── Part instructions ── */}
-      <div className="exam-zoom mx-3 mt-4 shrink-0 rounded-[4px] border border-[#d5d5d5] bg-[#f1f2ec] px-4 py-3 text-base leading-snug text-black sm:mx-4 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100">
+      <div className={examUi.partNote}>
         <p className="font-bold">Part {selectedTaskType}{isNewQuestion(selectedTaskType === 1 ? task1 : task2) && <NewQuestionLabel />}</p>
         <p className="mt-1">Write at least {minWords} words.{limit !== null && " When the clock reaches 0 you can keep writing."}</p>
       </div>
@@ -574,7 +576,7 @@ function Quick({ source = "bank" }: { source?: QuickSource }) {
         style={split.containerStyle}
       >
         {/* Question panel */}
-        <div data-tour="question" className="mock-question-scroll max-h-[42vh] w-full overflow-y-auto border-b border-slate-200 px-3 pb-5 pt-1 text-slate-900 sm:px-5 md:max-h-none md:w-[calc(var(--split)*100%)] md:border-b-0 md:pb-6 dark:border-neutral-800 dark:text-neutral-100">
+        <div data-tour="question" className={examUi.questionPane}>
           <div className="exam-zoom">
             <Highlightable id={(selectedTaskType === 1 ? task1?.report : task2?.report) ?? ""}>
             {selectedTaskType === 1 && task1 ? (
@@ -617,18 +619,10 @@ function Quick({ source = "bank" }: { source?: QuickSource }) {
         </div>
 
         {/* Drag handle */}
-        <div
-          {...split.handleProps}
-          data-tour="divider"
-          className="group relative z-10 hidden w-3 shrink-0 cursor-col-resize touch-none select-none items-center justify-center before:absolute before:inset-y-0 before:left-1/2 before:w-[2px] before:-translate-x-1/2 before:bg-[#535353] hover:before:bg-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue-500 md:flex dark:before:bg-neutral-400 dark:hover:before:bg-white"
-        >
-          <span className="absolute flex size-9 items-center justify-center border-2 border-[#535353] bg-[#f9f9f9] text-[#535353] dark:border-neutral-400 dark:bg-neutral-900 dark:text-neutral-200">
-            <MoveHorizontal aria-hidden="true" className="size-4" strokeWidth={2.5} />
-          </span>
-        </div>
+        <ExamSplitHandle {...split.handleProps} />
 
         {/* Answer panel */}
-        <div className="flex min-w-0 flex-1 flex-col px-3 pt-3 sm:px-5 md:pl-7 md:pr-10 md:pt-1">
+        <div className={examUi.answerPane}>
           <label htmlFor="quick-answer" className="sr-only">
             Your answer for Part {selectedTaskType}
           </label>
@@ -646,10 +640,10 @@ function Quick({ source = "bank" }: { source?: QuickSource }) {
             data-gramm_editor="false"
             data-enable-grammarly="false"
             style={answerTextStyle(writing, true)}
-            className="exam-answer min-h-[300px] w-full flex-1 resize-none rounded-[3px] border border-neutral-400 bg-white px-4 py-3.5 text-slate-800 caret-[var(--ink-blue)] outline-none [scrollbar-gutter:stable] focus-visible:border-brand-blue-600 focus-visible:ring-1 focus-visible:ring-brand-blue-600 dark:border-neutral-600 dark:bg-neutral-900 dark:text-neutral-200"
+            className={examUi.answer}
           />
 
-          <div className="flex items-center justify-between gap-4 pt-2 text-sm text-slate-900 dark:text-neutral-100">
+          <div className={examUi.answerFooter}>
             <span className="text-slate-600 dark:text-neutral-400">
               {draft.savedAt === false ? <DraftSavedStatus pending={draft.pending} savedAt={draft.savedAt} /> : null}
             </span>
@@ -663,7 +657,7 @@ function Quick({ source = "bank" }: { source?: QuickSource }) {
       <nav
         aria-label="Exam parts"
         data-tour="parts"
-        className="sticky bottom-0 z-20 mt-3 flex h-[54px] shrink-0 border-t border-neutral-300 bg-white md:mt-0 dark:border-neutral-700 dark:bg-neutral-900"
+        className={examUi.bottomBar}
       >
         <div
           aria-current="true"
@@ -679,7 +673,7 @@ function Quick({ source = "bank" }: { source?: QuickSource }) {
           aria-busy={finishing}
           aria-label="Finish and save PDF"
           title="Finish and save PDF"
-          className="flex w-[77px] shrink-0 items-center justify-center border-l border-neutral-300 bg-[#efefef] text-[#535353] transition-colors hover:bg-neutral-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-blue-500 disabled:opacity-60 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100 dark:hover:bg-neutral-700"
+          className={examUi.finishButton}
         >
           <CheckIcon aria-hidden="true" strokeWidth={3} className="size-5" />
         </button>
@@ -706,16 +700,16 @@ function Quick({ source = "bank" }: { source?: QuickSource }) {
 
       {/* ── Feedback modal ── */}
       <ModalCard open={showFeedbackModal} onClose={() => { if (!checkingAccess) setShowFeedbackModal(false); }}>
-          <div className="w-full max-w-sm bg-white dark:bg-neutral-900 rounded-2xl shadow-2xl overflow-hidden">
+          <div className={examUi.modalCard}>
             <div className="h-1.5 bg-linear-to-r from-brand-violet-500 to-brand-violet-600" />
             <div className="p-7">
               <div className="flex items-center justify-center w-11 h-11 mx-auto rounded-full bg-brand-violet-50 dark:bg-brand-violet-950/40">
                 <CheckIcon className="w-5 h-5 text-brand-violet-600 dark:text-brand-violet-400" />
               </div>
-              <ModalTitle className="mt-4 text-base font-semibold text-center text-slate-900 dark:text-neutral-100">
+              <ModalTitle className={examUi.modalTitle}>
                 Essay saved!
               </ModalTitle>
-              <ModalDescription className="mt-2 text-sm leading-6 text-center text-slate-500 dark:text-neutral-400">
+              <ModalDescription className={examUi.modalText}>
                 {pdfSentText()}{" "}
                 AI feedback marks your writing for grammar, vocabulary, coherence and task achievement.
               </ModalDescription>

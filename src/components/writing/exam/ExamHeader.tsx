@@ -307,7 +307,7 @@ function ExamOptions({
           <button
             type="button"
             onClick={() => setPage("main")}
-            className="absolute left-1 top-2 flex items-center gap-0.5 rounded px-1.5 py-1 text-[27px] leading-none hover:bg-black/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue-500 dark:hover:bg-white/10"
+            className="absolute left-1 top-2 flex items-center gap-0.5 rounded px-1.5 py-1 text-[27px] leading-none hover:bg-black/5 focus-ring-exam dark:hover:bg-white/10"
           >
             <ChevronLeft aria-hidden="true" className="size-7" strokeWidth={3} />
             <span className="max-sm:sr-only">Options</span>

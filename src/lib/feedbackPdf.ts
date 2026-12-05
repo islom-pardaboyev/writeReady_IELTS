@@ -324,7 +324,7 @@ export async function downloadFeedbackPdf({
   essay,
   fileName,
   reportUrl,
-}: FeedbackPdfOptions): Promise<void> {
+}: FeedbackPdfOptions): Promise<boolean> {
   const [fonts, logo] = await Promise.all([loadFonts(), loadImageForPdf(Logo, "png")]);
   const doc = new jsPDF({ unit: "px", format: "a4", hotfixes: ["px_scaling"] });
   if (fonts) {
@@ -1369,5 +1369,5 @@ export async function downloadFeedbackPdf({
     say(`writeready.uz · Page ${p} of ${total}`, X + W, top + 20, "body", 11, FAINT, { align: "right" });
   }
 
-  await deliverPdf(doc, fileName);
+  return deliverPdf(doc, fileName);
 }

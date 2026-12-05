@@ -517,7 +517,7 @@ export function UsersSection({
                   disabled={busy}
                   onClick={() => setPlanChoice(isCurrent ? null : id)}
                   className={cn(
-                    "rounded-lg border px-3.5 py-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]",
+                    "rounded-lg border px-3.5 py-3 text-left transition-colors focus-ring",
                     isChosen
                       ? "border-[var(--ink-blue)] bg-[var(--accent)]"
                       : isCurrent && !planChoice

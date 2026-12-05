@@ -15,7 +15,7 @@ The page follows his design (the "Keep WriteReady free for every student" screen
    - The card is Uzcard, so the transfer is always in UZS. The rate is set by the admin in Settings.
    - Limits: from 5 000 UZS up to 50 000 000 UZS.
 2. **Transfer to the card.**
-   - The same card as /pricing (9860 1606 4046 4600, I. Pardaboyev), with a Copy button.
+   - The same card as /pricing (9860 1666 5596 7700, I. Pardaboyev), with a Copy button.
    - "Send exactly 50 000 UZS".
    - A line: "Pay from Payme, Click or any Uzcard, Humo, Visa or Mastercard app."
 3. **Tell us it was you.**
@@ -51,7 +51,7 @@ The page follows his design (the "Keep WriteReady free for every student" screen
 - **A new section, Admin → Supporters:**
   - Tabs for pending, confirmed and rejected.
   - The same three actions as in the bot.
-  - Delete removes a gift from the wall, for example on the giver's request.
+  - Remove from wall takes a confirmed gift off the wall, for example on the giver's request; Revenue still counts it. Delete removes the gift and its Revenue and Activity log entry, for a test or a mistake.
 - **Revenue page:** a separate "Donations" line, not mixed into plan revenue.
 - **Settings:** the USD → UZS rate.
 

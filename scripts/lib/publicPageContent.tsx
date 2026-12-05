@@ -191,7 +191,7 @@ export function homeSummary(): ReactNode {
         estimates, not official IELTS results.
       </p>
 
-      <h2 className={H2}>Practise in the time you actually have</h2>
+      <h2 className={H2}>Practise in whatever time you’ve got</h2>
       <ul className="mt-3 list-disc pl-5">
         {MODES.map(([name, time, desc]) => <li key={name} className="mt-1.5">{name} ({time}): {desc}</li>)}
       </ul>

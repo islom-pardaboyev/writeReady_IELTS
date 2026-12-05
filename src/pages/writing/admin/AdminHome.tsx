@@ -223,10 +223,10 @@ export function AdminHome({
   const allClear = issues === 0 && !failed.users && !own.centers && !own.maintenance && maintenance && !maintenance.enabled;
 
   return (
-    <div className="mx-auto flex w-full max-w-[1240px] flex-col gap-5 px-4 py-7 min-[900px]:p-7">
+    <div className="admin-page">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="font-display text-[1.75rem] font-extrabold leading-tight tracking-[-0.03em]">{greeting(today)}</h1>
+          <h1 className="admin-title">{greeting(today)}</h1>
           <p className="mt-1 text-sm text-[var(--text-secondary)]">
             {longDate(today)} · {loading ? "Checking…" : allClear ? "All clear, nothing needs review." : issues > 0 ? `${issues} ${issues === 1 ? "thing needs" : "things need"} review.` : "Some figures could not be loaded."}
           </p>
@@ -294,7 +294,7 @@ export function AdminHome({
                 <button
                   type="button"
                   onClick={r.onClick}
-                  className="flex w-full items-center gap-2.5 py-[9px] text-left transition-colors hover:bg-[var(--ad-row-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+                  className="flex w-full items-center gap-2.5 py-[9px] text-left transition-colors hover:bg-[var(--ad-row-hover)] focus-ring"
                 >
                   <span aria-hidden="true" className="size-2 shrink-0 rounded-full" style={{ background: r.dot }} />
                   <span className="flex-1 text-[13.5px]">{r.label}</span>

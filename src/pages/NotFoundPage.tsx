@@ -14,7 +14,7 @@ const QUICK_LINKS = [
 ];
 
 const PILL =
-  'inline-flex min-h-12 items-center gap-2 rounded-full px-6 text-[0.9375rem] font-bold no-underline transition-[background-color,opacity] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg-card)]';
+  'inline-flex min-h-12 items-center gap-2 rounded-full px-6 text-[0.9375rem] font-bold no-underline transition-[background-color,opacity] focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg-card)]';
 
 export function NotFoundPage() {
   const { pathname } = useLocation();
@@ -36,7 +36,7 @@ export function NotFoundPage() {
   return (
     <div className="flex min-h-dvh flex-col bg-[var(--bg-card)] text-[var(--text-primary)] dark:bg-[var(--bg-base)]">
       <header className="mx-auto flex w-full max-w-[1280px] shrink-0 items-center px-5 py-[clamp(0.5rem,2dvh,1rem)] sm:px-6">
-        <Link to="/" className="flex items-center gap-2 rounded-lg text-[var(--text-primary)] no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] focus-visible:ring-offset-2">
+        <Link to="/" className="flex items-center gap-2 rounded-lg text-[var(--text-primary)] no-underline focus-ring focus-visible:ring-offset-2">
           <img src={Logo} width={40} height={40} className="size-9 sm:size-10" alt="" />
           <span className="font-display text-lg font-extrabold">
             WriteReady <span className="text-[var(--ink-blue)]">IELTS</span>
@@ -95,7 +95,7 @@ export function NotFoundPage() {
                 <Link
                   to={to}
                   title={hint}
-                  className="flex h-full items-center gap-2.5 rounded-2xl border border-[var(--border-color)] bg-[var(--bg-card)] p-2.5 no-underline transition-colors hover:border-[var(--border-strong)] hover:bg-[var(--bg-subtle)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+                  className="flex h-full items-center gap-2.5 rounded-2xl border border-[var(--border-color)] bg-[var(--bg-card)] p-2.5 no-underline transition-colors hover:border-[var(--border-strong)] hover:bg-[var(--bg-subtle)] focus-ring"
                 >
                   <span className={`grid size-9 shrink-0 place-items-center rounded-xl ${well}`}>
                     <Icon className="size-[1.125rem]" aria-hidden="true" />

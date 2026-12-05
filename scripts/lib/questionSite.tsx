@@ -64,7 +64,7 @@ export interface OutFile {
 const INDEX_TITLE = 'Band 7+ IELTS Writing Sample Answers | WriteReady IELTS';
 const INDEX_DESCRIPTION =
   'Band 7+ IELTS Writing Task 1 and Task 2 sample answers to real exam questions, with outlines, vocabulary in Uzbek and grammar notes.';
-const DEFAULT_OG = { url: `${SITE_URL}/og-image.jpg`, width: 1200, height: 630, alt: 'WriteReady IELTS — practice IELTS Writing with instant AI feedback.' };
+const DEFAULT_OG = { url: `${SITE_URL}/og-image.jpg`, width: 1200, height: 630, alt: 'WriteReady IELTS: practise IELTS Writing with AI feedback.' };
 
 // ── Images ───────────────────────────────────────────────────────────────────
 
@@ -383,7 +383,7 @@ export function renderSite(template: string, site: BuiltSite): OutFile[] {
           '@type': 'ListItem',
           position: i + 1,
           url: `${SITE_URL}${questionPath(q.taskType, q.slug)}`,
-          name: `${taskLabel(q.taskType)}: ${titleCase(q.title)} — Band ${fmtBand(q.bestBand)}`,
+          name: `${taskLabel(q.taskType)}: ${titleCase(q.title)}, Band ${fmtBand(q.bestBand)}`,
         })),
       },
     }],

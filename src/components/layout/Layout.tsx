@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { Header } from './Header';
 import { SiteFooter } from './SiteFooter';
 import { SkipLink } from './SkipLink';
-import { ChatBot } from '../ui/ChatBot';
+import { LazyChatBot } from '../ui/LazyChatBot';
 
 interface LayoutProps {
   children: ReactNode;
@@ -18,7 +18,7 @@ export function Layout({ children, noHeader, brandHeader }: LayoutProps) {
       {!noHeader && <Header onBrand={brandHeader} />}
       <main id="main-content" tabIndex={-1} className="outline-none flex-1 bg-[var(--bg-base)]">{children}</main>
       <SiteFooter />
-      <ChatBot />
+      <LazyChatBot />
     </div>
   );
 }

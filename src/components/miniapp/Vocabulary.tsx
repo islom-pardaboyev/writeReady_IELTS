@@ -347,7 +347,7 @@ function TopicsScreen({
         <button
           type="button"
           onClick={() => onOpen(resume.id)}
-          className="mx-rise flex items-center gap-3 rounded-[18px] bg-[#4b3cf0] p-3.5 text-left text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ma-lilac)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--ma-bg)]"
+          className="mx-rise flex items-center gap-3 rounded-[18px] bg-[#4b3cf0] p-3.5 text-left text-white focus-ring-ma focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--ma-bg)]"
         >
           <TopicPicture name={resume.name} tint="#5a4df2" image={resume.image} width={48} eager className="size-12 shrink-0 rounded-xl" letterClass="text-lg !text-white/60" />
           <span className="flex min-w-0 flex-1 flex-col gap-1.5">
@@ -374,7 +374,7 @@ function TopicsScreen({
               aria-pressed={on}
               onClick={() => setFilter(f)}
               className={cn(
-                'h-[34px] shrink-0 whitespace-nowrap rounded-full border px-3.5 text-[13px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ma-lilac)]',
+                'h-[34px] shrink-0 whitespace-nowrap rounded-full border px-3.5 text-[13px] font-semibold transition-colors focus-ring-ma',
                 on ? 'border-[var(--ma-text)] bg-[var(--ma-text)] text-[var(--ma-bg)]' : 'border-[var(--ma-line)] bg-transparent text-[var(--ma-text-2)]',
               )}
             >
@@ -390,7 +390,7 @@ function TopicsScreen({
           <button
             type="button"
             onClick={onRetry}
-            className="h-11 w-full rounded-xl border border-[var(--ma-line)] text-[14px] font-bold text-[var(--ma-lilac)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ma-lilac)]"
+            className="h-11 w-full rounded-xl border border-[var(--ma-line)] text-[14px] font-bold text-[var(--ma-lilac)] focus-ring-ma"
           >
             Try again
           </button>
@@ -398,7 +398,7 @@ function TopicsScreen({
       ) : !topics ? (
         <div role="status" aria-busy aria-label="Loading topics" className="grid animate-pulse grid-cols-2 gap-2.5 motion-reduce:animate-none">
           {Array.from({ length: 4 }, (_, i) => (
-            <div key={i} className="flex flex-col gap-2.5 rounded-[18px] border border-[var(--ma-line)] bg-[var(--ma-surface)] p-2 pb-3">
+            <div key={i} className="flex flex-col gap-2.5 ma-card p-2 pb-3">
               <div className="h-24 rounded-xl bg-[var(--ma-raised)]" />
               <div className="mx-1 h-4 w-2/3 rounded bg-[var(--ma-raised)]" />
               <div className="mx-1 h-1 rounded-sm bg-[var(--ma-raised)]" />
@@ -419,7 +419,7 @@ function TopicsScreen({
                 type="button"
                 onClick={() => onOpen(t.id)}
                 aria-label={`${t.name}, ${t.learned} of ${t.words} learned`}
-                className="flex min-w-0 flex-col gap-2.5 rounded-[18px] border border-[var(--ma-line)] bg-[var(--ma-surface)] px-2 pt-2 pb-3 text-left text-[var(--ma-text)] transition-colors active:bg-[var(--ma-raised)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ma-lilac)]"
+                className="flex min-w-0 flex-col gap-2.5 ma-card px-2 pt-2 pb-3 text-left text-[var(--ma-text)] transition-colors active:bg-[var(--ma-raised)] focus-ring-ma"
               >
                 <span className="relative block">
                   <TopicPicture name={t.name} tint={t.tint} image={t.image} width={180} className="h-24 w-full rounded-xl" letterClass="text-4xl" />

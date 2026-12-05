@@ -153,9 +153,9 @@ export function VerifyPage() {
 type Valid = Extract<State, { status: 'valid' }>;
 
 const PRIMARY_BTN =
-  'inline-flex h-[40px] cursor-pointer items-center rounded-[10px] border-0 bg-ds-primary px-[16px] font-[inherit] text-[14px] font-bold text-white transition-colors hover:bg-ds-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-primary focus-visible:ring-offset-2';
+  'inline-flex h-[40px] cursor-pointer items-center rounded-[10px] border-0 bg-ds-primary px-[16px] font-[inherit] text-[14px] font-bold text-white transition-colors hover:bg-ds-primary-hover focus-ring-ds focus-visible:ring-offset-2';
 const TOP_BTN =
-  'flex h-[34px] cursor-pointer items-center gap-[6px] rounded-[9px] border border-ds-border bg-ds-surface px-[12px] font-[inherit] text-[13px] font-semibold text-ds-ink-2 transition-colors hover:border-ds-border-hover disabled:cursor-wait disabled:opacity-70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-primary';
+  'flex h-[34px] cursor-pointer items-center gap-[6px] rounded-[9px] border border-ds-border bg-ds-surface px-[12px] font-[inherit] text-[13px] font-semibold text-ds-ink-2 transition-colors hover:border-ds-border-hover disabled:cursor-wait disabled:opacity-70 focus-ring-ds';
 
 /** The card's pages, rebuilt from the verified bands, for the image or PDF download. */
 function cardPages(state: Valid): CardPage[] {
@@ -201,7 +201,7 @@ function CardActions({ state }: { state: Valid }) {
     setFailed(false);
     try {
       const blob = pdf ? await cardPdf(pages) : await cardImage(pages[0]);
-      saveFile(blob, cardFileName(pages, pdf ? 'pdf' : 'png'));
+      await saveFile(blob, cardFileName(pages, pdf ? 'pdf' : 'png'));
     } catch {
       setFailed(true);
     } finally {

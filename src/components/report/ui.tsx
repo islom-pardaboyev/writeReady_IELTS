@@ -9,7 +9,7 @@ export const CARD = 'rounded-[16px] border border-ds-border bg-ds-surface';
 export const H2 = 'm-0 font-display text-[18px] font-bold leading-[1.3] text-ds-ink';
 /** Small uppercase label: 12 / 600, letter-spacing 0.05em. */
 export const LABEL = 'text-[12px] font-semibold uppercase tracking-[0.05em]';
-export const FOCUS = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-primary focus-visible:ring-offset-1 focus-visible:ring-offset-ds-surface';
+export const FOCUS = 'focus-ring-ds focus-visible:ring-offset-1 focus-visible:ring-offset-ds-surface';
 /** 36 to 38px outline button, radius 8. */
 export const OUTLINE_BTN = `inline-flex cursor-pointer items-center justify-center whitespace-nowrap rounded-[8px] border border-ds-input-border bg-ds-surface px-[14px] font-[inherit] text-[14px] font-medium text-ds-ink-2 transition-colors hover:bg-ds-panel disabled:cursor-not-allowed disabled:opacity-50 ${FOCUS}`;
 /** Dark (ink) button, radius 8. */

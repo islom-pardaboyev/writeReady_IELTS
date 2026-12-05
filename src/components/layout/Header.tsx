@@ -19,6 +19,11 @@ import { LiquidGlassRefraction } from "../ui/LiquidGlassRefraction";
 const NotificationBell = lazy(() => import("../ui/NotificationBell").then((m) => ({ default: m.NotificationBell })));
 
 
+/** The shape every plan badge shares; each adds its own colours. */
+const PLAN_BADGE =
+  "inline-flex items-center gap-1 text-[0.65rem] font-bold uppercase tracking-wider border rounded-full px-2 py-0.5";
+const BRAND_BADGE = `${PLAN_BADGE} bg-brand-50 text-brand-700 border-brand-200 dark:bg-brand-900/30 dark:text-brand-300 dark:border-brand-700`;
+
 export function SubscriptionBadge({
   plan,
   subscription,
@@ -28,41 +33,41 @@ export function SubscriptionBadge({
 }) {
   if (plan === "forever" || subscription === "forever") {
     return (
-      <span className="inline-flex items-center gap-1 text-[0.65rem] font-bold uppercase tracking-wider bg-amber-100 text-amber-700 border border-amber-200 rounded-full px-2 py-0.5 dark:bg-amber-900/30 dark:text-amber-300 dark:border-amber-700">
+      <span className={`${PLAN_BADGE} bg-amber-100 text-amber-700 border-amber-200 dark:bg-amber-900/30 dark:text-amber-300 dark:border-amber-700`}>
         <span aria-hidden="true">♾️</span> LIFETIME
       </span>
     );
   }
   if (plan === "premium") {
     return (
-      <span className="inline-flex items-center gap-1 text-[0.65rem] font-bold uppercase tracking-wider bg-brand-50 text-brand-700 border border-brand-200 rounded-full px-2 py-0.5 dark:bg-brand-900/30 dark:text-brand-300 dark:border-brand-700">
+      <span className={BRAND_BADGE}>
         <span aria-hidden="true">✓</span> PREMIUM
       </span>
     );
   }
   if (plan === "standard") {
     return (
-      <span className="inline-flex items-center gap-1 text-[0.65rem] font-bold uppercase tracking-wider bg-brand-50 text-brand-700 border border-brand-200 rounded-full px-2 py-0.5 dark:bg-brand-900/30 dark:text-brand-300 dark:border-brand-700">
+      <span className={BRAND_BADGE}>
         <span aria-hidden="true">⭐</span> STANDARD
       </span>
     );
   }
   if (plan === "custom") {
     return (
-      <span className="inline-flex items-center gap-1 text-[0.65rem] font-bold uppercase tracking-wider bg-brand-50 text-brand-700 border border-brand-200 rounded-full px-2 py-0.5 dark:bg-brand-900/30 dark:text-brand-300 dark:border-brand-700">
+      <span className={BRAND_BADGE}>
         <span aria-hidden="true">✓</span> CUSTOM
       </span>
     );
   }
   if (plan === "basic") {
     return (
-      <span className="inline-flex items-center gap-1 text-[0.65rem] font-bold uppercase tracking-wider bg-brand-50 text-brand-600 border border-brand-200 rounded-full px-2 py-0.5 dark:bg-brand-900/30 dark:text-brand-300 dark:border-brand-700">
+      <span className={`${PLAN_BADGE} bg-brand-50 text-brand-600 border-brand-200 dark:bg-brand-900/30 dark:text-brand-300 dark:border-brand-700`}>
         <span aria-hidden="true">✓</span> BASIC
       </span>
     );
   }
   return (
-    <span className="inline-flex items-center gap-1 text-[0.65rem] font-bold uppercase tracking-wider bg-slate-100 text-slate-500 border border-slate-200 rounded-full px-2 py-0.5 dark:bg-neutral-800 dark:text-neutral-400 dark:border-neutral-700">
+    <span className={`${PLAN_BADGE} bg-slate-100 text-slate-500 border-slate-200 dark:bg-neutral-800 dark:text-neutral-400 dark:border-neutral-700`}>
       Free
     </span>
   );
@@ -162,6 +167,15 @@ function SectionLink({
       {children}
     </Link>
   );
+}
+
+/** The logo on the home page: the link goes nowhere new, so it glides back to the top. */
+function backToTop(e: React.MouseEvent<HTMLAnchorElement>) {
+  // A click meant for a new tab or window is left to the browser.
+  if (window.location.pathname !== "/" || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+  e.preventDefault();
+  window.scrollTo({ top: 0, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
+  window.history.replaceState(window.history.state, "", "/");
 }
 
 const dropdownLinkClass =
@@ -283,7 +297,7 @@ export function Header({ onBrand = false }: { onBrand?: boolean } = {}) {
           }
         >
         <LiquidGlassRefraction target={bar} />
-        <Link to="/" className="flex shrink-0 items-center gap-2 no-underline">
+        <Link to="/" onClick={backToTop} className="flex shrink-0 items-center gap-2 no-underline">
           <img
             src={Logo}
             width={40}
@@ -393,7 +407,7 @@ export function Header({ onBrand = false }: { onBrand?: boolean } = {}) {
                 <DropdownMenuItem asChild>
                   <Link
                     to="/dashboard"
-                    className="flex items-center gap-2.5 px-3 py-2 text-sm text-[var(--text-primary)] no-underline cursor-pointer hover:bg-[var(--bg-subtle)] rounded-md mx-1"
+                    className={dropdownLinkClass}
                   >
                     <LayoutDashboard className="size-4 text-[var(--text-secondary)]" aria-hidden="true" /> Dashboard
                   </Link>
@@ -402,7 +416,7 @@ export function Header({ onBrand = false }: { onBrand?: boolean } = {}) {
                 <DropdownMenuItem asChild>
                   <Link
                     to="/account"
-                    className="flex items-center gap-2.5 px-3 py-2 text-sm text-[var(--text-primary)] no-underline cursor-pointer hover:bg-[var(--bg-subtle)] rounded-md mx-1"
+                    className={dropdownLinkClass}
                   >
                     <User className="size-4 text-[var(--text-secondary)]" aria-hidden="true" /> My Account
                   </Link>

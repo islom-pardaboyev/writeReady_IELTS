@@ -61,7 +61,7 @@ export function WelcomePage() {
       <div className="flex h-16 shrink-0 items-center px-4 sm:px-8">
         <Link
           to="/"
-          className="flex items-center gap-2 rounded-lg font-display font-extrabold text-[var(--text-primary)] no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] focus-visible:ring-offset-2"
+          className="flex items-center gap-2 rounded-lg font-display font-extrabold text-[var(--text-primary)] no-underline focus-ring focus-visible:ring-offset-2"
         >
           <img src={Logo} width={32} height={32} className="size-8" alt="" />
           <span>
@@ -101,7 +101,7 @@ export function WelcomePage() {
                       aria-label={`Band ${b}`}
                       onClick={() => setBand(b)}
                       className={cn(
-                        'relative flex h-24 cursor-pointer flex-col items-center justify-center gap-1 rounded-2xl border bg-[var(--bg-card)] font-[inherit] transition-[border-color,background-color,box-shadow] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] focus-visible:ring-offset-2 motion-reduce:transition-none dark:bg-[var(--bg-base)]',
+                        'relative flex h-24 cursor-pointer flex-col items-center justify-center gap-1 rounded-2xl border bg-[var(--bg-card)] font-[inherit] transition-[border-color,background-color,box-shadow] duration-150 focus-ring focus-visible:ring-offset-2 motion-reduce:transition-none dark:bg-[var(--bg-base)]',
                         on
                           ? 'border-[var(--ink-blue)] bg-[color-mix(in_srgb,var(--ink-blue)_7%,var(--bg-card))] shadow-[0_0_0_1px_var(--ink-blue)] dark:bg-[color-mix(in_srgb,var(--ink-blue)_14%,var(--bg-base))]'
                           : 'border-[var(--border-color)] hover:border-[var(--border-strong)]',
@@ -147,7 +147,7 @@ export function WelcomePage() {
                   value={examDate}
                   disabled={notBooked}
                   onChange={(e) => setExamDate(e.target.value)}
-                  className="h-12 w-full rounded-xl border border-[var(--border-color)] bg-[var(--bg-card)] px-4 font-[inherit] text-base text-[var(--text-primary)] [color-scheme:light] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] disabled:cursor-not-allowed disabled:opacity-50 dark:bg-[var(--bg-base)] dark:[color-scheme:dark]"
+                  className="h-12 w-full rounded-xl border border-[var(--border-color)] bg-[var(--bg-card)] px-4 font-[inherit] text-base text-[var(--text-primary)] [color-scheme:light] focus-ring disabled:cursor-not-allowed disabled:opacity-50 dark:bg-[var(--bg-base)] dark:[color-scheme:dark]"
                 />
               </div>
 
@@ -175,7 +175,7 @@ export function WelcomePage() {
                   type="button"
                   onClick={() => setStep(1)}
                   disabled={saving}
-                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border-0 bg-transparent p-0 text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] focus-visible:ring-offset-2"
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border-0 bg-transparent p-0 text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] focus-ring focus-visible:ring-offset-2"
                 >
                   <ArrowLeft className="size-4" aria-hidden="true" /> Back
                 </button>
@@ -183,7 +183,7 @@ export function WelcomePage() {
                   type="button"
                   onClick={() => void finish({ band, examDate: null })}
                   disabled={saving}
-                  className="cursor-pointer rounded-md border-0 bg-transparent p-0 text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] focus-visible:ring-offset-2"
+                  className="cursor-pointer rounded-md border-0 bg-transparent p-0 text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] focus-ring focus-visible:ring-offset-2"
                 >
                   Skip this step
                 </button>
@@ -198,4 +198,4 @@ export function WelcomePage() {
 
 const BIG_BUTTON = 'h-12 w-full rounded-full text-[0.9375rem] font-bold';
 const SKIP =
-  'mt-3 block w-full cursor-pointer rounded-md border-0 bg-transparent p-0 text-center text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] focus-visible:ring-offset-2';
+  'mt-3 block w-full cursor-pointer rounded-md border-0 bg-transparent p-0 text-center text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] focus-ring focus-visible:ring-offset-2';

@@ -200,13 +200,13 @@ export function DashboardPage() {
               <button
                 type="button"
                 onClick={() => toggleAssistant()}
-                className="flex h-[40px] cursor-pointer items-center gap-[6px] rounded-[10px] border border-ds-border bg-ds-surface px-[14px] font-[inherit] text-[14px] font-semibold text-ds-ink-2 transition-colors hover:border-ds-border-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-primary"
+                className="flex h-[40px] cursor-pointer items-center gap-[6px] rounded-[10px] border border-ds-border bg-ds-surface px-[14px] font-[inherit] text-[14px] font-semibold text-ds-ink-2 transition-colors hover:border-ds-border-hover focus-ring-ds"
               >
                 <Sparkles className="size-[18px] text-ds-relax" aria-hidden="true" />Ask AI
               </button>
               <Link
                 to="/writing/practice"
-                className="flex h-[40px] items-center gap-[6px] rounded-[10px] bg-ds-primary px-[16px] text-[14px] font-bold text-white no-underline transition-colors hover:bg-ds-primary-hover hover:text-white hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-primary focus-visible:ring-offset-2 focus-visible:ring-offset-ds-bg"
+                className="flex h-[40px] items-center gap-[6px] rounded-[10px] bg-ds-primary px-[16px] text-[14px] font-bold text-white no-underline transition-colors hover:bg-ds-primary-hover hover:text-white hover:no-underline focus-ring-ds focus-visible:ring-offset-2 focus-visible:ring-offset-ds-bg"
               >
                 <Plus className="size-[18px]" aria-hidden="true" />New essay
               </Link>
@@ -250,7 +250,7 @@ export function DashboardPage() {
                 </p>
                 <Link
                   to="/pricing"
-                  className="inline-flex h-[42px] items-center self-start rounded-[10px] bg-ds-primary px-[16px] text-[14px] font-bold text-white no-underline transition-colors hover:bg-ds-primary-hover hover:text-white hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-primary focus-visible:ring-offset-2"
+                  className="inline-flex h-[42px] items-center self-start rounded-[10px] bg-ds-primary px-[16px] text-[14px] font-bold text-white no-underline transition-colors hover:bg-ds-primary-hover hover:text-white hover:no-underline focus-ring-ds focus-visible:ring-offset-2"
                 >
                   See plans
                 </Link>

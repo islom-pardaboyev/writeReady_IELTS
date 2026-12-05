@@ -578,7 +578,7 @@ export function TelegramAppPage() {
         {statusText}
       </h2>
       {(signedIn || signedOut) && (
-        <div className="overflow-hidden rounded-[18px] border border-[var(--ma-line)] bg-[var(--ma-surface)]">
+        <div className="overflow-hidden ma-card">
           {signedOut ? (
             <button
               type="button"
@@ -603,7 +603,7 @@ export function TelegramAppPage() {
       )}
     </section>
   ) : (
-    <section className="flex flex-col gap-4 rounded-[18px] border border-[var(--ma-line)] bg-[var(--ma-surface)] p-4" aria-label="Connect your account">
+    <section className="flex flex-col gap-4 ma-card p-4" aria-label="Connect your account">
       <div className="flex items-start gap-3">
         <span className="flex size-9 shrink-0 items-center justify-center rounded-[11px] bg-[var(--ma-soft)]">
           <Link2 className="size-[18px] text-[var(--ma-lilac)]" aria-hidden />
@@ -694,7 +694,7 @@ export function TelegramAppPage() {
       >
         {errorLine}
         {(canStory || homeStatus === 'missed' || homeStatus === 'unknown') && (
-          <div className="overflow-hidden rounded-[18px] border border-[var(--ma-line)] bg-[var(--ma-surface)]">
+          <div className="overflow-hidden ma-card">
             {canStory && (
               <button
                 type="button"

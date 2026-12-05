@@ -184,15 +184,6 @@ export function Segmented<T extends string>({ value, options, onChange, label }:
   );
 }
 
-/** A thin progress bar; `value` from 0 to 1. */
-export function Bar({ value, height, track = 'var(--ma-line)', fill = 'var(--ma-btn)', className = 'w-full' }: { value: number; height: number; track?: string; fill?: string; className?: string }) {
-  return (
-    <div className={cn('shrink-0 rounded-[9px]', className)} style={{ height, background: track }}>
-      <div className="h-full rounded-[9px] transition-[width] duration-300 ease-out motion-reduce:transition-none" style={{ width: `${Math.round(Math.min(1, Math.max(0, value)) * 100)}%`, background: fill }} />
-    </div>
-  );
-}
-
 /** A topic's picture, or its tint with the first letter while it has none. */
 export function TopicPicture({
   name, tint, image, className, letterClass, width, eager,

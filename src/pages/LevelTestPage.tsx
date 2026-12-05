@@ -41,9 +41,9 @@ const IELTS_GUIDE: Record<string, string> = {
 type View = 'start' | 'question' | 'result';
 
 const BTN_PRIMARY =
-  'inline-flex h-[46px] cursor-pointer items-center justify-center rounded-[12px] border-0 bg-ds-primary px-[20px] font-[inherit] text-[15px] font-bold text-white no-underline transition-colors hover:bg-ds-primary-hover hover:text-white hover:no-underline disabled:cursor-not-allowed disabled:bg-ds-send-off focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-primary focus-visible:ring-offset-2';
+  'inline-flex h-[46px] cursor-pointer items-center justify-center rounded-[12px] border-0 bg-ds-primary px-[20px] font-[inherit] text-[15px] font-bold text-white no-underline transition-colors hover:bg-ds-primary-hover hover:text-white hover:no-underline disabled:cursor-not-allowed disabled:bg-ds-send-off focus-ring-ds focus-visible:ring-offset-2';
 const BTN_SECONDARY =
-  'inline-flex h-[46px] cursor-pointer items-center justify-center rounded-[12px] border border-ds-border bg-ds-surface px-[20px] font-[inherit] text-[15px] font-semibold text-ds-ink-2 no-underline transition-colors hover:border-ds-border-hover hover:text-ds-ink-2 hover:no-underline disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-primary';
+  'inline-flex h-[46px] cursor-pointer items-center justify-center rounded-[12px] border border-ds-border bg-ds-surface px-[20px] font-[inherit] text-[15px] font-semibold text-ds-ink-2 no-underline transition-colors hover:border-ds-border-hover hover:text-ds-ink-2 hover:no-underline disabled:cursor-not-allowed disabled:opacity-50 focus-ring-ds';
 
 function Note() {
   return (
@@ -270,7 +270,7 @@ export function LevelTestPage() {
                     onClick={() => setView('start')}
                     aria-label="Leave the test. Your answers are kept in this tab."
                     title="Pause and exit"
-                    className="grid size-[32px] cursor-pointer place-items-center rounded-[8px] border-0 bg-transparent text-ds-subtle hover:bg-ds-nav-hover hover:text-ds-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-primary"
+                    className="grid size-[32px] cursor-pointer place-items-center rounded-[8px] border-0 bg-transparent text-ds-subtle hover:bg-ds-nav-hover hover:text-ds-ink focus-ring-ds"
                   >
                     <X className="size-[20px]" aria-hidden="true" />
                   </button>

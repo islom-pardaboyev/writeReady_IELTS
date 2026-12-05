@@ -348,6 +348,7 @@ export function Highlightable({ id, children }: { id: string; children: ReactNod
               if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) saveNote();
             }}
             rows={3}
+            aria-label="Note text"
             placeholder="Write a note…"
             className="w-full resize-none rounded-[3px] border border-[#595959] bg-white px-2 py-1.5 text-sm text-black outline-none focus-visible:ring-1 focus-visible:ring-black"
           />

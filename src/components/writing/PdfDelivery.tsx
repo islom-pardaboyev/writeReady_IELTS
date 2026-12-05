@@ -38,7 +38,7 @@ export function PdfAgainButton({ busy, onClick }: { busy: boolean; onClick: () =
       type="button"
       onClick={onClick}
       disabled={busy}
-      className="mx-auto mt-2 block rounded text-sm font-medium text-brand-blue-600 underline underline-offset-2 hover:no-underline disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue-500 dark:text-brand-blue-400"
+      className="mx-auto mt-2 block rounded text-sm font-medium text-brand-blue-600 underline underline-offset-2 hover:no-underline disabled:opacity-60 focus-ring-exam dark:text-brand-blue-400"
     >
       {busy ? "Sending…" : inTelegram() ? "Send the PDF again" : "Download the PDF again"}
     </button>

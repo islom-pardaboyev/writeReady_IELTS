@@ -16,7 +16,7 @@ import { EmptyState, FilterChips, LoadError, PageHeading, RowSkeletons } from "@
  */
 
 type Status = "pending" | "confirmed" | "rejected";
-type Decision = "confirm" | "quiet" | "reject" | "delete";
+type Decision = "confirm" | "quiet" | "reject" | "unlist" | "delete";
 
 export interface Gift {
   id: string;
@@ -27,6 +27,7 @@ export interface Gift {
   currency: "UZS" | "USD";
   status: Status;
   hideMessage: boolean;
+  offWall: boolean;
   createdAt: Date | null;
   confirmedAt: Date | null;
   decidedBy: string;
@@ -58,6 +59,7 @@ export const liveSupporters: SupportersSource = {
         currency: x.currency === "USD" ? "USD" : "UZS",
         status,
         hideMessage: x.hideMessage === true,
+        offWall: x.offWall === true,
         createdAt: toDate(x.createdAt),
         confirmedAt: toDate(x.confirmedAt),
         decidedBy: str(x.decidedBy),
@@ -95,6 +97,7 @@ const DONE_TEXT: Record<Decision, string> = {
   confirm: "Confirmed. They are on the wall.",
   quiet: "Confirmed. They are on the wall without the message.",
   reject: "Rejected.",
+  unlist: "Taken off the wall. Revenue still counts the gift.",
   delete: "Deleted.",
 };
 
@@ -136,7 +139,8 @@ export function SupportersSection({ source = liveSupporters }: { source?: Suppor
   const shown = gifts.filter((g) => g.status === tab);
 
   const act = async (g: Gift, decision: Decision) => {
-    if (decision === "delete" && !window.confirm(`Delete the gift from ${g.name}? It comes off the wall and cannot be brought back.`)) return;
+    const counted = g.status === "confirmed" ? " It comes off the wall and out of Revenue." : "";
+    if (decision === "delete" && !window.confirm(`Delete the gift from ${g.name}?${counted} This cannot be undone.`)) return;
     setBusy(g.id);
     setNote(null);
     try {
@@ -144,7 +148,7 @@ export function SupportersSection({ source = liveSupporters }: { source?: Suppor
       if (r.outcome === "already") setNote({ tone: "error", text: `This gift was already ${r.status} (perhaps in Telegram).` });
       else if (r.outcome === "missing") setNote({ tone: "error", text: "This gift no longer exists." });
       else {
-        const mail = r.status === "confirmed" ? (r.emailed ? " A thank-you email went to them." : " No email was sent (email is not set up here).") : "";
+        const mail = r.status === "confirmed" && decision !== "unlist" ? (r.emailed ? " A thank-you email went to them." : " No email was sent (email is not set up here).") : "";
         setNote({ tone: "ok", text: `${g.name}: ${DONE_TEXT[decision]}${mail}` });
       }
       await load();
@@ -162,7 +166,8 @@ export function SupportersSection({ source = liveSupporters }: { source?: Suppor
         description={
           <>
             Gifts from the Support the project page. Check the card first, then confirm: the name goes on the wall, a thank-you
-            email goes out, and Revenue counts it under Donations.
+            email goes out, and Revenue counts it under Donations. Delete a test or a mistake; if a giver only wants their
+            name gone, remove it from the wall.
             {confirmedUzs > 0 && <> Confirmed so far: <b className="font-mono">{confirmedUzs.toLocaleString("en-US")} UZS</b>.</>}
           </>
         }
@@ -223,6 +228,7 @@ export function SupportersSection({ source = liveSupporters }: { source?: Suppor
                         {" "}· confirmed {when(g.confirmedAt)}
                         {g.decidedBy && ` by ${g.decidedBy}`} ·{" "}
                         {g.emailed ? "thank-you email sent" : g.emailError ? <span className="text-ds-warning-text">email failed: {g.emailError}</span> : "no email sent"}
+                        {g.offWall && " · off the wall"}
                       </>
                     )}
                     {g.status === "rejected" && g.decidedBy && <> · rejected by {g.decidedBy}</>}
@@ -243,6 +249,11 @@ export function SupportersSection({ source = liveSupporters }: { source?: Suppor
                         Reject
                       </Button>
                     </>
+                  )}
+                  {g.status === "confirmed" && !g.offWall && (
+                    <Button size="sm" variant="outline" disabled={busy !== null} onClick={() => void act(g, "unlist")}>
+                      Remove from wall
+                    </Button>
                   )}
                   {g.status !== "pending" && (
                     <Button size="sm" variant="ghost" disabled={busy !== null} onClick={() => void act(g, "delete")}>

@@ -34,7 +34,9 @@ async function htmlFiles(dir) {
 const needed = new Map(); // hash -> first file it was seen in
 const handlers = [];
 for (const file of await htmlFiles(DIST)) {
-  const html = await readFile(file, 'utf8');
+  // Browsers turn CRLF into LF before hashing a script, and a Windows checkout
+  // has CRLF files, so the same is done here.
+  const html = (await readFile(file, 'utf8')).replace(/\r\n?/g, '\n');
   // HTML comments are matched too, so a comment that mentions <script> is skipped whole.
   for (const [whole, attrs, body] of html.matchAll(/<!--[\s\S]*?-->|<script\b([^>]*)>([\s\S]*?)<\/script>/gi)) {
     if (whole.startsWith('<!--') || /\ssrc\s*=/i.test(attrs)) continue;

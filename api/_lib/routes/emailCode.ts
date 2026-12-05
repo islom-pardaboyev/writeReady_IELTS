@@ -5,7 +5,7 @@ import { getAuth } from 'firebase-admin/auth';
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { getStudent, initFirebase } from '../shared.js';
 import { db } from '../db.js';
-import { CodeError, sendCode, testerSignIn, verifyCode, type Deps } from '../emailCode.js';
+import { CodeError, sendCode, verifyCode, type Deps } from '../emailCode.js';
 import { mailboxProblem } from '../emailDomain.js';
 import { codeEmailHtml } from '../codeEmailHtml.js';
 import { WELCOME_EMAIL_HTML, WELCOME_EMAIL_SUBJECT, WELCOME_EMAIL_TEXT } from '../welcomeEmailHtml.js';
@@ -18,8 +18,6 @@ import { WELCOME_EMAIL_HTML, WELCOME_EMAIL_SUBJECT, WELCOME_EMAIL_TEXT } from '.
  *                                                  and for confirming the email of an existing password account
  *   { action: 'welcome' } + Authorization: Bearer <ID token>
  *                                                  the welcome email, once, to a new account's own confirmed address
- *   { action: 'tester', email, password }          the shared test account (api/_lib/testerAccount.ts), on only when TESTER_PASSWORD is set in Vercel,
- *                                                  signed in, and made the first time, with no code
  *
  * The rules live in api/_lib/emailCode.ts. The codes and their limits are in
  * the email_codes and email_code_ips collections, which only this server
@@ -199,10 +197,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         }
         throw e;
       }
-    }
-    if (action === 'tester') {
-      const { token, created } = await testerSignIn(deps, email, password, clientIp(req));
-      return res.status(200).json({ customToken: token, created });
     }
     return res.status(400).json({ error: 'Unknown action.' });
   } catch (e: unknown) {

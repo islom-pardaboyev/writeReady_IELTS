@@ -733,11 +733,11 @@ export function TelegramBotSection({ registerRefresh, intent, clearIntent }: Sec
   const blockedPct = audience && audience.students > 0 ? Math.round((audience.blocked / audience.students) * 100) : 0;
 
   return (
-    <div className="mx-auto flex w-full max-w-[1240px] flex-col gap-5 px-4 py-7 min-[900px]:p-7">
+    <div className="admin-page">
       {dialog}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="font-display text-[1.75rem] font-extrabold leading-tight tracking-[-0.03em]">Telegram bot</h1>
+          <h1 className="admin-title">Telegram bot</h1>
           <p className="mt-1 text-sm text-[var(--text-secondary)]">
             Send posts to students through{" "}
             <a href={TELEGRAM_BOT_URL} target="_blank" rel="noopener noreferrer" className="text-[var(--ink-blue)] hover:underline">@writeready_student_bot</a>.

@@ -266,7 +266,7 @@ export function AnnouncementsSection({ intent, clearIntent }: SectionProps) {
                     aria-checked={on}
                     onClick={() => set({ category: c })}
                     className={cn(
-                      "inline-flex h-9 items-center gap-2 rounded-lg border px-3 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]",
+                      "inline-flex h-9 items-center gap-2 rounded-lg border px-3 text-sm font-medium transition-colors focus-ring",
                       on ? "border-[var(--ink-blue)] bg-[var(--accent)] text-[var(--accent-foreground)]" : "border-[var(--border-color)] bg-[var(--bg-card)] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]",
                     )}
                   >

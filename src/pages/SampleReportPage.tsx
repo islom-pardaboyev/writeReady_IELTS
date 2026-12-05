@@ -31,7 +31,7 @@ export function SampleReportPage() {
           </div>
           <Link
             to="/writing/mock"
-            className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-ds-primary px-5 text-[15px] font-bold text-white no-underline transition-colors hover:bg-ds-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-primary focus-visible:ring-offset-2"
+            className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-ds-primary px-5 text-[15px] font-bold text-white no-underline transition-colors hover:bg-ds-primary-hover focus-ring-ds focus-visible:ring-offset-2"
           >
             Write your own essay
             <ArrowRight className="size-4" aria-hidden="true" />

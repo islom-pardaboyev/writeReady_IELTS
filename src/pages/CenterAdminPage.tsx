@@ -601,7 +601,7 @@ export default function CenterAdminPage() {
                     <button
                       type="button"
                       onClick={() => { setAnalyticsId(item.id); setSection("analytics"); }}
-                      className="flex w-full items-center gap-3 rounded-lg px-1 py-3 text-left transition-colors hover:bg-[var(--bg-subtle)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+                      className="flex w-full items-center gap-3 rounded-lg px-1 py-3 text-left transition-colors hover:bg-[var(--bg-subtle)] focus-ring"
                     >
                       <Initials name={item.name} size={36} />
                       <span className="min-w-0 flex-1">

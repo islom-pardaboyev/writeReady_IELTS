@@ -48,7 +48,7 @@ export function MockStartScreen({
     <button
       type="button"
       onClick={() => swap(part)}
-      className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-slate-300 px-3 py-1.5 text-xs text-slate-700 transition-colors hover:border-slate-400 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue-500 dark:border-neutral-600 dark:text-neutral-300 dark:hover:border-neutral-500 dark:hover:text-neutral-100"
+      className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-slate-300 px-3 py-1.5 text-xs text-slate-700 transition-colors hover:border-slate-400 hover:text-slate-900 focus-ring-exam dark:border-neutral-600 dark:text-neutral-300 dark:hover:border-neutral-500 dark:hover:text-neutral-100"
     >
       <RefreshCw aria-hidden="true" className="size-3.5" />
       Different Part {part}
@@ -129,7 +129,7 @@ export function MockStartScreen({
             <button
               type="button"
               onClick={start}
-              className="ml-auto inline-flex h-11 items-center justify-center rounded-md bg-brand-blue-600 px-7 text-sm font-bold text-white transition-colors hover:bg-brand-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue-500 focus-visible:ring-offset-2"
+              className="ml-auto inline-flex h-11 items-center justify-center rounded-md bg-brand-blue-600 px-7 text-sm font-bold text-white transition-colors hover:bg-brand-blue-700 focus-ring-exam focus-visible:ring-offset-2"
             >
               Start test
             </button>

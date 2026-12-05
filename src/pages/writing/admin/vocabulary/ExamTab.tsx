@@ -135,7 +135,7 @@ function TargetWords({ words, onChange, suggestions }: { words: string[]; onChan
               type="button"
               aria-label={`Remove ${w}`}
               onClick={() => onChange(words.filter((x) => x !== w))}
-              className="rounded-full p-0.5 hover:bg-[color-mix(in_srgb,var(--ink-blue)_15%,transparent)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+              className="rounded-full p-0.5 hover:bg-[color-mix(in_srgb,var(--ink-blue)_15%,transparent)] focus-ring"
             >
               <X size={12} aria-hidden="true" />
             </button>
@@ -161,7 +161,7 @@ function TargetWords({ words, onChange, suggestions }: { words: string[]; onChan
           <button
             type="button"
             onClick={() => setAdding(true)}
-            className={cn("inline-flex items-center gap-1 rounded-full border-[1.5px] border-dashed px-2.5 py-[5px] text-[13px] font-semibold text-[var(--ink-blue)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]", TINT_BORDER)}
+            className={cn("inline-flex items-center gap-1 rounded-full border-[1.5px] border-dashed px-2.5 py-[5px] text-[13px] font-semibold text-[var(--ink-blue)] focus-ring", TINT_BORDER)}
           >
             <Plus size={12} aria-hidden="true" />
             add

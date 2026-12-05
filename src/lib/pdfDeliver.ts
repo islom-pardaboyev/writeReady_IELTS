@@ -1,7 +1,7 @@
 import type jsPDF from "jspdf";
 import { inTelegram, telegramWebApp } from "@/lib/telegramWebApp";
 
-/** Past this a PDF counts as not sent, and the student is told to try again. */
+/** Past this a file counts as not sent, and the student is told to try again. */
 const SEND_TIMEOUT_MS = 30_000;
 
 /**
@@ -12,13 +12,26 @@ const SEND_TIMEOUT_MS = 30_000;
  * sends it to the student's chat instead (api/_lib/routes/tgApp.ts, action
  * "pdf"), and Telegram's own message box says where it went. This never
  * throws inside Telegram: a PDF that could not be sent is said in that box,
- * and the screen that made it carries on.
+ * and the screen that made it carries on. Answers false then, true otherwise.
  */
-export async function deliverPdf(doc: jsPDF, fileName: string): Promise<void> {
+export async function deliverPdf(doc: jsPDF, fileName: string): Promise<boolean> {
   if (!inTelegram()) {
     doc.save(fileName);
-    return;
+    return true;
   }
+  return sendToBotChat(() => doc.output("datauristring"), fileName, "PDF");
+}
+
+/**
+ * The Mini App's way of saving a file: the bot sends it to the student's chat,
+ * as a document, so a picture arrives at full quality. `dataUri` makes the
+ * file as a data: address. Answers whether it was sent.
+ */
+export async function sendToBotChat(
+  dataUri: () => string | Promise<string>,
+  fileName: string,
+  what: "PDF" | "image",
+): Promise<boolean> {
   const app = await telegramWebApp();
   const say = (message: string) => {
     try {
@@ -29,15 +42,15 @@ export async function deliverPdf(doc: jsPDF, fileName: string): Promise<void> {
     }
   };
   if (!app?.initData) {
-    say("Could not send the PDF. Please open WriteReady from the Telegram bot and try again.");
-    return;
+    say(`Could not send the ${what}. Please open WriteReady from the Telegram bot and try again.`);
+    return false;
   }
   // A slow or stalled network must not hold the screen that made the PDF (Mock
   // shows its feedback step only after this returns).
   const controller = new AbortController();
   const timer = window.setTimeout(() => controller.abort(), SEND_TIMEOUT_MS);
   try {
-    const data = doc.output("datauristring").split(",")[1] ?? "";
+    const data = (await dataUri()).split(",")[1] ?? "";
     const res = await fetch("/api/tg-app", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -46,12 +59,14 @@ export async function deliverPdf(doc: jsPDF, fileName: string): Promise<void> {
     });
     if (!res.ok) {
       const body = (await res.json().catch(() => ({}))) as { error?: string };
-      say(body.error ?? "Could not send the PDF. Please try again.");
-      return;
+      say(body.error ?? `Could not send the ${what}. Please try again.`);
+      return false;
     }
-    say("Your PDF is in your chat with the bot.");
+    say(`Your ${what} is in your chat with the bot.`);
+    return true;
   } catch {
-    say("The PDF was not sent: the connection is slow or down. Please try again.");
+    say(`The ${what} was not sent: the connection is slow or down. Please try again.`);
+    return false;
   } finally {
     window.clearTimeout(timer);
   }

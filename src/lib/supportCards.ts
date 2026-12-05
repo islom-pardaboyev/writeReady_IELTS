@@ -3,7 +3,7 @@
  * shown to everyone on purpose: they only receive money. Never add a card's
  * expiry date or CVV.
  *
- * The Uzcard is the same one /pricing asks students to pay to (CARD_NUMBER in
+ * The Humo card is the same one /pricing asks students to pay to (CARD_NUMBER in
  * PricingPage.tsx); change both together.
  */
 export interface SupportCard {
@@ -15,7 +15,7 @@ export interface SupportCard {
   kind: string;
 }
 
-export const UZS_CARD: SupportCard = { number: '9860 1606 4046 4600', holder: 'I. Pardaboyev', kind: 'Uzcard' };
+export const UZS_CARD: SupportCard = { number: '9860 1666 5596 7700', holder: 'I. Pardaboyev', kind: 'Humo' };
 
 /**
  * The Visa card that takes gifts in dollars. Until the owner adds it, the page

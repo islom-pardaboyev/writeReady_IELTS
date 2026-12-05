@@ -61,7 +61,7 @@ export function Segmented<T extends string>({
             disabled={disabled}
             onClick={() => onChange(o.value)}
             className={cn(
-              "whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] disabled:cursor-not-allowed",
+              "whitespace-nowrap transition-colors focus-ring disabled:cursor-not-allowed",
               size === "sm" ? "rounded-[5px] px-2 py-1 text-xs" : "rounded-md px-3 py-[5px] text-[13px]",
               on
                 ? "bg-[var(--bg-card)] text-[var(--text-primary)] shadow-[0_1px_2px_rgba(0,0,0,0.08)]"
@@ -212,7 +212,7 @@ export function IconButton({
       title={label}
       onClick={(e) => { e.stopPropagation(); onClick?.(); }}
       className={cn(
-        "flex size-7 items-center justify-center rounded-md text-[var(--ad-faint)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]",
+        "flex size-7 items-center justify-center rounded-md text-[var(--ad-faint)] transition-colors focus-ring",
         tone === "danger" ? "hover:bg-[var(--ad-danger-bg)] hover:text-[var(--ad-danger)]" : "hover:bg-[var(--ad-hover)] hover:text-[var(--ink-blue)]",
         className,
       )}
@@ -293,7 +293,7 @@ export function Drawer({
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="flex size-7 shrink-0 items-center justify-center rounded-md text-[var(--text-secondary)] hover:bg-[var(--ad-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+            className="flex size-7 shrink-0 items-center justify-center rounded-md text-[var(--text-secondary)] hover:bg-[var(--ad-hover)] focus-ring"
           >
             <X size={18} aria-hidden="true" />
           </button>

@@ -67,7 +67,7 @@ export function FixSteps({ fixes, storageKey, onShow }: { fixes: string[]; stora
               <button
                 type="button"
                 onClick={onShow}
-                className="inline-flex h-11 cursor-pointer items-center rounded-full border-0 bg-[var(--ink-blue-solid)] px-5 text-[0.9375rem] font-bold text-white transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg-card)]"
+                className="inline-flex h-11 cursor-pointer items-center rounded-full border-0 bg-[var(--ink-blue-solid)] px-5 text-[0.9375rem] font-bold text-white transition-opacity hover:opacity-90 focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg-card)]"
               >
                 Find it in my essay
               </button>
@@ -75,7 +75,7 @@ export function FixSteps({ fixes, storageKey, onShow }: { fixes: string[]; stora
             <button
               type="button"
               onClick={() => toggle(current)}
-              className="inline-flex h-11 cursor-pointer items-center gap-2 rounded-full border border-[var(--border-color)] bg-[var(--bg-card)] px-4 text-sm font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-subtle)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+              className="inline-flex h-11 cursor-pointer items-center gap-2 rounded-full border border-[var(--border-color)] bg-[var(--bg-card)] px-4 text-sm font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-subtle)] focus-ring"
             >
               <Check className="size-4" aria-hidden="true" /> Mark done
             </button>
@@ -90,7 +90,7 @@ export function FixSteps({ fixes, storageKey, onShow }: { fixes: string[]; stora
             onClick={() => setListOpen((v) => !v)}
             aria-expanded={listOpen}
             aria-controls="fp-fix-list"
-            className="mt-4 inline-flex cursor-pointer items-center gap-1.5 border-0 bg-transparent p-0 text-sm font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+            className="mt-4 inline-flex cursor-pointer items-center gap-1.5 border-0 bg-transparent p-0 text-sm font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] focus-ring"
           >
             <ChevronDown className={`size-4 transition-transform ${listOpen ? 'rotate-180' : ''} motion-reduce:transition-none`} aria-hidden="true" />
             {finished ? 'See all steps' : `Then: ${rest} more ${rest === 1 ? 'step' : 'steps'}`}

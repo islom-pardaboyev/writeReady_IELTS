@@ -14,7 +14,7 @@ export function FaqAccordion({ items, className = "" }: { items: Qa[]; className
     >
       {items.map((item) => (
         <details key={item.q} className="group px-5 py-4">
-          <summary className="flex cursor-pointer list-none items-center justify-between gap-4 rounded font-semibold text-[var(--text-primary)] marker:content-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] focus-visible:ring-offset-2">
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-4 rounded font-semibold text-[var(--text-primary)] marker:content-none focus-ring focus-visible:ring-offset-2">
             <span className="text-pretty">{item.q}</span>
             <span
               aria-hidden="true"

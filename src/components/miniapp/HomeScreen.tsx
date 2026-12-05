@@ -43,7 +43,7 @@ export interface HomeProps {
 }
 
 const card = 'rounded-[20px] border border-[var(--ma-line)] bg-[var(--ma-surface)]';
-const press = 'transition-colors active:bg-[var(--ma-raised)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ma-lilac)]';
+const press = 'transition-colors active:bg-[var(--ma-raised)] focus-ring-ma';
 
 export function HomeScreen(p: HomeProps) {
   return (
@@ -201,7 +201,7 @@ function DailyCard({ question, questionNo, review, answered, onAnswer, onNext, n
               onClick={() => onAnswer(o.value)}
               className={cn(
                 'flex min-h-[52px] items-center gap-3 rounded-[14px] border-[1.5px] py-2 pr-3.5 pl-2.5 text-left text-[15px] transition-[background-color,border-color,color] duration-150',
-                'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ma-lilac)]',
+                'focus-ring-ma',
                 !answered && 'cursor-pointer active:border-[var(--ma-lilac-2)]',
                 t.row,
               )}
@@ -223,13 +223,13 @@ function DailyCard({ question, questionNo, review, answered, onAnswer, onNext, n
               answered.right ? 'bg-[var(--ma-ok-bg)] text-[var(--ma-ok-text-2)]' : 'bg-[var(--ma-err-bg)] text-[var(--ma-err-text-2)]',
             )}
           >
-            <strong>{answered.right ? 'Correct!' : `Not quite — it’s ${question.rightLetter}.`}</strong> <Html html={question.explain} />
+            <strong>{answered.right ? 'Correct!' : `Not quite. It’s ${question.rightLetter}.`}</strong> <Html html={question.explain} />
           </div>
           <button
             type="button"
             onClick={onNext}
             disabled={nextLoading}
-            className="flex h-12 items-center justify-center gap-2 rounded-[14px] bg-[var(--ma-btn)] text-[15px] font-bold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ma-lilac)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--ma-surface)] disabled:opacity-70"
+            className="flex h-12 items-center justify-center gap-2 rounded-[14px] bg-[var(--ma-btn)] text-[15px] font-bold text-white focus-ring-ma focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--ma-surface)] disabled:opacity-70"
           >
             {nextLoading ? <><Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden />Finding a question…</> : 'Next question →'}
           </button>
@@ -264,7 +264,7 @@ function ContinueCard({ topic, started, onOpen }: { topic: TopicSummary; started
 // ── My mistakes · Check an essay ─────────────────────────────────────────────
 
 function Shortcuts({ mistakes, onMistakes, onCheckEssay }: { mistakes: number; onMistakes: () => void; onCheckEssay: () => void }) {
-  const tile = cn(press, 'flex flex-col gap-2.5 rounded-[18px] border border-[var(--ma-line)] bg-[var(--ma-surface)] p-3.5 text-left text-[var(--ma-text)]');
+  const tile = cn(press, 'flex flex-col gap-2.5 ma-card p-3.5 text-left text-[var(--ma-text)]');
   return (
     <div className="grid grid-cols-2 gap-2.5">
       <button type="button" onClick={onMistakes} className={tile} aria-label={mistakes ? `My mistakes, ${mistakes} to fix` : 'My mistakes'}>
@@ -309,7 +309,7 @@ function WriteToday({ onMode }: { onMode: (mode: WriteMode) => void }) {
   return (
     <section aria-labelledby="write-today" className="flex flex-col gap-2">
       <p id="write-today" className="pl-0.5 text-[13px] font-semibold text-[var(--ma-muted)]">Write today</p>
-      <div className="overflow-hidden rounded-[18px] border border-[var(--ma-line)] bg-[var(--ma-surface)]">
+      <div className="overflow-hidden ma-card">
         {HOME_MODES.map(({ mode, name, sub, meta, Icon, tile }) => (
           <button
             key={mode}

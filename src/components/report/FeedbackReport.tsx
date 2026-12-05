@@ -81,7 +81,7 @@ function Vote({ id }: { id: string }) {
   const btn = `h-[34px] cursor-pointer rounded-full border border-ds-input-border bg-ds-surface px-3.5 font-[inherit] text-[14px] text-ds-ink-2 transition-colors ${FOCUS}`;
   return (
     <div className="flex flex-wrap items-center justify-center gap-3 text-[14px] text-ds-muted" role="status">
-      <span>{vote ? 'Thanks — your feedback helps us improve.' : 'Was this report helpful?'}</span>
+      <span>{vote ? 'Thanks. Your answer helps us improve the reports.' : 'Was this report helpful?'}</span>
       {!vote && (
         <div className="flex gap-2">
           <button type="button" onClick={() => cast('up')} className={`${btn} hover:border-ds-success hover:text-ds-success-text`}>Yes</button>
@@ -237,7 +237,7 @@ export function FeedbackReport({
     const set = (r: WordCheck | null) => setChecks((c) => ({ ...c, [i]: r }));
     if (!w || !text) return;
     if (!usesWord(text, w.word)) return set({ ok: false, msg: `Include "${w.word}" in your sentence.` });
-    if (wordCount(text) < 5) return set({ ok: false, msg: 'Write a full sentence — at least 5 words.' });
+    if (wordCount(text) < 5) return set({ ok: false, msg: 'Write a full sentence of at least 5 words.' });
     set({ loading: true });
     set(await onCheckWord(w.word, text, w.example));
   };
@@ -290,7 +290,7 @@ export function FeedbackReport({
     grammar: 'Each grammar error with the rule behind it.',
     spelling: 'Misspelled and mixed-up words.',
     model: 'A Band 8–9 answer to the same question, plus your own essay with all fixes applied.',
-    practice: 'A quick quiz on your mistakes, then write your own sentences with new words — AI checks them.',
+    practice: 'A quick quiz on your mistakes, then write your own sentences with new words for the AI to check.',
   };
   const shown = TABS.find((t) => t.id === tab) ?? TABS[0];
   const gra = feedback.feedback?.grammaticalRangeAccuracy?.strengths?.[0]?.trim() ?? '';

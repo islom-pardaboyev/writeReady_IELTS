@@ -41,7 +41,7 @@ export function ArticleRail({ outline }: { outline: OutlineItem[] }) {
                   <a
                     href={`#${o.id}`}
                     aria-current={active === o.id ? 'location' : undefined}
-                    className={`block border-l-2 py-1.5 pl-3.5 text-sm leading-snug no-underline transition-colors hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] ${
+                    className={`block border-l-2 py-1.5 pl-3.5 text-sm leading-snug no-underline transition-colors hover:text-[var(--text-primary)] focus-ring ${
                       active === o.id
                         ? 'border-[var(--ink-blue)] font-semibold text-[var(--text-primary)]'
                         : 'border-[var(--border-color)] text-[var(--text-secondary)]'

@@ -169,7 +169,7 @@ export function CenterStudentPlan({ user, onChanged, onLifetime, busy }: Props) 
                   disabled={busy || saving || full}
                   onClick={() => setChoice(isCurrent ? null : id)}
                   className={
-                    "rounded-lg border px-3.5 py-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] disabled:cursor-not-allowed disabled:opacity-50 " +
+                    "rounded-lg border px-3.5 py-3 text-left transition-colors focus-ring disabled:cursor-not-allowed disabled:opacity-50 " +
                     (chosen
                       ? "border-[var(--ink-blue)] bg-[var(--accent)]"
                       : "border-[var(--border-color)] bg-[var(--bg-card)] hover:bg-[var(--bg-subtle)]")

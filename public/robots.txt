@@ -4,15 +4,18 @@ Allow: /
 # Signed-in pages, the staff portals, and the links that carry a report, an
 # invite or a score code. Nothing here belongs in search results.
 Disallow: /api/
+Disallow: /app
 Disallow: /auth
 Disallow: /dashboard
 Disallow: /account
 Disallow: /admin
 Disallow: /center-admin
 Disallow: /teacher-portal
+Disallow: /welcome
 Disallow: /feedback/
 Disallow: /human-review/
 Disallow: /join/
+Disallow: /setup/
 Disallow: /tg/
 Disallow: /writing/
 Disallow: /v/

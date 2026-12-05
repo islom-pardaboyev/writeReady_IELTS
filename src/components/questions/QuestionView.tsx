@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 import { Tooltip } from 'radix-ui';
 import { ArrowDown, ChevronRight, ExternalLink, FileText, PenLine } from 'lucide-react';
 import { PROMPT_SOURCES } from '@/lib/promptSources';
+import { layoutTask2 } from '@shared/questionLayout';
 import {
   fmtBand, questionPath, taskLabel, titleCase, writeItPathFor,
   type PublicSample, type PublicVocab, type QuestionPageData, type QuestionSummary,
@@ -201,7 +202,7 @@ function SampleAnswer({
                 type="button"
                 aria-pressed={plain === v.id}
                 onClick={() => setPlain(v.id)}
-                className={`h-[28px] cursor-pointer rounded-[8px] border-0 px-[10px] font-[inherit] text-[12px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-primary ${
+                className={`h-[28px] cursor-pointer rounded-[8px] border-0 px-[10px] font-[inherit] text-[12px] font-semibold transition-colors focus-ring-ds ${
                   plain === v.id ? 'bg-ds-seg-on text-ds-ink shadow-[var(--ds-shadow-seg)]' : 'bg-transparent text-ds-subtle hover:text-ds-ink'
                 }`}
               >
@@ -301,7 +302,7 @@ function NotesTabs({ vocabulary, grammarHighlights }: { vocabulary: PublicVocab[
                 <p className="m-0 mt-[6px] text-[13px] leading-[1.45] text-ds-muted">{v.meaning}</p>
                 {v.example && (
                   <details className="group mt-2 text-[0.8125rem]">
-                    <summary className="cursor-pointer list-none text-[12px] font-semibold text-ds-primary-text marker:hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-primary [&::-webkit-details-marker]:hidden">
+                    <summary className="cursor-pointer list-none text-[12px] font-semibold text-ds-primary-text marker:hidden focus-ring-ds [&::-webkit-details-marker]:hidden">
                       Example <span aria-hidden className="inline-block transition-transform group-open:rotate-90">›</span>
                     </summary>
                     <p className="m-0 mt-[4px] italic leading-[1.5] text-ds-muted">{v.example}</p>
@@ -336,7 +337,7 @@ function RelatedList({ items }: { items: QuestionSummary[] }) {
         <li key={`${q.taskType}/${q.slug}`}>
           <Link
             to={questionPath(q.taskType, q.slug)}
-            className="flex h-full flex-col gap-[6px] rounded-[14px] border border-ds-border bg-ds-surface p-[16px] text-ds-ink no-underline transition-colors hover:border-ds-primary hover:text-ds-ink hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-primary"
+            className="flex h-full flex-col gap-[6px] rounded-[14px] border border-ds-border bg-ds-surface p-[16px] text-ds-ink no-underline transition-colors hover:border-ds-primary hover:text-ds-ink hover:no-underline focus-ring-ds"
           >
             <span className="flex justify-between gap-[8px] text-[12px]">
               <span className="min-w-0 truncate font-semibold text-ds-primary-text">{taskLabel(q.taskType)} · {q.taskType === 'task1' ? q.chartType ?? q.topic : q.essayType ?? q.topic}</span>
@@ -419,12 +420,12 @@ export function QuestionView({ data }: { data: QuestionPageData }) {
           >
             <h2 id="question-title" className="m-0 text-[11px] font-bold uppercase tracking-[0.08em] text-ds-subtle">The question</h2>
             <div className="flex flex-col gap-[10px] text-[16px] font-semibold leading-[1.55] [&_p]:m-0">
-              {data.questionText.split(/\n+/).filter((p) => p.trim()).map((p, i) => <p key={i}>{p.trim()}</p>)}
+              {(data.taskType === 'task2' ? layoutTask2(data.questionText) : data.questionText).split(/\n+/).filter((p) => p.trim()).map((p, i) => <p key={i}>{p.trim()}</p>)}
             </div>
             {data.image && data.image.kind === 'image' && (
               <figure className="m-0">
                 {/* The chart is the page's main content: it loads at once, never lazily, with its size set so nothing jumps. Tapping opens it full size. */}
-                <a href={data.image.src} target="_blank" rel="noopener" className="block overflow-hidden rounded-[12px] border border-ds-border-soft bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-primary">
+                <a href={data.image.src} target="_blank" rel="noopener" className="block overflow-hidden rounded-[12px] border border-ds-border-soft bg-white focus-ring-ds">
                   <img
                     src={data.image.src}
                     alt={data.image.alt}

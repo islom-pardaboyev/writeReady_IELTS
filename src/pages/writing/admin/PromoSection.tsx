@@ -371,7 +371,7 @@ export function PromoSection({
         aria-checked={on}
         onClick={() => { setKind(k); setValue(k === "percent" ? "20" : "1"); }}
         className={cn(
-          "flex flex-col gap-0.5 rounded-lg px-3 py-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]",
+          "flex flex-col gap-0.5 rounded-lg px-3 py-2.5 text-left transition-colors focus-ring",
           on ? "border-[1.5px] border-[var(--ink-blue-solid)] bg-[var(--ad-tint)]" : "border border-[var(--ad-input)] hover:bg-[var(--ad-row-hover)]",
         )}
       >
@@ -382,11 +382,11 @@ export function PromoSection({
   };
 
   return (
-    <div className="mx-auto flex w-full max-w-[1240px] flex-col gap-5 px-4 py-7 min-[900px]:p-7">
+    <div className="admin-page">
       {dialog}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="font-display text-[1.75rem] font-extrabold leading-tight tracking-[-0.03em]">Promo codes</h1>
+          <h1 className="admin-title">Promo codes</h1>
           <p className="mt-1 text-sm text-[var(--text-secondary)]">Students enter these on the Pricing page for free reports or a discount.</p>
         </div>
         <Button onClick={openNew}>+ New code</Button>

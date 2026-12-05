@@ -77,7 +77,7 @@ export function ExamCard({
                   aria-label={`Band ${b}`}
                   onClick={() => setBand(on ? null : b)}
                   className={cn(
-                    'mx-mono h-12 rounded-[14px] border text-[18px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ma-lilac)]',
+                    'mx-mono h-12 rounded-[14px] border text-[18px] font-semibold transition-colors focus-ring-ma',
                     on
                       ? 'border-[var(--ma-btn)] bg-[var(--ma-soft)] text-[var(--ma-lilac)] shadow-[0_0_0_1px_var(--ma-btn)]'
                       : 'border-[var(--ma-line)] bg-[var(--ma-raised)] text-[var(--ma-text)]',
@@ -99,7 +99,7 @@ export function ExamCard({
             value={examDate}
             onChange={(e) => setExamDate(e.target.value)}
             aria-invalid={!validDate}
-            className="h-12 w-full rounded-[14px] border border-[var(--ma-line)] bg-[var(--ma-raised)] px-3.5 text-[16px] text-[var(--ma-text)] [color-scheme:light] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ma-lilac)] dark:[color-scheme:dark]"
+            className="h-12 w-full rounded-[14px] border border-[var(--ma-line)] bg-[var(--ma-raised)] px-3.5 text-[16px] text-[var(--ma-text)] [color-scheme:light] focus-ring-ma dark:[color-scheme:dark]"
           />
           <span id="exam-date-hint" className="text-[12px] text-[var(--ma-muted)]">Not booked yet? Leave it empty and add it later.</span>
         </div>
@@ -121,7 +121,7 @@ export function ExamCard({
       <button
         type="button"
         onClick={startEdit}
-        className={cn(card, 'flex items-center gap-3 p-3.5 text-left text-[var(--ma-text)] transition-colors active:bg-[var(--ma-raised)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ma-lilac)]')}
+        className={cn(card, 'flex items-center gap-3 p-3.5 text-left text-[var(--ma-text)] transition-colors active:bg-[var(--ma-raised)] focus-ring-ma')}
       >
         <span className="flex size-[44px] shrink-0 items-center justify-center rounded-[14px] bg-[var(--ma-soft)] text-[var(--ma-lilac)]">
           <CalendarDays className="size-5" aria-hidden />
@@ -155,7 +155,7 @@ export function ExamCard({
       <button
         type="button"
         onClick={startEdit}
-        className="shrink-0 rounded-full border border-[var(--ma-line)] bg-[var(--ma-raised)] px-3 py-1.5 text-[13px] font-semibold text-[var(--ma-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ma-lilac)]"
+        className="shrink-0 rounded-full border border-[var(--ma-line)] bg-[var(--ma-raised)] px-3 py-1.5 text-[13px] font-semibold text-[var(--ma-text)] focus-ring-ma"
       >
         Change
       </button>

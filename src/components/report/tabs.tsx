@@ -87,7 +87,7 @@ export function ReadabilityTab({ stats, hardCount, tips, summary, ownVoice, sent
 }) {
   const loose = sentences.map((s) => looseText(s.text));
   const avgOk = stats.avg >= 15 && stats.avg <= 22;
-  const avgNote = avgOk ? 'Good — aim for 15–22' : stats.avg > 22 ? 'Long — aim for 15–22' : 'Short — aim for 15–22';
+  const avgNote = avgOk ? 'Good. Aim for 15–22' : stats.avg > 22 ? 'Long. Aim for 15–22' : 'Short. Aim for 15–22';
   const longOk = stats.max <= 30;
   const hardOk = stats.count === 0 || hardCount / stats.count <= 0.2;
   const rows = tips.filter((t) => t.clearer);
@@ -95,7 +95,7 @@ export function ReadabilityTab({ stats, hardCount, tips, summary, ownVoice, sent
     <div id="fr-panel-read" role="tabpanel" aria-labelledby="fr-tab-read" className="flex flex-col gap-4">
       <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,200px),1fr))] gap-4">
         <StatTile label="Average sentence" value={stats.avg.toFixed(1)} unit="words" note={avgNote} good={avgOk} />
-        <StatTile label="Longest sentence" value={String(stats.max)} unit="words" note={longOk ? 'Good length' : 'Too long — split it'} good={longOk} />
+        <StatTile label="Longest sentence" value={String(stats.max)} unit="words" note={longOk ? 'Good length' : 'Too long. Split it'} good={longOk} />
         <StatTile
           label="Hard to read"
           value={String(hardCount)}

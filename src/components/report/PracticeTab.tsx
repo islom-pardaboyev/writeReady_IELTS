@@ -110,7 +110,7 @@ export function PracticeTab({
               </div>
               {answered && (
                 <div role="status" className={`text-[14px] ${isRight ? 'text-ds-success-text' : 'text-ds-danger-text'}`}>
-                  {isRight ? 'Correct — ' : 'Not quite — '}{q.why}
+                  {isRight ? 'Correct. ' : 'Not quite. '}{q.why}
                 </div>
               )}
             </div>

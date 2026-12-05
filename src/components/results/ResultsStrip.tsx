@@ -1,7 +1,7 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router';
-import { ArrowRight, ZoomIn } from 'lucide-react';
+import { ArrowRight, X, ZoomIn } from 'lucide-react';
 import { TELEGRAM_CONTACT_URL } from '@/lib/legal';
 import { RESULTS_ON_HOME, type StudentResult } from '@/lib/studentResults';
 
@@ -89,7 +89,7 @@ export function HomeResults({ heading }: { heading: ReactNode }) {
             href={TELEGRAM_CONTACT_URL}
             target="_blank"
             rel="noopener noreferrer"
-            className="rounded-full bg-ds-inverse px-[18px] py-[11px] text-sm font-bold text-ds-inverse-text no-underline transition-colors hover:bg-ds-inverse-hover hover:text-ds-inverse-text hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-primary"
+            className="rounded-full bg-ds-inverse px-[18px] py-[11px] text-sm font-bold text-ds-inverse-text no-underline transition-colors hover:bg-ds-inverse-hover hover:text-ds-inverse-text hover:no-underline focus-ring-ds"
           >
             Share your result<span className="sr-only"> (opens in a new tab)</span>
           </a>
@@ -187,7 +187,7 @@ export function ResultsStripView({ results, page = false }: { results: StudentRe
                 <button
                   type="button"
                   onClick={() => setOpen(r)}
-                  className="flex h-full w-full flex-col gap-3.5 rounded-[22px] bg-[var(--bg-card)] p-3.5 text-left text-[var(--text-primary)] shadow-[0_1px_0_rgba(14,19,48,.06)] transition-[transform,box-shadow] duration-200 hover:-translate-y-[3px] hover:shadow-[0_18px_36px_rgba(14,19,48,.10)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] motion-reduce:transition-none"
+                  className="flex h-full w-full flex-col gap-3.5 rounded-[22px] bg-[var(--bg-card)] p-3.5 text-left text-[var(--text-primary)] shadow-[0_1px_0_rgba(14,19,48,.06)] transition-[transform,box-shadow] duration-200 hover:-translate-y-[3px] hover:shadow-[0_18px_36px_rgba(14,19,48,.10)] focus-ring motion-reduce:transition-none"
                 >
                   <span className="grid grid-cols-[88px_1fr] gap-3.5">
                     <img src={r.imageUrl} alt="" loading="lazy" decoding="async" className="block h-[118px] w-full rounded-[10px] border border-[var(--border-color)] bg-white object-cover" />
@@ -227,8 +227,19 @@ export function ResultsStripView({ results, page = false }: { results: StudentRe
 
 /** A certificate full screen. Closes on a click anywhere or Esc; the page does not scroll behind it. */
 function Lightbox({ result, onClose }: { result: StudentResult; onClose: () => void }) {
+  const closeRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    // Focus moves to the close button and goes back where it was afterwards.
+    const opener = document.activeElement as HTMLElement | null;
+    closeRef.current?.focus();
+    return () => opener?.focus();
+  }, []);
+  useEffect(() => {
+    // The close button is the only control, so Tab stays on it.
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+      if (e.key === 'Tab') e.preventDefault();
+    };
     const prev = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     window.addEventListener('keydown', onKey);
@@ -242,8 +253,17 @@ function Lightbox({ result, onClose }: { result: StudentResult; onClose: () => v
       aria-modal="true"
       aria-label={caption}
       onClick={onClose}
-      className="fixed inset-0 z-[70] flex cursor-zoom-out items-center justify-center bg-[rgba(14,19,48,.72)] p-6 backdrop-blur-[6px]"
+      className="fixed inset-0 z-[70] flex cursor-zoom-out items-center justify-center overscroll-contain bg-[rgba(14,19,48,.72)] p-6 backdrop-blur-[6px]"
     >
+      <button
+        ref={closeRef}
+        type="button"
+        onClick={onClose}
+        aria-label="Close certificate"
+        className="absolute top-4 right-4 flex size-11 cursor-pointer items-center justify-center rounded-full border-0 bg-white text-[#14132b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lime)]"
+      >
+        <X className="size-5" aria-hidden="true" />
+      </button>
       <div className="flex max-h-full flex-col items-center gap-3.5">
         <img src={result.imageUrl} alt={`${result.name}'s IELTS certificate`} className="block max-h-[80vh] w-auto max-w-[90vw] rounded-[14px] bg-white p-2.5" />
         <p className="m-0 text-base font-bold text-white">{caption}</p>

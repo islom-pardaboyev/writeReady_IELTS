@@ -289,7 +289,7 @@ export function PhotoSection({ name }: { name: string }) {
                 onClick={() => setFraming((f) => clampFraming({ ...f, zoom: f.zoom / 1.25 }, img.naturalWidth, img.naturalHeight))}
                 disabled={framing.zoom <= 1}
                 aria-label="Zoom out"
-                className="grid size-8 shrink-0 place-items-center rounded-md text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] disabled:opacity-40"
+                className="grid size-8 shrink-0 place-items-center rounded-md text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] focus-ring disabled:opacity-40"
               >
                 <ZoomOut className="size-4" aria-hidden="true" />
               </button>
@@ -309,7 +309,7 @@ export function PhotoSection({ name }: { name: string }) {
                 onClick={() => setFraming((f) => clampFraming({ ...f, zoom: f.zoom * 1.25 }, img.naturalWidth, img.naturalHeight))}
                 disabled={framing.zoom >= MAX_ZOOM}
                 aria-label="Zoom in"
-                className="grid size-8 shrink-0 place-items-center rounded-md text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] disabled:opacity-40"
+                className="grid size-8 shrink-0 place-items-center rounded-md text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] focus-ring disabled:opacity-40"
               >
                 <ZoomIn className="size-4" aria-hidden="true" />
               </button>

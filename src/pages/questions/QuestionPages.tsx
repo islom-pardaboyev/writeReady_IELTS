@@ -13,8 +13,8 @@ import { useHead, useQuestionIndex, useQuestionPage } from './questionPageData';
  * /questions and /questions/:taskType/:slug in the app. The build has already
  * put the same page in the HTML (scripts/prerender-questions.tsx); these
  * render it again from the same data, so the content does not change when the
- * app takes over. Imported eagerly in App.tsx for that reason: a lazy page
- * would flash a loading spinner over the finished HTML.
+ * app takes over. loadQuestionPages.ts keeps that
+ * handover free of a loading spinner.
  */
 
 /**
@@ -46,7 +46,7 @@ function Missing({ error }: { error?: boolean }) {
       <p className="m-0 mt-[6px] text-[15px] text-ds-muted">
         {error ? 'Check your connection and try again.' : 'It may have moved, or its answer is still being reviewed.'}
       </p>
-      <Link to="/questions" className="mt-[20px] inline-flex h-[42px] items-center rounded-[10px] bg-ds-primary px-[16px] text-[14px] font-bold text-white no-underline transition-colors hover:bg-ds-primary-hover hover:text-white hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-primary focus-visible:ring-offset-2">
+      <Link to="/questions" className="mt-[20px] inline-flex h-[42px] items-center rounded-[10px] bg-ds-primary px-[16px] text-[14px] font-bold text-white no-underline transition-colors hover:bg-ds-primary-hover hover:text-white hover:no-underline focus-ring-ds focus-visible:ring-offset-2">
         See all sample answers
       </Link>
     </div>

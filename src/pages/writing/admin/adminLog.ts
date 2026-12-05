@@ -6,7 +6,8 @@ import { addDoc, collection, serverTimestamp, type Firestore } from "firebase/fi
  * this is the only way to answer "who gave this person 50,000 UZS, and when?".
  *
  * Only admins can read or write it (the catch-all admin rule in
- * firestore.rules). Entries are never edited or deleted from the panel.
+ * firestore.rules). Entries are never edited or deleted from the panel,
+ * except a donation's: deleting that gift in Supporters removes it (api/_lib/support.ts).
  */
 
 export type AdminActionKind =

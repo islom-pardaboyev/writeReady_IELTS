@@ -96,7 +96,7 @@ export function CommandPalette({
         onKeyDown={onKeyDown}
         className="ad-pop-in h-fit w-[540px] max-w-full overflow-hidden rounded-xl bg-[var(--bg-card)] shadow-[0_20px_50px_rgba(0,0,0,0.18)]"
       >
-        <div className="flex items-center gap-2.5 border-b border-[var(--ad-divider)] px-4 py-3.5 text-[var(--text-secondary)]">
+        <div className="flex items-center gap-2.5 border-b border-[var(--ad-divider)] px-4 py-3.5 text-[var(--text-secondary)] focus-within:border-[var(--ring)]">
           <Search size={16} strokeWidth={1.8} aria-hidden="true" />
           <input
             ref={inputRef}

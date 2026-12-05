@@ -106,7 +106,7 @@ export function MistakesScreen({ mistakes, loading, error, onReload, onRetry, ow
           <button
             type="button"
             onClick={onReload}
-            className="h-11 rounded-xl border border-[var(--ma-line)] text-[14px] font-bold text-[var(--ma-lilac)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ma-lilac)]"
+            className="h-11 rounded-xl border border-[var(--ma-line)] text-[14px] font-bold text-[var(--ma-lilac)] focus-ring-ma"
           >
             Try again
           </button>
@@ -114,7 +114,7 @@ export function MistakesScreen({ mistakes, loading, error, onReload, onRetry, ow
       ) : (
         <>
           {total > 0 && (
-            <div className="mx-rise flex flex-col gap-2.5 rounded-[18px] border border-[var(--ma-line)] bg-[var(--ma-surface)] px-4 py-3.5">
+            <div className="mx-rise flex flex-col gap-2.5 ma-card px-4 py-3.5">
               <div className="flex items-baseline justify-between">
                 <span className="text-[14px] font-semibold text-[var(--ma-text)]">{fixedN} of {total} fixed</span>
                 <span className="text-[12px] text-[var(--ma-muted)]">{fixedN === total ? 'Great work!' : `${total - fixedN} left`}</span>
@@ -136,7 +136,7 @@ export function MistakesScreen({ mistakes, loading, error, onReload, onRetry, ow
                     aria-pressed={on}
                     onClick={() => setFilter(t)}
                     className={cn(
-                      'h-[34px] shrink-0 whitespace-nowrap rounded-full border px-3.5 text-[13px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ma-lilac)]',
+                      'h-[34px] shrink-0 whitespace-nowrap rounded-full border px-3.5 text-[13px] font-semibold transition-colors focus-ring-ma',
                       on ? 'border-[var(--ma-text)] bg-[var(--ma-text)] text-[var(--ma-bg)]' : 'border-[var(--ma-line)] bg-transparent text-[var(--ma-text-2)]',
                     )}
                   >
@@ -244,7 +244,7 @@ function MistakeCard({
                 onClick={() => onPick(o.value)}
                 className={cn(
                   'flex min-h-12 cursor-pointer items-center gap-3 rounded-[14px] border-[1.5px] py-2 pr-3.5 pl-2.5 text-left text-[15px] text-[var(--ma-text)] transition-colors',
-                  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ma-lilac)]',
+                  'focus-ring-ma',
                   wrong ? 'border-[var(--ma-err)] bg-[var(--ma-err-bg)]' : 'border-[var(--ma-line)] bg-[var(--ma-raised)] active:border-[var(--ma-lilac-2)]',
                 )}
               >
@@ -274,7 +274,7 @@ function MistakeCard({
         type="button"
         onClick={retrying ? onShowAnswer : onTryAgain}
         className={cn(
-          'h-11 rounded-xl text-[14px] font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ma-lilac)]',
+          'h-11 rounded-xl text-[14px] font-bold focus-ring-ma',
           outline ? 'border border-[var(--ma-line)] bg-transparent text-[var(--ma-lilac)]' : 'bg-[var(--ma-btn)] text-white',
         )}
       >

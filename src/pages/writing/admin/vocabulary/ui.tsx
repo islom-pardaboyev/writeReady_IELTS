@@ -74,7 +74,7 @@ export function DeleteLink({ onClick, label = "Delete", busy, busyLabel = "Delet
       onClick={onClick}
       disabled={busy}
       aria-busy={busy || undefined}
-      className="inline-flex items-center gap-1 rounded text-[13px] font-semibold text-red-600 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] disabled:cursor-wait disabled:no-underline disabled:opacity-70 dark:text-red-400"
+      className="inline-flex items-center gap-1 rounded text-[13px] font-semibold text-red-600 hover:underline focus-ring disabled:cursor-wait disabled:no-underline disabled:opacity-70 dark:text-red-400"
     >
       {busy && <Loader2 size={13} className="animate-spin motion-reduce:animate-none" aria-hidden="true" />}
       {busy ? busyLabel : label}
@@ -89,7 +89,7 @@ export function AddButton({ onClick, children, className }: { onClick: () => voi
       type="button"
       onClick={onClick}
       className={cn(
-        "flex h-12 w-full items-center justify-center gap-1.5 rounded-[14px] border-[1.5px] border-dashed bg-[var(--bg-card)] text-sm font-bold text-[var(--ink-blue)] transition-colors hover:bg-[color-mix(in_srgb,var(--ink-blue)_5%,var(--bg-card))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]",
+        "flex h-12 w-full items-center justify-center gap-1.5 rounded-[14px] border-[1.5px] border-dashed bg-[var(--bg-card)] text-sm font-bold text-[var(--ink-blue)] transition-colors hover:bg-[color-mix(in_srgb,var(--ink-blue)_5%,var(--bg-card))] focus-ring",
         TINT_BORDER,
         className,
       )}

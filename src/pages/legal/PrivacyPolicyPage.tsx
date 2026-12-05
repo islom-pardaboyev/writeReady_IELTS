@@ -204,7 +204,7 @@ export function PrivacyPolicyPage() {
         <button
           type="button"
           onClick={changeCookieChoice}
-          className="min-h-11 rounded-lg border border-[var(--border-color)] bg-[var(--bg-card)] px-4 text-sm font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-subtle)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+          className="min-h-11 rounded-lg border border-[var(--border-color)] bg-[var(--bg-card)] px-4 text-sm font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-subtle)] focus-ring"
         >
           Change my cookie choice
         </button>

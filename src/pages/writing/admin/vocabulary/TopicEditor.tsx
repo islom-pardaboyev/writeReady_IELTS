@@ -329,7 +329,7 @@ export function TopicEditor({ topicId }: { topicId: string }) {
                   aria-selected={active}
                   onClick={() => setTab(x.id)}
                   className={cn(
-                    "flex items-center gap-2 whitespace-nowrap rounded-[10px] px-4 py-2 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]",
+                    "flex items-center gap-2 whitespace-nowrap rounded-[10px] px-4 py-2 text-sm transition-colors focus-ring",
                     active ? "bg-[var(--bg-card)] font-bold text-[var(--text-primary)] shadow-[0_1px_2px_rgba(0,0,0,.08)]" : "font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)]",
                   )}
                 >
@@ -366,7 +366,7 @@ export function TopicEditor({ topicId }: { topicId: string }) {
 function Breadcrumb({ name, onBack }: { name: string; onBack: () => void }) {
   return (
     <nav aria-label="Breadcrumb" className="flex min-w-0 gap-1.5 text-sm text-[var(--text-secondary)]">
-      <button type="button" onClick={onBack} className="rounded font-semibold text-[var(--ink-blue)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]">
+      <button type="button" onClick={onBack} className="rounded font-semibold text-[var(--ink-blue)] hover:underline focus-ring">
         Vocabulary
       </button>
       <span aria-hidden="true">/</span>

@@ -67,7 +67,7 @@ export function ProfileScreen({
       </div>
 
       {links.length > 0 && (
-        <div className="overflow-hidden rounded-[18px] border border-[var(--ma-line)] bg-[var(--ma-surface)]">
+        <div className="overflow-hidden ma-card">
           {links.map((l, i) => (
             <button
               key={l.label}
@@ -103,7 +103,7 @@ const MODES: { value: Theme; label: string }[] = [
 /** Light, Dark or System: the same choice as the site's menu, kept on this phone. */
 export function AppearanceSwitch({ value, onChange }: { value: Theme; onChange: (t: Theme) => void }) {
   return (
-    <section aria-label="Appearance" className="flex flex-col gap-2.5 rounded-[18px] border border-[var(--ma-line)] bg-[var(--ma-surface)] p-3.5">
+    <section aria-label="Appearance" className="flex flex-col gap-2.5 ma-card p-3.5">
       <span className="text-[15px] font-semibold text-[var(--ma-text)]">Appearance</span>
       <div role="radiogroup" aria-label="Colour mode" className="grid grid-cols-3 gap-1 rounded-[14px] bg-[var(--ma-raised)] p-1">
         {MODES.map((m) => {
@@ -116,7 +116,7 @@ export function AppearanceSwitch({ value, onChange }: { value: Theme; onChange: 
               aria-checked={on}
               onClick={() => onChange(m.value)}
               className={cn(
-                'h-9 rounded-[10px] text-[14px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ma-lilac)]',
+                'h-9 rounded-[10px] text-[14px] transition-colors focus-ring-ma',
                 on ? 'bg-[var(--ma-surface)] font-bold text-[var(--ma-text)] shadow-[0_1px_2px_rgba(0,0,0,.08)]' : 'font-semibold text-[var(--ma-muted)]',
               )}
             >

@@ -97,7 +97,6 @@ Never give a secret a `VITE_` prefix. Vite writes those values into the public J
 | `ADMIN_TELEGRAM_CHAT_ID` | Where new sample answers are sent for approval. Defaults to the first ID in `TELEGRAM_ADMIN_IDS` |
 | `SAMPLES_MODEL` | Model for sample titles and study notes. Default `claude-haiku-5-5` |
 | `VERCEL_DEPLOY_HOOK_URL` | Deploy hook for `main`. Approving a sample calls it to rebuild the public pages. Anyone with this URL can start builds, so keep it secret |
-| `TESTER_PASSWORD` | Password for the shared tester account. At least 12 characters. Unset, the tester account is switched off |
 | `PUBLIC_HOSTS` | Comma-separated domains the `api/not-found.ts` helper may fetch the app from. Default `writeready.uz,www.writeready.uz` |
 | `QUESTIONS_PRERENDER` | Set to `skip` to build without reading published samples (the `/questions` pages come out empty) |
 
@@ -234,7 +233,6 @@ Two more checks, outside the npm scripts:
 - **Secrets stay on the server.** `NONCE_SECRET` has no default: the code throws rather than use a known key. Admin credentials are not `VITE_` variables.
 - **`/feedback/...` links** do not start a report by themselves unless the writing page just opened them (`src/lib/feedbackIntent.ts`). The link carries the whole essay, so anyone can build one.
 - **Blog posts** are stored as HTML and cleaned before display (`src/lib/sanitizeHtml.ts`).
-- **Tester account:** off unless `TESTER_PASSWORD` is set to at least 12 characters. Five wrong passwords per network per hour are allowed.
 
 ---
 

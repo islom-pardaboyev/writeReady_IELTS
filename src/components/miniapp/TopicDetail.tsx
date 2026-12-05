@@ -64,7 +64,7 @@ export function TopicFrame({
           type="button"
           onClick={onBack}
           aria-label="Back"
-          className="absolute top-3 left-3 flex size-[38px] items-center justify-center rounded-full bg-[rgba(15,15,26,.75)] text-[#ececf5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ma-lilac)]"
+          className="absolute top-3 left-3 flex size-[38px] items-center justify-center rounded-full bg-[rgba(15,15,26,.75)] text-[#ececf5] focus-ring-ma"
         >
           <ChevronLeft className="size-5" aria-hidden />
         </button>
@@ -99,7 +99,7 @@ export function TopicFrame({
                 aria-selected={on}
                 onClick={() => !on && onTab(t.value)}
                 className={cn(
-                  'flex h-[38px] items-center justify-center gap-1.5 rounded-[10px] text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ma-lilac)]',
+                  'flex h-[38px] items-center justify-center gap-1.5 rounded-[10px] text-[13px] transition-colors focus-ring-ma',
                   on ? 'bg-[var(--ma-line)] font-bold text-[var(--ma-text)]' : 'font-semibold text-[var(--ma-muted)]',
                 )}
               >
@@ -121,7 +121,7 @@ export function TopicFrame({
               disabled={cta.disabled || !cta.onPress}
               onClick={cta.onPress}
               className={cn(
-                'flex h-[52px] w-full items-center justify-center gap-2 rounded-2xl text-[16px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ma-lilac)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--ma-bg)]',
+                'flex h-[52px] w-full items-center justify-center gap-2 rounded-2xl text-[16px] font-bold transition-colors focus-ring-ma focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--ma-bg)]',
                 cta.disabled || !cta.onPress ? 'bg-[var(--ma-line)] text-[var(--ma-faint)]' : 'bg-[var(--ma-btn)] text-white active:opacity-90',
               )}
             >
@@ -212,7 +212,7 @@ export function TopicScreen({
                 aria-expanded={isOpen}
                 aria-controls={panel}
                 onClick={() => setOpen(isOpen ? null : w.word)}
-                className="flex w-full items-center gap-3 px-4 py-3.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ma-lilac)]"
+                className="flex w-full items-center gap-3 px-4 py-3.5 text-left focus-ring-ma"
               >
                 <span
                   aria-hidden
@@ -255,7 +255,7 @@ export function TopicScreen({
                     disabled={saving === key}
                     onClick={() => toggleLearned(i)}
                     className={cn(
-                      'flex h-11 items-center justify-center gap-2 rounded-xl text-[14px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ma-lilac)] disabled:opacity-60',
+                      'flex h-11 items-center justify-center gap-2 rounded-xl text-[14px] font-bold transition-colors focus-ring-ma disabled:opacity-60',
                       known ? 'border border-[var(--ma-ok-line)] bg-[var(--ma-ok-bg)] text-[var(--ma-ok-text)]' : 'bg-[var(--ma-btn)] text-white',
                     )}
                   >
@@ -291,7 +291,7 @@ export function ArticleScreen({
       <button
         type="button"
         onClick={() => onTab('exercises')}
-        className="flex h-[46px] items-center justify-center rounded-[14px] border border-[var(--ma-line)] text-[14px] font-bold text-[var(--ma-lilac)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ma-lilac)]"
+        className="flex h-[46px] items-center justify-center rounded-[14px] border border-[var(--ma-line)] text-[14px] font-bold text-[var(--ma-lilac)] focus-ring-ma"
       >
         Next: Exercises →
       </button>
@@ -357,7 +357,7 @@ export function ExercisesScreen({
           return o === p ? 'wrong' : 'dim';
         };
         return (
-          <section key={i} className="mx-rise flex flex-col gap-3 rounded-[18px] border border-[var(--ma-line)] bg-[var(--ma-surface)] p-4">
+          <section key={i} className="mx-rise flex flex-col gap-3 ma-card p-4">
             <p className="text-[15px] font-semibold leading-[1.45] text-[var(--ma-text)]">
               <span aria-hidden className="mx-mono mr-1.5 text-[12px] text-[var(--ma-faint)]">{String(i + 1).padStart(2, '0')}</span>
               {q.sentence.split('___').map((part, k, all) => (
@@ -385,7 +385,7 @@ export function ExercisesScreen({
                   aria-pressed={p === oi}
                   onClick={() => choose(i, oi)}
                   className={cn(
-                    'h-10 whitespace-nowrap rounded-xl border-[1.5px] px-3.5 text-[14px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ma-lilac)]',
+                    'h-10 whitespace-nowrap rounded-xl border-[1.5px] px-3.5 text-[14px] font-semibold transition-colors focus-ring-ma',
                     !done && 'cursor-pointer active:border-[var(--ma-lilac-2)]',
                     CHIP[stateOf(oi)],
                   )}
@@ -435,7 +435,7 @@ function StoryBlock({ topic }: { topic: TopicView }) {
   return (
     <div className="flex flex-col gap-3">
       <p className="text-[11px] font-bold tracking-[.06em] text-[var(--ma-subtle)]">STORY</p>
-      <section className="flex flex-col gap-3 rounded-[18px] border border-[var(--ma-line)] bg-[var(--ma-surface)] p-4">
+      <section className="flex flex-col gap-3 ma-card p-4">
         <h2 className="text-[17px] font-bold text-[var(--ma-text)]">{story.title}</h2>
         <p className="text-[16px] leading-[2.1] text-[var(--ma-body)]">
           {story.text.split('{}').map((part, i, all) => {
@@ -474,7 +474,7 @@ function StoryBlock({ topic }: { topic: TopicView }) {
       </section>
       {checked && (
         <div ref={feedbackRef}>
-          <Feedback ok={allRight} title={allRight ? `${blanks} / ${blanks} — great reading!` : `${correct} / ${blanks} correct`}>
+          <Feedback ok={allRight} title={allRight ? `${blanks} / ${blanks} : great reading!` : `${correct} / ${blanks} correct`}>
             {allRight ? 'All words used in the right context.' : 'Red words don’t fit the sentence. Change them and check again.'}
           </Feedback>
         </div>
@@ -483,7 +483,7 @@ function StoryBlock({ topic }: { topic: TopicView }) {
         type="button"
         disabled={!allRight && filled < blanks}
         onClick={press}
-        className="flex h-[46px] items-center justify-center rounded-[14px] border border-[var(--ma-line)] text-[14px] font-bold text-[var(--ma-lilac)] disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ma-lilac)]"
+        className="flex h-[46px] items-center justify-center rounded-[14px] border border-[var(--ma-line)] text-[14px] font-bold text-[var(--ma-lilac)] disabled:opacity-50 focus-ring-ma"
       >
         {label}
       </button>
@@ -531,13 +531,13 @@ export function ExamScreen({
       )}
 
       {topic.exam.length === 0 ? (
-        <p className="rounded-[18px] border border-[var(--ma-line)] bg-[var(--ma-surface)] p-6 text-center text-[14px] text-[var(--ma-muted)]">
+        <p className="ma-card p-6 text-center text-[14px] text-[var(--ma-muted)]">
           No exam questions for this topic yet.
         </p>
       ) : (
         <ul className="mx-stagger flex flex-col gap-3">
           {topic.exam.map((e) => (
-            <li key={e.id} className="flex flex-col gap-3 rounded-[18px] border border-[var(--ma-line)] bg-[var(--ma-surface)] p-4">
+            <li key={e.id} className="flex flex-col gap-3 ma-card p-4">
               <div className="flex items-center justify-between gap-2">
                 <span className="rounded-full bg-[var(--ma-ok-bg)] px-2.5 py-[5px] text-[11px] font-bold uppercase tracking-[.06em] text-[var(--ma-ok-text)]">Writing task {e.task}</span>
                 <span className={cn('text-[13px] font-bold', e.opened ? 'text-[var(--ma-ok-text)]' : 'text-[var(--ma-lilac)]')}>{e.opened ? 'Tried' : 'New'}</span>
@@ -549,7 +549,7 @@ export function ExamScreen({
                   type="button"
                   disabled={!signedIn || !!opening || !e.mock}
                   onClick={() => open(e, 'mock')}
-                  className="flex h-11 items-center justify-center gap-2 rounded-xl bg-[var(--ma-btn)] text-[14px] font-bold text-white disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ma-lilac)]"
+                  className="flex h-11 items-center justify-center gap-2 rounded-xl bg-[var(--ma-btn)] text-[14px] font-bold text-white disabled:opacity-50 focus-ring-ma"
                 >
                   {opening === `${e.id}:mock` ? <><Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden />Opening…</> : 'Mock mode'}
                 </button>
@@ -557,7 +557,7 @@ export function ExamScreen({
                   type="button"
                   disabled={!signedIn || !!opening || !e.practice}
                   onClick={() => open(e, 'practice')}
-                  className="flex h-11 items-center justify-center gap-2 rounded-xl border-[1.5px] border-[var(--ma-lilac-2)] text-[14px] font-bold text-[var(--ma-lilac)] disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ma-lilac)]"
+                  className="flex h-11 items-center justify-center gap-2 rounded-xl border-[1.5px] border-[var(--ma-lilac-2)] text-[14px] font-bold text-[var(--ma-lilac)] disabled:opacity-50 focus-ring-ma"
                 >
                   {opening === `${e.id}:practice` ? <><Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden />Opening…</> : 'Practice mode'}
                 </button>

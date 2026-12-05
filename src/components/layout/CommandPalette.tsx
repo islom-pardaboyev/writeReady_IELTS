@@ -140,7 +140,7 @@ export function CommandPalette() {
     <ModalCard open={open} onClose={() => setOpen(false)}>
       <div className="w-full max-w-[35rem] self-start overflow-hidden rounded-2xl border border-[var(--border-color)] bg-[var(--bg-card)] shadow-2xl sm:mt-[12vh]">
         <ModalTitle className="sr-only">Search or jump to a page</ModalTitle>
-        <div className="flex items-center gap-3 border-b border-[var(--border-color)] px-4">
+        <div className="flex items-center gap-3 border-b border-[var(--border-color)] px-4 focus-within:border-[var(--ring)]">
           <Search className="size-5 shrink-0 text-[var(--text-secondary)]" aria-hidden="true" />
           <input
             autoFocus

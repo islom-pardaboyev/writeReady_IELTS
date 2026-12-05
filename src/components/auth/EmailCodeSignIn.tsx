@@ -290,7 +290,7 @@ export function EmailCodeSignIn({
       <button
         type="button"
         onClick={onBack}
-        className="mt-4 inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-md border-0 bg-transparent p-0 text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] focus-visible:ring-offset-2"
+        className="mt-4 inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-md border-0 bg-transparent p-0 text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] focus-ring focus-visible:ring-offset-2"
       >
         <ArrowLeft className="size-4" aria-hidden /> Back
       </button>

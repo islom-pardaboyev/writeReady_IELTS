@@ -315,7 +315,7 @@ export function NotificationBell({ side = 'bottom', align = 'end', variant = 'de
           className={
             variant === 'exam'
               ? 'relative flex h-full w-12 cursor-pointer items-center justify-center text-current transition-colors hover:bg-black/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-blue-500 data-[state=open]:bg-black/5 dark:hover:bg-white/10 dark:data-[state=open]:bg-white/10'
-              : 'relative grid size-[40px] shrink-0 cursor-pointer place-items-center rounded-[10px] border border-ds-border bg-ds-surface text-ds-ink-2 transition-colors hover:border-ds-border-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-primary data-[state=open]:border-ds-border-hover'
+              : 'relative grid size-[40px] shrink-0 cursor-pointer place-items-center rounded-[10px] border border-ds-border bg-ds-surface text-ds-ink-2 transition-colors hover:border-ds-border-hover focus-ring-ds data-[state=open]:border-ds-border-hover'
           }
         >
           <Bell size={variant === 'exam' ? 24 : 20} strokeWidth={1.75} aria-hidden="true" />
@@ -359,7 +359,7 @@ export function NotificationBell({ side = 'bottom', align = 'end', variant = 'de
                   type="button"
                   onClick={dismissNote}
                   aria-label="Dismiss this message"
-                  className="grid size-[28px] shrink-0 cursor-pointer place-items-center rounded-[6px] border-0 bg-transparent text-ds-subtle hover:bg-ds-chip focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-primary"
+                  className="grid size-[28px] shrink-0 cursor-pointer place-items-center rounded-[6px] border-0 bg-transparent text-ds-subtle hover:bg-ds-chip focus-ring-ds"
                 >
                   <X size={16} aria-hidden="true" />
                 </button>
@@ -383,7 +383,7 @@ export function NotificationBell({ side = 'bottom', align = 'end', variant = 'de
                 <button
                   type="button"
                   onClick={load}
-                  className="h-8 cursor-pointer rounded-md border border-ds-border-soft bg-ds-raised px-3 text-xs font-semibold text-ds-ink transition-colors hover:bg-ds-row-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-primary"
+                  className="h-8 cursor-pointer rounded-md border border-ds-border-soft bg-ds-raised px-3 text-xs font-semibold text-ds-ink transition-colors hover:bg-ds-row-hover focus-ring-ds"
                 >
                   Try again
                 </button>

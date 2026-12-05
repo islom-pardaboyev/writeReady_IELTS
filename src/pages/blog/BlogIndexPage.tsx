@@ -129,7 +129,7 @@ function BlogIndexView({ posts, loading }: { posts: BlogPost[]; loading: boolean
               return (
                 <Link
                   to={`/blog/${post.slug}`}
-                  className="group grid items-center gap-6 rounded-[22px] no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] focus-visible:ring-offset-2 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:gap-12"
+                  className="group grid items-center gap-6 rounded-[22px] no-underline focus-ring focus-visible:ring-offset-2 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:gap-12"
                 >
                   {post.featuredImage ? (
                     <img
@@ -174,7 +174,7 @@ function BlogIndexView({ posts, loading }: { posts: BlogPost[]; loading: boolean
               const minutes = readTime(post.content);
               return (
                 <li key={post.id}>
-                  <Link to={`/blog/${post.slug}`} className="group block rounded-[18px] no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] focus-visible:ring-offset-2">
+                  <Link to={`/blog/${post.slug}`} className="group block rounded-[18px] no-underline focus-ring focus-visible:ring-offset-2">
                     {post.featuredImage ? (
                       <img
                         src={post.featuredImage}

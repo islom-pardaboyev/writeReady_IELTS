@@ -64,7 +64,7 @@ export function TelegramBotCard({ paidPlan, compact = false, variant }: { paidPl
           onClick={hide}
           title="Dismiss"
           aria-label="Hide this card"
-          className="grid size-[28px] shrink-0 cursor-pointer place-items-center rounded-[6px] border-0 bg-transparent text-ds-telegram-close transition-colors hover:bg-ds-telegram-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-primary"
+          className="grid size-[28px] shrink-0 cursor-pointer place-items-center rounded-[6px] border-0 bg-transparent text-ds-telegram-close transition-colors hover:bg-ds-telegram-border focus-ring-ds"
         >
           <X size={18} aria-hidden="true" />
         </button>
@@ -89,7 +89,7 @@ export function TelegramBotCard({ paidPlan, compact = false, variant }: { paidPl
           href={TELEGRAM_BOT_URL}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex min-h-10 items-center justify-center gap-2 rounded-full bg-[var(--ink-blue-solid)] px-5 text-sm font-semibold text-white no-underline transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg-card)]"
+          className="inline-flex min-h-10 items-center justify-center gap-2 rounded-full bg-[var(--ink-blue-solid)] px-5 text-sm font-semibold text-white no-underline transition-opacity hover:opacity-90 focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg-card)]"
         >
           Open the bot
           <ArrowUpRight size={16} aria-hidden="true" />
@@ -99,7 +99,7 @@ export function TelegramBotCard({ paidPlan, compact = false, variant }: { paidPl
           type="button"
           onClick={hide}
           aria-label="Hide this card"
-          className="absolute right-2 top-2 inline-flex size-9 cursor-pointer items-center justify-center rounded-full border-none bg-transparent text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+          className="absolute right-2 top-2 inline-flex size-9 cursor-pointer items-center justify-center rounded-full border-none bg-transparent text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] focus-ring"
         >
           <X size={16} aria-hidden="true" />
         </button>
@@ -125,7 +125,7 @@ export function TelegramBotCard({ paidPlan, compact = false, variant }: { paidPl
         href={TELEGRAM_BOT_URL}
         target="_blank"
         rel="noopener noreferrer"
-        className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full bg-[var(--ink-blue-solid)] px-5 font-semibold text-white no-underline transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg-card)]"
+        className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full bg-[var(--ink-blue-solid)] px-5 font-semibold text-white no-underline transition-opacity hover:opacity-90 focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg-card)]"
       >
         Open the bot
         <ArrowUpRight size={16} aria-hidden="true" />
@@ -135,7 +135,7 @@ export function TelegramBotCard({ paidPlan, compact = false, variant }: { paidPl
         type="button"
         onClick={hide}
         aria-label="Hide this card"
-        className="absolute right-2 top-2 inline-flex size-9 cursor-pointer items-center justify-center rounded-full border-none bg-transparent text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+        className="absolute right-2 top-2 inline-flex size-9 cursor-pointer items-center justify-center rounded-full border-none bg-transparent text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] focus-ring"
       >
         <X size={16} aria-hidden="true" />
       </button>

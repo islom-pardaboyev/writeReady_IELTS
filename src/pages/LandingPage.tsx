@@ -22,9 +22,9 @@ import { HOME_QUESTIONS } from '@/lib/faq';
 import { FEATURES, PLAN_ORDER, TAGLINE } from '@/lib/planCopy';
 import { PLAN_INFO } from '@/lib/plans';
 import { formatSum } from '@/lib/money';
-import type { CoveringPlan } from '@/lib/studyMonth';
+import type { CoveringPlan } from '@/lib/planCopy';
 import type { BlogPost } from '@/types/blog';
-import { ChatBot } from '../components/ui/ChatBot';
+import { LazyChatBot } from '../components/ui/LazyChatBot';
 
 /*
  * The home page, built from the landing handoff (design_handoff_writeready_landing):
@@ -143,7 +143,7 @@ const BLOG_TAG: Record<string, string> = {
 // Shown until real posts load (or when there are none yet): what the blog covers.
 const BLOG_TOPICS = [
   { category: 'Writing tips', title: 'How to plan and structure a Task 2 essay', note: 'Task 1 and Task 2', desc: 'A plan you can write in five minutes.' },
-  { category: 'Vocabulary', title: 'Words and phrases examiners like to see', note: 'With Uzbek translations', desc: 'Natural word pairs, with example sentences.' },
+  { category: 'Vocabulary', title: 'Words that sound natural in IELTS essays', note: 'With Uzbek translations', desc: 'Natural word pairs, with example sentences.' },
   { category: 'Band score', title: 'How your band is really marked', note: 'The four criteria', desc: 'What each criterion asks for, in plain words.' },
 ];
 
@@ -154,11 +154,11 @@ const H2 = 'm-0 font-display text-[clamp(32px,4vw,48px)] font-extrabold leading-
 const ACCENT = 'font-accent text-ds-primary-text';
 const LEAD = 'm-0 max-w-[420px] text-base leading-[1.6] text-pretty text-ds-muted';
 const EYEBROW = 'text-[12px] font-extrabold uppercase tracking-[0.06em]';
-const FOCUS = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-primary focus-visible:ring-offset-2 focus-visible:ring-offset-ds-bg';
+const FOCUS = 'focus-ring-ds focus-visible:ring-offset-2 focus-visible:ring-offset-ds-bg';
 const LIME_BTN =
   'inline-flex items-center justify-center rounded-[14px] bg-[var(--lime)] px-[26px] py-[18px] text-base font-bold text-[#14132b] no-underline transition-colors hover:bg-[var(--lime-hover)] hover:text-[#14132b] hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-brand-700';
 const INK_PILL =
-  'inline-flex items-center rounded-full bg-ds-inverse px-[18px] py-3 text-sm font-bold whitespace-nowrap text-ds-inverse-text no-underline transition-colors hover:bg-ds-inverse-hover hover:text-ds-inverse-text hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-primary focus-visible:ring-offset-2';
+  'inline-flex items-center rounded-full bg-ds-inverse px-[18px] py-3 text-sm font-bold whitespace-nowrap text-ds-inverse-text no-underline transition-colors hover:bg-ds-inverse-hover hover:text-ds-inverse-text hover:no-underline focus-ring-ds focus-visible:ring-offset-2';
 const external = { target: '_blank', rel: 'noopener noreferrer' } as const;
 const NEW_TAB = <span className="sr-only"> (opens in a new tab)</span>;
 
@@ -472,8 +472,9 @@ export function LandingPage() {
 
       <main id="main-content" tabIndex={-1} className="outline-none">
         {/* ── 1. Hero ── */}
-        <section id="hero" aria-labelledby="hero-title" className="overflow-x-clip bg-brand-700 px-6 pb-[88px] text-white dark:bg-brand-900">
-          <div className={`${WRAP} grid items-center gap-x-14 gap-y-12 pt-10 sm:pt-16 lg:grid-cols-[minmax(0,1fr)_minmax(0,500px)]`}>
+        {/* At least the screen below the 92px header, so the next section starts under the fold. */}
+        <section id="hero" aria-labelledby="hero-title" className="flex min-h-[calc(100svh-92px)] flex-col justify-center overflow-x-clip bg-brand-700 px-6 pb-[88px] text-white dark:bg-brand-900">
+          <div className={`${WRAP} grid w-full items-center gap-x-14 gap-y-12 pt-10 sm:pt-16 lg:grid-cols-[minmax(0,1fr)_minmax(0,500px)]`}>
             <div className="flex min-w-0 flex-col items-start">
               <p
                 data-hero
@@ -485,8 +486,9 @@ export function LandingPage() {
               <h1
                 id="hero-title"
                 data-hero
-                className="mb-[22px] mt-6 font-display text-[clamp(38px,5.6vw,76px)] font-extrabold leading-[1.04] tracking-[-0.035em]"
+                className="mb-[22px] mt-6 font-display text-[clamp(38px,5.6vw,76px)] font-extrabold leading-[1.04] tracking-[-0.035em] lg:text-[clamp(38px,calc((100vw-620px)/8.4),72px)]"
               >
+                {/* Beside the essay card the column is narrow, so from 1024px the size follows its width. */}
                 <span className="block whitespace-nowrap">Same band again?</span>
                 <span className="block">
                   Here’s <em className="font-accent inline-block pr-1 text-[var(--lime)]">why.</em>
@@ -513,7 +515,7 @@ export function LandingPage() {
           </div>
 
           {/* The figures, divided by hairlines */}
-          <div className={`${WRAP} mt-16 grid grid-cols-[repeat(auto-fit,minmax(min(100%,180px),1fr))] gap-px overflow-hidden rounded-[20px] bg-white/[0.18]`}>
+          <div className={`${WRAP} mt-16 grid w-full grid-cols-[repeat(auto-fit,minmax(min(100%,180px),1fr))] gap-px overflow-hidden rounded-[20px] bg-white/[0.18]`}>
             {figures.map(({ value, label }) => (
               <div key={label} data-figure className="bg-brand-700 px-6 py-[22px] dark:bg-brand-900">
                 <p className="m-0 font-mono text-[34px] font-bold leading-tight tabular-nums">{value}</p>
@@ -529,7 +531,7 @@ export function LandingPage() {
         {/* ── 2. Sound familiar? ── */}
         <section aria-labelledby="pain-title" className={SECTION}>
           <div className={WRAP}>
-            <SectionHead aside={<p className={LEAD}>Most students don’t need more essays. They need to know what’s actually holding their score back.</p>}>
+            <SectionHead aside={<p className={LEAD}>Another essay won’t help much until you know what is holding your score back.</p>}>
               <h2 id="pain-title" className={H2}>
                 Sound <em className={ACCENT}>familiar?</em>
               </h2>
@@ -601,7 +603,7 @@ export function LandingPage() {
               aside={<p className={LEAD}>Got an hour? Sit a full mock. Short on time? Write one task. Every mode gives you a band score.</p>}
             >
               <h2 id="practice-title" className={`${H2} max-w-[560px]`}>
-                Practise in the time <em className={ACCENT}>you actually have.</em>
+                Practise in <em className={ACCENT}>whatever time you’ve got.</em>
               </h2>
             </SectionHead>
             <ModeTimePicker picked={timeFit} onPick={setTimeFit} />
@@ -833,7 +835,7 @@ export function LandingPage() {
               aside={<p className={LEAD}>Start free and see your band every week. Pay for one month only when you want every sentence marked.</p>}
             >
               <h2 id="pricing-title" className={H2}>
-                Pay for the month, <em className={ACCENT}>not the year.</em>
+                Pay by the month. <em className={ACCENT}>Nothing to cancel.</em>
               </h2>
             </SectionHead>
             <ul className="m-0 grid list-none grid-cols-[repeat(auto-fit,minmax(min(100%,240px),1fr))] gap-px overflow-hidden rounded-[24px] border border-ds-border bg-ds-border p-0">
@@ -942,7 +944,7 @@ export function LandingPage() {
 
       <SiteFooter />
       <FaqAnswerStyles />
-      <ChatBot hideOverId="hero" />
+      <LazyChatBot hideOverId="hero" />
     </div>
   );
 }

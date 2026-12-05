@@ -56,7 +56,7 @@ export function PlanNotes({
         onClick={onToggle}
         aria-expanded={open}
         aria-controls={`${id}-lines`}
-        className={`flex w-full items-center justify-between gap-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue-500 ${paper ? "rounded py-2" : "rounded-xl px-4 py-2.5"}`}
+        className={`flex w-full items-center justify-between gap-3 text-left focus-ring-exam ${paper ? "rounded py-2" : "rounded-xl px-4 py-2.5"}`}
       >
         <span className={paper ? "text-[15px] font-bold text-slate-900 dark:text-neutral-100" : "text-xs font-semibold text-slate-900 dark:text-neutral-100"}>
           Plan your answer

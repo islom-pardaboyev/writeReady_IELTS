@@ -26,7 +26,7 @@ import { vocabHome, vocabTopic, vocabBundle, setLearned, markExamOpened } from '
  *   { action: 'retry', initData, id, option }     "Try again" on a mistake: right takes it off the list, wrong keeps it; not counted as a day's answer
  *   { action: 'connect', initData }               a one-hour "connect my account" link on the site
  *   { action: 'check', initData }                 the bot asks for an essay in the chat
- *   { action: 'pdf', initData, fileName, data }   the bot sends a PDF (base64) the page made to the student's chat
+ *   { action: 'pdf', initData, fileName, data }   the bot sends a PDF, or a score card's PNG, (base64) the page made to the student's chat
  *   { action: 'vocab', initData }                 the Vocabulary topics with the student's progress
  *   { action: 'vocab-topic', initData, topic }    one topic: words, exercises, exam questions, learned words
  *   { action: 'vocab-learn', initData, topic, word, learned }   marks a word as learned (or not)
@@ -39,8 +39,14 @@ import { vocabHome, vocabTopic, vocabBundle, setLearned, markExamOpened } from '
  * (bot_users), so the chat and the app always show the same streak and week.
  */
 
-/** A PDF from the writing screens; base64 keeps the request under Vercel's 4.5 MB body limit. */
-const PDF_MAX_BYTES = 3 * 1024 * 1024;
+/** A PDF or score card picture from the site's pages; base64 keeps the request under Vercel's 4.5 MB body limit. */
+const FILE_MAX_BYTES = 3 * 1024 * 1024;
+
+/** The two kinds of file the page may ask the bot to send, told apart by their first bytes. */
+const FILE_KINDS = [
+  { ext: 'pdf', type: 'application/pdf', magic: Buffer.from('%PDF-', 'latin1') },
+  { ext: 'png', type: 'image/png', magic: Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]) },
+];
 
 const WEEKDAYS =['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
@@ -249,11 +255,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       // Telegram's in-app window cannot save a file the page made, so the
       // bot sends it to the student's own chat instead.
       const data = Buffer.from(String(body.data ?? ''), 'base64');
-      if (data.length > PDF_MAX_BYTES) throw new AppError(413, 'This PDF is too large to send.');
-      if (data.subarray(0, 5).toString('latin1') !== '%PDF-') throw new AppError(400, 'That is not a PDF.');
+      if (data.length > FILE_MAX_BYTES) throw new AppError(413, 'This file is too large to send.');
+      const kind = FILE_KINDS.find((k) => data.subarray(0, k.magic.length).equals(k.magic));
+      if (!kind) throw new AppError(400, 'This kind of file cannot be sent.');
       const raw = String(body.fileName ?? '');
-      const name = /^[\w.-]{1,80}\.pdf$/.test(raw) ? raw : 'WriteReady.pdf';
-      await tgUpload('sendDocument', { chat_id: user.chatId }, { field: 'document', name, type: 'application/pdf', data });
+      const name = /^[\w.-]{1,80}$/.test(raw) && raw.endsWith(`.${kind.ext}`) ? raw : `WriteReady.${kind.ext}`;
+      await tgUpload('sendDocument', { chat_id: user.chatId }, { field: 'document', name, type: kind.type, data });
       return res.status(200).json({ ok: true });
     }
 

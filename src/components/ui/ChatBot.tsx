@@ -259,7 +259,7 @@ export function ChatBot({ hideOverId }: {
           tabIndex={tucked ? -1 : undefined}
           aria-label="Open IELTS assistant"
           className={cn(
-            'fixed bottom-[24px] right-[24px] z-50 flex h-[48px] cursor-pointer items-center gap-[8px] rounded-full border-0 bg-ds-fab pl-[14px] pr-[18px] font-sans text-[14px] font-bold text-white shadow-[var(--ds-shadow-fab)] transition-[background-color,opacity,transform] hover:bg-ds-fab-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-primary focus-visible:ring-offset-2 motion-reduce:transition-none dark:border dark:border-solid dark:border-ds-border max-sm:bottom-[16px] max-sm:right-[16px]',
+            'fixed bottom-[24px] right-[24px] z-50 flex h-[48px] cursor-pointer items-center gap-[8px] rounded-full border-0 bg-ds-fab pl-[14px] pr-[18px] font-sans text-[14px] font-bold text-white shadow-[var(--ds-shadow-fab)] transition-[background-color,opacity,transform] hover:bg-ds-fab-hover focus-ring-ds focus-visible:ring-offset-2 motion-reduce:transition-none dark:border dark:border-solid dark:border-ds-border max-sm:bottom-[16px] max-sm:right-[16px]',
             tucked && 'pointer-events-none translate-y-4 opacity-0',
           )}
         >
@@ -295,7 +295,7 @@ export function ChatBot({ hideOverId }: {
               disabled={loading}
               title="New chat"
               aria-label="Start a new chat"
-              className="grid size-[32px] cursor-pointer place-items-center rounded-[8px] border-0 bg-transparent text-ds-subtle transition-colors hover:bg-ds-nav-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-primary disabled:cursor-default disabled:opacity-50"
+              className="grid size-[32px] cursor-pointer place-items-center rounded-[8px] border-0 bg-transparent text-ds-subtle transition-colors hover:bg-ds-nav-hover focus-ring-ds disabled:cursor-default disabled:opacity-50"
             >
               <SquarePen className="size-[19px]" aria-hidden="true" />
             </button>
@@ -304,7 +304,7 @@ export function ChatBot({ hideOverId }: {
               onClick={close}
               title="Close (Esc)"
               aria-label="Close IELTS assistant"
-              className="grid size-[32px] cursor-pointer place-items-center rounded-[8px] border-0 bg-transparent text-ds-subtle transition-colors hover:bg-ds-nav-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-primary"
+              className="grid size-[32px] cursor-pointer place-items-center rounded-[8px] border-0 bg-transparent text-ds-subtle transition-colors hover:bg-ds-nav-hover focus-ring-ds"
             >
               <X className="size-[20px]" aria-hidden="true" />
             </button>
@@ -329,7 +329,7 @@ export function ChatBot({ hideOverId }: {
                       key={text}
                       type="button"
                       onClick={() => send(text)}
-                      className="flex cursor-pointer items-center gap-[10px] rounded-[10px] border border-ds-border bg-ds-surface px-[12px] py-[10px] text-left font-[inherit] text-[14px] font-medium text-ds-ink transition-colors hover:border-ds-primary hover:bg-ds-primary-tint focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-primary"
+                      className="flex cursor-pointer items-center gap-[10px] rounded-[10px] border border-ds-border bg-ds-surface px-[12px] py-[10px] text-left font-[inherit] text-[14px] font-medium text-ds-ink transition-colors hover:border-ds-primary hover:bg-ds-primary-tint focus-ring-ds"
                     >
                       <Icon className="size-[18px] shrink-0 text-ds-primary-text" aria-hidden="true" />
                       {text}
@@ -395,14 +395,14 @@ export function ChatBot({ hideOverId }: {
                   <Link
                     to="/auth?mode=signup"
                     onClick={() => setOpen(false)}
-                    className="rounded-[12px] bg-ds-primary px-[16px] py-[10px] text-[14px] font-bold text-white no-underline transition-colors hover:bg-ds-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-primary focus-visible:ring-offset-2"
+                    className="rounded-[12px] bg-ds-primary px-[16px] py-[10px] text-[14px] font-bold text-white no-underline transition-colors hover:bg-ds-primary-hover focus-ring-ds focus-visible:ring-offset-2"
                   >
                     Create a free account
                   </Link>
                   <Link
                     to="/auth?mode=login"
                     onClick={() => setOpen(false)}
-                    className="rounded-[12px] border border-ds-border px-[16px] py-[9px] text-[14px] font-bold text-ds-ink no-underline transition-colors hover:border-ds-primary hover:bg-ds-primary-tint focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-primary"
+                    className="rounded-[12px] border border-ds-border px-[16px] py-[9px] text-[14px] font-bold text-ds-ink no-underline transition-colors hover:border-ds-primary hover:bg-ds-primary-tint focus-ring-ds"
                   >
                     Sign in
                   </Link>
@@ -441,7 +441,7 @@ export function ChatBot({ hideOverId }: {
                 title="Send"
                 aria-label="Send message"
                 className={cn(
-                  'grid size-[36px] shrink-0 place-items-center rounded-[10px] border-0 text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-primary focus-visible:ring-offset-2',
+                  'grid size-[36px] shrink-0 place-items-center rounded-[10px] border-0 text-white transition-colors focus-ring-ds focus-visible:ring-offset-2',
                   canSend ? 'cursor-pointer bg-ds-primary hover:bg-ds-primary-hover' : 'cursor-not-allowed bg-ds-send-off',
                 )}
               >

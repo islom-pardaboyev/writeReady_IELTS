@@ -113,7 +113,7 @@ export function BandTrendChart({ reports, target }: { reports: FeedbackReport[];
                     onMouseEnter={() => setHover(i)}
                     onFocus={() => setHover(i)}
                     onBlur={() => setHover(null)}
-                    className="absolute flex size-[22px] -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent p-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-primary"
+                    className="absolute flex size-[22px] -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent p-0 focus-ring-ds"
                     style={{ left: `${p.x}%`, top: `${p.y}%` }}
                   >
                     <span

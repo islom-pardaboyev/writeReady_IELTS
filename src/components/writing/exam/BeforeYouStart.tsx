@@ -5,6 +5,7 @@ import { ModalCard, ModalDescription, ModalTitle } from "@/components/ui/ModalCa
 import WritingTask1Preview from "@/components/writingTask1Preview/WritingTask1Preview";
 import WritingTask2Preview from "@/components/writingTask2Preview/WritingTask2Preview";
 import { ExamHeader, useExamScreenProps, type WritingMode } from "./ExamHeader";
+import { examUi } from "@/components/writing/exam/examStyles";
 
 /*
  * A visitor who is not signed in and opens a writing mode (from the landing
@@ -43,8 +44,8 @@ const COPY: Record<WritingMode, ModeCopy> = {
     title: "Your mock exam:",
     accent: "60 minutes",
     lines: [
-      "Task 1 — about 20 minutes, at least 150 words.",
-      "Task 2 — about 40 minutes, at least 250 words.",
+      "Task 1: about 20 minutes, at least 150 words.",
+      "Task 2: about 40 minutes, at least 250 words.",
       "Switch tasks any time. Your work saves as you type.",
     ],
     start: "Start the timer",
@@ -154,7 +155,7 @@ function ModeBackdrop({ mode }: { mode: WritingMode }) {
     >
       <ExamHeader mode={mode} status={copy.status} submitLabel="Go to submission page" onSubmit={() => {}} />
 
-      <div className="exam-zoom mx-3 mt-4 shrink-0 rounded-[4px] border border-[#d5d5d5] bg-[#f1f2ec] px-4 py-3 text-base leading-snug text-black sm:mx-4 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100">
+      <div className={examUi.partNote}>
         <p className="font-bold">Part {copy.active}</p>
         <p className="mt-1">
           You should spend about {copy.active === 1 ? "20" : "40"} minutes on this task. Write at least {minWords} words.
@@ -174,7 +175,7 @@ function ModeBackdrop({ mode }: { mode: WritingMode }) {
 
         <div className="relative hidden w-3 shrink-0 before:absolute before:inset-y-0 before:left-1/2 before:w-[2px] before:-translate-x-1/2 before:bg-[#535353] md:block dark:before:bg-neutral-400" />
 
-        <div className="flex min-w-0 flex-1 flex-col px-3 pt-3 sm:px-5 md:pl-7 md:pr-10 md:pt-1">
+        <div className={examUi.answerPane}>
           <div className="exam-answer min-h-[300px] w-full flex-1 rounded-[3px] border border-neutral-400 bg-white dark:border-neutral-600 dark:bg-neutral-900" />
           <div className="flex items-center justify-end gap-4 pt-2 text-sm text-slate-900 dark:text-neutral-100">
             <span>Words: 0</span>
@@ -261,14 +262,14 @@ export function BeforeYouStart({ mode }: { mode: WritingMode }) {
             <button
               type="button"
               onClick={start}
-              className="min-h-[52px] flex-1 cursor-pointer rounded-[14px] border-0 bg-ds-hero px-[20px] font-[inherit] text-[16px] font-bold text-white transition-colors hover:bg-ds-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-primary focus-visible:ring-offset-2 focus-visible:ring-offset-ds-raised"
+              className="min-h-[52px] flex-1 cursor-pointer rounded-[14px] border-0 bg-ds-hero px-[20px] font-[inherit] text-[16px] font-bold text-white transition-colors hover:bg-ds-primary-hover focus-ring-ds focus-visible:ring-offset-2 focus-visible:ring-offset-ds-raised"
             >
               {copy.start}
             </button>
             <button
               type="button"
               onClick={notNow}
-              className="min-h-[52px] cursor-pointer rounded-[14px] border border-ds-border bg-transparent px-[20px] font-[inherit] text-[16px] font-semibold text-ds-ink transition-colors hover:border-ds-border-hover hover:bg-ds-chip focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-primary"
+              className="min-h-[52px] cursor-pointer rounded-[14px] border border-ds-border bg-transparent px-[20px] font-[inherit] text-[16px] font-semibold text-ds-ink transition-colors hover:border-ds-border-hover hover:bg-ds-chip focus-ring-ds"
             >
               Not now
             </button>

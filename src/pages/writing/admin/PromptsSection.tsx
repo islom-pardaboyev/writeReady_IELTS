@@ -20,6 +20,7 @@ import { EmptyState, Field, FileButton, LoadError, Notice, RowSkeletons, SearchF
 import type { SectionProps, SetState } from "./types";
 import { Segmented, Tag } from "@/components/staff/kit";
 import { isNewQuestion } from "@/lib/questionPool";
+import { layoutTask2 } from "@shared/questionLayout";
 import { applyActiveLimit, loadActiveLimit, saveActiveLimit, setArchived, setLocked, type PoolFields } from "./promptPool";
 
 export interface Prompt extends PoolFields { id: string; report: string; thumb?: string; /** Full chart, fetched when the prompt is opened. Not stored here. */ chart?: string }
@@ -111,6 +112,9 @@ export function PromptsSection({
 
   const selected = list.find((p) => p.id === selectedId) ?? null;
 
+  /** The question as it is saved: a Task 2 one with the statement and the question in separate paragraphs. */
+  const wordingOf = (text: string) => (task === 2 ? layoutTask2(text) : text);
+
   // The list carries only thumbnails, so the full chart is fetched when a
   // prompt is opened and cached back onto the list entry. The token guards
   // against a slow fetch landing after the admin has moved on.
@@ -166,21 +170,22 @@ export function PromptsSection({
     }
     setAdding(true);
     setNewError("");
+    const report = wordingOf(newReport.trim());
     try {
-      const dup = await getDocs(query(collection(db, copy.collection), where("report", "==", newReport)));
+      const dup = await getDocs(query(collection(db, copy.collection), where("report", "==", report)));
       if (!dup.empty) {
         setNewError("This question is already in the list.");
         return;
       }
       const data = hasImage
-        ? { thumb: newThumb, report: newReport, createdAt: new Date(), archived: false }
-        : { report: newReport, createdAt: new Date(), archived: false };
+        ? { thumb: newThumb, report, createdAt: new Date(), archived: false }
+        : { report, createdAt: new Date(), archived: false };
       const ref = await addDoc(collection(db, copy.collection), data);
       if (hasImage) await saveTask1Chart(db, ref.id, newImage);
       await markPromptsChanged();
       const created: Prompt = hasImage
-        ? { id: ref.id, chart: newImage, thumb: newThumb, report: newReport, createdAt: Date.now(), archived: false, written: 0 }
-        : { id: ref.id, report: newReport, createdAt: Date.now(), archived: false, written: 0 };
+        ? { id: ref.id, chart: newImage, thumb: newThumb, report, createdAt: Date.now(), archived: false, written: 0 }
+        : { id: ref.id, report, createdAt: Date.now(), archived: false, written: 0 };
       setList((p) => [created, ...p]);
       setView("active");
       const limited = await keepToLimit([created, ...list]).catch((e) => {
@@ -209,7 +214,8 @@ export function PromptsSection({
     setNotice(null);
     try {
       const chartChanged = hasImage && draftImage !== (selected.chart ?? "");
-      const updates = hasImage ? { thumb: draftThumb, report: draftReport } : { report: draftReport };
+      const report = wordingOf(draftReport);
+      const updates = hasImage ? { thumb: draftThumb, report } : { report };
       await updateDoc(doc(db, copy.collection, selected.id), updates);
       await markPromptsChanged();
       if (chartChanged) {
@@ -218,6 +224,7 @@ export function PromptsSection({
       }
       const patch = hasImage ? { ...updates, chart: draftImage } : updates;
       setList((p) => p.map((t) => (t.id === selected.id ? { ...t, ...patch } : t)));
+      setDraftReport(report);
       setNotice({ tone: "success", text: "Changes saved." });
     } catch (e) {
       console.error(e);
@@ -511,7 +518,7 @@ export function PromptsSection({
                   <button
                     type="button"
                     onClick={() => setPreview(draftImage)}
-                    className="w-full overflow-hidden rounded-xl border border-[var(--border-color)] bg-[var(--bg-subtle)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+                    className="w-full overflow-hidden rounded-xl border border-[var(--border-color)] bg-[var(--bg-subtle)] focus-ring"
                     aria-label="Open the image at full size"
                   >
                     <ChartPreview src={draftImage} pdfHeight="h-80" className="max-h-80 w-full object-contain" />
@@ -574,7 +581,7 @@ export function PromptsSection({
               placeholder="No limit"
               value={limitDraft}
               onChange={(e) => setLimitDraft(e.target.value)}
-              className="h-9 w-40 rounded-lg border border-[var(--ad-input)] bg-[var(--bg-card)] px-3 text-sm tabular-nums text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+              className="h-9 w-40 rounded-lg border border-[var(--ad-input)] bg-[var(--bg-card)] px-3 text-sm tabular-nums text-[var(--text-primary)] focus-ring"
             />
           </Field>
           {limitError && <Notice tone="error">{limitError}</Notice>}

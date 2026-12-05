@@ -62,11 +62,6 @@ export function levelIndexOf(score: number, scale: LevelStep[] = LEVEL_SCALE): n
   return found;
 }
 
-/** Index in LEVEL_SCALE of the level a question belongs to. */
-export function questionLevelIndex(question: LevelQuestion, scale: LevelStep[] = LEVEL_SCALE): number {
-  return Math.max(0, scale.findIndex((s) => s.code === question.level));
-}
-
 /** 754 seconds as "12:34". */
 export function clockOf(seconds: number): string {
   const s = Math.max(0, Math.floor(seconds));

@@ -101,7 +101,7 @@ function ChartFrame({ src, zoomable, onBroken }: { src: string; zoomable: boolea
                   type="button"
                   onClick={() => setZoomed(false)}
                   aria-label="Close"
-                  className="absolute right-3 top-3 flex size-9 items-center justify-center rounded-md border border-gray-200 bg-white text-gray-700 shadow-sm hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue-500"
+                  className="absolute right-3 top-3 flex size-9 items-center justify-center rounded-md border border-gray-200 bg-white text-gray-700 shadow-sm hover:bg-gray-50 focus-ring-exam"
                 >
                   <X aria-hidden="true" className="size-4" />
                 </button>

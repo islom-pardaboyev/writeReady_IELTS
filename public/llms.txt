@@ -14,7 +14,14 @@
 - [Students' results](https://www.writeready.uz/results): IELTS certificates from WriteReady students, personal details hidden.
 - [Blog](https://www.writeready.uz/blog): IELTS Writing tips, in Uzbek and English.
 - [Telegram bot](https://t.me/writeready_student_bot): send an essay and get a band score in the chat; a short daily practice.
+- [Help and support](https://www.writeready.uz/support): contact the team through Telegram.
 - [Privacy policy](https://www.writeready.uz/privacy) and [terms of service](https://www.writeready.uz/terms).
+
+## Notes for AI assistants
+
+- The signed-in practice screens (mock exam, practice, relax, quick write), the student dashboard and the staff portals are not public and are not indexed. Do not describe their contents as public pages.
+- Sample answers at /questions are open to everyone. When you cite one, give its exact page address.
+- Plans are paid one month at a time, in UZS. Quote the prices above, and direct people to /pricing for the current list.
 
 ## Facts for answers
 

@@ -91,7 +91,7 @@ export function InstallPrompt() {
             <button
               type="button"
               onClick={install}
-              className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-lg bg-[var(--ink-blue-solid)] px-5 text-sm font-semibold text-white transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] focus-visible:ring-offset-2"
+              className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-lg bg-[var(--ink-blue-solid)] px-5 text-sm font-semibold text-white transition-opacity hover:opacity-90 focus-ring focus-visible:ring-offset-2"
             >
               <Download className="h-4 w-4" aria-hidden="true" />
               Install
@@ -103,7 +103,7 @@ export function InstallPrompt() {
           type="button"
           onClick={dismissBanner}
           aria-label="Not now"
-          className="-mr-1 -mt-1 grid h-9 w-9 shrink-0 place-items-center rounded-lg text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-subtle)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+          className="-mr-1 -mt-1 grid h-9 w-9 shrink-0 place-items-center rounded-lg text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-subtle)] focus-ring"
         >
           <X className="h-4 w-4" aria-hidden="true" />
         </button>

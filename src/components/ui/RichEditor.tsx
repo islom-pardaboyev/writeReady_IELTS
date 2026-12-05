@@ -47,7 +47,7 @@ function ToolbarBtn({ onClick, active, disabled, title, children }: {
       aria-label={title}
       aria-pressed={active}
       disabled={disabled}
-      className={`inline-flex h-8 min-w-8 items-center justify-center gap-1 rounded-md border-none px-2 text-sm font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] disabled:cursor-not-allowed disabled:opacity-40 [&_svg]:size-4 ${
+      className={`inline-flex h-8 min-w-8 items-center justify-center gap-1 rounded-md border-none px-2 text-sm font-medium transition-colors cursor-pointer focus-ring disabled:cursor-not-allowed disabled:opacity-40 [&_svg]:size-4 ${
         active
           ? 'bg-[var(--ink-blue-solid)] text-white'
           : 'bg-transparent text-[var(--text-primary)] hover:bg-[var(--bg-card)]'
@@ -148,7 +148,7 @@ export function RichEditor({ value, onChange }: Props) {
           name="text-style"
           autoComplete="off"
           aria-label="Text style"
-          className="mr-1 h-8 cursor-pointer rounded-md border border-[var(--border-color)] bg-[var(--bg-card)] px-2 text-sm text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+          className="mr-1 h-8 cursor-pointer rounded-md border border-[var(--border-color)] bg-[var(--bg-card)] px-2 text-sm text-[var(--text-primary)] focus-ring"
           value={state.block}
           onChange={(e) => {
             const v = Number(e.target.value);

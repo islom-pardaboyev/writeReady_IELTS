@@ -94,8 +94,22 @@ function liveSampleIndex(): Plugin {
   };
 }
 
+/**
+ * The preview server in .claude/launch.json (`--mode preview-server`) often runs
+ * beside `vercel dev` in this folder. Sharing node_modules/.vite, one rewrote the
+ * pre-bundled packages under the other, whose page then loaded React twice
+ * ("Cannot read properties of null (reading 'useRef')"). It gets its own cache.
+ */
+function previewServerCache(): Plugin {
+  return {
+    name: 'writeready:preview-server-cache',
+    config: (_config, { mode }) => (mode === 'preview-server' ? { cacheDir: 'node_modules/.vite-preview' } : undefined),
+  };
+}
+
 export default defineConfig({
   plugins: [
+    previewServerCache(),
     sharedFilesOutsideApi(),
     liveSampleIndex(),
     react(),
@@ -109,10 +123,10 @@ export default defineConfig({
       includeAssets: ['logo.svg', 'logo.png', 'apple-touch-icon.png', 'robots.txt'],
       manifest: {
         id: '/',
-        name: 'WriteReady IELTS — AI Writing Coach',
+        name: 'WriteReady IELTS: AI Writing Coach',
         short_name: 'WriteReady',
         description:
-          'Practice IELTS Writing with instant AI feedback in Uzbek and English. Band scores, grammar corrections and vocabulary upgrades for Task 1 and Task 2.',
+          'Practise IELTS Writing with AI feedback in Uzbek and English. Band scores, grammar corrections and vocabulary upgrades for Task 1 and Task 2.',
         // The landing page, not /dashboard: nothing redirects a signed-out
         // visitor away from the dashboard, so opening the installed app while
         // logged out would land on an empty one.
@@ -173,12 +187,12 @@ export default defineConfig({
         // The sample-answer pages, their data and charts (built after Vite by
         // scripts/prerender-questions.tsx) are hundreds of files a visitor
         // opens one at a time; they come from the network like any page.
-        // The PDF and Word report downloads (jspdf with canvg and html2canvas,
-        // and docx) are ~1.1 MB more that only a report download uses; every
-        // new visitor fetched them in the background, on a phone's data too.
+        // The PDF report download (jspdf with canvg and html2canvas) is ~750 KB
+        // more that only a download uses; every new visitor fetched it in the
+        // background, on a phone's data too.
         globIgnores: [
           '**/AdminPage-*.js', '**/CenterAdminPage-*.js', 'index.html', 'questions/**', 'question-data/**', 'question-images/**',
-          '**/jspdf.es.min-*.js', '**/index.es-*.js', '**/html2canvas-*.js', '**/reviewDocx-*.js',
+          '**/jspdf.es.min-*.js', '**/index.es-*.js', '**/html2canvas-*.js',
         ],
       },
     }),
@@ -221,7 +235,9 @@ export default defineConfig({
             { name: 'react-vendor', test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/, priority: 20 },
             { name: 'icons', test: /node_modules[\\/]lucide-react[\\/]/, priority: 10 },
             { name: 'firebase', test: /node_modules[\\/](firebase|@firebase)[\\/]/, priority: 15 },
-            { name: 'radix', test: /node_modules[\\/](@radix-ui|class-variance-authority|clsx|tailwind-merge)[\\/]/, priority: 5 },
+            // Class-name helpers, used by nearly every component. Radix has no group on purpose: one
+            // would put every Radix piece on the site into the first visit, used there or not.
+            { name: 'classnames', test: /node_modules[\\/](class-variance-authority|clsx|tailwind-merge)[\\/]/, priority: 5 },
           ],
         },
       },

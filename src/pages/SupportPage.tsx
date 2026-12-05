@@ -116,7 +116,7 @@ export function SupportPage() {
                   setCat(c);
                   setOpen(0);
                 }}
-                className={`h-[34px] cursor-pointer rounded-full border border-solid px-[14px] font-[inherit] text-[13px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-primary ${
+                className={`h-[34px] cursor-pointer rounded-full border border-solid px-[14px] font-[inherit] text-[13px] font-semibold transition-colors focus-ring-ds ${
                   on ? 'border-ds-ink bg-ds-ink text-ds-bg' : 'border-ds-border bg-ds-surface text-ds-ink-2 hover:border-ds-border-hover'
                 }`}
               >
@@ -181,7 +181,7 @@ function CopyChip({ value }: { value: string }) {
     <button
       type="button"
       onClick={copy}
-      className="flex h-[26px] max-w-full cursor-pointer items-center gap-[6px] rounded-[6px] border border-ds-input-border bg-ds-surface px-[8px] font-mono text-[12px] text-ds-ink hover:border-ds-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-primary"
+      className="flex h-[26px] max-w-full cursor-pointer items-center gap-[6px] rounded-[6px] border border-ds-input-border bg-ds-surface px-[8px] font-mono text-[12px] text-ds-ink hover:border-ds-primary focus-ring-ds"
     >
       <span className="truncate">{value}</span>
       {copied ? <Check className="size-[15px] shrink-0 text-ds-success-text" aria-hidden="true" /> : <Copy className="size-[15px] shrink-0 text-ds-subtle" aria-hidden="true" />}

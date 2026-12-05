@@ -53,7 +53,7 @@ export function Segmented<T extends string>({
             type="button"
             aria-pressed={on}
             onClick={() => onChange(o.value)}
-            className={`cursor-pointer rounded-[8px] border-0 font-[inherit] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-primary ${
+            className={`cursor-pointer rounded-[8px] border-0 font-[inherit] font-semibold transition-colors focus-ring-ds ${
               size === 'sm' ? 'h-[28px] px-[10px] text-[12px]' : 'h-[30px] px-[12px] text-[13px]'
             } ${on ? 'bg-ds-seg-on text-ds-ink shadow-[var(--ds-shadow-seg)]' : 'bg-transparent text-ds-subtle hover:text-ds-ink'}`}
           >

@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { Link, useNavigate } from "react-router";
 import { LogOut } from "lucide-react";
 import Logo from "/logo.svg";
-import { ChatBot } from "../ui/ChatBot";
+import { LazyChatBot } from "../ui/LazyChatBot";
 import { AppSidebar } from "./AppSidebar";
 import { SkipLink } from "./SkipLink";
 import { SidebarProvider, SidebarInset, SidebarTrigger } from "@/components/ui/sidebar";
@@ -61,7 +61,7 @@ export function AppShell({ children, minimal = false, topBar }: AppShellProps) {
         {topBar ?? <MinimalTopBar />}
         {/* The bottom padding keeps the assistant button from covering the last row of a page. */}
         <main id="main-content" tabIndex={-1} className="outline-none bg-[var(--bg-base)] pb-20">{children}</main>
-        <ChatBot />
+        <LazyChatBot />
       </div>
     );
   }
@@ -86,7 +86,7 @@ export function AppShell({ children, minimal = false, topBar }: AppShellProps) {
           <main id="main-content" tabIndex={-1} className="outline-none flex-1 bg-ds-bg pb-20">{children}</main>
         </SidebarInset>
       </div>
-      <ChatBot />
+      <LazyChatBot />
     </SidebarProvider>
   );
 }

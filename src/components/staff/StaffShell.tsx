@@ -172,7 +172,7 @@ export function StaffShell<T extends string>({
             <button
               type="button"
               onClick={() => { setPaletteOpen(true); setMenuOpen(false); }}
-              className="flex w-full items-center gap-2 rounded-lg border border-[var(--ad-input)] bg-[var(--bg-card)] px-2.5 py-[7px] text-left text-[13px] text-[var(--text-secondary)] transition-colors hover:bg-[var(--ad-row-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+              className="flex w-full items-center gap-2 rounded-lg border border-[var(--ad-input)] bg-[var(--bg-card)] px-2.5 py-[7px] text-left text-[13px] text-[var(--text-secondary)] transition-colors hover:bg-[var(--ad-row-hover)] focus-ring"
             >
               <Search size={16} strokeWidth={1.8} aria-hidden="true" />
               <span className="flex-1">Search…</span>
@@ -196,7 +196,7 @@ export function StaffShell<T extends string>({
                       aria-current={on ? "page" : undefined}
                       onClick={() => go(item.id)}
                       className={cn(
-                        "flex items-center gap-2.5 rounded-[7px] px-2.5 py-1.5 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]",
+                        "flex items-center gap-2.5 rounded-[7px] px-2.5 py-1.5 text-left text-sm transition-colors focus-ring",
                         on ? "bg-[var(--ad-soft)] font-medium text-[var(--ad-primary-text)]" : "text-[var(--ad-text-2)] hover:bg-[var(--ad-hover)]",
                       )}
                     >
@@ -226,7 +226,7 @@ export function StaffShell<T extends string>({
               onClick={onSignOut}
               aria-label="Sign out"
               title="Sign out"
-              className="flex rounded-md p-1.5 text-[var(--text-secondary)] transition-colors hover:bg-[var(--ad-danger-bg)] hover:text-[var(--ad-danger)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+              className="flex rounded-md p-1.5 text-[var(--text-secondary)] transition-colors hover:bg-[var(--ad-danger-bg)] hover:text-[var(--ad-danger)] focus-ring"
             >
               <LogOut size={16} strokeWidth={1.8} aria-hidden="true" />
             </button>
@@ -239,7 +239,7 @@ export function StaffShell<T extends string>({
               type="button"
               onClick={() => setMenuOpen(true)}
               aria-label="Open the menu"
-              className={"-ml-1 mr-1 flex rounded-md p-1.5 text-[var(--text-secondary)] hover:bg-[var(--ad-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] min-[900px]:hidden"}
+              className={"-ml-1 mr-1 flex rounded-md p-1.5 text-[var(--text-secondary)] hover:bg-[var(--ad-hover)] focus-ring min-[900px]:hidden"}
             >
               <Menu size={18} aria-hidden="true" />
             </button>
@@ -259,7 +259,7 @@ export function StaffShell<T extends string>({
                 <button
                   type="button"
                   onClick={refresh}
-                  className="flex items-center gap-1.5 rounded-[7px] border border-[var(--ad-input)] bg-[var(--bg-card)] px-2.5 py-1.5 text-[13px] transition-colors hover:bg-[var(--ad-row-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+                  className="flex items-center gap-1.5 rounded-[7px] border border-[var(--ad-input)] bg-[var(--bg-card)] px-2.5 py-1.5 text-[13px] transition-colors hover:bg-[var(--ad-row-hover)] focus-ring"
                 >
                   <RefreshCw size={14} strokeWidth={1.8} className={cn(refreshing && "animate-spin motion-reduce:animate-none")} aria-hidden="true" />
                   Refresh

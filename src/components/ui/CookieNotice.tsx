@@ -67,7 +67,7 @@ export function CookieNotice() {
             <button
               type="button"
               onClick={() => choose("essential")}
-              className="min-h-11 rounded-lg border border-[var(--border-color)] bg-[var(--bg-card)] px-4 text-sm font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-subtle)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+              className="min-h-11 rounded-lg border border-[var(--border-color)] bg-[var(--bg-card)] px-4 text-sm font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-subtle)] focus-ring"
             >
               Only essential
             </button>
@@ -75,7 +75,7 @@ export function CookieNotice() {
           <button
             type="button"
             onClick={() => choose(HAS_NON_ESSENTIAL_STORAGE ? "all" : "essential")}
-            className="min-h-11 rounded-lg bg-[var(--ink-blue-solid)] px-5 text-sm font-semibold text-white transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] focus-visible:ring-offset-2"
+            className="min-h-11 rounded-lg bg-[var(--ink-blue-solid)] px-5 text-sm font-semibold text-white transition-opacity hover:opacity-90 focus-ring focus-visible:ring-offset-2"
           >
             {HAS_NON_ESSENTIAL_STORAGE ? "Accept all" : "Got it"}
           </button>

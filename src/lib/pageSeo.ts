@@ -16,9 +16,9 @@ export interface PageSeo {
   tool?: boolean;
 }
 
-export const HOME_TITLE = 'WriteReady IELTS — AI Writing Coach for Uzbek Students';
+export const HOME_TITLE = 'WriteReady IELTS: AI Writing Coach for Uzbek Students';
 export const HOME_DESCRIPTION =
-  'Improve your IELTS Writing score with instant AI feedback in Uzbek and English. Band scores, grammar corrections and vocabulary for Task 1 and Task 2.';
+  'Stuck on the same IELTS Writing band? Get AI feedback in Uzbek and English: band scores, grammar corrections and vocabulary for Task 1 and Task 2.';
 
 export const PUBLIC_PAGES: PageSeo[] = [
   { path: '/', title: HOME_TITLE, description: HOME_DESCRIPTION },

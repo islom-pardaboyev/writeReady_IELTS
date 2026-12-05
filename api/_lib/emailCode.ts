@@ -1,5 +1,4 @@
 import { createHash, randomBytes, randomInt, timingSafeEqual } from 'crypto';
-import { TESTER_EMAIL, isTesterEmail } from './testerAccount.js';
 import { emailProblem } from './emailShape.js';
 
 // Sign-in with a code sent by email: the student types their address, gets a
@@ -263,77 +262,6 @@ export async function verifyCode(
     if (!existing.emailVerified) await deps.auth.claim(uid, password);
   } else {
     uid = await deps.auth.createUser(email, password);
-  }
-  return { token: await deps.auth.createCustomToken(uid), created: !existing };
-}
-
-/**
- * The shared test account's password: a secret set in Vercel as
- * TESTER_PASSWORD, never written in the code. Without it (or with one shorter
- * than MIN_TESTER_PASSWORD) the test account is switched off, so a fresh
- * deployment or a preview has no back door. It used to be a fixed word in this
- * file, which let anyone who guessed it sign in on the live site with no code.
- */
-const MIN_TESTER_PASSWORD = 12;
-/** Wrong test-account passwords one network may try in an hour. */
-const TESTER_FAILS_PER_HOUR = 5;
-
-function testerPassword(): string {
-  const secret = process.env.TESTER_PASSWORD ?? '';
-  return secret.length >= MIN_TESTER_PASSWORD ? secret : '';
-}
-
-function samePassword(secret: string, given: string): boolean {
-  const a = createHash('sha256').update(secret).digest();
-  const b = createHash('sha256').update(given).digest();
-  return timingSafeEqual(a, b);
-}
-
-/**
- * Signs in the shared test account with its password and no emailed code,
- * making it the first time (see api/_lib/testerAccount.ts). Anything else is
- * refused, so this is no way into any other account. It is signed in with a
- * custom token, so it keeps working even if someone signed in as the tester
- * changes the password on My Account.
- *
- * Off unless TESTER_PASSWORD is set, and a network that gets the password
- * wrong TESTER_FAILS_PER_HOUR times is refused for the rest of the hour.
- */
-export async function testerSignIn(
-  deps: Pick<Deps, 'auth' | 'update' | 'now'>,
-  rawEmail: unknown,
-  rawPassword: unknown,
-  ip = 'unknown',
-): Promise<{ token: string; created: boolean }> {
-  const refused = new CodeError(401, 'Incorrect email or password.');
-  const secret = testerPassword();
-  if (!secret || !isTesterEmail(rawEmail)) throw refused;
-
-  const now = deps.now();
-  const limitKey = keyFor(`tester:${ip || 'unknown'}`);
-  const locked = await deps.update('email_code_ips', limitKey, (cur) => {
-    const fresh = !cur || now - Number(cur.windowStart) >= HOUR;
-    return { next: undefined, result: !fresh && (Number(cur!.count) || 0) >= TESTER_FAILS_PER_HOUR };
-  });
-  if (locked) throw new CodeError(429, 'Too many wrong passwords. Try again in an hour.');
-
-  if (typeof rawPassword !== 'string' || !samePassword(secret, rawPassword)) {
-    await deps.update('email_code_ips', limitKey, (cur) => {
-      const fresh = !cur || now - Number(cur.windowStart) >= HOUR;
-      return { next: { windowStart: fresh ? now : Number(cur!.windowStart), count: (fresh ? 0 : Number(cur!.count) || 0) + 1 }, result: undefined };
-    });
-    throw refused;
-  }
-
-  const existing = await deps.auth.getUserByEmail(TESTER_EMAIL);
-  let uid: string;
-  if (existing) {
-    if (existing.disabled) throw new CodeError(403, 'This account is switched off. Message us on Telegram.');
-    uid = existing.uid;
-    // Made some other way before this existed: mark it confirmed, or the site and the API keep it out.
-    if (!existing.emailVerified) await deps.auth.claim(uid, secret);
-  } else {
-    uid = await deps.auth.createUser(TESTER_EMAIL, secret);
   }
   return { token: await deps.auth.createCustomToken(uid), created: !existing };
 }

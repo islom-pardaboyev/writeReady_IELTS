@@ -96,6 +96,40 @@ button:disabled {
   cursor: not-allowed;
 }
 
+/* The keyboard focus ring, one per palette: the site's, the dashboard and
+   question pages' (ds), the Mini App's (ma) and the writing screens'.
+   Add focus-visible:ring-inset or ring-offset-2 beside it where needed. */
+@utility ma-card {
+  @apply rounded-[18px] border border-(--ma-line) bg-(--ma-surface);
+}
+/* An admin section's column and its heading. */
+@utility admin-page {
+  @apply mx-auto flex w-full max-w-[1240px] flex-col gap-5 px-4 py-7 min-[900px]:p-7;
+}
+@utility admin-title {
+  @apply font-display text-[1.75rem] leading-tight font-extrabold tracking-[-0.03em];
+}
+@utility focus-ring {
+  &:focus-visible {
+    @apply outline-none ring-2 ring-(--ring);
+  }
+}
+@utility focus-ring-ds {
+  &:focus-visible {
+    @apply outline-none ring-2 ring-ds-primary;
+  }
+}
+@utility focus-ring-ma {
+  &:focus-visible {
+    @apply outline-none ring-2 ring-(--ma-lilac);
+  }
+}
+@utility focus-ring-exam {
+  &:focus-visible {
+    @apply outline-none ring-2 ring-brand-blue-500;
+  }
+}
+
 /* ── Light theme ──────────────────────────────────────────────────────────── */
 :root {
   color-scheme: light;
@@ -110,16 +144,10 @@ button:disabled {
   --lime: #c8f528;
   --lime-hover: #d6f75e;
   --ink-blue-solid: #3b2fd0;
-  --ink-light: #6366f1;
-  --paper: #f8f9fa;
-  --slate: #1a2230;
   --coral: #ef4444;
   --gold: #f59e0b;
-  --mist: #e2e8f0;
-  --paper-dark: #ede9e0;
   --border: var(--border-color);
   --text-muted: #6b7280;
-  --white: #ffffff;
 
   /* Semantic surface tokens */
   --bg-base: #f6f6f9;
@@ -130,17 +158,7 @@ button:disabled {
   --text-secondary: #475569;
   --border-color: #e2e8f0;
   --border-strong: #cbd5e1;
-  --success: #16a34a;
-  --warning: #f59e0b;
   --sidebar-bg-dark: #0f172a;
-
-  /* Band numbers and the Task 1 / Task 2 bars on the dashboard. */
-  --band-high: oklch(59.6% 0.145 163.225);
-  --band-mid-high: oklch(54.6% 0.245 262.881);
-  --band-mid: oklch(66.6% 0.179 58.318);
-  --band-low: oklch(63.7% 0.237 25.331);
-  --bar-task1: oklch(62.7% 0.265 303.9);
-  --bar-task2: oklch(58.5% 0.233 277.117);
 
   /* Colour fields and the tinted section ground */
   --field-amber: #ffdf8a;
@@ -251,16 +269,10 @@ button:disabled {
   /* Brand: lifted indigo as text and borders, the deep indigo under white text. */
   --ink-blue: var(--ds-primary);
   --ink-blue-solid: var(--ds-hero);
-  --ink-light: #a39bff;
-  --paper: var(--ds-bg);
-  --slate: var(--ds-ink);
   --coral: var(--ds-danger);
   --gold: var(--ds-warning-icon);
-  --mist: var(--ds-border);
-  --paper-dark: var(--ds-raised);
   --border: var(--border-color);
   --text-muted: var(--ds-muted);
-  --white: var(--ds-surface);
 
   /* Semantic surface tokens */
   --bg-base: var(--ds-bg);
@@ -271,17 +283,7 @@ button:disabled {
   --text-secondary: var(--ds-muted);
   --border-color: var(--ds-border);
   --border-strong: var(--ds-border-hover);
-  --success: var(--ds-success);
-  --warning: var(--ds-warning-icon);
   --sidebar-bg-dark: var(--ds-bg);
-
-  /* Bands: green, indigo, amber, red */
-  --band-high: var(--ds-success);
-  --band-mid-high: var(--ds-primary);
-  --band-mid: var(--ds-warning-icon);
-  --band-low: var(--ds-danger);
-  --bar-task1: #c084fc;
-  --bar-task2: var(--ds-primary);
 
   /* Colour fields and the tinted section ground */
   --field-amber: #3d3214;
@@ -1101,17 +1103,6 @@ html.dark [data-exam-look][data-contrast="yellow"] .exam-answer {
    made both pages download the animation library (about 45 KB gzipped) for a
    one-off fade. `backwards` fill: once finished, the card's own transforms
    (the mode cards' hover lift) apply again. */
-/* The dashboard's right column stays in view while the history scrolls, but
-   only on a screen tall enough to show all of it: a taller column would hide
-   its bottom cards until the very end of the page. */
-@media (min-width: 1280px) and (min-height: 1100px) {
-  .db-rail {
-    position: sticky;
-    top: 1.5rem;
-    align-self: start;
-  }
-}
-
 @keyframes rise-in {
   from {
     opacity: 0;
@@ -1138,31 +1129,20 @@ html.dark [data-exam-look][data-contrast="yellow"] .exam-answer {
 @media (prefers-reduced-motion: no-preference) {
   .gs-db-welcome,
   .gs-db-stat,
-  .gs-db-quota,
-  .gs-db-mode-card,
-  .gs-acc-aside,
-  .gs-acc-section {
+  .gs-db-mode-card {
     animation: rise-in 0.5s cubic-bezier(0.215, 0.61, 0.355, 1) backwards;
   }
   .gs-db-welcome { --rise: 28px; animation-duration: 0.6s; }
   .gs-db-stat { animation-delay: 0.25s; }
   .gs-db-stat:nth-child(2) { animation-delay: 0.31s; }
   .gs-db-stat:nth-child(3) { animation-delay: 0.37s; }
-  .gs-db-quota { animation-delay: 0.45s; }
   .gs-db-mode-card { --rise: 32px; animation-delay: 0.55s; }
   .gs-db-mode-card:nth-child(2) { animation-delay: 0.65s; }
   .gs-db-mode-card:nth-child(3) { animation-delay: 0.75s; }
   .gs-db-mode-card:nth-child(n + 4) { animation-delay: 0.85s; }
-  .gs-acc-aside { --rise: 16px; animation-duration: 0.55s; }
-  .gs-acc-section { --rise: 16px; animation-delay: 0.08s; }
-  .gs-acc-section:nth-child(2) { animation-delay: 0.14s; }
-  .gs-acc-section:nth-child(3) { animation-delay: 0.2s; }
-  .gs-acc-section:nth-child(4) { animation-delay: 0.26s; }
-  .gs-acc-section:nth-child(n + 5) { animation-delay: 0.32s; }
 
   /* Further down, where the browser can tie the rise to scrolling. */
   @supports (animation-timeline: view()) {
-    .gs-db-upsell,
     #gs-db-history {
       --rise: 36px;
       animation: rise-in linear backwards;
@@ -1183,31 +1163,6 @@ html.dark [data-exam-look][data-contrast="yellow"] .exam-answer {
   }
 }
 
-/* ── Pricing: the study month (src/components/pricing/StudyMonth.tsx) ───────
-   A marked day inks its dot with a small overshoot, the capacity marker and
-   fill glide to the plan that covers the month, and the plan sheet swaps with
-   the same entrance as the staff detail pane. */
-.study-ink {
-  transition: transform 220ms cubic-bezier(0.34, 1.56, 0.64, 1), opacity 150ms ease-out;
-}
-.study-fill,
-.study-marker {
-  transition: transform 380ms cubic-bezier(0.16, 1, 0.3, 1);
-}
-.plan-sheet-in {
-  animation: staff-detail-in 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
-}
-@media (prefers-reduced-motion: reduce) {
-  .study-ink,
-  .study-fill,
-  .study-marker {
-    transition: none;
-  }
-  .plan-sheet-in {
-    animation: none;
-  }
-}
-
 /* ── Home page: the red pen line under the headline ─────────────────────────
    Drawn once as the page opens, like a mark being made. */
 @keyframes pen-draw {
@@ -1222,49 +1177,9 @@ html.dark [data-exam-look][data-contrast="yellow"] .exam-answer {
   }
 }
 
-/* ── Atelier: the premium layer ─────────────────────────────────────────────
-   The home hero arrives in a short sequence, the band orb pops, the two
-   notes drift in and then float. Cards lift on hover and press down on
-   click, and the home page's later sections rise as they scroll into view.
-   Transform and opacity only; under reduced motion everything is just there. */
-@keyframes orb-pop {
-  from { opacity: 0; transform: scale(0.6) rotate(-8deg); }
-}
-@keyframes chip-in {
-  from { opacity: 0; transform: translateY(28px) scale(0.96); }
-}
-@keyframes chip-bob {
-  50% { transform: translateY(-7px); }
-}
-/* The "Ask AI" launcher: its colour flows through indigo, violet, blue and
-   teal without a stop, and the glow under it follows. Still under reduced motion. */
-.ai-launcher {
-  background-image: linear-gradient(110deg, #4f46e5, #7c3aed, #2563eb, #0e7490, #4f46e5);
-  background-size: 300% 100%;
-}
-@keyframes ai-flow {
-  to { background-position: 300% 0; }
-}
-@keyframes ai-glow {
-  0%, 100% { box-shadow: 0 12px 28px -10px rgb(79 70 229 / 0.75); }
-  25% { box-shadow: 0 12px 30px -8px rgb(124 58 237 / 0.75); }
-  50% { box-shadow: 0 12px 30px -8px rgb(37 99 235 / 0.75); }
-  75% { box-shadow: 0 12px 30px -8px rgb(14 116 144 / 0.75); }
-}
-@keyframes ai-twinkle {
-  0%, 100% { transform: scale(1) rotate(0); }
-  50% { transform: scale(1.18) rotate(12deg); }
-}
+/* ── Cards lift on hover and press down on click ───────────────────────────
+   Transform and shadow only; off under reduced motion. */
 @media (prefers-reduced-motion: no-preference) {
-  .ai-launcher { animation: ai-flow 7s linear infinite, ai-glow 7s linear infinite; }
-  .ai-launcher svg { animation: ai-twinkle 2.6s ease-in-out infinite; }
-}
-@media (prefers-reduced-motion: no-preference) {
-  .hero-rise { animation: rise-in 0.7s cubic-bezier(0.16, 1, 0.3, 1) backwards; --rise: 26px; }
-  .orb-pop { animation: orb-pop 0.9s cubic-bezier(0.34, 1.4, 0.64, 1) 0.15s backwards; }
-  .chip-float {
-    animation: chip-in 0.8s cubic-bezier(0.16, 1, 0.3, 1) backwards, chip-bob 6s ease-in-out 1.6s infinite;
-  }
   .lift { transition: transform 220ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 220ms; }
   .lift:hover { transform: translateY(-6px); box-shadow: 0 24px 44px -24px rgb(20 19 43 / 0.35); }
   button:not(:disabled):active,
@@ -1450,12 +1365,6 @@ html.dark [data-exam-look][data-contrast="yellow"] .exam-answer {
   letter-spacing: -0.01em;
 }
 
-/* The Standard plan's slow lime glow on the pricing page */
-@keyframes standard-glow {
-  0%, 100% { box-shadow: 0 0 0 4px rgb(200 245 40), 0 28px 80px rgb(8 4 70 / 0.55), 0 0 40px rgb(200 245 40 / 0.18); }
-  50% { box-shadow: 0 0 0 4px rgb(200 245 40), 0 28px 80px rgb(8 4 70 / 0.55), 0 0 90px rgb(200 245 40 / 0.42); }
-}
-
 /* Blog post headings: leave room for the floating header when jumping to them from the outline. */
 .article h2[id],
 .article h3[id] {
@@ -1538,7 +1447,6 @@ html.tg-fullscreen .min-h-screen {
   --ma-text-2: #3b3b55;
   --ma-muted: #67677f;
   --ma-faint: #9a9ab5;
-  --ma-indigo: #4b3cf0;
   --ma-btn: #4b3cf0;
   --ma-soft: #eeecff;
   --ma-lilac: #4b3cf0;
@@ -1572,7 +1480,6 @@ html.tg-fullscreen .min-h-screen {
   --ma-text-2: #c9c9dc;
   --ma-muted: #9a9ab5;
   --ma-faint: #6b6b85;
-  --ma-indigo: #4b3cf0;
   --ma-btn: #7c6df5;
   --ma-soft: #26224a;
   --ma-lilac: #c4beff;

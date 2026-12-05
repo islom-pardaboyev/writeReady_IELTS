@@ -42,7 +42,7 @@ export function ModeMenu({
         <button
           type="button"
           className={cn(
-            "hidden items-center gap-1 rounded-md border px-3 py-1.5 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue-500 sm:inline-flex dark:border-neutral-700 dark:text-neutral-300 dark:hover:border-neutral-600 dark:hover:text-white",
+            "hidden items-center gap-1 rounded-md border px-3 py-1.5 text-xs transition-colors focus-ring-exam sm:inline-flex dark:border-neutral-700 dark:text-neutral-300 dark:hover:border-neutral-600 dark:hover:text-white",
             tone === "slate"
               ? "border-slate-200 text-slate-600 hover:border-slate-300 hover:text-slate-900"
               : "border-black/20 text-black/70 hover:border-black/40 hover:text-black",

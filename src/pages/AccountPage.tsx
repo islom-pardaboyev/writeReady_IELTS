@@ -233,7 +233,7 @@ export function AccountPage() {
             <button
               type="button"
               onClick={handleLogout}
-              className="flex h-[38px] cursor-pointer items-center gap-[6px] rounded-[10px] border border-ds-border bg-ds-surface px-[14px] font-[inherit] text-[13px] font-semibold text-ds-danger-text transition-colors hover:border-ds-danger focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-primary"
+              className="flex h-[38px] cursor-pointer items-center gap-[6px] rounded-[10px] border border-ds-border bg-ds-surface px-[14px] font-[inherit] text-[13px] font-semibold text-ds-danger-text transition-colors hover:border-ds-danger focus-ring-ds"
             >
               <LogOut className="size-[18px]" aria-hidden="true" />
               Sign out
@@ -308,7 +308,7 @@ export function AccountPage() {
                     type="button"
                     onClick={() => setSection(id)}
                     aria-current={on ? 'page' : undefined}
-                    className={`flex h-[40px] shrink-0 cursor-pointer items-center gap-[10px] rounded-[9px] border-0 px-[12px] text-left font-[inherit] text-[14px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-primary ${
+                    className={`flex h-[40px] shrink-0 cursor-pointer items-center gap-[10px] rounded-[9px] border-0 px-[12px] text-left font-[inherit] text-[14px] transition-colors focus-ring-ds ${
                       on ? 'bg-ds-primary-soft font-bold text-ds-primary-text' : 'bg-transparent font-medium text-ds-ink-2 hover:bg-ds-nav-hover'
                     } ${id === 'shortcuts' ? 'hidden pointer-fine:flex' : ''}`}
                   >
@@ -346,7 +346,7 @@ export function AccountPage() {
                         <button
                           type="submit"
                           disabled={savingName || nameInput.trim() === (user.displayName ?? '')}
-                          className="h-[40px] cursor-pointer rounded-[10px] border-0 bg-ds-primary px-[18px] font-[inherit] text-[14px] font-bold text-white transition-colors hover:bg-ds-primary-hover disabled:cursor-default disabled:bg-ds-send-off focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-primary focus-visible:ring-offset-2"
+                          className="h-[40px] cursor-pointer rounded-[10px] border-0 bg-ds-primary px-[18px] font-[inherit] text-[14px] font-bold text-white transition-colors hover:bg-ds-primary-hover disabled:cursor-default disabled:bg-ds-send-off focus-ring-ds focus-visible:ring-offset-2"
                         >
                           {savingName ? 'Saving…' : 'Save changes'}
                         </button>
@@ -395,7 +395,7 @@ export function AccountPage() {
                       <button
                         type="submit"
                         disabled={savingPassword || !currentPassword || !newPassword || !confirmPassword}
-                        className="h-[40px] self-start cursor-pointer rounded-[10px] border-0 bg-ds-primary px-[18px] font-[inherit] text-[14px] font-bold text-white transition-colors hover:bg-ds-primary-hover disabled:cursor-default disabled:bg-ds-send-off focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-primary focus-visible:ring-offset-2"
+                        className="h-[40px] self-start cursor-pointer rounded-[10px] border-0 bg-ds-primary px-[18px] font-[inherit] text-[14px] font-bold text-white transition-colors hover:bg-ds-primary-hover disabled:cursor-default disabled:bg-ds-send-off focus-ring-ds focus-visible:ring-offset-2"
                       >
                         {savingPassword ? 'Updating…' : 'Update password'}
                       </button>

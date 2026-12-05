@@ -78,7 +78,7 @@ export function SentenceFix() {
             type="button"
             aria-pressed={n === pick}
             onClick={() => setPick(n)}
-            className={`cursor-pointer rounded-full border-0 px-3 py-1.5 text-[12.5px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-primary ${
+            className={`cursor-pointer rounded-full border-0 px-3 py-1.5 text-[12.5px] font-bold transition-colors focus-ring-ds ${
               n === pick ? 'bg-field-lilac text-field-ink' : 'bg-ds-chip text-ds-muted hover:text-ds-ink'
             }`}
           >
