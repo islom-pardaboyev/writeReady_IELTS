@@ -5,7 +5,7 @@ import { continueBroadcasts } from '../broadcast.js';
 import { cronAllowed } from '../cronAuth.js';
 
 /**
- * The Telegram bot's hourly job: the daily practice question, the "your free check is
+ * The Telegram bot's hourly job: the daily practice question, the "your free report is
  * back" messages, removing links that expired unopened, bringing Telegram's
  * command menu up to date after a deploy (syncBotProfile), and finishing an
  * admin post that paused (continueBroadcasts).

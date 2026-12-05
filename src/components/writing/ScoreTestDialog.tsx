@@ -32,7 +32,7 @@ function criteriaFor(taskType: TestTaskType): [Criterion, string][] {
 
 /**
  * The admin's score test (src/lib/scoreTest.ts): marks the essays with the
- * same score-only prompt a free report uses and shows the bands, nothing
+ * same marking a student's report gets and shows the bands, nothing
  * else. Opens over the writing page, so the essay stays where it was.
  */
 export function ScoreTestDialog({

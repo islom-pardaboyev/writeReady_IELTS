@@ -139,7 +139,7 @@ export function PrivacyPolicyPage() {
       <ul>
         <li>To give you an account and keep you signed in.</li>
         <li>To produce your feedback and keep your history of reports.</li>
-        <li>To count your monthly or weekly allowance so plans work.</li>
+        <li>To count your report allowance so plans work.</li>
         <li>To take payment for a plan and to activate it.</li>
         <li>To fix crashes and answer the questions you send us.</li>
         <li>To show a learning centre how its own students are doing, if a centre enrolled you.</li>

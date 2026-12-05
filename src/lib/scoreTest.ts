@@ -73,7 +73,7 @@ export interface ScoreTestResult {
   reasons: Partial<Record<Criterion, string>>;
 }
 
-/** Marks one essay with the score-only prompt. Throws with a message the page can show. */
+/** Marks one essay and returns only its scores. Throws with a message the page can show. */
 export async function requestScoreTest(opts: {
   idToken: string;
   taskType: TestTaskType;

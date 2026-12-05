@@ -5,7 +5,7 @@ import type { Plan } from '../types';
  * the admin panel and the learning-center calculator can never drift apart.
  *
  * The api/ routes run as separate Vercel functions and cannot import from
- * src/ (see src/lib/weeklyFree.ts), so api/_lib/shared.ts keeps its own copy
+ * src/, so api/_lib/shared.ts keeps its own copy
  * of these numbers. Change them here and there together.
  *
  * The marketing copy on src/pages/PricingPage.tsx also spells the prices out
@@ -40,7 +40,7 @@ export const PLAN_INFO: Record<Plan, PlanInfo> = {
  */
 export function pdfHistoryLimit(plan: Plan): number {
   if (plan === 'premium' || plan === 'forever') return 10;
-  return plan === 'free' ? 0 : 3;
+  return plan === 'free' ? 1 : 3;
 }
 
 /** Every plan but Free. `plan` must already be the effective one (see effectivePlan). */
@@ -96,7 +96,7 @@ export const customPriceFor = (analyses: number): number =>
  * Report packs: a one-time purchase of full AI reports that never expire and
  * need no subscription. An admin adds the bought reports to the student's
  * `bonusAnalyses` after the card transfer (UsersSection), so they are spent
- * the way any bonus is: before the weekly free report, and after a paid
+ * the way any bonus is: before the free report, and after a paid
  * plan's month runs out (api/pre-check.ts). Priced above the monthly plans per
  * report on purpose, so the plans stay the better deal for steady writers.
  */
@@ -155,7 +155,7 @@ export function effectivePlan(data: {
   const expiresAt = typeof data.expiresAt === 'string' ? data.expiresAt : '';
   if (planExpired(plan, expiresAt)) return 'free';
   // A Customizable plan without a valid number falls back to free, never to a
-  // paid plan with no reports, so the student keeps the weekly free report.
+  // paid plan with no reports, so the student keeps the free report.
   // resolvePaidStatus() in api/_lib/shared.ts applies the same rule.
   if (plan === 'custom' && customAnalysesOf(data) === null) return 'free';
   return plan;
@@ -163,7 +163,7 @@ export function effectivePlan(data: {
 
 /**
  * Reports a month the stored fields grant right now: 0 for free (they use the
- * weekly allowance instead). Takes the whole user doc, because a Customizable
+ * free report instead). Takes the whole user doc, because a Customizable
  * plan's number is stored on the student, not in PLAN_INFO.
  */
 export function monthlyLimitOf(data: Parameters<typeof effectivePlan>[0]): number {

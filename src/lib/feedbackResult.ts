@@ -1,5 +1,5 @@
-import type { CategoryFeedback, EnhancedFeedbackCategories, EnhancedFeedbackResult, GrammarPoint, OwnVoiceTip, TopicCollocation } from "@/types";
-import { CRITERIA, liftReportFields, normalizeScores } from "@shared/bandScore";
+import type { CategoryFeedback, EnhancedFeedbackCategories, EnhancedFeedbackResult, GrammarPoint, OwnVoiceTip, TopicCollocation } from "../types/index.js";
+import { CRITERIA, liftReportFields, normalizeScores } from "../../api/_lib/bandScore.js";
 
 // The model's report JSON turned into what the feedback page and its PDF
 // show. Shared by src/pages/FeedbackPage.tsx and the dashboard's PDF download.

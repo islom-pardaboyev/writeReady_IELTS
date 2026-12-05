@@ -371,7 +371,7 @@ export function JoinPage() {
     full: {
       icon: Users, tone: 'amber', title: `${center} has no free places`,
       lead: 'All of its student places are taken. Ask your teacher to free one, then open the link again.',
-      extra: <Notice tone="info" className="mt-4">Until then WriteReady stays free: <span className="font-mono">1</span> AI report every week.</Notice>,
+      extra: <Notice tone="info" className="mt-4">Until then WriteReady stays free: <span className="font-mono">1</span> full AI report every <span className="font-mono">30</span> days.</Notice>,
     },
     contract: {
       icon: Ban, tone: 'red', title: `${center}'s contract has ended`,

@@ -1,11 +1,11 @@
 # WriteReady IELTS
 
-> WriteReady IELTS is an IELTS Writing practice site for students in Uzbekistan. A student writes a Task 1 or Task 2 answer on a screen like the computer-based exam and gets an estimated band for each of the four official IELTS Writing criteria. Paid reports add sentence-by-sentence corrections, vocabulary with Uzbek meanings, grammar points and a model answer. Feedback is in Uzbek and English. One report a week is free; paid plans start at 19,000 UZS a month.
+> WriteReady IELTS is an IELTS Writing practice site for students in Uzbekistan. A student writes a Task 1 or Task 2 answer on a screen like the computer-based exam and gets an estimated band for each of the four official IELTS Writing criteria. Every report adds sentence-by-sentence corrections, vocabulary with Uzbek meanings, grammar points and a model answer. Feedback is in Uzbek and English. One full report every 30 days is free; paid plans start at 19,000 UZS a month.
 
 ## Pages
 
 - [Home](https://www.writeready.uz/): what WriteReady does and how to start a free mock exam.
-- [Pricing](https://www.writeready.uz/pricing): Free (1 report a week, the four band scores), Basic 19,000 UZS a month for 5 full reports, Standard 29,000 UZS for 12, Premium 39,000 UZS for 20. Paid one month at a time; nothing renews automatically.
+- [Pricing](https://www.writeready.uz/pricing): Free (1 full report every 30 days), Basic 19,000 UZS a month for 5 full reports, Standard 29,000 UZS for 12, Premium 39,000 UZS for 20. Paid one month at a time; nothing renews automatically.
 - [FAQ](https://www.writeready.uz/faq): how the AI band scores work, what the feedback covers, plans and payment, Human Check, privacy.
 - [Sample feedback report](https://www.writeready.uz/sample-report): a full report on a sample Task 2 essay.
 - [Sample answers](https://www.writeready.uz/questions): Band 7+ Task 1 and Task 2 answers to real exam questions, with outlines, vocabulary in Uzbek and grammar notes.

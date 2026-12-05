@@ -215,7 +215,7 @@ interface BotStudent {
   checks: number;
   freeReady: boolean;
   nextFreeAt: number | null;
-  freeRule: "two-weeks" | "weekly-site" | "weekly-plan";
+  freeRule: "bot" | "site" | "plan";
   extraChecks: number;
   invitesThisMonth: number;
   invited: boolean;
@@ -230,9 +230,9 @@ type StudentFilter = "all" | "connected" | "not-connected" | "word" | "blocked";
 
 const shortDate = (ms: number) => new Date(ms).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 const FREE_RULE: Record<BotStudent["freeRule"], string> = {
-  "two-weeks": "1 every 2 weeks",
-  "weekly-site": "1 a week, shared with the site",
-  "weekly-plan": "1 a week, on top of the plan",
+  bot: "1 every 30 days",
+  site: "1 every 30 days, shared with the site",
+  plan: "Uses the plan's reports",
 };
 
 const STUDENT_COLS = "grid-cols-[minmax(0,1.3fr)_minmax(0,1.4fr)_130px_110px_120px_40px]";
@@ -317,7 +317,7 @@ function StudentDrawer({ student, onClose }: { student: BotStudent | null; onClo
             </Detail>
             {s.connected && <Detail label="Plan">{s.plan ? `${s.plan} plan` : "Free plan"}</Detail>}
             <Detail label="Essays checked in the bot"><span className="tabular-nums">{num(s.checks)}</span></Detail>
-            <Detail label="Free check">
+            <Detail label={s.freeRule === "plan" ? "Report" : "Free report"}>
               {s.freeReady ? <span className="font-medium text-[var(--ad-ok)]">Ready</span> : `Next ${s.nextFreeAt ? shortDate(s.nextFreeAt) : "—"}`}
               <span className="block text-xs text-[var(--ad-faint)]">{FREE_RULE[s.freeRule]}</span>
               {s.extraChecks > 0 && <span className="block text-xs text-[var(--ad-faint)]">+{s.extraChecks} extra from invites</span>}
@@ -329,7 +329,7 @@ function StudentDrawer({ student, onClose }: { student: BotStudent | null; onClo
               </Detail>
             )}
             <Detail label="Daily practice">{s.wordHour === null ? "Off" : `${String(s.wordHour).padStart(2, "0")}:00`}</Detail>
-            <Detail label="Free check back message">{s.reminders ? "On" : "Off"}</Detail>
+            <Detail label="Free report back message">{s.reminders ? "On" : "Off"}</Detail>
             <Detail label="Your posts">{s.announcements ? "On" : "Off (pressed Stop)"}</Detail>
             <Detail label="Joined">{s.joinedAt ? timeAgo(new Date(s.joinedAt)) : "—"}</Detail>
             <Detail label="Last active">{s.lastSeenAt ? timeAgo(new Date(s.lastSeenAt)) : "—"}</Detail>
@@ -789,7 +789,7 @@ export function TelegramBotSection({ registerRefresh, intent, clearIntent }: Sec
               invert
               title="Essay checks in the bot"
               label="Let students check essays in the bot"
-              description="When off, students are told checks are paused. Their free checks are kept. Daily practice and posts keep working."
+              description="When off, students are told checks are paused. Their free reports are kept. Daily practice and posts keep working."
               meta="Takes effect within a minute."
             />
           </SettingCard>

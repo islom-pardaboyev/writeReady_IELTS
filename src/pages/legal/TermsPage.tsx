@@ -77,8 +77,8 @@ export function TermsPage() {
 
       <h2 id="plans">6. Plans and what they include</h2>
       <p>
-        The free plan gives one AI feedback report each calendar week. Paid plans give a fixed number of AI reports each
-        month. The exact number for each plan is shown on the <Link to="/pricing">Pricing</Link> page. Allowances do
+        The free plan gives one AI feedback report every 30 days, counted from the day you used the last one. Paid plans
+        give a fixed number of AI reports each month. The exact number for each plan is shown on the <Link to="/pricing">Pricing</Link> page. Allowances do
         not roll over: an unused report does not move to next month.
       </p>
       <p>
@@ -108,8 +108,8 @@ export function TermsPage() {
         away.
       </p>
       <p>
-        The free plan gives one report a week, so you can try the AI feedback and see whether it suits you before you
-        pay anything.
+        The free plan gives one full report every 30 days, so you can try the AI feedback and see whether it suits you
+        before you pay anything.
       </p>
 
       <h2 id="human-check">9. Human Check</h2>

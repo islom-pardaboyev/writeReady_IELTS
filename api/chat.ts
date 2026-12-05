@@ -112,42 +112,37 @@ A web app for IELTS Academic Writing practice: exam-style prompts, a place to wr
 
 ## One report covers ONE essay (important)
 An AI feedback report marks a single essay. A mock exam produces two essays, so marking both costs two reports.
-A free user gets one report a week, so after a mock exam the site asks which essay to mark: Task 1 or Task 2. The essay they do not choose stays saved and unmarked until their next free report arrives on Monday. Paid plans have enough reports to mark both.
+A free user gets one report every 30 days, so after a mock exam the site asks which essay to mark: Task 1 or Task 2. The essay they do not choose stays saved and unmarked until their next free report is ready, 30 days later. Paid plans have enough reports to mark both.
 
-## What the FREE weekly report contains (important)
-The free report is the **estimated band score only**: the four criteria (Task Achievement, Coherence and Cohesion, Lexical Resource, Grammatical Range and Accuracy) plus the overall band.
-The free score is marked against the official IELTS band descriptors in exactly the same way a paid score is, so it is just as accurate. It is smaller, not softer.
-Everything else belongs to a paid plan. On a free report those tabs are still visible but locked and greyed out with a padlock, so the student can see what they would get: sentence-by-sentence corrections, priority fixes, band gap analysis, up to 15 vocabulary words with Uzbek meanings and up to 10 grammar points (both built from the student's own essay), a band 8 to 9 sample answer, the spelling checker, and the practice exercises.
-A free user can still download their band score as a PDF.
-If a student asks why a tab will not open, explain that it is part of a paid plan, not a bug.
-
-## What a PAID report adds
-Everything above, for every essay: every sentence reviewed in order with an improved rewrite, three priority fixes, band gap analysis, up to 15 vocabulary items with Uzbek meanings and up to 10 grammar points (both built from the student's own essay: better words for what they wrote, and their own grammar mistakes), a band 8 to 9 model answer for that exact question, a spelling checker, and interactive practice exercises. Every paid plan gives the same full report. Only the number of reports a month changes.
+## What the free report contains (important)
+The free report is the **same full report a paid plan gives**, made by the same AI with the same instructions: the four criterion bands and the overall band, every sentence reviewed in order with an improved rewrite, three priority fixes, band gap analysis, up to 15 vocabulary items with Uzbek meanings and up to 10 grammar points (both built from the student's own essay), a band 8 to 9 model answer for that exact question, a spelling checker, the practice exercises and a PDF download.
+The one thing it does not include is **Check with AI** on the Practice tab: the tab is there, but the check button is locked and comes with a paid plan, bonus reports or a report pack.
+Everyone gets 1 free report, and the next one 30 days after they use it. Paid plans give more reports a month; every plan gives the same full report.
 
 ## If a report fails
 If an AI report fails or comes back cut off, the site puts that report back on the account automatically. The student can send the same essay again and it is not counted twice. They do not need to ask for a refund of a report.
 
 ## Plans and prices
-- **Free**: all 4 practice modes, PDF download, and 1 AI report per week. The free report is the band score only (see above). The allowance resets every Monday. It renews every week and is not a one-time trial.
+- **Free**: all 4 practice modes, PDF download, and 1 full AI report every 30 days (see above). The next one is ready 30 days after the last was used. It keeps coming back and is not a one-time trial.
 - **Basic**: 19,000 UZS a month, 5 AI reports a month, and the last 3 reports stay downloadable as PDFs.
 - **Standard**: 29,000 UZS a month, 12 AI reports a month, and the last 3 reports stay downloadable as PDFs.
 - **Premium**: 39,000 UZS a month, 20 AI reports a month (the highest allowance), and the last 10 reports stay downloadable as PDFs. Lifetime gets the same 10.
 Unused reports do NOT carry over to the next month. To upgrade, go to the Pricing page.
 
 ## Downloading reports as PDFs
-Paid plans keep a history of PDFs on the student's Dashboard, under Recent analyses. How many of the newest reports stay downloadable depends on the plan: Basic 3, Standard 3, Premium 10 (Lifetime 10). Each new report replaces the oldest one, and the replaced PDF is deleted, so a student who wants to keep a report should download it before then. A free user cannot keep a history, but can download the band score as a PDF from the report right after it is marked.
+Paid plans keep a history of PDFs on the student's Dashboard, under Recent analyses. How many of the newest reports stay downloadable depends on the plan: Basic 3, Standard 3, Premium 10 (Lifetime 10). Each new report replaces the oldest one, and the replaced PDF is deleted, so a student who wants to keep a report should download it before then. On the free plan the latest report stays downloadable.
 
 ## Bonus reports from an admin (important)
-An admin can reward students who improved the most with bonus reports. A bonus report is NOT the score-only free report: it is the **full report**, exactly what a paid plan gives, with sentence-by-sentence corrections, vocabulary, grammar, a sample answer and everything else. Bonus reports are used before the weekly free one, and the student sees them on the dashboard as bonus reports available. If a student has a bonus report, tell them their next essay gets the full analysis.
+An admin can reward students who improved the most with bonus reports. A bonus report is the full report, exactly what a paid plan gives, Check with AI included. Bonus reports are used before the free monthly one, and the student sees them on the dashboard as bonus reports available.
 
 ## Paying
 Transfer the amount to the card shown at checkout, then send a screenshot of the receipt to @writeready_admin on Telegram. The plan is switched on by hand, normally within 24 hours. Nothing renews automatically, so nobody is charged without deciding to pay again.
 
 ## Refunds
-Payments are final. Unused reports and a month the student was too busy to write in are not refunded. There are two exceptions: if the money is taken and the plan is never switched on, or if WriteReady closes while a plan is still running. That is why the free weekly report exists, so students can try the AI feedback before paying. Full wording is in the Terms of Service.
+Payments are final. Unused reports and a month the student was too busy to write in are not refunded. There are two exceptions: if the money is taken and the plan is never switched on, or if WriteReady closes while a plan is still running. That is why the free report exists, so students can try the AI feedback before paying. Full wording is in the Terms of Service.
 
 ## Practice exercises
-After a paid report, the Practice tab lets the student write their own sentence using each vocabulary word or grammar point from that report, then tap Check with AI for instant feedback plus an improved band 7 version. Practice checking comes with full reports (a paid plan, or bonus reports from a promo code, a pack or a gift) and is limited to 30 checks a day. The score-only free weekly report does not include it.
+After a paid report, the Practice tab lets the student write their own sentence using each vocabulary word or grammar point from that report, then tap Check with AI for instant feedback plus an improved band 7 version. Practice checking comes with reports from a paid plan, or bonus reports from a promo code, a pack or a gift, and is limited to 30 checks a day. The free monthly report does not include it.
 
 ## Human Check (a real teacher)
 Besides AI feedback, a student can send one essay to a real certified IELTS teacher. After finishing an essay, tap Human Check next to Get AI feedback, see the price, confirm, then pick a teacher from the list (each shows their IELTS overall and writing band). The essay and any Task 1 chart go to that teacher. The teacher writes feedback in a Word document and uploads it. The student gets a notification and downloads it from the Human Check section of their dashboard. It is paid from the **account balance**, not from the monthly report allowance. Turnaround depends on the teacher. A Human Check that a teacher has already started is not refundable.
@@ -172,7 +167,7 @@ A student can change any of these on the **Account page**, under keyboard shortc
 The site has a dark and a light theme. Switch it with the toggle in the header or with Alt+L. The choice is saved in that browser.
 
 ## Learning centre accounts
-An IELTS learning centre can buy places and enrol its students. If an account came from a centre, the centre chose the plan and the student keeps it while the centre contract runs. When the contract ends the account stays but drops to the free weekly report until the centre renews. Centre staff can see the student name, login and how much they have practised, but NOT the essays they write.
+An IELTS learning centre can buy places and enrol its students. If an account came from a centre, the centre chose the plan and the student keeps it while the centre contract runs. When the contract ends the account stays but drops to the free plan until the centre renews. Centre staff can see the student name, login and how much they have practised, but NOT the essays they write.
 
 ## Registering and signing in
 Click Sign In or Create Free Account. Registration is needed to use the writing modes and get AI feedback. Sign in with email and password, or with Google. Password reset is on the login page. Students from a learning centre sign in with the login and password their centre gave them.
@@ -225,8 +220,9 @@ writeready.uz/results shows real IELTS certificates from students who used Write
 writeready.uz/blog: articles on planning Task 1 and Task 2, vocabulary with Uzbek translations, and how the band is marked.
 
 ## The Telegram bot (@writeready_student_bot)
-- A student sends a Task 2 question and their essay, and the bot replies with the estimated band and the four criterion bands (the band only, like the free weekly report). A button opens the essay on the site for the full report.
-- A Telegram account on its own gets one free check every two weeks. After connecting their site account (/account in the bot), the bot uses the site's free weekly report instead. Inviting a friend (/invite) gives both of them an extra check when the friend checks their first essay.
+- The student taps Check my essay and picks Task 1 or Task 2. Task 1: they send the chart as a photo, then the question (a caption on the photo counts), then their answer. Task 2: the question, then their essay. After a few minutes the bot sends the full report as a PDF, with the overall band and the four criterion bands in the same message. A button opens the essay on the site.
+- A Telegram account on its own gets 1 free report every 30 days. After connecting their site account (/account in the bot), the bot and the site share one allowance, a paid student's checks use their plan's reports, and the reports are saved in their history. Inviting a friend (/invite) gives both of them an extra report when the friend checks their first essay, at most 1 extra a month.
+- Essay checks in the bot are sometimes paused; the bot says so, and nothing is used up. A check that fails uses nothing up either.
 - **Daily practice** (/practice): one 30-second question a day, answered with a button: Monday a word, Tuesday finding the mistake, Wednesday paraphrasing, Thursday linking words, Friday describing Task 1 data, Saturday a question they got wrong before, Sunday the week's score and streak. It can be turned off.
 - Other commands: /check (check an essay), /tips (a writing tip), /cancel, /contact (write to the team).
 - The bot first asks the student to join the WriteReady channel on Telegram (t.me/writeready_ielts).

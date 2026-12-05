@@ -20,11 +20,11 @@ import type Anthropic from '@anthropic-ai/sdk';
 const AI_USAGE_SHARDS = 10;
 const AI_CALL_KEEP_DAYS = 90;
 
-// 'report_free' is the free weekly score-only report; 'report_paid' is the full
-// report (paid plan or admin bonus). Days before this split kept both under
+// 'report_free' is the free report; 'report_paid' a plan or bonus report;
+// 'report_bot' one written in the Telegram bot. Days before this split kept both under
 // the old `report` feature, which the admin panel still shows as "before split".
 // 'assistant' is the "Ask AI" chat (api/chat.ts).
-export type AiFeature = 'report_free' | 'report_paid' | 'score_test' | 'assistant';
+export type AiFeature = 'report_free' | 'report_paid' | 'report_bot' | 'score_test' | 'assistant';
 
 /**
  * US dollars per million tokens: fresh input, cache read, cache write (5 min),

@@ -45,7 +45,7 @@ export const REPORT_STEPS: readonly ReportStep[] = [
   { key: "grammar", label: "Preparing grammar points", short: "Grammar", detail: "Collecting your repeat mistakes and structures to add." },
 ];
 
-/** The free weekly report is the score only: it stops once the bands are written. */
+/** A score-only report (an older free one) stops once the bands are written. */
 export const SCORE_ONLY_STEPS: readonly ReportStep[] = REPORT_STEPS.slice(0, 2);
 
 // About how many characters of JSON each step takes. A full report is around

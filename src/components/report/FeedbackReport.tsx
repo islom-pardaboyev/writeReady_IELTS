@@ -93,7 +93,7 @@ function Vote({ id }: { id: string }) {
 }
 
 export function FeedbackReport({
-  feedback, essay, question, task1, fixesKey, stateKey, compare, ratingId, freeCard, notices, onCheckWord, sample,
+  feedback, essay, question, task1, fixesKey, stateKey, compare, ratingId, freeCard, notices, onCheckWord, canCheckWords = true, sample,
 }: {
   feedback: EnhancedFeedbackResult;
   essay: string;
@@ -110,6 +110,8 @@ export function FeedbackReport({
   /** Shown between the score row and the tabs. */
   notices?: ReactNode;
   onCheckWord: (word: string, sentence: string, example: string) => Promise<WordCheck>;
+  /** False locks "Check with AI" in the Practice tab. */
+  canCheckWords?: boolean;
   /** The public example report: no spelling check over the network, no helpfulness vote. */
   sample?: boolean;
 }) {
@@ -441,6 +443,7 @@ export function FeedbackReport({
           onSent={(i, v) => { setSent((s) => ({ ...s, [i]: v })); setChecks((c) => ({ ...c, [i]: null })); }}
           checks={checks}
           onCheck={(i) => void checkWord(i)}
+          canCheck={canCheckWords}
           ex={ex}
           onToggleEx={(i) => setEx((e) => ({ ...e, [i]: !e[i] }))}
         />

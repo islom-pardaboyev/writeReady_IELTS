@@ -1,3 +1,5 @@
+import { Lock } from 'lucide-react';
+import { Link } from 'react-router';
 import { CARD, FOCUS, OUTLINE_BTN, SectionHead } from './ui';
 import type { QuizItem } from './model';
 
@@ -34,7 +36,7 @@ function SummaryTile({ letter, label, value, tone }: { letter: string; label: st
 
 export function PracticeTab({
   quiz, answers, onAnswer, onResetQuiz,
-  words, sent, onSent, checks, onCheck, ex, onToggleEx,
+  words, sent, onSent, checks, onCheck, canCheck, ex, onToggleEx,
 }: {
   quiz: QuizItem[];
   answers: Record<number, number>;
@@ -45,6 +47,8 @@ export function PracticeTab({
   onSent: (i: number, text: string) => void;
   checks: Record<number, WordCheck | null>;
   onCheck: (i: number) => void;
+  /** False on a free report: checking a sentence with AI comes with paid and bonus reports. */
+  canCheck: boolean;
   ex: Record<number, boolean>;
   onToggleEx: (i: number) => void;
 }) {
@@ -178,13 +182,19 @@ export function PracticeTab({
                 <button
                   type="button"
                   onClick={() => onCheck(i)}
-                  disabled={empty || loading}
-                  className={`h-[38px] whitespace-nowrap rounded-[10px] border-0 px-4 font-[inherit] text-[14px] font-semibold transition-colors ${FOCUS} ${
-                    empty ? 'cursor-not-allowed bg-ds-track text-ds-faint' : 'bg-ds-primary text-white hover:bg-ds-primary-hover'
-                  } ${loading ? 'cursor-not-allowed opacity-70' : 'cursor-pointer'}`}
+                  disabled={!canCheck || empty || loading}
+                  className={`flex h-[38px] items-center gap-1.5 whitespace-nowrap rounded-[10px] border-0 px-4 font-[inherit] text-[14px] font-semibold transition-colors ${FOCUS} ${
+                    !canCheck || empty ? 'cursor-not-allowed bg-ds-track text-ds-faint' : 'bg-ds-primary text-white hover:bg-ds-primary-hover'
+                  } ${loading ? 'cursor-not-allowed opacity-70' : canCheck && !empty ? 'cursor-pointer' : ''}`}
                 >
+                  {!canCheck && <Lock className="size-3.5" aria-hidden="true" />}
                   {loading ? 'Checking…' : 'Check with AI'}
                 </button>
+                {!canCheck && (
+                  <Link to="/pricing" className={`rounded text-[13px] font-semibold text-ds-primary hover:underline ${FOCUS}`}>
+                    Comes with paid plans
+                  </Link>
+                )}
                 {w.example && (
                   <button
                     type="button"

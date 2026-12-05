@@ -13,7 +13,7 @@ export { goalOf } from './studentBot.js';
  *
  *  1. The exam countdown: the student's goal (band + exam date), read from
  *     the site account when connected, else kept on the bot record.
- *  2. Practice from the student's own essays: the sentences a full (paid)
+ *  2. Practice from the student's own essays: the sentences a full
  *     report corrected, kept per account and asked back in the Mini App.
  *  3. "Your report is ready" in the bot chat once a report is saved.
  *  4. The signed story card the Mini App shares to Telegram Stories.
@@ -182,8 +182,6 @@ export async function notifyReportReady(
     ];
     if (r.tier === 'full' && r.practiceAdded > 0) {
       lines.push('', `🔁 ${r.practiceAdded} of your sentences are now in <b>My mistakes</b> in the app. Fix them there before your next essay.`);
-    } else if (r.tier !== 'full') {
-      lines.push('', 'The free report shows your bands. A paid plan marks every sentence and turns your mistakes into practice here.');
     }
     await tg('sendMessage', {
       chat_id: user.chatId,

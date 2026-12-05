@@ -11,7 +11,7 @@ import type { TaskType } from './savedReports.js';
  *                               question sealed together.
  *
  * Premium and Lifetime keep the newest 10, every other paid plan the newest 3,
- * Free none. Saving a new report deletes the ones past the limit, so a
+ * Free the newest 1. Saving a new report deletes the ones past the limit, so a
  * student's archive never grows beyond it. A plan that shrinks is trimmed the
  * next time the dashboard lists the archive.
  *
@@ -28,7 +28,7 @@ const ARCHIVE = 'report_archive';
  */
 export function pdfHistoryLimit(plan: string): number {
   if (plan === 'premium' || plan === 'forever') return 10;
-  return plan === 'free' ? 0 : 3;
+  return plan === 'free' ? 1 : 3;
 }
 
 /** A chart that rides inside the document. Stored prompt charts are referenced by id instead. */

@@ -18,7 +18,8 @@ import type { EnhancedFeedbackResult } from '../types';
 import { CRITERIA, extractJson, reportBand } from '@shared/bandScore';
 import { layoutTask2 } from '@shared/questionLayout';
 import { toFeedbackResult, withRealQuotes } from '../lib/feedbackResult';
-import { hasFreeReportThisWeek } from '../lib/weeklyFree';
+import { FREE_EVERY_DAYS, freeReportBackOn, hasFreeReport } from '../lib/freeAllowance';
+import { canCheckPractice } from '../lib/reportAccess';
 import { isPaidPlan } from '../lib/plans';
 import { loadFeedbackPdf } from '../lib/pdfLoad';
 import { autoSendPdf } from '../lib/autoSendPdf';
@@ -69,17 +70,20 @@ function categorizeIssue(issue: string): string | null {
 
 
 /**
- * The free plan gives one AI report a week. A mock exam gives the student two
- * essays. This is where those two facts meet, so it does two jobs: before
+ * The free plan gives one AI report every 30 days. A mock exam gives the
+ * student two essays. This is where those two facts meet, so it does two jobs: before
  * anything is spent it asks which essay to mark, and afterwards it says where
  * the report went instead of leaving an empty panel behind.
  */
 function FreeTaskGate({
   hasCredit,
+  backOn,
   markedTask,
   onChoose,
 }: {
   hasCredit: boolean;
+  /** The day the next free report is ready, "" when it is ready now. */
+  backOn: string;
   markedTask: TaskKey | null;
   onChoose: (task: TaskKey) => void;
 }) {
@@ -93,9 +97,9 @@ function FreeTaskGate({
         </span>
         <h2 className="font-display text-xl font-extrabold text-[var(--text-primary)]">Which essay should we mark?</h2>
         <p className="mt-2 max-w-prose text-base leading-relaxed text-[var(--text-secondary)]">
-          You wrote two essays, and the free plan includes <strong className="text-[var(--text-primary)]">one AI
-          report a week</strong>. Pick the essay you want marked. The other one stays saved and unmarked, and your
-          next free report arrives on Monday.
+          You wrote two essays, and the free plan includes <strong className="text-[var(--text-primary)]">one full AI
+          report every {FREE_EVERY_DAYS} days</strong>. Pick the essay you want marked. The other one stays saved and
+          unmarked until your next free report.
         </p>
         <div className="mt-6 flex flex-wrap gap-3">
           {(['task1', 'task2'] as const).map((t) => (
@@ -122,9 +126,9 @@ function FreeTaskGate({
       </span>
       <h2 className="font-display text-xl font-extrabold text-[var(--text-primary)]">This essay is not marked</h2>
       <p className="mt-2 max-w-prose text-base leading-relaxed text-[var(--text-secondary)]">
-        The free plan includes one AI report a week
-        {markedTask ? <>, and this week&rsquo;s went to <strong className="text-[var(--text-primary)]">{label(markedTask)}</strong></> : null}
-        . Your essay is saved, so you can mark it once your next free report arrives on Monday.
+        The free plan includes one full AI report every {FREE_EVERY_DAYS} days
+        {markedTask ? <>, and this one went to <strong className="text-[var(--text-primary)]">{label(markedTask)}</strong></> : null}
+        . Your essay is saved, so you can mark it once your next free report {backOn ? `is ready on ${backOn}` : 'arrives'}.
       </p>
       <div className="mt-6 flex flex-wrap gap-3">
         <Link to="/pricing">
@@ -306,7 +310,7 @@ export function FeedbackPage() {
 
   // Reports generated earlier in this browser session are in sessionStorage.
   // Restore them on mount, so reloading the page shows the report again rather
-  // than the gate below, and so markedTask knows which essay a free weekly
+  // than the gate below, and so markedTask knows which essay a free
   // report was already spent on.
   useEffect(() => {
     if (!id) return;
@@ -363,14 +367,14 @@ export function FeedbackPage() {
   isProRef.current = isPro;
   // Reports on their way to the bot chat by themselves.
   const [autoSending, setAutoSending] = useState(0);
-  // Free-plan users get 1 AI feedback report per week (or an admin-granted
+  // Free-plan users get 1 AI feedback report every 30 days (or an admin-granted
   // bonus report) — they can request feedback just like paid users as long
   // as they haven't used it yet. pre-check.ts is the source of truth for
   // whether the attempt actually succeeds.
-  const hasFreeCredit = (profile?.bonusAnalyses ?? 0) > 0 || hasFreeReportThisWeek(profile?.freeUsage);
+  const hasFreeCredit = (profile?.bonusAnalyses ?? 0) > 0 || hasFreeReport(profile?.freeUsage);
   const canGetFeedback = isPro || hasFreeCredit;
 
-  // A mock exam is two essays; a free plan is one report a week. Loading
+  // A mock exam is two essays; a free plan is one report a month. Loading
   // automatically would spend that report on whichever task happened to be
   // selected, so free plans choose the essay themselves and the other one
   // stays unmarked. Paid plans have reports to spare, so they load straight in.
@@ -393,7 +397,7 @@ export function FeedbackPage() {
   };
 
   // `task` is passed explicitly when the student chooses which essay to spend
-  // their free weekly report on: setSelectedTask would not have applied yet,
+  // their free report on: setSelectedTask would not have applied yet,
   // so reading selectedTask here would mark the wrong essay.
   // `fresh` asks the server again instead of reusing this tab's copy: used to
   // turn a score-only report into the full one once the student can get it.
@@ -466,8 +470,8 @@ export function FeedbackPage() {
       }
       const { token: preCheckToken, limited: limitedReport, saved } = await preRes.json() as {
         token?: string;
-        /** True only for the automatic weekly free report. An admin-granted
-         *  bonus is a reward and buys the same full report a paid plan does. */
+        /** Always false now: every report is full. Older servers sent true
+         *  for the free score-only report. */
         limited?: boolean;
         saved?: SavedReport | null;
       };
@@ -475,7 +479,7 @@ export function FeedbackPage() {
         // Asked for the full report but handed the score-only one back: the
         // server had no full report it could charge for.
         if (fresh && saved.tier === 'limited') {
-          throw new Error('You have no full reports left right now, so this essay keeps its score-only report. Your allowance renews when your plan starts its next month.');
+          throw new Error('You have no reports left right now, so this essay keeps its score-only report. Try again when your next report is ready.');
         }
         const reopened = fromSaved(saved, taskType);
         if (!reopened) throw new Error('Your saved report could not be opened. Please try again.');
@@ -485,7 +489,7 @@ export function FeedbackPage() {
         return;
       }
 
-      // The free weekly report is the bands only: its loader has two steps, not seven.
+      // A score-only report has a two-step loader, not seven.
       if (limitedReport === true) setAnalysis((p) => ({ ...p, [taskKey]: emptyProgress(true) }));
 
       // Step 2: feedback — token check + Claude stream
@@ -732,13 +736,12 @@ export function FeedbackPage() {
                 <Lock className="w-6 h-6" />
               </div>
               <h2 className="text-2xl font-bold mb-3">
-                You&rsquo;ve used your free report this week
+                You&rsquo;ve used your free report
               </h2>
               <p className="text-white/70 mb-7 leading-relaxed">
-                Your essay has been saved. The free plan gives 1 AI feedback report per week, and
-                that report covers one essay. Come back on Monday for another free check, or upgrade
-                to Basic, Standard or Premium for more reports each month, with band scores,
-                corrections, vocabulary and grammar.
+                Your essay has been saved. The free plan gives 1 full AI report every {FREE_EVERY_DAYS} days,
+                and that report covers one essay. {freeReportBackOn(profile?.freeUsage) && `Your next one is ready on ${freeReportBackOn(profile?.freeUsage)}. `}
+                Or upgrade to Basic, Standard or Premium for more reports each month.
               </p>
               <div className="flex gap-3 justify-center flex-wrap">
                 <Link to="/pricing">
@@ -908,10 +911,11 @@ export function FeedbackPage() {
             />
           )}
 
-          {/* ── Free plan: one report a week, two essays in this exam ── */}
+          {/* ── Free plan: one report a month, two essays in this exam ── */}
           {savedChecked && mustChooseTask && !feedback && !loading && !feedbackError && (
             <FreeTaskGate
               hasCredit={canGetFeedback}
+              backOn={freeReportBackOn(profile?.freeUsage)}
               markedTask={markedTask}
               onChoose={(t) => {
                 setSelectedTask(t);
@@ -983,9 +987,10 @@ export function FeedbackPage() {
               ratingId={id ?? 'report'}
               notices={notices}
               onCheckWord={checkWord}
+              canCheckWords={canCheckPractice(profile)}
               freeCard={
                 <FreeReportCard
-                  onGetFull={isPro || (profile?.bonusAnalyses ?? 0) > 0
+                  onGetFull={canGetFeedback
                     ? () => loadFeedback(selectedTask, { fresh: true })
                     : undefined}
                 />

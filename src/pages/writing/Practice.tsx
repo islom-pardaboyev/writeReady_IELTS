@@ -67,7 +67,7 @@ interface Task2 {
 function hasAccess(data: Record<string, unknown>): boolean {
   // Practice gives the full report only: an active paid plan, or bonus reports
   // (a promo code, a pack, an admin's gift), which are full reports too. The
-  // score-only weekly free report is not enough. A learning-center student
+  // free monthly report is not enough. A learning-center student
   // holds their center's plan until its contract ends.
   if (effectivePlan(data) !== "free") return true;
   return typeof data.bonusAnalyses === "number" && data.bonusAnalyses > 0;

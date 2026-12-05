@@ -201,7 +201,10 @@ export function NextSteps({ steps, storageKey, onShow }: {
   );
 }
 
-/** On a score-only (free) report, what a paid plan adds sits where the next steps would. */
+/**
+ * On an older score-only report (free reports were the bands only until
+ * December 2026), what the full report adds sits where the next steps would.
+ */
 export function FreeReportCard({ onGetFull }: { onGetFull?: () => void }) {
   const items = [
     'Every sentence reviewed and rewritten',
@@ -213,9 +216,9 @@ export function FreeReportCard({ onGetFull }: { onGetFull?: () => void }) {
   ];
   return (
     <section aria-labelledby="fr-free" className={`${CARD} flex min-w-0 flex-[1_1_380px] flex-col gap-3.5 p-6`}>
-      <h2 id="fr-free" className={H2}>Your free report is the band score</h2>
+      <h2 id="fr-free" className={H2}>This older report is the band score only</h2>
       <p className="m-0 text-[14px] leading-[1.55] text-ds-muted">
-        The four bands are marked against the official IELTS band descriptors, the same way a paid report is marked. A paid plan adds:
+        Every report is the full one now, the free one too. The full report adds:
       </p>
       <ul className="m-0 flex list-none flex-col gap-2 p-0">
         {items.map((t) => (
@@ -235,7 +238,7 @@ export function FreeReportCard({ onGetFull }: { onGetFull?: () => void }) {
             >
               Get the full report
             </button>
-            <span className="text-[13px] text-ds-muted">Your plan now includes it. It uses one report, and your bands stay the same.</span>
+            <span className="text-[13px] text-ds-muted">It uses one of your reports, and your bands stay the same.</span>
           </>
         ) : (
           <Link

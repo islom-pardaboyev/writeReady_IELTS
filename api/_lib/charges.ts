@@ -1,6 +1,6 @@
 import { createHash } from 'crypto';
 import { FieldValue } from 'firebase-admin/firestore';
-import { currentWeekKey } from './shared.js';
+import { lastFreeAt } from './freeReport.js';
 import { planCycle, usedThisCycle } from './planCycle.js';
 import type { PoolRefund } from './centerPool.js';
 
@@ -11,7 +11,7 @@ import type { PoolRefund } from './centerPool.js';
  * money the moment it starts. Every credit it takes is written down on the
  * student's profile in the same transaction, as a pending charge:
  *
- *   users/{uid}.pendingCharges.{chargeId} = { source, at, cycle | week }
+ *   users/{uid}.pendingCharges.{chargeId} = { source, at, cycle | prev }
  *
  * api/feedback.ts settles it: keepCharge() once the report is saved, or a
  * refund when the report fails. Before this, a report could fail without the
@@ -40,8 +40,8 @@ interface PendingCharge {
   at: number;
   /** The plan month a 'paid' credit came from (planCycle key). */
   cycle?: string;
-  /** The week a 'free' credit came from (currentWeekKey). */
-  week?: string;
+  /** For a 'free' credit: when the free report before it was spent (0: never), which a refund puts back. */
+  prev?: number;
   /** The learning center whose monthly pool this 'paid' credit was counted in (./centerPool.ts). */
   pool?: string;
 }
@@ -50,7 +50,7 @@ type UserData = Record<string, unknown>;
 
 export function newCharge(source: CreditSource, data: UserData, at: number, poolCenterId?: string): PendingCharge {
   if (source === 'paid') return { source, at, cycle: planCycle(data.expiresAt).key, ...(poolCenterId ? { pool: poolCenterId } : {}) };
-  if (source === 'free') return { source, at, week: currentWeekKey() };
+  if (source === 'free') return { source, at, prev: lastFreeAt(data.freeUsage) };
   return { source, at };
 }
 
@@ -62,7 +62,7 @@ function readCharge(value: unknown): PendingCharge | null {
     source: c.source,
     at: c.at,
     ...(typeof c.cycle === 'string' ? { cycle: c.cycle } : {}),
-    ...(typeof c.week === 'string' ? { week: c.week } : {}),
+    ...(typeof c.prev === 'number' ? { prev: c.prev } : {}),
     ...(typeof c.pool === 'string' && c.pool ? { pool: c.pool } : {}),
   };
 }
@@ -78,7 +78,7 @@ export const pendingChargeOf = (data: UserData, chargeId: string): PendingCharge
 /**
  * The profile fields that give one credit back into the allowance it came
  * from. Empty when there is nothing to give back: the plan month or week it
- * was taken from is over, and the count has already started again.
+ * was taken from is over, or a later free report has been spent since.
  */
 export function refundFields(data: UserData, source: CreditSource, charge: PendingCharge | null): UserData {
   if (source === 'bonus') {
@@ -86,12 +86,7 @@ export function refundFields(data: UserData, source: CreditSource, charge: Pendi
     return { bonusAnalyses: bonus + 1 };
   }
   if (source === 'free') {
-    const weekKey = currentWeekKey();
-    if (charge?.week && charge.week !== weekKey) return {};
-    const free = data.freeUsage as { weekKey?: unknown; count?: unknown } | undefined;
-    return free?.weekKey === weekKey && typeof free.count === 'number' && free.count > 0
-      ? { freeUsage: { weekKey, count: free.count - 1 } }
-      : {};
+    return charge && lastFreeAt(data.freeUsage) === charge.at ? { freeUsage: { at: charge.prev ?? 0 } } : {};
   }
   const cycle = planCycle(data.expiresAt).key;
   if (charge?.cycle && charge.cycle !== cycle) return {};

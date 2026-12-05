@@ -95,8 +95,8 @@ const PLANS: SelectedPlan[] = [
 
 /** How often a student writes, and the smallest plan that covers about that many essays a month. */
 const FREQS: { label: string; plan: CoveringPlan }[] = [
-  { label: "1 a week", plan: "free" },
-  { label: "1–2 a week", plan: "basic" },
+  { label: "1 a month", plan: "free" },
+  { label: "1 a week", plan: "basic" },
   { label: "3 a week", plan: "standard" },
   { label: "5 a week", plan: "premium" },
   { label: "Every day", plan: "premium" },
@@ -260,10 +260,10 @@ export function PricingPage() {
         <div className="mx-auto flex max-w-[1200px] flex-col gap-[24px]">
           <header className="mx-auto max-w-[680px] text-center">
             {/* What hurts first (a score with no reasons), then the relief, then the plans with one highlighted button. */}
-            <h1 className="m-0 text-balance font-display text-[36px] font-extrabold tracking-[-0.035em] max-sm:text-[30px]">A band alone won&rsquo;t tell you what to fix</h1>
+            <h1 className="m-0 text-balance font-display text-[36px] font-extrabold tracking-[-0.035em] max-sm:text-[30px]">One essay a month is a start</h1>
             <p className="m-0 mt-[8px] text-[15px] text-ds-muted">
-              The free plan gives you a score. Paid plans correct every sentence, in Uzbek and English, so you know exactly what to
-              change before your next essay. From {formatSum(PLAN_INFO.basic.monthlyPriceUZS)} UZS a month, and nothing renews automatically.
+              The free plan gives you one full report every 30 days. Paid plans give you the same report more often, in Uzbek and
+              English, and check your practice sentences. From {formatSum(PLAN_INFO.basic.monthlyPriceUZS)} UZS a month, and nothing renews automatically.
             </p>
           </header>
 
@@ -335,7 +335,7 @@ export function PricingPage() {
                       <span className="font-mono text-[34px] font-semibold tracking-[-0.04em] tabular-nums">{id === "free" ? "Free" : formatSum(PLAN_INFO[id].monthlyPriceUZS)}</span>{" "}
                       <span className="text-[13px] opacity-75">{id === "free" ? "no card needed" : "UZS / month"}</span>
                       <div className="mt-[6px] text-[13px] font-bold">
-                        {id === "free" ? "1 score-only report a week" : `About ${perWeek(id)} ${perWeek(id) === 1 ? "essay" : "essays"} a week`}
+                        {id === "free" ? "1 full report every 30 days" : `About ${perWeek(id)} ${perWeek(id) === 1 ? "essay" : "essays"} a week`}
                       </div>
                       {id !== "free" && <div className="text-[12px] opacity-70">{perAnalysisText(id)} UZS per analysis</div>}
                     </div>

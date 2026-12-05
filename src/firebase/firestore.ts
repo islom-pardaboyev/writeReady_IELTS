@@ -58,8 +58,9 @@ export async function getUserProfile(uid: string): Promise<UserProfile | null> {
     bonusAnalyses: typeof d.bonusAnalyses === 'number' ? d.bonusAnalyses : 0,
     customAnalyses: plan === 'custom' ? customAnalysesOf(d) ?? undefined : undefined,
     freeUsage: d.freeUsage && typeof d.freeUsage === 'object'
-      ? { weekKey: d.freeUsage.weekKey, count: d.freeUsage.count }
+      ? { at: d.freeUsage.at }
       : undefined,
+    bonusReportAt: typeof d.bonusReportAt === 'number' ? d.bonusReportAt : undefined,
     notification: typeof d.notification === 'string' ? d.notification : '',
     centerId,
     centerName: typeof d.centerName === 'string' ? d.centerName : undefined,
@@ -99,7 +100,7 @@ export async function createUserProfile(uid: string, email: string): Promise<voi
     plan: 'free',
     subscriptionExpiresAt: null,
     createdAt: serverTimestamp(),
-    notification: '🎁 Welcome! You get 1 free AI analysis every week. Give it a try!',
+    notification: '🎁 Welcome! You get 1 free full AI report every 30 days. Give it a try!',
   });
 }
 

@@ -5,8 +5,11 @@ import { encodeReport } from '@/lib/reportEncoding';
 import { LogoLoader } from '@/components/ui/LogoLoader';
 import Logo from '/logo.svg';
 import { allowFeedbackStart } from '@/lib/feedbackIntent';
+import { FREE_EVERY_DAYS } from '@/lib/freeAllowance';
 
-type Opened = { kind: 'essay'; question: string; essay: string } | { kind: 'connect' } | { error: string };
+type TaskType = 'Task 1' | 'Task 2';
+type Essay = { kind: 'essay'; taskType: TaskType; question: string; essay: string; chart: string };
+type Opened = Essay | { kind: 'connect' } | { error: string };
 
 /**
  * One request per link. The server hands a link out once (and deletes it),
@@ -25,10 +28,11 @@ function openOnce(code: string, idToken: string): Promise<Opened> {
           headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${idToken}` },
           body: JSON.stringify({ code }),
         });
-        const data = (await res.json().catch(() => ({}))) as { kind?: string; question?: string; essay?: string; error?: string };
+        const data = (await res.json().catch(() => ({}))) as { kind?: string; taskType?: string; question?: string; essay?: string; chart?: string; error?: string };
         if (res.ok && data.kind === 'connect') return { kind: 'connect' };
         if (!res.ok || !data.question || !data.essay) return { error: data.error ?? 'Could not open the link. Please try again.' };
-        return { kind: 'essay', question: data.question, essay: data.essay };
+        const taskType: TaskType = data.taskType === 'Task 1' ? 'Task 1' : 'Task 2';
+        return { kind: 'essay', taskType, question: data.question, essay: data.essay, chart: data.chart ?? '' };
       } catch {
         return { error: 'Could not open the link. Check your connection and try again.' };
       }
@@ -69,7 +73,10 @@ export function TelegramLinkPage() {
       }
       // The essay now travels in the report page's own address, so reloading
       // or coming back to that page never needs the link again.
-      const id = encodeReport({ task1: null, task2: { report: opened.question }, userText1: '', userText2: opened.essay });
+      // A Task 1 chart travels with it, like a chart uploaded in Relax.
+      const id = encodeReport(opened.taskType === 'Task 1'
+        ? { task1: { report: opened.question, ...(opened.chart ? { image: opened.chart } : {}) }, task2: null, userText1: opened.essay, userText2: '' }
+        : { task1: null, task2: { report: opened.question }, userText1: '', userText2: opened.essay });
       // The student's own essay from their own bot check: a start they asked for.
       allowFeedbackStart(id);
       navigate(`/feedback/${id}`, { replace: true });
@@ -96,8 +103,8 @@ export function TelegramLinkPage() {
             <p role="status" className="mt-3 text-pretty leading-relaxed text-[var(--text-secondary)]">
               Your Telegram is now connected to this account.{' '}
               {profile?.plan && profile.plan !== 'free'
-                ? "You get 1 free check every week in the bot, on top of your plan: the bot never uses your plan's reports."
-                : 'You get 1 free check every week, shared between the bot and the site.'}{' '}
+                ? "Checks in the bot use your plan's reports."
+                : `You get 1 free report every ${FREE_EVERY_DAYS} days, shared between the bot and the site.`}{' '}
               The essays you check in the bot are saved in your history here.
             </p>
             <Link

@@ -20,7 +20,7 @@ export const WELCOME_EMAIL_TEXT = [
   '',
   'Take the free level test: https://writeready.uz/level-test',
   '',
-  'You get one free AI report every week.',
+  'You get one free full AI report every 30 days.',
   '',
   'writeready.uz · Telegram: https://t.me/writeready_ielts',
   'You received this because you registered on writeready.uz.',
@@ -637,7 +637,7 @@ export const WELCOME_EMAIL_HTML = `<!doctype html>
                     color: #17104a;
                   "
                 >
-                  You get one free AI report every week.
+                  You get one free full AI report every 30 days.
                 </p>
               </td>
             </tr>

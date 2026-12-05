@@ -19,7 +19,7 @@
 
 import { readFileSync } from 'node:fs';
 import Anthropic from '@anthropic-ai/sdk';
-import { buildPrompt, buildLimitedPrompt } from '../api/feedback.js';
+import { buildPrompt } from '../api/feedback.js';
 import { TEST_ESSAYS, expectedOverall, type TestEssay } from './calibration-essays.js';
 
 /* ── The one-sided rules, and their two-sided replacements ─────────────────
@@ -87,11 +87,7 @@ const ALL_VARIANTS: Variant[] = [
   { key: 'legacy', label: 'old prompt (push-up only)', model: 'claude-sonnet-5', price: { in: 2, out: 10 }, thinking: { type: 'disabled' }, transform: makeLegacy },
 ];
 
-/* --limited: grade only the live prompt, in the score-only form the free
- * weekly report and the admin score test use (buildLimitedPrompt). Without it
- * the script grades the full report prompt, which also writes feedback. */
-const LIMITED = process.argv.includes('--limited');
-const VARIANTS: Variant[] = LIMITED ? ALL_VARIANTS.filter((v) => v.key === 'live') : ALL_VARIANTS;
+const VARIANTS = ALL_VARIANTS;
 
 const MAX_TOKENS = 16000; // same as api/feedback.ts
 
@@ -128,9 +124,7 @@ function parseScores(raw: string): Scores {
 
 async function grade(client: Anthropic, v: Variant, e: TestEssay): Promise<Run> {
   const wordCount = e.essay.trim().split(/\s+/).length;
-  let prompt = LIMITED
-    ? buildLimitedPrompt(e.essay, e.question, e.taskType, wordCount)
-    : buildPrompt(e.essay, e.question, e.taskType, wordCount);
+  let prompt = buildPrompt(e.essay, e.question, e.taskType, wordCount);
   if (v.transform) prompt = v.transform(prompt);
 
   try {

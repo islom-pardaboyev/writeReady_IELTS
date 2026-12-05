@@ -296,7 +296,7 @@ function Verified({ state }: { state: Valid }) {
       <section className="flex flex-wrap items-center gap-[14px] rounded-[16px] bg-[#14142B] p-[18px] text-white dark:border dark:border-ds-border dark:bg-ds-raised">
         <div className="flex-[1_1_220px]">
           <h2 className="m-0 text-[16px] font-extrabold">Want to know your own band?</h2>
-          <p className="m-0 mt-[2px] text-[13px] text-[#B9B9CF] dark:text-ds-muted">Write an IELTS essay and get your estimated band in minutes. One check a week is free.</p>
+          <p className="m-0 mt-[2px] text-[13px] text-[#B9B9CF] dark:text-ds-muted">Write an IELTS essay and get your estimated band in minutes. One full report every 30 days is free.</p>
         </div>
         <Link to="/" className="flex h-[40px] items-center rounded-[10px] bg-ds-lime px-[16px] text-[14px] font-bold text-[#14142B] no-underline transition-colors hover:bg-ds-lime-hover hover:text-[#14142B] hover:no-underline">
           Check your writing

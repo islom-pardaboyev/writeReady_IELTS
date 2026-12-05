@@ -14,7 +14,7 @@ import { ProfileAvatar } from '../components/profile/parts';
 import { forgetLatestReports } from '../lib/latestReports';
 import { PHOTO_UPLOAD_ID, PhotoSection } from '../components/profile/PhotoEditor';
 import { PLAN_INFO, isPaidPlan } from '../lib/plans';
-import { hasFreeReportThisWeek } from '../lib/weeklyFree';
+import { FREE_EVERY_DAYS, freeReportBackOn, hasFreeReport } from '../lib/freeAllowance';
 import { joinedDate, profileName } from '../lib/profileInfo';
 import { useConfirm } from '../hooks/useConfirm';
 import { leaveCenter } from '../lib/centerInvite';
@@ -133,7 +133,8 @@ export function AccountPage() {
 
   const usedCount = usage?.count ?? 0;
   const usageLimit = usage?.limit ?? 0;
-  const freeCheckReady = hasFreeReportThisWeek(profile.freeUsage);
+  const freeCheckReady = hasFreeReport(profile.freeUsage);
+  const freeBackOn = freeReportBackOn(profile.freeUsage);
   const activeUntil =
     profile.subscriptionExpiresAt ??
     (profile.subscription && profile.subscription !== 'forever' && !isNaN(new Date(profile.subscription).getTime())
@@ -148,8 +149,8 @@ export function AccountPage() {
         ? `Active until ${longDate.format(activeUntil)}`
         : 'Active'
       : freeCheckReady
-        ? "This week's free check is ready"
-        : "This week's free check is used. It comes back on Monday.";
+        ? 'Your free report is ready'
+        : `Your free report is used. The next one is ready on ${freeBackOn}.`;
 
   const handleLogout = async () => {
     forgetLatestReports();
@@ -263,7 +264,7 @@ export function AccountPage() {
             </div>
 
             <div className="flex flex-col rounded-[14px] border border-ds-border bg-ds-surface p-[18px]">
-              <h2 className="m-0 text-[13px] font-semibold text-ds-subtle">{isPro || isForever ? 'AI analyses this month' : 'Free weekly check'}</h2>
+              <h2 className="m-0 text-[13px] font-semibold text-ds-subtle">{isPro || isForever ? 'AI analyses this month' : 'Free report'}</h2>
               {(isPro || isForever) && usageLimit > 0 ? (
                 <>
                   <p className="m-0 mt-[4px]">
@@ -289,7 +290,7 @@ export function AccountPage() {
                 <>
                   <p className="m-0 mt-[4px] text-[20px] font-extrabold">{freeCheckReady ? 'Ready' : 'Used'}</p>
                   <p className="m-0 mt-auto pt-[8px] text-[12px] text-ds-subtle">
-                    One score-only report a week. It comes back on Monday.
+                    One full report every {FREE_EVERY_DAYS} days.{freeBackOn && <> The next one is ready on {freeBackOn}.</>}
                     {(profile.bonusAnalyses ?? 0) > 0 && <> +{profile.bonusAnalyses} bonus {profile.bonusAnalyses === 1 ? 'report' : 'reports'}.</>}
                   </p>
                 </>

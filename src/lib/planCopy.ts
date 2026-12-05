@@ -11,13 +11,14 @@ export type CoveringPlan = Extract<Plan, 'free' | 'basic' | 'standard' | 'premiu
 
 /** What each plan includes, word for word as the plans are sold. */
 export const FEATURES: Record<CoveringPlan, string[]> = {
-  free: ["1 score-only report a week", "Band for each IELTS criterion", "No sentence feedback", "All 4 writing modes", "Question bank + PDF export"],
+  free: ["1 full report every 30 days", "Every sentence corrected", "Vocabulary, grammar and a model answer", "All 4 writing modes", "Question bank + PDF download"],
   basic: [
     "5 essay reports a month",
     "Examiner-close band scores",
     "Every sentence corrected",
     "Feedback in Uzbek and English",
     "Vocabulary, grammar and a model answer",
+    "AI checks on your practice sentences",
     "Task 1 and Task 2, PDF download",
   ],
   standard: ["12 essay reports a month", "Everything in Basic", "Last 3 reports kept as PDF"],
@@ -25,7 +26,7 @@ export const FEATURES: Record<CoveringPlan, string[]> = {
 };
 
 export const TAGLINE: Record<CoveringPlan, string> = {
-  free: "Know your band every week",
+  free: "The full report, once a month",
   basic: "See what to fix in every sentence",
   standard: "Keep improving week after week",
   premium: "Practise almost every day",

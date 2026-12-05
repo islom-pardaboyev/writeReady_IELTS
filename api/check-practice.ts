@@ -22,7 +22,7 @@ const BONUS_PRACTICE_MS = 14 * 86_400_000;
 /**
  * A paid plan, or full reports from bonuses (a promo code, a pack, an admin's
  * gift): bonus reports left, or one used in the last two weeks
- * (bonusReportAt, stamped by api/pre-check.ts).
+ * (bonusReportAt, stamped by api/_lib/credits.ts).
  */
 function canCheck(data: Record<string, unknown>): boolean {
   if (resolvePaidStatus(data).isPaid) return true;

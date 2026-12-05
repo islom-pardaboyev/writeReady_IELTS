@@ -289,7 +289,7 @@ function Shortcuts({ mistakes, onMistakes, onCheckEssay }: { mistakes: number; o
         </span>
         <span className="flex flex-col gap-0.5">
           <span className="text-[15px] font-bold">Check an essay</span>
-          <span className="text-[12px] text-[var(--ma-muted)]">Get a band in 1 min</span>
+          <span className="text-[12px] text-[var(--ma-muted)]">Full report as a PDF</span>
         </span>
       </button>
     </div>

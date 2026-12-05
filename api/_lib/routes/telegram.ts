@@ -2,11 +2,10 @@ import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { timingSafeEqual } from 'crypto';
 import Anthropic from '@anthropic-ai/sdk';
 import { initFirebase } from '../shared.js';
-import { extractJson, normalizeScores } from '../bandScore.js';
-import { ensureWebhook, handleUpdate, syncBotProfile, type BotDeps, type Marked, type TgUpdate } from '../studentBot.js';
-import { webhookSecret } from '../telegramApi.js';
+import { ensureWebhook, handleUpdate, syncBotProfile, type BotDeps, type TgUpdate } from '../studentBot.js';
+import { botApi, webhookSecret } from '../telegramApi.js';
 import { saveBotReport } from '../botSave.js';
-import { startMarking } from '../../feedback.js';
+import { chartBlock, markWhole } from '../../feedback.js';
 import { cronAllowed } from '../cronAuth.js';
 import { handleReviewPress, type ReviewCallback } from '../samples/review.js';
 import { handleSupportPress } from '../support.js';
@@ -18,37 +17,38 @@ import { prepareForPage } from '../samples/generate.js';
  */
 
 /**
- * The bands and topic in the AI's reply. Throws when there are no
- * real scores, which the bot treats as a failed check and gives back.
- *
+ * How long the AI may write in the bot. The function stops at 300 seconds
+ * (vercel.json), and the PDF still has to be made and sent after the marking.
  */
-export function readCheck(raw: string): Marked {
-  const parsed = extractJson(raw) as Record<string, unknown>;
-  const scores = normalizeScores(parsed?.scores);
-  if (!scores) throw new Error('the reply had no scores');
-  const topic = typeof parsed.topic === 'string' && parsed.topic.trim() ? parsed.topic.trim().slice(0, 80) : 'General';
-  return { scores, topic, raw };
-}
+const MARK_MS = 240_000;
 
 const deps: BotDeps = {
-  // The free weekly report's marking, exactly as the site asks for it.
-  async mark({ question, essay, wordCount, lock }) {
+  // A report on the site, exactly: same model, same prompt, chart included.
+  async mark({ taskType, question, essay, wordCount, chart, lock, anchor }) {
     const apiKey = process.env.ANTHROPIC_API_KEY;
     if (!apiKey) throw new Error('ANTHROPIC_API_KEY is not set');
-    const message = await startMarking(new Anthropic({ apiKey }), {
-      essayText: essay,
-      questionText: question,
-      taskType: 'Task 2',
-      wordCount,
-      scoreOnly: true,
-      consistency: lock ? { kind: 'lock', scores: lock.scores } : null,
-    }, null).finalMessage();
-    if (message.stop_reason === 'max_tokens') throw new Error('the reply was cut off');
-    return readCheck(message.content.map((b) => (b.type === 'text' ? b.text : '')).join(''));
+    const consistency = lock ? { kind: 'lock' as const, scores: lock.scores } : anchor ? { kind: 'anchor' as const, scores: anchor } : null;
+    const marked = await markWhole(
+      new Anthropic({ apiKey, maxRetries: 2 }),
+      { essayText: essay, questionText: question, taskType, wordCount, consistency },
+      chartBlock(chart),
+      'report_bot',
+      MARK_MS,
+    );
+    return { scores: marked.scores, topic: marked.topic, raw: marked.raw, issues: marked.issues };
   },
 
-  // A connected student's check goes into their history on the site like a
-  // weekly free report, so opening the essay there shows it again for free.
+  // Loaded only when a report or a chart is made, so the bot's other replies do not start jsPDF or sharp.
+  async pdf(report, reportUrl) {
+    const { renderReportPdf } = await import('../reportPdfServer.js');
+    return renderReportPdf({ ...report, chartImage: report.chart, reportUrl });
+  },
+  async chart(fileId) {
+    const { toChartDataUrl } = await import('../botChart.js');
+    return toChartDataUrl(await botApi('TELEGRAM_STUDENT_BOT_TOKEN').download(fileId));
+  },
+
+  // A connected student's report goes into their history on the site.
   saveToAccount: saveBotReport,
 };
 

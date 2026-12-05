@@ -5,7 +5,7 @@ import { localDayKey } from "@/lib/dashboardStats";
 import type { WrittenQuestions } from "@/lib/questionPool";
 
 // The dashboard's day streak counts the days a student wrote. A checked essay
-// leaves a report behind, but a Free student gets one check a week, so a
+// leaves a report behind, but a Free student gets one check a month, so a
 // report alone could never make a streak longer than a day. Finishing an
 // essay (saving its PDF) counts too, and is recorded here: one document per
 // student, activity/{uid}, holding essays finished per local day,

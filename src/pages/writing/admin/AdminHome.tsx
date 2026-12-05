@@ -42,7 +42,7 @@ function longDate(d: Date): string {
 
 /** The plan tag of a report: which allowance paid for it, else the student's plan. */
 function reportPlan(r: ReportLite, user: UserRow | undefined): { label: string; tone: TagTone } {
-  if (r.source === "free") return { label: "Free weekly", tone: "neutral" };
+  if (r.source === "free") return { label: "Free", tone: "neutral" };
   if (r.source === "bonus") return { label: "Bonus", tone: "warning" };
   if (user) return { label: planLabel(user), tone: isPaying(user) ? "plan" : "neutral" };
   return { label: "Plan", tone: "plan" };

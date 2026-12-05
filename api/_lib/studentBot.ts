@@ -2,11 +2,14 @@ import { randomBytes } from 'crypto';
 import { FieldValue, Timestamp, type Query } from 'firebase-admin/firestore';
 import { getAuth } from 'firebase-admin/auth';
 import { db } from './db.js';
-import { currentMonthKey, currentWeekKey, resolvePaidStatus } from './shared.js';
+import { currentMonthKey, resolvePaidStatus } from './shared.js';
 import { usedThisCycle } from './planCycle.js';
-import { LIMITS, essayKeys, loadScoreLock, saveScoreLock, type EssayKeys, type ScoreLock } from './savedReports.js';
-import type { BandScores } from './bandScore.js';
-import { tg, esc, botUsername, webhookSecret, TelegramError } from './telegramApi.js';
+import { LIMITS, essayKeys, essaySignature, findSimilarReport, loadSavedReport, loadScoreLock, saveScoreLock, type ScoreLock, type TaskType } from './savedReports.js';
+import { CreditError, consumeCredit, freeReportRoom, keepCharge, refundCredit, type Credit } from './credits.js';
+import { FREE_EVERY_DAYS, FREE_EVERY_MS, lastFreeAt, nextFreeReportAt } from './freeReport.js';
+import { MAX_SENTENCES, countSentences } from './essayGuard.js';
+import { extractJson, type BandScores } from './bandScore.js';
+import { tg, tgUpload, esc, botUsername, webhookSecret, TelegramError } from './telegramApi.js';
 import {
   planFor, nextQuestion, reviewQuestion, renderQuestion, renderAnswer, parseAnswer, questionById,
   updateMissed, updatePicks, updateStreak, liveStreak, updateWeek, updateAnsweredDays, summaryText,
@@ -19,18 +22,15 @@ import { channelStatus, channelUrl, missingChannels } from './channelGate.js';
 /**
  * The student Telegram bot: the site's front door inside Telegram.
  *
- * A student sends a Task 2 question and essay and gets back the estimated
- * band and the four criterion bands, and nothing else,
- * from the same marking as the site's free weekly report. A button opens the
- * essay on the site for the full report.
+ * A student picks Task 1 or Task 2, sends it (for Task 1 the chart as a
+ * photo first) and gets back the same full report the site writes, as a PDF
+ * with the bands under it. Same model, same prompt, same PDF design.
  *
- * Free checks: a Telegram account on its own gets one every two weeks
- * (FREE_CHECK_DAYS), so a second Telegram account is worth little. Once the
- * student connects their site account (/account, or the full-feedback
- * button, then signing in) the bot spends the site's weekly free report
- * instead, which the site gives that account anyway, so connecting costs
- * nothing extra. Invites add extra checks: when a friend checks their first
- * essay, both get one.
+ * What a check costs: a student who connected their site account (/account,
+ * or the button under a report) spends exactly what the site would
+ * (./credits.ts): plan reports, then bonus reports, or the free report every
+ * 30 days. A Telegram account on its own gets one free report every 30 days.
+ * Invites add at most one extra a month.
  */
 
 export const BOT_USERS = 'bot_users';
@@ -38,12 +38,8 @@ const BOT_LINKS = 'bot_links';
 /** Checks per Tashkent day (yyyy-mm-dd), and in 'all', for /admin. */
 const BOT_STATS = 'bot_stats';
 
-/** A Telegram account that is not connected to the site gets one free check this often. */
-const FREE_CHECK_DAYS = 14;
-/** A connected account: the site's weekly free report (api/pre-check.ts), shared with the site. */
-const FREE_CHECKS_PER_WEEK = 1;
 /** The most extra checks one student can earn from invites in a month. */
-const MAX_INVITE_REWARDS_PER_MONTH = 5;
+const MAX_INVITE_REWARDS_PER_MONTH = 1;
 /** Below this the bands would say little; the site's minimum for Task 2 is 250. */
 const MIN_WORDS = 50;
 /** Hours (Tashkent time) a student can pick for the daily practice. vercel.json has one cron job per hour. */
@@ -56,12 +52,12 @@ const DAY_MS = 24 * 3600 * 1000;
 const LINK_DAYS = 7;
 /** A "Connect my account" link is opened straight away, so it lives for an hour. */
 const CONNECT_LINK_MS = 3600 * 1000;
-/** Roughly what one bot check costs in AI (a score-only report), for /admin. */
-const CHECK_COST_SOM = 250;
+/** Roughly what one bot check costs in AI (a full report), for /admin. */
+const CHECK_COST_SOM = 1200;
 /** A check that has shown no result for this long crashed; let the student try again. */
-const STUCK_CHECK_MS = 3 * 60 * 1000;
+const STUCK_CHECK_MS = 6 * 60 * 1000;
 
-type Step = 'idle' | 'question' | 'essay' | 'checking';
+type Step = 'idle' | 'chart' | 'question' | 'essay' | 'checking';
 
 export interface BotUser {
   telegramId: string;
@@ -76,16 +72,17 @@ export interface BotUser {
   lastUpdateId: number;
   step: Step;
   checkingAt?: number;
+  /** The task being sent. Missing on a check started before Task 1 was offered, which was Task 2. */
+  taskType?: TaskType;
+  /** The Task 1 chart the student sent, as a small JPEG data URL (./botChart.ts). */
+  chart?: string;
   question?: string;
   essay?: string;
   /** The site account, once the student has connected it. */
   uid?: string;
-  /** When this Telegram account last spent its own free check (while not connected). */
-  freeCheckAt?: number | null;
-  /** Before checks every two weeks: the week this account's free check was spent. Only read now. */
-  weekKey?: string;
-  weekCount?: number;
-  /** When to tell the student their free check is back; null once told. */
+  /** When this Telegram account last spent its own free report (while not connected). */
+  freeReportAt?: number;
+  /** When to tell the student their free report is back; null once told. */
   remindAt?: number | null;
   /** The student turned that message off. */
   remindersOff?: boolean;
@@ -153,7 +150,9 @@ export interface BotUser {
 interface StoredLink {
   telegramId: string;
   kind?: 'essay' | 'connect';
-  taskType?: 'Task 2';
+  taskType?: TaskType;
+  /** The Task 1 chart, as a data URL. */
+  chart?: string;
   question?: string;
   essay?: string;
   /** The check the student was shown, which the site shows when the link opens instead of marking again. */
@@ -163,11 +162,16 @@ interface StoredLink {
 }
 
 export interface MarkInput {
+  taskType: TaskType;
   question: string;
   essay: string;
   wordCount: number;
-  /** Bands already fixed for this exact text: the check must show them. */
+  /** The Task 1 chart, as a data URL. */
+  chart?: string;
+  /** Bands already fixed for this exact text: the report must show them. */
   lock: ScoreLock | null;
+  /** The bands of a nearly identical earlier version, which hold unless the changes earn a move. */
+  anchor: BandScores | null;
 }
 
 export interface Marked {
@@ -175,12 +179,26 @@ export interface Marked {
   topic: string;
   /** The model's JSON, as the site stores a report. */
   raw: string;
+  /** The weak points the report names, for the student's history. */
+  issues?: string[];
 }
 
-/** What the webhook plugs in: the AI marking, and saving to a connected student's history. */
+/** A finished report with what it was written about. */
+export interface BotReport extends Marked {
+  taskType: TaskType;
+  question: string;
+  essay: string;
+  chart?: string;
+}
+
+/** What the webhook plugs in: the AI marking, the PDF, reading photos, and saving to a connected student's history. */
 export interface BotDeps {
   mark(input: MarkInput): Promise<Marked>;
-  saveToAccount(uid: string, keys: EssayKeys, essay: string, marked: Marked): Promise<void>;
+  pdf(report: BotReport, reportUrl: string): Promise<Buffer>;
+  /** A photo the student sent, as the chart the report is written from. */
+  chart(fileId: string): Promise<string>;
+  /** Returns the id of the history entry. */
+  saveToAccount(uid: string, report: BotReport, source: Credit['source']): Promise<string>;
 }
 
 // ── Small helpers ────────────────────────────────────────────────────────────
@@ -226,16 +244,6 @@ function tashkentTime(ms: number): string {
   return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}, ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`;
 }
 
-/** Monday 00:00 UTC of a week key like 2026-W39 (currentWeekKey): when that week's free report starts. */
-function weekStartMs(weekKey: string): number {
-  const m = /^(\d{4})-W(\d{2})$/.exec(weekKey);
-  if (!m) return 0;
-  // ISO week 1 is the week with 4 January in it.
-  const jan4 = Date.UTC(Number(m[1]), 0, 4);
-  const sinceMonday = (new Date(jan4).getUTCDay() + 6) % 7;
-  return jan4 - sinceMonday * DAY_MS + (Number(m[2]) - 1) * 7 * DAY_MS;
-}
-
 /** 1234567 as "1 234 567", the way prices are written in Uzbekistan. */
 const num = (n: number) => Math.round(n).toLocaleString('en-US').replace(/,/g, ' ');
 
@@ -253,7 +261,8 @@ const CANCEL: Button[][] = [[{ text: 'Cancel', data: 'cancel' }]];
 // ── Updates ──────────────────────────────────────────────────────────────────
 
 interface TgUser { id: number; is_bot?: boolean; first_name?: string; username?: string }
-interface TgMessage { chat: { id: number; type: string }; from?: TgUser; text?: string }
+interface TgFile { file_id: string; file_size?: number; mime_type?: string }
+interface TgMessage { chat: { id: number; type: string }; from?: TgUser; text?: string; caption?: string; photo?: TgFile[]; document?: TgFile }
 interface TgCallback { id: string; from: TgUser; data?: string; message?: { message_id?: number; chat: { id: number } } }
 export interface TgUpdate { update_id: number; message?: TgMessage; callback_query?: TgCallback }
 
@@ -321,7 +330,7 @@ export async function handleUpdate(update: TgUpdate, deps: BotDeps): Promise<voi
     return;
   }
   if (!text) {
-    await send(chatId, 'Please send your question and essay as text messages.');
+    await onFile(user, message!, deps);
     return;
   }
   await onText(user, text, isNew);
@@ -342,17 +351,22 @@ async function onText(user: BotUser, text: string, isNew: boolean): Promise<void
   if (command === '/admin' && isAdmin(user.telegramId)) return adminPanel(user);
   if (command === '/help' || command) return help(user);
 
-  const step = user.step === 'checking' && Date.now() - (user.checkingAt ?? 0) > STUCK_CHECK_MS ? 'essay' : user.step;
+  const step = user.step === 'checking' && !stillChecking(user) ? 'essay' : user.step;
+  if (step === 'chart') return send(user.chatId, 'First send the <b>chart</b> as a photo. You can put the question in its caption.', CANCEL);
   if (step === 'question') return takeQuestion(user, text);
   if (step === 'essay') return takeEssay(user, text);
-  if (step === 'checking') return send(user.chatId, 'Still checking your essay. The result comes in a few seconds.');
+  if (step === 'checking') return send(user.chatId, STILL_CHECKING);
   return send(user.chatId, 'To check an essay, tap the button below.', MENU);
 }
+
+const STILL_CHECKING = 'Still writing your report. It arrives here in a few minutes.';
+const stillChecking = (user: BotUser, now = Date.now()) => user.step === 'checking' && now - (user.checkingAt ?? 0) <= STUCK_CHECK_MS;
 
 async function onButton(user: BotUser, data: string, deps: BotDeps, messageId?: number): Promise<void> {
   if (data === 'px:more') return oneMore(user);
   if (data.startsWith('px:')) return answerPractice(user, data, messageId);
   if (data === 'check') return startCheck(user);
+  if (data === 'task:1' || data === 'task:2') return pickTask(user, data === 'task:1' ? 'Task 1' : 'Task 2');
   if (data === 'go') return runCheck(user, deps);
   if (data === 'invite') return invite(user);
   if (data === 'word') return practiceSettings(user);
@@ -432,9 +446,9 @@ async function welcome(user: BotUser, payload: string, isNew: boolean): Promise<
   const name = user.firstName ? `, ${esc(user.firstName)}` : '';
   await send(
     user.chatId,
-    `Hi${name}! 👋\n\nSend me an IELTS Writing Task 2 essay and I'll estimate your band in about 20 seconds.\n\n` +
-      `You get <b>1 free check every 2 weeks</b>, or every week once you connect your WriteReady account (/account). Invite friends to get more.` +
-      (invited ? '\n\n🎁 A friend invited you. After your first check, you both get 1 extra free check.' : ''),
+    `Hi${name}! 👋\n\nSend me an IELTS Writing Task 1 or Task 2 answer and I'll send back a full feedback report as a PDF.\n\n` +
+      `You get <b>1 free report every ${FREE_EVERY_DAYS} days</b>. Invite friends to get more.` +
+      (invited ? '\n\n🎁 A friend invited you. After your first check, you both get 1 extra free report.' : ''),
     MENU,
   );
 }
@@ -444,10 +458,10 @@ async function help(user: BotUser): Promise<void> {
     user.chatId,
     '<b>How it works</b>\n\n' +
       '1. Tap <i>Check my essay</i> or send /check.\n' +
-      '2. Send the Task 2 question, then your essay.\n' +
-      '3. You get your estimated band and a band for each criterion. The button under it opens the full report on the site.\n\n' +
-      '<b>Free checks</b>: 1 every 2 weeks. Connect your WriteReady account in /account to get 1 every week, shared with the site.\n\n' +
-      '/check: check an essay\n/account: your free checks and site account\n/invite: get free checks for inviting friends\n/practice: your 30-second daily practice\n/tips: a tip for a higher writing band\n/cancel: stop the current check\n/contact: write to the WriteReady team\n\n' +
+      '2. Pick Task 1 or Task 2. Task 1: send the chart as a photo, the question, then your answer. Task 2: send the question, then your essay.\n' +
+      '3. In a few minutes you get a PDF report with your bands, every sentence reviewed, vocabulary, grammar and a model answer.\n\n' +
+      `<b>Free reports</b>: 1 every ${FREE_EVERY_DAYS} days. If you connect your WriteReady account (/account), it is shared with the site.\n\n` +
+      '/check: check an essay\n/account: your free reports and site account\n/invite: get free reports for inviting friends\n/practice: your 30-second daily practice\n/tips: a tip for a higher writing band\n/cancel: stop the current check\n/contact: write to the WriteReady team\n\n' +
       'Questions about the bot, your account or paying for a plan? Write to @writeready_admin.',
     MENU,
   );
@@ -462,7 +476,7 @@ async function contact(user: BotUser): Promise<void> {
 }
 
 async function cancel(user: BotUser): Promise<void> {
-  await userRef(user.telegramId).set({ step: 'idle', question: '', essay: '' }, { merge: true });
+  await userRef(user.telegramId).set({ ...CLEARED }, { merge: true });
   await send(user.chatId, 'Cancelled.', MENU);
 }
 
@@ -471,8 +485,8 @@ async function invite(user: BotUser): Promise<void> {
   const share = `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent('Check your IELTS essay for free with WriteReady:')}`;
   await send(
     user.chatId,
-    '🎁 <b>Invite friends, get free checks</b>\n\n' +
-      `Send your link to friends. When a friend checks their first essay here, you both get 1 extra free check (up to ${MAX_INVITE_REWARDS_PER_MONTH} a month).\n\n` +
+    '🎁 <b>Invite friends, get free reports</b>\n\n' +
+      `Send your link to friends. When a friend checks their first essay here, you both get 1 extra free report (at most ${MAX_INVITE_REWARDS_PER_MONTH} a month).\n\n` +
       `Your link:\n${esc(link)}\n\nExtra checks you have: <b>${user.bonusChecks ?? 0}</b>`,
     [[{ text: '📤 Share my link', url: share }], [{ text: '⬅️ Menu', data: 'menu' }]],
   );
@@ -480,32 +494,9 @@ async function invite(user: BotUser): Promise<void> {
 
 // ── Free checks ──────────────────────────────────────────────────────────────
 
-/** A site account's weekly free reports used this week (api/pre-check.ts writes them). */
-function siteFreeUsed(account: Record<string, unknown> | undefined, weekKey: string): number {
-  const free = (account?.freeUsage ?? {}) as { weekKey?: string; count?: number };
-  return free.weekKey === weekKey ? (free.count ?? 0) : 0;
-}
-
-/** When this Telegram account last spent its own free check, or null if it has not. */
-function lastBotFree(user: BotUser): number | null {
-  if (typeof user.freeCheckAt === 'number') return user.freeCheckAt;
-  // A check spent before checks came every two weeks was counted by week:
-  // read it as spent at the start of that week.
-  return user.weekKey && (user.weekCount ?? 0) > 0 ? weekStartMs(user.weekKey) : null;
-}
-
-/** When this Telegram account's own free check is ready (0: now). */
-function nextBotFree(user: BotUser): number {
-  const last = lastBotFree(user);
-  return last === null ? 0 : last + FREE_CHECK_DAYS * DAY_MS;
-}
-
-/** When the site's weekly free report comes back: next Monday 00:00 UTC. */
-const nextSiteWeek = () => weekStartMs(currentWeekKey()) + 7 * DAY_MS;
-
 const PLAN_NAMES: Record<string, string> = { free: 'Free', basic: 'Basic', standard: 'Standard', premium: 'Premium', custom: 'Customizable', forever: 'Lifetime' };
 
-/** A paid plan on the connected account. The bot never spends its reports: they are for full reports on the site. */
+/** A paid plan on the connected account: a check in the bot spends one of its reports. */
 interface PaidPlan {
   name: string;
   /** Full reports left this month; null for Lifetime, which has no monthly limit. */
@@ -528,21 +519,22 @@ const planLeft = (p: PaidPlan) =>
     : `Your ${p.name} plan has <b>${p.left}</b> of ${p.limit} full reports left this month`;
 
 interface Allowance {
-  /** Free checks ready now. */
+  /** 1 when the free report is ready, else 0. Always 0 on a paid plan. */
   free: number;
-  /** When the next free check is ready, while none is. */
+  /** When the next free report is ready, while none is. */
   nextFreeAt: number | null;
   /** Counted on the connected site account, so shared with the site. */
   shared: boolean;
-  /** Extra checks from invites. */
+  /** Extra reports from invites. */
   bonus: number;
-  /**
-   * The connected account's paid plan. The site gives a paid plan no weekly
-   * free report, so for these students the bot's weekly check is not shared
-   * with anything: it is an extra on top of the plan.
-   */
+  /** Bonus reports on the connected site account. */
+  siteBonus: number;
+  /** The connected account's paid plan, whose reports the bot spends too. */
   plan: PaidPlan | null;
 }
+
+const canCheck = (a: Allowance) =>
+  a.free + a.bonus + a.siteBonus > 0 || (a.plan !== null && (a.plan.left === null || a.plan.left > 0));
 
 /** The connected site account's profile, or null (not connected, or not created yet). */
 async function loadAccount(user: BotUser): Promise<Record<string, unknown> | null> {
@@ -551,16 +543,19 @@ async function loadAccount(user: BotUser): Promise<Record<string, unknown> | nul
   return snap.exists ? (snap.data() ?? {}) : null;
 }
 
+/** When this Telegram account's own free report is ready (0: now). */
+const nextBotFree = (user: BotUser, now: number) => nextFreeReportAt({ at: user.freeReportAt }, now);
+
 function allowanceOf(user: BotUser, account: Record<string, unknown> | null, now = Date.now()): Allowance {
   const bonus = user.bonusChecks ?? 0;
   if (account) {
-    const free = Math.max(0, FREE_CHECKS_PER_WEEK - siteFreeUsed(account, currentWeekKey()));
-    return { free, nextFreeAt: free ? null : nextSiteWeek(), shared: true, bonus, plan: paidPlanOf(account) };
+    const plan = paidPlanOf(account);
+    const next = plan ? 0 : nextFreeReportAt(account.freeUsage, now);
+    const siteBonus = typeof account.bonusAnalyses === 'number' ? account.bonusAnalyses : 0;
+    return { free: plan || next ? 0 : 1, nextFreeAt: next || null, shared: true, bonus, siteBonus, plan };
   }
-  const next = nextBotFree(user);
-  return next <= now
-    ? { free: 1, nextFreeAt: null, shared: false, bonus, plan: null }
-    : { free: 0, nextFreeAt: next, shared: false, bonus, plan: null };
+  const next = nextBotFree(user, now);
+  return { free: next ? 0 : 1, nextFreeAt: next || null, shared: false, bonus, siteBonus: 0, plan: null };
 }
 
 /** What the student can still spend, without spending it. */
@@ -568,111 +563,110 @@ async function allowance(user: BotUser, now = Date.now()): Promise<Allowance> {
   return allowanceOf(user, await loadAccount(user), now);
 }
 
-/** What a check was paid with, and what to put back if the marking fails. */
+/** What a report was paid with, and what to put back if it fails. */
 type Spent =
-  | { from: 'account'; remindAt: number | null }
-  | { from: 'bot'; freeCheckAt: number | null; remindAt: number | null }
+  | { from: 'account'; credit: Credit; remindAt: number | null }
+  | { from: 'bot'; freeReportAt: number; remindAt: number | null }
   | { from: 'bonus' };
 
-/**
- * Takes one check: the free one first (on the connected account, so the site
- * and the bot share it; otherwise this Telegram account's own, every two
- * weeks), then an extra one from invites. Null when there is none left.
- * Spending a free check also sets when to say it is back (sendReminders).
- */
-async function spendCheck(telegramId: string, now = Date.now()): Promise<Spent | null> {
-  const store = db();
-  const botRef = userRef(telegramId);
-  return store.runTransaction(async (tx): Promise<Spent | null> => {
-    const bot = (await tx.get(botRef)).data() as BotUser;
-    const accountRef = bot.uid ? store.collection('users').doc(bot.uid) : null;
-    const account = accountRef ? await tx.get(accountRef) : null;
-    const remindAt = bot.remindAt ?? null;
-    const remind = (at: number) => (bot.remindersOff ? {} : { remindAt: at });
+/** Why there was nothing to spend. */
+type Refused = 'none' | 'busy' | 'paused';
 
-    if (accountRef && account?.exists) {
-      const weekKey = currentWeekKey();
-      const used = siteFreeUsed(account.data(), weekKey);
-      if (used < FREE_CHECKS_PER_WEEK) {
-        tx.set(accountRef, { freeUsage: { weekKey, count: used + 1 } }, { merge: true });
-        if (!bot.remindersOff) tx.set(botRef, remind(nextSiteWeek()), { merge: true });
-        return { from: 'account', remindAt };
-      }
-    } else if (nextBotFree(bot) <= now) {
-      tx.set(botRef, { freeCheckAt: now, ...remind(now + FREE_CHECK_DAYS * DAY_MS) }, { merge: true });
-      return { from: 'bot', freeCheckAt: lastBotFree(bot), remindAt };
-    }
-    const bonus = bot.bonusChecks ?? 0;
-    if (bonus > 0) {
-      tx.set(botRef, { bonusChecks: bonus - 1 }, { merge: true });
-      return { from: 'bonus' };
-    }
-    return null;
+/** Takes one extra report earned from invites. */
+async function spendInvite(telegramId: string): Promise<Spent | null> {
+  const botRef = userRef(telegramId);
+  return db().runTransaction(async (tx): Promise<Spent | null> => {
+    const bonus = ((await tx.get(botRef)).data() as BotUser).bonusChecks ?? 0;
+    if (bonus <= 0) return null;
+    tx.set(botRef, { bonusChecks: bonus - 1 }, { merge: true });
+    return { from: 'bonus' };
   });
 }
 
-/** Gives back a check the student was charged for when the marking failed. */
-async function refundCheck(telegramId: string, spent: Spent): Promise<void> {
-  const store = db();
-  const botRef = userRef(telegramId);
-  await store.runTransaction(async (tx) => {
-    const bot = (await tx.get(botRef)).data() as BotUser;
-    const accountRef = spent.from === 'account' && bot.uid ? store.collection('users').doc(bot.uid) : null;
-    const account = accountRef ? await tx.get(accountRef) : null;
-    if (spent.from === 'bonus') {
-      tx.set(botRef, { bonusChecks: (bot.bonusChecks ?? 0) + 1 }, { merge: true });
-    } else if (spent.from === 'bot') {
-      tx.set(botRef, { freeCheckAt: spent.freeCheckAt, remindAt: spent.remindAt }, { merge: true });
-    } else {
-      tx.set(botRef, { remindAt: spent.remindAt }, { merge: true });
-      const weekKey = currentWeekKey();
-      const used = siteFreeUsed(account?.data(), weekKey);
-      if (accountRef && used > 0) tx.set(accountRef, { freeUsage: { weekKey, count: used - 1 } }, { merge: true });
+/**
+ * Takes one report. A connected account spends what the site would
+ * (./credits.ts), then an invite's extra; a Telegram account on its own
+ * spends its free report, then an extra. Spending a free report also sets
+ * when to say it is back (sendReminders).
+ */
+async function spendReport(user: BotUser, now = Date.now()): Promise<{ spent: Spent | null; refused: Refused }> {
+  const ok = (spent: Spent) => ({ spent, refused: 'none' as Refused });
+  const no = (refused: Refused) => ({ spent: null, refused });
+  const botRef = userRef(user.telegramId);
+  const remind = (at: number) => (user.remindersOff ? {} : { remindAt: at });
+  const remindAt = user.remindAt ?? null;
+
+  if (user.uid && (await loadAccount(user))) {
+    try {
+      const credit = await consumeCredit(user.uid);
+      if (credit.source === 'free') await botRef.set(remind(now + FREE_EVERY_MS), { merge: true });
+      return ok({ from: 'account', credit, remindAt });
+    } catch (e) {
+      if (!(e instanceof CreditError)) throw e;
+      if (e.code === 'PAUSED') return no('paused');
+      const extra = await spendInvite(user.telegramId);
+      if (extra) return ok(extra);
+      return no(e.code === 'FREE_BUSY' ? 'busy' : 'none');
     }
+  }
+
+  const free = await db().runTransaction(async (tx): Promise<Spent | null> => {
+    const bot = (await tx.get(botRef)).data() as BotUser;
+    if (nextBotFree(bot, now)) return null;
+    tx.set(botRef, { freeReportAt: now, ...remind(now + FREE_EVERY_MS) }, { merge: true });
+    return { from: 'bot', freeReportAt: bot.freeReportAt ?? 0, remindAt: bot.remindAt ?? null };
   });
+  // The whole site gives a limited number of free reports a day.
+  if (free && (await freeReportRoom())) return ok(free);
+  if (free) await refundReport(user, free);
+  const extra = await spendInvite(user.telegramId);
+  if (extra) return ok(extra);
+  return no(free ? 'busy' : 'none');
+}
+
+/** Gives back what a report was charged when it could not be delivered. */
+async function refundReport(user: BotUser, spent: Spent): Promise<void> {
+  const botRef = userRef(user.telegramId);
+  if (spent.from === 'account') {
+    await refundCredit(user.uid!, spent.credit.source, spent.credit.chargeId);
+    await botRef.set({ remindAt: spent.remindAt }, { merge: true });
+  } else if (spent.from === 'bot') {
+    await botRef.set({ freeReportAt: spent.freeReportAt, remindAt: spent.remindAt }, { merge: true });
+  } else {
+    await botRef.set({ bonusChecks: FieldValue.increment(1) }, { merge: true });
+  }
 }
 
 function allowanceLine(a: Allowance): string {
-  const free = a.plan
-    ? `Free bot check this week: <b>${a.free}</b>`
-    : a.shared
-      ? `Free this week: <b>${a.free}</b> (shared with the site)`
-      : a.free ? 'Free check: <b>ready</b>' : `Next free check: <b>${tashkentTime(a.nextFreeAt ?? 0)}</b>`;
-  const line = `${free}. Extra checks: <b>${a.bonus}</b>.`;
-  return a.plan ? `${line}\n${planLeft(a.plan)}.` : line;
+  const extras = a.bonus + a.siteBonus;
+  const main = a.plan
+    ? `${planLeft(a.plan)}.`
+    : a.free ? 'Free report: <b>ready</b>.' : `Next free report: <b>${tashkentTime(a.nextFreeAt ?? 0)}</b>.`;
+  return extras ? `${main} Extra reports: <b>${extras}</b>.` : main;
 }
 
 async function noChecksLeft(user: BotUser, a: Allowance): Promise<void> {
-  const next = tashkentTime(a.nextFreeAt ?? 0);
-  const invite = '🎁 Invite a friend: when they check their first essay, you both get 1 extra check.';
+  const invite = '🎁 Invite a friend: when they check their first essay, you both get 1 extra report.';
   if (a.plan) {
-    // A paying student: point them to the full reports they already have, not to the plans.
     return send(
       user.chatId,
-      `You've used this week's free bot check. The next one is ready on <b>${next}</b>.\n\n` +
-        `📖 ${planLeft(a.plan)}. Check your essay on writeready.uz for the full report.\n\n${invite}`,
-      [[{ text: '🌐 Open WriteReady', url: SITE }], [{ text: '🎁 Invite friends', data: 'invite' }]],
+      `📖 ${planLeft(a.plan)}.\n\n${invite}`,
+      [[{ text: '💳 See plans', url: `${SITE}/pricing` }], [{ text: '🎁 Invite friends', data: 'invite' }]],
     );
   }
   const rows: Button[][] = [[{ text: '🎁 Invite friends', data: 'invite' }], [{ text: '💳 See plans', url: `${SITE}/pricing` }]];
-  let text: string;
-  if (a.shared) {
-    text = `You've used this week's free check (it is shared with the site). The next one is ready on <b>${next}</b>.`;
-  } else {
-    text = `You've used your free check. The next one is ready on <b>${next}</b>.\n\n` +
-      '🔗 Connect your WriteReady account to get 1 free check every week, shared with the site.';
-    rows.unshift([{ text: '🔗 Connect my account', data: 'connect' }]);
-  }
+  if (!a.shared) rows.unshift([{ text: '🔗 Connect my account', data: 'connect' }]);
   await send(
     user.chatId,
-    `${text}\n\n${invite}\n📖 On the site, a paid plan gives you full reports with every sentence corrected.`,
+    `You've used your free report${a.shared ? ' (it is shared with the site)' : ''}. The next one is ready on <b>${tashkentTime(a.nextFreeAt ?? 0)}</b>.\n\n` +
+      `${invite}\n📖 A paid plan gives you more reports every month.`,
     rows,
   );
 }
 
 // ── Account ──────────────────────────────────────────────────────────────────
 
-/** /account: the student's free checks, their site account and their settings. */
+/** /account: the student's free reports, their site account and their settings. */
 async function account(user: BotUser): Promise<void> {
   const profile = await loadAccount(user);
   const a = allowanceOf(user, profile);
@@ -685,7 +679,7 @@ async function account(user: BotUser): Promise<void> {
     lines.push(!p
       ? 'Plan: <b>Free</b>'
       : `Plan: <b>${esc(p.name)}</b>${p.left === null ? ', no monthly limit' : `, ${p.left} of ${p.limit} full reports left this month`}`);
-    const siteBonus = typeof profile.bonusAnalyses === 'number' ? profile.bonusAnalyses : 0;
+    const siteBonus = a.siteBonus;
     if (siteBonus > 0) lines.push(`Bonus reports on the site: <b>${siteBonus}</b>`);
   } else if (user.uid) {
     lines.push('WriteReady account: connected, still being set up on the site');
@@ -695,15 +689,11 @@ async function account(user: BotUser): Promise<void> {
 
   lines.push('');
   const freeNow = `<b>${a.free ? 'ready' : `next on ${tashkentTime(a.nextFreeAt ?? 0)}`}</b>`;
-  lines.push(a.plan
-    ? `Free bot check: ${freeNow} (1 a week, on top of your plan; the bot never uses your plan's reports)`
-    : a.shared
-      ? `Free check: ${freeNow} (1 a week, shared with the site)`
-      : `Free check: ${freeNow} (1 every 2 weeks; connect your account for 1 a week)`);
-  lines.push(`Extra checks from invites: <b>${a.bonus}</b>`);
+  if (!a.plan) lines.push(`Free report: ${freeNow} (1 every ${FREE_EVERY_DAYS} days${a.shared ? ', shared with the site' : ''})`);
+  lines.push(`Extra reports from invites: <b>${a.bonus}</b>`);
   lines.push(`Essays checked here: <b>${user.checks ?? 0}</b>`);
   lines.push(`Daily practice: <b>${typeof user.wordHour === 'number' ? `${pad(user.wordHour)}:00` : 'off'}</b>`);
-  lines.push(`Message when a free check is back: <b>${user.remindersOff ? 'off' : 'on'}</b>`);
+  lines.push(`Message when a free report is back: <b>${user.remindersOff ? 'off' : 'on'}</b>`);
   lines.push(`Announcements from WriteReady: <b>${user.announcementsOff ? 'off' : 'on'}</b>`);
   lines.push('', `Telegram ID: <code>${esc(user.telegramId)}</code>`);
 
@@ -745,7 +735,7 @@ async function connectLink(user: BotUser): Promise<void> {
     user.chatId,
     (user.uid ? 'To connect a different WriteReady account' : 'To connect your WriteReady account') +
       ', tap the button and sign in. The link works once, within the next hour.\n\n' +
-      'Connected, you get 1 free check every week (shared with the site), and the essays you check here are saved in your history on the site.',
+      'Connected, the bot and the site share your plan or free report, and the essays you check here are saved in your history on the site.',
     [[{ text: '🔗 Connect on writeready.uz', url }]],
   );
 }
@@ -757,7 +747,7 @@ async function setReminders(user: BotUser, on: boolean): Promise<void> {
   await userRef(user.telegramId).set({ remindersOff: !on, remindAt }, { merge: true });
   await send(
     user.chatId,
-    on ? "🔔 Done. I'll send a message when your free check is back." : '🔕 Done. No more messages when your free check is back. Turn them on again in /account.',
+    on ? "🔔 Done. I'll send a message when your free report is back." : '🔕 Done. No more messages when your free report is back. Turn them on again in /account.',
     [[{ text: '⬅️ Menu', data: 'menu' }]],
   );
 }
@@ -804,38 +794,88 @@ async function checksPaused(user: BotUser): Promise<void> {
   await send(
     user.chatId,
     '⏸ <b>Essay checks are paused for now.</b>\n\n' +
-      'The WriteReady team has turned them off for a while. Nothing was taken from your free checks, and anything you already sent is kept.\n\n' +
+      'The WriteReady team has turned them off for a while. Nothing was taken from your free reports, and anything you already sent is kept.\n\n' +
       'Your daily practice, /account and invites work as usual.',
     [[{ text: '📚 Daily practice', data: 'word' }], [{ text: '💬 Contact us', url: CONTACT_URL }]],
   );
 }
 
+const CLEARED = { step: 'idle' as Step, question: '', essay: '', chart: '' };
+
 export async function startCheck(user: BotUser): Promise<void> {
   if (!(await checksOpen())) return checksPaused(user);
+  if (stillChecking(user)) return send(user.chatId, STILL_CHECKING);
   const left = await allowance(user);
-  if (left.free + left.bonus === 0) return noChecksLeft(user, left);
-  await userRef(user.telegramId).set({ step: 'question', question: '', essay: '' }, { merge: true });
+  if (!canCheck(left)) return noChecksLeft(user, left);
+  await userRef(user.telegramId).set({ ...CLEARED }, { merge: true });
+  await send(user.chatId, 'Which task do you want checked?', [
+    [{ text: '📊 Task 1', data: 'task:1' }, { text: '✍️ Task 2', data: 'task:2' }],
+    [{ text: 'Cancel', data: 'cancel' }],
+  ]);
+}
+
+async function pickTask(user: BotUser, taskType: TaskType): Promise<void> {
+  if (!(await checksOpen())) return checksPaused(user);
+  if (stillChecking(user)) return send(user.chatId, STILL_CHECKING);
+  const task1 = taskType === 'Task 1';
+  await userRef(user.telegramId).set({ ...CLEARED, taskType, step: task1 ? 'chart' : 'question' }, { merge: true });
   await send(
     user.chatId,
-    'Send the <b>Task 2 question</b>, the whole task as it appears in the exam.\n\n' +
-      '<i>Task 1 needs its chart, so the bot checks Task 2 for now.</i>',
+    task1
+      ? 'Send the <b>chart</b> (graph, table, map or diagram) as a photo.\n\nYou can put the question in the photo\'s caption.'
+      : 'Send the <b>Task 2 question</b>, the whole task as it appears in the exam.',
     CANCEL,
   );
 }
 
-async function takeQuestion(user: BotUser, text: string): Promise<void> {
-  if (text.length < 20) {
-    return send(user.chatId, 'That looks too short for a Task 2 question. Please send the whole question.', CANCEL);
+/** A message with no text: the Task 1 chart when one is expected. */
+async function onFile(user: BotUser, message: TgMessage, deps: BotDeps): Promise<void> {
+  if (user.step !== 'chart') {
+    // The rest of an album, or a photo where words are wanted.
+    return send(user.chatId, user.step === 'question' || user.step === 'essay'
+      ? 'Please send this part as a text message.'
+      : 'To check an essay, tap the button below.', user.step === 'question' || user.step === 'essay' ? CANCEL : MENU);
   }
-  if (text.length > LIMITS.questionChars) {
-    return send(user.chatId, 'That question is too long. Please send just the Task 2 question.', CANCEL);
+  // Telegram sends a photo in several sizes, smallest first. A picture sent
+  // "as a file" arrives as a document.
+  const picture = message.photo?.[message.photo.length - 1]
+    ?? (message.document?.mime_type?.startsWith('image/') ? message.document : undefined);
+  if (!picture) return send(user.chatId, 'Please send the chart as a <b>photo</b> (a screenshot is fine).', CANCEL);
+  if ((picture.file_size ?? 0) > MAX_PHOTO_BYTES) return send(user.chatId, 'That picture is too large. Please send it as a photo, not as a file.', CANCEL);
+  let chart: string;
+  try {
+    chart = await deps.chart(picture.file_id);
+  } catch (e) {
+    console.error('bot: could not read the chart photo:', e);
+    return send(user.chatId, 'I could not read that picture. Please send it again.', CANCEL);
   }
-  await userRef(user.telegramId).set({ step: 'essay', question: text, essay: '' }, { merge: true });
+  const caption = message.caption?.trim() ?? '';
+  const hasQuestion = caption.length >= MIN_QUESTION_CHARS && caption.length <= LIMITS.questionChars;
+  await userRef(user.telegramId).set({ chart, step: hasQuestion ? 'essay' : 'question', question: hasQuestion ? caption : '', essay: '' }, { merge: true });
   await send(
     user.chatId,
-    'Now send your <b>essay</b>.\n\nIf Telegram splits a long essay into parts, send them all, then tap <i>Check my essay</i>.',
+    hasQuestion
+      ? `Got the chart and the question. Now send your <b>answer</b>.\n\n${SPLIT_NOTE}`
+      : 'Got the chart. Now send the <b>Task 1 question</b> as text.',
     CANCEL,
   );
+}
+
+const MIN_QUESTION_CHARS = 20;
+/** Telegram's own limit for a file a bot can download. */
+const MAX_PHOTO_BYTES = 20 * 1024 * 1024;
+const SPLIT_NOTE = 'If Telegram splits a long answer into parts, send them all, then tap <i>Check my essay</i>.';
+
+async function takeQuestion(user: BotUser, text: string): Promise<void> {
+  const task = user.taskType ?? 'Task 2';
+  if (text.length < MIN_QUESTION_CHARS) {
+    return send(user.chatId, `That looks too short for a ${task} question. Please send the whole question.`, CANCEL);
+  }
+  if (text.length > LIMITS.questionChars) {
+    return send(user.chatId, `That question is too long. Please send just the ${task} question.`, CANCEL);
+  }
+  await userRef(user.telegramId).set({ step: 'essay', question: text, essay: '' }, { merge: true });
+  await send(user.chatId, `Now send your <b>answer</b>.\n\n${SPLIT_NOTE}`, CANCEL);
 }
 
 async function takeEssay(user: BotUser, text: string): Promise<void> {
@@ -848,7 +888,7 @@ async function takeEssay(user: BotUser, text: string): Promise<void> {
   await userRef(user.telegramId).set({ step: 'essay', essay }, { merge: true });
   await send(
     user.chatId,
-    `Got it: <b>${words} words</b>. Send more if your essay continues, or tap the button to check it.`,
+    `Got it: <b>${words} words</b>. Send more if your answer continues, or tap the button to check it.`,
     [[{ text: '✅ Check my essay', data: 'go' }], [{ text: 'Cancel', data: 'cancel' }]],
   );
 }
@@ -857,110 +897,171 @@ async function runCheck(user: BotUser, deps: BotDeps): Promise<void> {
   // Paused after the student started: the essay stays, for when checks are back.
   if (!(await checksOpen())) return checksPaused(user);
   const ref = userRef(user.telegramId);
+  const checkingAt = Date.now();
   // Only one check at a time: a second tap on the button, or Telegram
   // delivering it twice, finds the check already running and stops here.
   const started = await db().runTransaction(async (tx) => {
     const current = (await tx.get(ref)).data() as BotUser;
-    const stuck = current.step === 'checking' && Date.now() - (current.checkingAt ?? 0) > STUCK_CHECK_MS;
+    const stuck = current.step === 'checking' && !stillChecking(current, checkingAt);
     if ((current.step !== 'essay' && !stuck) || !current.essay || !current.question) return null;
-    tx.set(ref, { step: 'checking', checkingAt: Date.now() }, { merge: true });
+    tx.set(ref, { step: 'checking', checkingAt }, { merge: true });
     return current;
   });
   if (!started) {
-    if (user.step === 'checking') return send(user.chatId, 'Still checking your essay. The result comes in a few seconds.');
+    if (user.step === 'checking') return send(user.chatId, STILL_CHECKING);
     return send(user.chatId, 'To check an essay, tap the button below.', MENU);
   }
 
+  const taskType = started.taskType ?? 'Task 2';
   const question = started.question!;
   const essay = started.essay!;
+  const chart = taskType === 'Task 1' ? started.chart || undefined : undefined;
   const wordCount = countWords(essay);
   const backToEssay = () => ref.set({ step: 'essay' }, { merge: true });
 
   if (wordCount < MIN_WORDS) {
     await backToEssay();
-    return send(user.chatId, `Your essay is ${wordCount} words. Send at least ${MIN_WORDS} words to get a band (the exam asks for 250).`);
+    return send(user.chatId, `Your answer is ${wordCount} words. Send at least ${MIN_WORDS} words to get a report (the exam asks for ${taskType === 'Task 1' ? 150 : 250}).`);
   }
-
-  const spent = await spendCheck(user.telegramId);
-  if (!spent) {
+  const sentences = countSentences(essay);
+  if (sentences > MAX_SENTENCES) {
     await backToEssay();
-    return noChecksLeft(started, await allowance(started));
+    return send(user.chatId, `Your answer has ${sentences} sentences. The checker accepts up to ${MAX_SENTENCES}. /cancel to start again.`);
   }
 
-  await send(user.chatId, '⏳ Checking your essay. This takes about 20 seconds.');
-  await tg('sendChatAction', { chat_id: user.chatId, action: 'typing' }).catch(() => {});
-
-  const keys = essayKeys('Task 2', question, essay);
-  const lock = await loadScoreLock(keys.contentKey).catch((e) => {
-    console.error('bot: could not read the score lock; marking afresh:', e);
+  const keys = essayKeys(taskType, question, essay);
+  const optional = <T>(what: string, p: Promise<T>) => p.catch((e) => {
+    console.error(`bot: could not ${what}:`, e);
     return null;
   });
+  // A full report this student already has on this exact text is sent again
+  // without charging, and without asking the AI for a second one.
+  const saved = started.uid ? await optional('read saved reports', loadSavedReport(started.uid, keys.contentKey)) : null;
+  const kept = saved?.tier === 'full' ? saved : null;
 
-  let marked: Marked;
+  let spent: Spent | null = null;
+  if (!kept) {
+    const taken = await spendReport(started).catch(async (e) => {
+      await backToEssay();
+      throw e;
+    });
+    spent = taken.spent;
+    if (!spent) {
+      await backToEssay();
+      if (taken.refused === 'busy') return send(user.chatId, "Today's free reports are all taken. Yours is still yours: please tap <i>Check my essay</i> again tomorrow.", [[{ text: '✅ Check my essay', data: 'go' }]]);
+      if (taken.refused === 'paused') return send(user.chatId, "Several of your reports didn't finish today, so new ones are paused until tomorrow. You weren't charged. Write to @writeready_admin if this keeps happening.");
+      return noChecksLeft(started, await allowance(started));
+    }
+  }
+
+  const code = randomBytes(9).toString('base64url');
+  const url = `${SITE}/tg/${code}`;
+  let report: BotReport;
+  let fresh = false;
   try {
-    marked = await deps.mark({ question, essay, wordCount, lock });
+    await send(user.chatId, '⏳ Writing your full report. This takes a few minutes; the PDF will arrive here.');
+    await tg('sendChatAction', { chat_id: user.chatId, action: 'upload_document' }).catch(() => {});
+    if (kept) {
+      report = { taskType, question, essay, chart, raw: kept.raw, scores: kept.scores, topic: kept.topic };
+    } else {
+      const lock = await optional('read the score lock', loadScoreLock(keys.contentKey));
+      const similar = !lock && started.uid ? await optional('look for earlier versions', findSimilarReport(started.uid, keys, essaySignature(essay))) : null;
+      const marked = await deps.mark({ taskType, question, essay, wordCount, chart, lock, anchor: similar?.scores ?? null });
+      // A text marked before keeps its bands, here as on the site.
+      report = { taskType, question, essay, chart, ...(lock ? withScores(marked, lock.scores) : marked) };
+      fresh = !lock;
+    }
+    const pdf = await deps.pdf(report, url);
+    // The button and the PDF open the essay on the site. The link is private
+    // to this student and carries no essay text itself: the site fetches it
+    // after sign-in, once (openLink). Saved before the PDF that points to it.
+    await saveLink(started, code, report);
+    await sendReport(started, report, pdf, url);
   } catch (e) {
-    console.error('bot: marking failed:', e);
-    await refundCheck(user.telegramId, spent).catch((err) => console.error('bot: refund failed:', err));
+    console.error('bot: the report failed:', e);
+    if (spent) await refundReport(started, spent).catch((err) => console.error('bot: refund failed:', err));
     await countCheck('failed');
-    await backToEssay();
-    return send(user.chatId, 'Sorry, the check failed and you were not charged. Tap the button to try again.', [
+    await finish(user.telegramId, checkingAt, { step: 'essay' });
+    return send(user.chatId, 'Sorry, the report failed and you were not charged. Tap the button to try again.', [
       [{ text: '🔁 Try again', data: 'go' }],
       [{ text: 'Cancel', data: 'cancel' }],
     ]);
   }
-  await countCheck('checks');
-  // A text marked before keeps its bands, here as on the site.
-  const scores = lock ? lock.scores : marked.scores;
-  const result: Marked = { ...marked, scores };
 
-  if (!lock) {
-    await saveScoreLock(keys.contentKey, 'Task 2', { scores, topic: marked.topic })
+  // Delivered: from here nothing is given back, and nothing here may fail the check.
+  await countCheck('checks');
+  if (fresh) {
+    await saveScoreLock(keys.contentKey, taskType, { scores: report.scores, topic: report.topic })
       .catch((e) => console.error('bot: could not save the score lock:', e));
   }
-  if (started.uid) {
-    await deps.saveToAccount(started.uid, keys, essay, result).catch((e) => console.error('bot: could not save to the account:', e));
+  if (started.uid && !kept) {
+    await deps.saveToAccount(started.uid, report, spent?.from === 'account' ? spent.credit.source : 'bonus')
+      .catch((e) => console.error('bot: could not save to the account:', e));
   }
+  if (spent?.from === 'account') await keepCharge(started.uid!, spent.credit.chargeId);
+  await finish(user.telegramId, checkingAt, { ...CLEARED, checks: (started.checks ?? 0) + 1 });
+  await rewardInvite(user.telegramId).catch((e) => console.error('bot: invite reward failed:', e));
+}
 
-  // The button opens the essay on the site. The link is private to this
-  // student and carries no essay text itself: the site fetches it after
-  // sign-in, once (openLink). A student has one link at a time: the one from
-  // their previous check goes now, so unused links never pile up.
-  if (started.linkCode) {
-    await db().collection(BOT_LINKS).doc(started.linkCode).delete()
+/** The report with its bands replaced, in the JSON too. */
+function withScores(marked: Marked, scores: BandScores): Marked {
+  return { ...marked, scores, raw: JSON.stringify({ ...(extractJson(marked.raw) as Record<string, unknown>), scores }) };
+}
+
+/** Ends this check's turn, unless the student has since cancelled or started another. */
+async function finish(telegramId: string, checkingAt: number, fields: Record<string, unknown>): Promise<void> {
+  const ref = userRef(telegramId);
+  await db().runTransaction(async (tx) => {
+    const current = (await tx.get(ref)).data() as BotUser | undefined;
+    const mine = current?.step === 'checking' && current.checkingAt === checkingAt;
+    const { checks, ...rest } = fields;
+    const update = { ...(mine ? rest : {}), ...(checks === undefined ? {} : { checks }) };
+    if (Object.keys(update).length) tx.set(ref, update, { merge: true });
+  });
+}
+
+/** A student has one report link at a time: the one from their previous check goes, so unused links never pile up. */
+async function saveLink(user: BotUser, code: string, report: BotReport): Promise<void> {
+  if (user.linkCode) {
+    await db().collection(BOT_LINKS).doc(user.linkCode).delete()
       .catch((e) => console.error('bot: could not delete the previous link:', e));
   }
-  const code = randomBytes(9).toString('base64url');
   const link: StoredLink = {
     telegramId: user.telegramId,
-    taskType: 'Task 2',
-    question,
-    essay,
-    result,
+    taskType: report.taskType,
+    ...(report.chart ? { chart: report.chart } : {}),
+    question: report.question,
+    essay: report.essay,
+    result: { scores: report.scores, topic: report.topic, raw: report.raw, issues: report.issues ?? [] },
     createdAt: Date.now(),
-    expiresAt: Date.now() + LINK_DAYS * 24 * 3600 * 1000,
+    expiresAt: Date.now() + LINK_DAYS * DAY_MS,
   };
   await db().collection(BOT_LINKS).doc(code).set({ ...link });
-  await ref.set({ step: 'idle', question: '', essay: '', checks: (started.checks ?? 0) + 1, linkCode: code }, { merge: true });
+  await userRef(user.telegramId).set({ linkCode: code }, { merge: true });
+}
 
-  const after = await allowance((await ref.get()).data() as BotUser);
-  await send(
-    user.chatId,
-    `📊 <b>Estimated band: ${scores.overall.toFixed(1)}</b>\n\n` +
-      `Task Response: ${scores.taskAchievement.toFixed(1)}\n` +
-      `Coherence and Cohesion: ${scores.coherenceCohesion.toFixed(1)}\n` +
-      `Vocabulary: ${scores.lexicalResource.toFixed(1)}\n` +
-      `Grammar: ${scores.grammaticalRangeAccuracy.toFixed(1)}` +
-      '\n\n<i>A quick estimate from the same marking as writeready.uz. The full report goes through every sentence and includes a band 8 sample answer.' +
-      (after.plan ? ' Getting it uses 1 report from your plan.' : '') + '</i>\n\n' +
-      allowanceLine(after),
-    [
-      [{ text: '📖 See full feedback and a band 8 sample', url: `${SITE}/tg/${code}` }],
-      [{ text: '✍️ Check another essay', data: 'check' }],
-    ],
+/** One message: the PDF, with the overall band and the four criterion bands under it. */
+async function sendReport(user: BotUser, report: BotReport, pdf: Buffer, url: string): Promise<void> {
+  const { scores, taskType } = report;
+  const after = await allowance((await userRef(user.telegramId).get()).data() as BotUser);
+  const caption =
+    `📊 <b>${taskType} · Overall band ${scores.overall.toFixed(1)}</b>\n\n` +
+    `${taskType === 'Task 1' ? 'Task Achievement' : 'Task Response'}: <b>${scores.taskAchievement.toFixed(1)}</b>\n` +
+    `Coherence and Cohesion: <b>${scores.coherenceCohesion.toFixed(1)}</b>\n` +
+    `Lexical Resource: <b>${scores.lexicalResource.toFixed(1)}</b>\n` +
+    `Grammatical Range and Accuracy: <b>${scores.grammaticalRangeAccuracy.toFixed(1)}</b>\n\n` +
+    '<i>An AI estimate. The PDF has your full feedback and a model answer.</i>\n\n' +
+    allowanceLine(after);
+  await tgUpload(
+    'sendDocument',
+    {
+      chat_id: String(user.chatId),
+      caption,
+      parse_mode: 'HTML',
+      reply_markup: keyboard([[{ text: '🌐 Open on writeready.uz', url }], [{ text: '✍️ Check another essay', data: 'check' }]]),
+    },
+    { field: 'document', name: `WriteReady_Feedback_${taskType.replace(' ', '')}_${tashkentDay()}.pdf`, type: 'application/pdf', data: pdf },
   );
-
-  await rewardInvite(user.telegramId).catch((e) => console.error('bot: invite reward failed:', e));
 }
 
 /** Adds one to today's numbers for /admin (and to all-time checks). Never stops a check. */
@@ -985,19 +1086,24 @@ async function rewardInvite(telegramId: string): Promise<void> {
     if (!friend.referredBy || friend.referralRewarded) return null;
     const inviterRef = userRef(friend.referredBy);
     const inviterSnap = await tx.get(inviterRef);
-    tx.set(friendRef, { referralRewarded: true, bonusChecks: (friend.bonusChecks ?? 0) + 1 }, { merge: true });
+    const monthKey = currentMonthKey();
+    // The friend's extra counts as their one for this month.
+    tx.set(friendRef, {
+      referralRewarded: true,
+      bonusChecks: (friend.bonusChecks ?? 0) + 1,
+      referralMonth: { monthKey, count: MAX_INVITE_REWARDS_PER_MONTH },
+    }, { merge: true });
     if (!inviterSnap.exists) return { friendChat: friend.chatId, inviterChat: null };
     const inviter = inviterSnap.data() as BotUser;
-    const monthKey = currentMonthKey();
     const count = inviter.referralMonth?.monthKey === monthKey ? inviter.referralMonth.count : 0;
     if (count >= MAX_INVITE_REWARDS_PER_MONTH) return { friendChat: friend.chatId, inviterChat: null };
     tx.set(inviterRef, { bonusChecks: (inviter.bonusChecks ?? 0) + 1, referralMonth: { monthKey, count: count + 1 } }, { merge: true });
     return { friendChat: friend.chatId, inviterChat: inviter.chatId };
   });
   if (!outcome) return;
-  await send(outcome.friendChat, '🎁 You joined through a friend\'s invite, so you got <b>1 extra free check</b>.').catch(() => {});
+  await send(outcome.friendChat, '🎁 You joined through a friend\'s invite, so you got <b>1 extra free report</b>.').catch(() => {});
   if (outcome.inviterChat !== null) {
-    await send(outcome.inviterChat, '🎁 A friend you invited just checked their first essay. You got <b>1 extra free check</b>!').catch(() => {});
+    await send(outcome.inviterChat, '🎁 A friend you invited just checked their first essay. You got <b>1 extra free report</b>!').catch(() => {});
   }
 }
 
@@ -1005,7 +1111,7 @@ async function rewardInvite(telegramId: string): Promise<void> {
 
 /** What a link opens on the site: an essay, or only the account connected. */
 type OpenedLink =
-  | { kind: 'essay'; taskType: 'Task 2'; question: string; essay: string }
+  | { kind: 'essay'; taskType: TaskType; question: string; essay: string; chart?: string }
   | { kind: 'connect' };
 
 /**
@@ -1014,8 +1120,8 @@ type OpenedLink =
  * already got to this account (saveToAccount), and connects the Telegram
  * account to this site account if it is not connected yet. A "Connect my
  * account" link only connects, and may move the Telegram to another account.
- * A free check already spent in the bot this week is carried over, so
- * connecting never hands out a second one.
+ * A free report already spent in the bot is carried over, so connecting
+ * never hands out a second one.
  *
  * A link opens once. It is read and deleted in the same transaction, so a
  * second tap on the button, or a second tab, finds nothing: it can never start
@@ -1056,17 +1162,13 @@ export async function openLink(
     if (bot && !expired && accountSnap.exists && connects) {
       botUpdate.uid = uid;
       connectedChat = bot.chatId;
-      const weekKey = currentWeekKey();
-      let used = siteFreeUsed(accountSnap.data(), weekKey);
-      // The Telegram account's own free check, if spent this week, was this
-      // week's free report.
-      const lastFree = lastBotFree(bot);
-      if (!bot.uid && lastFree !== null && lastFree >= weekStartMs(weekKey) && used < FREE_CHECKS_PER_WEEK) {
-        used = FREE_CHECKS_PER_WEEK;
-        tx.set(accountRef, { freeUsage: { weekKey, count: used } }, { merge: true });
-      }
-      // From now on the free check comes back weekly, with the site's.
-      botUpdate.remindAt = used >= FREE_CHECKS_PER_WEEK && !bot.remindersOff ? nextSiteWeek() : null;
+      // The Telegram account's own free report counts as this account's.
+      const here = bot.uid ? 0 : bot.freeReportAt ?? 0;
+      const theirs = lastFreeAt(accountSnap.data()!.freeUsage);
+      if (here > theirs) tx.set(accountRef, { freeUsage: { at: here } }, { merge: true });
+      // From now on the free report comes back with the site's.
+      const next = nextFreeReportAt({ at: Math.max(here, theirs) });
+      botUpdate.remindAt = next && !bot.remindersOff ? next : null;
     }
     if (Object.keys(botUpdate).length) tx.set(botRef, botUpdate, { merge: true });
     if (expired || (connectOnly && !bot)) return null;
@@ -1081,23 +1183,24 @@ export async function openLink(
       opened.connectedChat,
       '✅ Your Telegram is now connected to your WriteReady account. ' +
         (opened.paid
-          ? 'You get 1 free check every week here, on top of your plan (the bot never uses your plan\'s reports),'
-          : 'You get 1 free check every week, shared between the bot and the site,') +
+          ? 'Checks here use your plan\'s reports,'
+          : `You get 1 free report every ${FREE_EVERY_DAYS} days, shared between the bot and the site,`) +
         ' and the essays you check here are saved in your history on the site.',
     ).catch(() => {});
   }
   const { link } = opened;
   if (link.kind === 'connect') return { kind: 'connect' };
   if (!link.question || !link.essay) return null;
-  // The check the student already has goes into this account's history
+  const taskType = link.taskType ?? 'Task 2';
+  // The report the student already has goes into this account's history
   // before the site opens the essay, so the site finds it there and shows it:
-  // no second marking, and this week's free report stays unspent. Links made
-  // before the check was kept in them skip this.
-  if (link.result && saveToAccount && opened.accountExists) {
-    await saveToAccount(uid, essayKeys('Task 2', link.question, link.essay), link.essay, link.result)
-      .catch((e) => console.error('bot: could not save the check to the account:', e));
+  // no second marking, and nothing more is spent. A link from before the bot
+  // wrote full reports holds scores only, and is not saved as one.
+  if (link.result && 'issues' in link.result && saveToAccount && opened.accountExists) {
+    await saveToAccount(uid, { ...link.result, taskType, question: link.question, essay: link.essay, chart: link.chart }, 'free')
+      .catch((e) => console.error('bot: could not save the report to the account:', e));
   }
-  return { kind: 'essay', taskType: 'Task 2', question: link.question, essay: link.essay };
+  return { kind: 'essay', taskType, question: link.question, essay: link.essay, ...(link.chart ? { chart: link.chart } : {}) };
 }
 
 /**
@@ -1107,8 +1210,8 @@ export async function openLink(
  * email (no code sign-in, no emails); its uid is `tg_<telegram id>`, so a
  * second click or a second tab lands on the same account, never a new one.
  *
- * The free report is shared from the start, like a connect: a free check this
- * Telegram account already spent this week counts as this week's free report.
+ * The free report is shared from the start, like a connect: one this Telegram
+ * account already spent counts for the new account.
  * Returns the uid to sign in as, or null when this Telegram account is
  * already connected to another account (the caller signs in to that one).
  */
@@ -1135,9 +1238,8 @@ export async function signUpWithTelegram(who: { id: string; firstName: string; u
     const bot = botSnap.exists ? (botSnap.data() as BotUser) : null;
     if (bot?.uid && bot.uid !== uid) return null;
 
-    const weekKey = currentWeekKey();
-    const lastFree = bot ? lastBotFree(bot) : null;
-    const spentHere = lastFree !== null && lastFree >= weekStartMs(weekKey);
+    const spentAt = bot?.freeReportAt ?? 0;
+    const next = nextFreeReportAt({ at: spentAt });
     if (!accountSnap.exists) {
       // The same fields the site writes for a new profile (src/firebase/firestore.ts).
       tx.set(accountRef, {
@@ -1145,9 +1247,9 @@ export async function signUpWithTelegram(who: { id: string; firstName: string; u
         plan: 'free',
         subscriptionExpiresAt: null,
         createdAt: FieldValue.serverTimestamp(),
-        notification: '🎁 Welcome! You get 1 free AI analysis every week. Give it a try!',
+        notification: '🎁 Welcome! You get 1 free full AI report every 30 days. Give it a try!',
         signUpMethod: 'telegram',
-        ...(spentHere ? { freeUsage: { weekKey, count: FREE_CHECKS_PER_WEEK } } : {}),
+        ...(spentAt ? { freeUsage: { at: spentAt } } : {}),
       });
     }
     if (!bot) {
@@ -1157,7 +1259,7 @@ export async function signUpWithTelegram(who: { id: string; firstName: string; u
       };
       tx.set(botRef, fresh);
     } else if (!bot.uid) {
-      tx.set(botRef, { uid, remindAt: spentHere && !bot.remindersOff ? nextSiteWeek() : null }, { merge: true });
+      tx.set(botRef, { uid, remindAt: next && !bot.remindersOff ? next : null }, { merge: true });
     }
     return uid;
   });
@@ -1181,8 +1283,8 @@ interface BotStudent {
   /** Free check ready now, or when the next one is. */
   freeReady: boolean;
   nextFreeAt: number | null;
-  /** How the free check comes: every 2 weeks (Telegram only), weekly with the site, or weekly on top of a plan. */
-  freeRule: 'two-weeks' | 'weekly-site' | 'weekly-plan';
+  /** What they spend: their own free report (Telegram only), the site account's, or a plan's. */
+  freeRule: 'bot' | 'site' | 'plan';
   extraChecks: number;
   invitesThisMonth: number;
   invited: boolean;
@@ -1231,9 +1333,9 @@ export async function listBotStudents({ limit = 300, before }: { limit?: number;
       plan: a.plan?.name ?? null,
       connected: Boolean(u.uid),
       checks: u.checks ?? 0,
-      freeReady: a.free > 0,
+      freeReady: a.plan ? canCheck(a) : a.free > 0,
       nextFreeAt: a.nextFreeAt,
-      freeRule: a.plan ? 'weekly-plan' : a.shared ? 'weekly-site' : 'two-weeks',
+      freeRule: a.plan ? 'plan' : a.shared ? 'site' : 'bot',
       extraChecks: a.bonus,
       invitesThisMonth: u.referralMonth?.monthKey === monthKey ? u.referralMonth.count : 0,
       invited: Boolean(u.referredBy),
@@ -1241,7 +1343,7 @@ export async function listBotStudents({ limit = 300, before }: { limit?: number;
       reminders: !u.remindersOff,
       announcements: !u.announcementsOff,
       blocked: u.blocked === true,
-      writing: u.step === 'question' || u.step === 'essay',
+      writing: u.step === 'chart' || u.step === 'question' || u.step === 'essay',
     };
   });
   return { students, more: snap.docs.length > size };
@@ -1345,9 +1447,9 @@ async function adminPanel(user: BotUser): Promise<void> {
 const WEBHOOK_URL = `${SITE}/api/telegram`;
 
 const COMMANDS = [
-  { command: 'check', description: 'Check a Task 2 essay' },
-  { command: 'account', description: 'Your free checks and site account' },
-  { command: 'invite', description: 'Get free checks for inviting friends' },
+  { command: 'check', description: 'Check a Task 1 or Task 2 essay' },
+  { command: 'account', description: 'Your reports and site account' },
+  { command: 'invite', description: 'Get a free report for inviting friends' },
   { command: 'practice', description: 'Your 30-second daily practice' },
   { command: 'tips', description: 'A tip for a higher writing band' },
   { command: 'help', description: 'How the bot works' },
@@ -1361,13 +1463,13 @@ const MENU_BUTTON = { type: 'web_app', text: 'Open WriteReady', web_app: { url: 
 /** Shown in the menu of the admins' own chats only. */
 const ADMIN_COMMAND = { command: 'admin', description: 'Numbers for the bot and the site' };
 
-const SHORT_DESCRIPTION = 'Your IELTS Writing coach: essay band in about 20 seconds, daily practice and tips.';
+const SHORT_DESCRIPTION = 'Your IELTS Writing coach: a full essay report as a PDF, daily practice and tips.';
 const DESCRIPTION =
   'Your IELTS Writing coach in Telegram.\n\n' +
-  '✍️ Send a Task 2 essay: your estimated band and a band for each criterion in about 20 seconds.\n' +
+  '✍️ Send a Task 1 or Task 2 answer: a full feedback report as a PDF, with your bands.\n' +
   '🎯 30-second daily practice: words, linkers, paraphrases, common errors and Task 1.\n' +
   '💡 Tips for a higher writing band.\n\n' +
-  '1 free check every 2 weeks (every week with a WriteReady account), more for inviting friends. Full reports on writeready.uz.';
+  '1 free report every 30 days, more for inviting friends. Plans on writeready.uz.';
 
 type Command = { command: string; description: string };
 const sameCommands = (a: Command[], b: Command[]) =>
@@ -1692,10 +1794,10 @@ export async function sendDailyPractice(hour: number, now = new Date()): Promise
   return { sent, stopped };
 }
 
-// ── "Your free check is back" ────────────────────────────────────────────────
+// ── "Your free report is back" ────────────────────────────────────────────────
 
 /**
- * Tells students whose free check came back since they spent it in the bot
+ * Tells students whose free report came back since they spent it in the bot
  * (spendCheck sets remindAt). Run by the same hourly job as the daily practice,
  * so it only goes out between 06:00 and 23:59 Tashkent time.
  */
@@ -1712,7 +1814,7 @@ export async function sendReminders(now = Date.now()): Promise<{ sent: number; s
       if (!user.remindersOff && (await allowance(user, now)).free > 0) {
         await send(
           user.chatId,
-          '🎁 <b>Your free check is back.</b> Send me a Task 2 essay whenever you are ready.',
+          '🎁 <b>Your free report is back.</b> Send me a Task 1 or Task 2 answer whenever you are ready.',
           [[{ text: '✍️ Check my essay', data: 'check' }], [{ text: '🔕 Stop these messages', data: 'remind:off' }]],
         );
         sent++;

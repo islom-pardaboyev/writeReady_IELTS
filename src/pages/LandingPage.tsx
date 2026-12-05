@@ -45,11 +45,11 @@ const SCORE_FIELDS = [
 /** The mean of the four, to the nearest half band. */
 const SAMPLE_OVERALL = Math.round((SCORE_FIELDS.reduce((sum, f) => sum + f.band, 0) / SCORE_FIELDS.length) * 2) / 2;
 
-/** Each fix stays true of the free plan unless it says otherwise. */
+/** Each fix stays true of the free plan. */
 const PAINS = [
   {
     pain: 'I write essay after essay but my score never moves.',
-    fix: 'See which of the four criteria is holding you back. Paid plans also mark the exact sentences behind it.',
+    fix: 'See which of the four criteria is holding you back, and the exact sentences behind it.',
   },
   {
     pain: 'My teacher says “good” but doesn’t tell me my band.',
@@ -108,8 +108,8 @@ const MODES = [
 
 /** How many essays a week each plan covers, as on /pricing's "how often do you write" picker. */
 const PLAN_FIT: Record<CoveringPlan, string> = {
-  free: '1 essay a week',
-  basic: '1–2 a week',
+  free: '1 essay a month',
+  basic: '1 a week',
   standard: '3 a week',
   premium: '5 a week',
 };
@@ -125,7 +125,7 @@ const DEMO_VIDEOS = [
   {
     id: 'bot',
     title: 'Check your essay in Telegram',
-    desc: 'Send the bot your essay and get a band score back in the chat.',
+    desc: 'Send the bot your essay and get your result back in the chat.',
     src: '/WriteReady_telegram_bot_video_EN_v4.mp4',
     poster: '/video-telegram-bot-poster-v4.jpg',
   },
@@ -221,7 +221,7 @@ const ESSAY_NOTES: { code: CriterionCode; band: number; phrase: string; note: Re
   { code: 'LR', band: 7, phrase: 'dramatically', note: <>Strong and precise. “Considerably” would vary it.</> },
 ];
 
-/** The hero's picture: a few sentences of a Task 2 answer, marked the way a paid report marks every sentence. */
+/** The hero's picture: a few sentences of a Task 2 answer, marked the way a report marks every sentence. */
 function MarkedEssay() {
   return (
     <figure data-card className="relative m-0 min-w-0 lg:rotate-[1.2deg]">
@@ -253,7 +253,7 @@ function MarkedEssay() {
           ))}
         </ol>
       </div>
-      <figcaption className="mt-3 text-[12px] text-white/70">Sample marking. Paid plans mark every sentence; the free report gives your four bands.</figcaption>
+      <figcaption className="mt-3 text-[12px] text-white/70">Sample marking. Every report marks every sentence, the free one too.</figcaption>
     </figure>
   );
 }
@@ -297,7 +297,7 @@ function MarkedExcerpt() {
         <SectionHead
           aside={
             <p className={LEAD}>
-              Paid reports mark every sentence and say which criterion it touches, so you know what to change before the next essay.
+              Every report marks every sentence and says which criterion it touches, so you know what to change before the next essay.
             </p>
           }
         >
@@ -507,7 +507,7 @@ export function LandingPage() {
               <ul data-hero className="m-0 mt-[22px] flex list-none flex-wrap gap-x-5 gap-y-1 p-0 text-[13px] text-white/80">
                 <li>✓ No card needed</li>
                 <li>✓ 60 minutes, like the real test</li>
-                <li>✓ One free band report every week</li>
+                <li>✓ One free full report every 30 days</li>
               </ul>
             </div>
 
@@ -663,8 +663,8 @@ export function LandingPage() {
                   Know exactly what to fix next.
                 </h2>
                 <p className="m-0 max-w-[460px] text-base leading-[1.6] text-pretty opacity-85">
-                  Every report shows your band on each of the four criteria. Paid plans also correct every sentence, in Uzbek and
-                  English, with better words, grammar notes and a model answer.
+                  Every report, the free one too, shows your band on each of the four criteria and corrects every sentence, in Uzbek
+                  and English, with better words, grammar notes and a model answer.
                 </p>
                 <Link
                   to="/sample-report"
@@ -832,7 +832,7 @@ export function LandingPage() {
         <section id="pricing" aria-labelledby="pricing-title" className={`${SECTION} scroll-mt-24`}>
           <div className={WRAP}>
             <SectionHead
-              aside={<p className={LEAD}>Start free and see your band every week. Pay for one month only when you want every sentence marked.</p>}
+              aside={<p className={LEAD}>Start free with one full report every 30 days. Pay for one month only when you want to write more.</p>}
             >
               <h2 id="pricing-title" className={H2}>
                 Pay by the month. <em className={ACCENT}>Nothing to cancel.</em>

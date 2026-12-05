@@ -25,7 +25,7 @@ import Logo from "/logo.svg";
 import { useAuth } from "../../hooks/useAuth";
 import { useUsage } from "../../hooks/useUsage";
 import { isPaidPlan, PLAN_INFO } from "@/lib/plans";
-import { hasFreeReportThisWeek } from "@/lib/weeklyFree";
+import { FREE_EVERY_DAYS, hasFreeReport } from "@/lib/freeAllowance";
 import { cn } from "@/lib/utils";
 import { Sidebar } from "@/components/ui/sidebar";
 import { useSidebar } from "@/components/ui/sidebar-context";
@@ -100,8 +100,8 @@ export function AppSidebar() {
   const limit = usage?.limit ?? 0;
   const left = Math.max(0, limit - used);
   const leftShare = limit > 0 ? Math.min(100, (left / limit) * 100) : 0;
-  const freeLeft = hasFreeReportThisWeek(profile?.freeUsage);
-  // Full reports from a promo code, a pack or an admin's gift (api/pre-check.ts).
+  const freeLeft = hasFreeReport(profile?.freeUsage);
+  // Full reports from a promo code, a pack or an admin's gift (api/_lib/credits.ts).
   const bonus = profile?.bonusAnalyses ?? 0;
 
   const name = profile?.studentLogin ?? user?.displayName ?? user?.email?.split("@")[0] ?? "";
@@ -277,7 +277,7 @@ export function AppSidebar() {
                   {PLAN_INFO[plan].label}
                 </span>
                 <span className="truncate text-ds-subtle">
-                  {paid ? (usage?.renewsAt ? `refills ${renewDay.format(usage.renewsAt)}` : "") : "1 free a week"}
+                  {paid ? (usage?.renewsAt ? `refills ${renewDay.format(usage.renewsAt)}` : "") : `1 free every ${FREE_EVERY_DAYS} days`}
                 </span>
               </div>
               {paid ? (

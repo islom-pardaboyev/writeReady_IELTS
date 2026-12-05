@@ -57,8 +57,8 @@ export interface UserRow {
   centerStudent?: boolean;
   /** The center that student belongs to; set together with centerStudent. */
   centerId?: string;
-  /** The free plan's one-report-a-week allowance — see src/lib/weeklyFree.ts. */
-  freeUsage?: { weekKey: string; count: number };
+  /** When the free report was last spent (api/_lib/freeReport.ts). */
+  freeUsage?: { at?: number };
   /** A discount from a promo code, waiting for their next payment (api/_lib/promo.ts). */
   promoDiscount?: { code: string; percent: number; at: number };
 }

@@ -1,8 +1,8 @@
 import { useMemo } from 'react';
-import { findReductiveWords } from '@shared/reductiveWords';
-import { stockHits } from '@shared/stockPhrases';
-import type { EnhancedFeedbackResult, GrammarPoint, ReadabilityTip, SentenceAnalysis, VocabItem } from '../../types';
-import { looseText } from '../../lib/feedbackResult';
+import { findReductiveWords } from '../../../api/_lib/reductiveWords.js';
+import { stockHits } from '../../../api/_lib/stockPhrases.js';
+import type { EnhancedFeedbackResult, GrammarPoint, ReadabilityTip, SentenceAnalysis, VocabItem } from '../../types/index.js';
+import { looseText } from '../../lib/feedbackResult.js';
 
 // Everything the feedback report (design_handoff_feedback_report) shows,
 // worked out from the AI report the student already has. Nothing here calls

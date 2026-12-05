@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { PLAN_INFO } from "@/lib/plans";
 import { LEGAL, TELEGRAM_CONTACT_URL } from "@/lib/legal";
-import { FREE_WEEKLY_LIMIT } from "@/lib/weeklyFree";
+import { FREE_EVERY_DAYS } from "@/lib/freeAllowance";
 
 /**
  * Every question the site answers, in one place, so the short list on the home
@@ -47,7 +47,7 @@ export const GROUPS: Group[] = [
         q: "Why use this instead of asking ChatGPT?",
         home: true,
         plain:
-          "You write on a screen set up like the computer-based test, with a timer and a word count, using real exam questions. Your essay is marked against the official IELTS band descriptors, and every report has the same parts: a note on each sentence, better words with Uzbek meanings, grammar fixes and a band 8 to 9 answer. We tested the scoring on 18 essays with known bands, and 17 landed within half a band. Your reports are saved, so after your next essay you can put the two side by side and see whether you improved. One report a week is free.",
+          "You write on a screen set up like the computer-based test, with a timer and a word count, using real exam questions. Your essay is marked against the official IELTS band descriptors, and every report has the same parts: a note on each sentence, better words with Uzbek meanings, grammar fixes and a band 8 to 9 answer. We tested the scoring on 18 essays with known bands, and 17 landed within half a band. Your reports are saved, so after your next essay you can put the two side by side and see whether you improved. One full report every 30 days is free.",
         a: (
           <>
             <p>
@@ -61,7 +61,7 @@ export const GROUPS: Group[] = [
             </p>
             <p>
               Your reports are saved, so after your next essay you can put the two side by side and see whether you
-              improved. One report a week is free.
+              improved. One full report every 30 days is free.
             </p>
           </>
         ),
@@ -81,14 +81,15 @@ export const GROUPS: Group[] = [
       {
         q: "Do I need to pay to try it?",
         home: true,
-        plain: `No. Every account gets ${FREE_WEEKLY_LIMIT} free AI feedback report each week, with no card needed. One report covers one essay, so if you sit a full mock exam you choose whether to mark Task 1 or Task 2. The free report gives you the four band scores. The sentence-by-sentence notes, the vocabulary, the grammar points and the sample answer come with a paid plan. The free allowance starts again every Monday.`,
+        plain: `No. Every account gets 1 free AI feedback report every ${FREE_EVERY_DAYS} days, with no card needed. It is the same full report a paid plan gives: the band scores, a note on every sentence, vocabulary, grammar points and a sample answer. One report covers one essay, so if you sit a full mock exam you choose whether to mark Task 1 or Task 2. The next free report is ready ${FREE_EVERY_DAYS} days after you use one. Paid plans give more reports a month, and AI checks on your own practice sentences.`,
         a: (
           <>
-            No. Every account gets <strong>{FREE_WEEKLY_LIMIT} free AI feedback report each week</strong>, with no card
-            needed. One report covers <strong>one essay</strong>, so if you sit a full mock exam you choose whether to
-            mark Task 1 or Task 2. The free report gives you the four band scores. The sentence-by-sentence notes, the
-            vocabulary, the grammar points and the sample answer come with a paid plan. The free allowance starts again
-            every Monday.
+            No. Every account gets <strong>1 free AI feedback report every {FREE_EVERY_DAYS} days</strong>, with no card
+            needed. It is the <strong>same full report</strong> a paid plan gives: the band scores, a note on every
+            sentence, vocabulary, grammar points and a sample answer. One report covers <strong>one essay</strong>, so if
+            you sit a full mock exam you choose whether to mark Task 1 or Task 2. The next free report is ready{" "}
+            {FREE_EVERY_DAYS} days after you use one. Paid plans give more reports a month, and AI checks on your own
+            practice sentences.
           </>
         ),
       },
@@ -122,7 +123,7 @@ export const GROUPS: Group[] = [
       {
         q: "What do the paid plans include?",
         home: true,
-        plain: `Basic is ${uzs(PLAN_INFO.basic.monthlyPriceUZS)} a month for ${PLAN_INFO.basic.monthlyAnalyses} AI reports. Standard is ${uzs(PLAN_INFO.standard.monthlyPriceUZS)} for ${PLAN_INFO.standard.monthlyAnalyses}. Premium is ${uzs(PLAN_INFO.premium.monthlyPriceUZS)} for ${PLAN_INFO.premium.monthlyAnalyses}. Every paid plan gives the same full report; only the number of reports a month changes.`,
+        plain: `Basic is ${uzs(PLAN_INFO.basic.monthlyPriceUZS)} a month for ${PLAN_INFO.basic.monthlyAnalyses} AI reports. Standard is ${uzs(PLAN_INFO.standard.monthlyPriceUZS)} for ${PLAN_INFO.standard.monthlyAnalyses}. Premium is ${uzs(PLAN_INFO.premium.monthlyPriceUZS)} for ${PLAN_INFO.premium.monthlyAnalyses}. Every paid plan gives the same full report as the free one, plus AI checks on your practice sentences; the plans differ in how many reports a month you get.`,
         a: (
           <>
             <ul>
@@ -136,7 +137,8 @@ export const GROUPS: Group[] = [
                 <strong>Premium</strong>: {uzs(PLAN_INFO.premium.monthlyPriceUZS)} a month, {PLAN_INFO.premium.monthlyAnalyses} AI reports.
               </li>
             </ul>
-            Every paid plan gives the same full report. Only the number of reports a month changes. See{" "}
+            Every paid plan gives the same full report as the free one, plus AI checks on your practice sentences. The
+            plans differ in how many reports a month you get. See{" "}
             <Link to="/pricing">Pricing</Link>.
           </>
         ),
@@ -156,12 +158,12 @@ export const GROUPS: Group[] = [
       {
         q: "Can I get my money back?",
         plain:
-          "No. Payments are final: we do not refund reports you did not use or a month you were too busy to write in. The two exceptions are if we take your money and never switch the plan on, or if we close the site while your plan is still running. That is why the free weekly report exists, so you can try it before you pay.",
+          "No. Payments are final: we do not refund reports you did not use or a month you were too busy to write in. The two exceptions are if we take your money and never switch the plan on, or if we close the site while your plan is still running. That is why the free report exists, so you can try it before you pay.",
         a: (
           <>
             No. Payments are final: we do not refund reports you did not use, or a month you were too busy to write in.
             The two exceptions are if we take your money and never switch the plan on, or if we close the site while your
-            plan is still running. That is why the free weekly report exists, so you can try it before you pay. Full wording
+            plan is still running. That is why the free report exists, so you can try it before you pay. Full wording
             in the{" "}
             <Link to="/terms#refunds">Terms of Service</Link>.
           </>

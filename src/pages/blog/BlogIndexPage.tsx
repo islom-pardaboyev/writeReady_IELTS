@@ -216,7 +216,7 @@ function BlogIndexView({ posts, loading }: { posts: BlogPost[]; loading: boolean
               <div>
                 <h2 className="font-display text-[clamp(1.5rem,3vw,2.125rem)] font-extrabold leading-[1.1] tracking-[-0.03em]">Put it into your own essay</h2>
                 <p className="mt-2 max-w-[46ch] text-base leading-relaxed text-white/85">
-                  Write one answer and get your band, with a note on every sentence. The first report each week is free.
+                  Write one answer and get your band, with a note on every sentence. One full report every 30 days is free.
                 </p>
               </div>
               <Link

@@ -1,6 +1,5 @@
-export function isPdfSrc(src: string): boolean {
-  return src.startsWith("data:application/pdf") || /\.pdf(\?|$)/i.test(src);
-}
+import { isPdfSrc } from "@/lib/pdfText";
+export { isPdfSrc };
 
 // Largest side, in pixels, of an image embedded in a PDF report. Bigger
 // uploads are scaled down so the file stays small without looking soft.

@@ -30,6 +30,8 @@ const LABELS: Record<string, string> = {
   report_paid_task2: "Paid report, Task 2",
   report_task1: "Report, Task 1 (before free/paid split)",
   report_task2: "Report, Task 2 (before free/paid split)",
+  report_bot_task1: "Telegram bot report, Task 1",
+  report_bot_task2: "Telegram bot report, Task 2",
   score_test_task1: "Score test, Task 1",
   score_test_task2: "Score test, Task 2",
   assistant: "Ask AI (assistant)",
@@ -39,6 +41,7 @@ const LABELS: Record<string, string> = {
 const KINDS = [
   { id: "report_free", label: "Free reports", prefix: "report_free_" },
   { id: "report_paid", label: "Paid reports", prefix: "report_paid_" },
+  { id: "report_bot", label: "Bot reports", prefix: "report_bot_" },
   { id: "assistant", label: "Ask AI", prefix: "assistant" },
 ] as const;
 
@@ -54,6 +57,7 @@ function callLabel(c: AiCall): string {
   const task = c.task === "task1" ? ", Task 1" : c.task === "task2" ? ", Task 2" : "";
   if (c.feature === "report_free") return `Free report${task}`;
   if (c.feature === "report_paid") return `Paid report${task}`;
+  if (c.feature === "report_bot") return `Bot report${task}`;
   if (c.feature === "score_test") return `Score test${task}`;
   if (c.feature === "assistant") return "Ask AI";
   return c.feature || "Unknown";
@@ -116,7 +120,7 @@ function UsageView({ days, calls, loading, failed, onRefresh }: { days: AiUsageD
   const kindOf = (c: AiCall): CallFilter => (KINDS.some((k) => k.id === c.feature) ? (c.feature as CallFilter) : "other");
   const shownCalls = callFilter === "all" ? calls : calls.filter((c) => kindOf(c) === callFilter);
   const callCounts = useMemo(() => {
-    const out: Record<CallFilter, number> = { all: calls.length, report_free: 0, report_paid: 0, assistant: 0, other: 0 };
+    const out: Record<CallFilter, number> = { all: calls.length, report_free: 0, report_paid: 0, report_bot: 0, assistant: 0, other: 0 };
     for (const c of calls) out[kindOf(c)] += 1;
     return out;
   }, [calls]);

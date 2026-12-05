@@ -4,7 +4,7 @@ import { getAuth } from 'firebase-admin/auth';
 import { mustConfirmEmail } from './emailGate.js';
 
 // Shared by the api/ routes. The api/ build cannot import from src/, so a few
-// rules here mirror src/lib (see src/lib/weeklyFree.ts and src/lib/plans.ts).
+// rules here mirror src/lib (see src/lib/plans.ts).
 // The other way round works for files with no imports: src/ uses
 // api/_lib/bandScore.ts directly.
 
@@ -211,7 +211,7 @@ export function resolvePaidStatus(data: Record<string, unknown>): PaidStatus {
   // A lifetime `subscription` on an older account means lifetime, whatever
   // `plan` says. effectivePlan() in src/lib/plans.ts reads it the same way;
   // before this, the site showed such a student a Lifetime quota while this
-  // route gave them only the free weekly report.
+  // route gave them only the free report.
   if (data.subscription === 'forever') plan = 'forever';
   const isCenterStudent = typeof data.centerId === 'string' && data.centerId.length > 0;
 
@@ -226,7 +226,7 @@ export function resolvePaidStatus(data: Record<string, unknown>): PaidStatus {
 
   // A Customizable plan whose number is missing or out of range falls back to
   // free rather than to a paid plan with no reports: the student keeps the
-  // weekly free report and any bonus instead of being locked out.
+  // free report and any bonus instead of being locked out.
   const custom = plan === 'custom' ? customAnalysesOf(data) : null;
   if (plan === 'custom' && custom === null) plan = 'free';
   const monthlyLimit = plan === 'custom' ? custom! : PLAN_LIMITS[plan] ?? 0;

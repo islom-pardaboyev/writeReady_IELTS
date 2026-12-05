@@ -9,7 +9,7 @@
 import type { ReactNode } from 'react';
 import { GROUPS, HOME_QUESTIONS, faqJsonLd } from '../../src/lib/faq';
 import { PLAN_INFO } from '../../src/lib/plans';
-import { FREE_WEEKLY_LIMIT } from '../../src/lib/weeklyFree';
+import { FREE_EVERY_DAYS } from '../../api/_lib/freeReport';
 import { LEGAL, TELEGRAM_CONTACT_URL } from '../../src/lib/legal';
 import { INSTAGRAM_URL, TELEGRAM_BOT_URL, TELEGRAM_CHANNEL_URL } from '../../src/lib/links';
 import { SITE_URL } from '../../src/lib/questionData';
@@ -60,7 +60,7 @@ function pricingExtras(): PageExtras {
         <h2 className={H2}>Plans</h2>
         <ul className="mt-3 list-disc pl-5">
           <li className="mt-1.5">
-            Free: {FREE_WEEKLY_LIMIT} AI feedback report a week with the four band scores. No card needed.
+            Free: 1 full AI feedback report every {FREE_EVERY_DAYS} days, the same report as on a paid plan. No card needed.
           </li>
           {PAID.map((id) => (
             <li key={id} className="mt-1.5">
@@ -84,7 +84,7 @@ function pricingExtras(): PageExtras {
       areaServed: 'UZ',
       provider: { '@type': 'Organization', name: LEGAL.service, url: SITE_URL },
       offers: [
-        { '@type': 'Offer', name: 'Free', price: '0', priceCurrency: 'UZS', description: `${FREE_WEEKLY_LIMIT} report a week with the four band scores` },
+        { '@type': 'Offer', name: 'Free', price: '0', priceCurrency: 'UZS', description: `1 full report every ${FREE_EVERY_DAYS} days` },
         ...PAID.map((id) => ({
           '@type': 'Offer',
           name: PLAN_INFO[id].label,
@@ -182,7 +182,7 @@ export function homeSummary(): ReactNode {
         Stop guessing. Sit a timed IELTS Writing mock on a screen like the real computer-based exam, and minutes later you know which of the
         four criteria is holding your band down, and what to work on next. Feedback is in Uzbek and English.
       </p>
-      <p className={P}><a href="/writing/mock">Start a free mock exam</a>. No card needed. One free band report every week.</p>
+      <p className={P}><a href="/writing/mock">Start a free mock exam</a>. No card needed. One free full report every {FREE_EVERY_DAYS} days.</p>
 
       <h2 className={H2}>Know your band before exam day</h2>
       <p className={P}>
@@ -198,7 +198,7 @@ export function homeSummary(): ReactNode {
 
       <h2 className={H2}>Plans</h2>
       <p className={P}>
-        Free: {FREE_WEEKLY_LIMIT} report a week with the four band scores.{' '}
+        Free: 1 full report every {FREE_EVERY_DAYS} days.{' '}
         {PAID.map((id) => `${PLAN_INFO[id].label}: ${uzs(PLAN_INFO[id].monthlyPriceUZS)} a month for ${PLAN_INFO[id].monthlyAnalyses} full reports.`).join(' ')}{' '}
         Nothing renews automatically. <a href="/pricing">See every plan</a>.
       </p>

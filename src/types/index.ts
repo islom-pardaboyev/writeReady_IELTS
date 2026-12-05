@@ -1,4 +1,4 @@
-import type { StudyGoal } from '../lib/studyGoal';
+import type { StudyGoal } from '../../api/_lib/studyGoal.js';
 export type Plan = 'free' | 'basic' | 'standard' | 'premium' | 'custom' | 'forever';
 
 export interface UserProfile {
@@ -11,7 +11,10 @@ export interface UserProfile {
   bonusAnalyses?: number;
   /** Reports a month on the Customizable plan; set only while `plan` is 'custom'. */
   customAnalyses?: number;
-  freeUsage?: { weekKey?: string; count?: number };
+  /** When the free report was last spent (api/_lib/freeReport.ts). */
+  freeUsage?: { at?: number };
+  /** When a bonus report was last used; its exercises can be checked for a while. */
+  bonusReportAt?: number;
   notification?: string;
   centerId?: string;
   centerName?: string;

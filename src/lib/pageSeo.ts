@@ -25,7 +25,7 @@ export const PUBLIC_PAGES: PageSeo[] = [
   {
     path: '/pricing',
     title: 'IELTS Writing Feedback Plans and Prices',
-    description: 'Free IELTS Writing feedback every week. Paid plans from 19,000 UZS a month for band scores, sentence corrections and vocabulary in Uzbek.',
+    description: 'A free full IELTS Writing report every 30 days. Paid plans from 19,000 UZS a month for more reports, sentence corrections and vocabulary in Uzbek.',
   },
   {
     path: '/faq',

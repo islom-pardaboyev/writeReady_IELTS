@@ -18,9 +18,8 @@ function wasHidden(): boolean {
  * Tells a signed-in student about the Telegram bot (api/_lib/studentBot.ts).
  * They can hide it; that choice is kept in this browser only.
  *
- * `paidPlan`: the bot's weekly check comes on top of a paid plan, while on
- * the free plan it is the site's own weekly report, so only paid plans are
- * told about it.
+ * `paidPlan`: a check in the bot uses the plan's reports, so a paying student
+ * is told so.
  *
  * `compact`: the narrow dashboard column, where the card stacks and says less.
  */
@@ -48,7 +47,7 @@ export function TelegramBotCard({ paidPlan, compact = false, variant }: { paidPl
         <div className="min-w-0 flex-1">
           <h2 id="tg-card-title" className="m-0 text-[14px] font-bold text-ds-ink">Check essays from Telegram</h2>
           <p className="m-0 mt-[2px] text-[13px] leading-[1.45] text-ds-telegram-text">
-            {paidPlan ? '1 free check a week, plus a daily Writing question.' : 'Check an essay from your phone, plus a daily Writing question.'}
+            {paidPlan ? 'Checks there use your plan. Plus a daily Writing question.' : 'Get your full report as a PDF, plus a daily Writing question.'}
           </p>
           <a
             href={TELEGRAM_BOT_URL}
@@ -82,7 +81,7 @@ export function TelegramBotCard({ paidPlan, compact = false, variant }: { paidPl
           <h2 className="text-base font-bold leading-tight text-[var(--text-primary)]">WriteReady is on Telegram</h2>
         </div>
         <p className="text-pretty text-sm leading-relaxed text-[var(--text-secondary)]">
-          Check an essay from your phone{paidPlan ? ', with 1 free check a week on top of your plan' : ''}, and get a
+          Check an essay from your phone{paidPlan ? ', using your plan\u2019s reports' : ''}, and get a
           30-second IELTS Writing question every day.
         </p>
         <a
@@ -115,8 +114,8 @@ export function TelegramBotCard({ paidPlan, compact = false, variant }: { paidPl
       <div className="min-w-[220px] flex-1">
         <h2 className="text-lg font-bold text-[var(--text-primary)]">WriteReady is on Telegram</h2>
         <p className="mt-1 text-pretty text-sm leading-relaxed text-[var(--text-secondary)]">
-          Check an essay from your phone and get your band in about 20 seconds
-          {paidPlan ? ', with 1 free check a week on top of your plan' : ''}. You also get a 30-second Writing question
+          Check an essay from your phone and get the full report as a PDF
+          {paidPlan ? ', using your plan\u2019s reports' : ''}. You also get a 30-second Writing question
           every day: words, common mistakes, paraphrasing, linking words and Task 1 language. Connect your account in the bot with /account, and the essays you check there are
           saved here.
         </p>

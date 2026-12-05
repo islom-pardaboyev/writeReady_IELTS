@@ -1,14 +1,14 @@
 import { Sparkles } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { PLAN_INFO } from "@/lib/plans";
-import { hasFreeReportThisWeek } from "@/lib/weeklyFree";
+import { FREE_EVERY_DAYS, freeReportBackOn, hasFreeReport } from "@/lib/freeAllowance";
 import { formatUZS } from "@/lib/money";
 
 /**
  * One line in the "Get AI feedback" dialog of every writing page: what
  * pressing the button will spend, before the student presses it. Follows the
  * same rule as hasAccess() (src/lib/reportAccess.ts): a paid plan's monthly
- * reports, then admin-granted bonus reports, then the weekly free one.
+ * reports, then admin-granted bonus reports, then the free one.
  */
 export function ReportAllowance() {
   const { profile } = useAuth();
@@ -26,13 +26,13 @@ export function ReportAllowance() {
     text = `Uses 1 report. You have ${left} left this month.`;
   } else if (bonus > 0) {
     text = `Uses 1 of your ${bonus} bonus ${bonus === 1 ? "report" : "reports"}.`;
-  } else if (!paid && hasFreeReportThisWeek(profile.freeUsage)) {
-    text = "Uses your free report for this week: your band scores.";
+  } else if (!paid && hasFreeReport(profile.freeUsage)) {
+    text = `Uses your free full report. The next one comes ${FREE_EVERY_DAYS} days later.`;
   } else {
     empty = true;
     text = paid
       ? "You have no reports left this month. Your essay stays saved while you look at plans."
-      : `You have used this week's free report. Plans start at ${formatUZS(PLAN_INFO.basic.monthlyPriceUZS)} a month, and your essay stays saved.`;
+      : `Your free report is used, and the next one is ready on ${freeReportBackOn(profile.freeUsage)}. Plans start at ${formatUZS(PLAN_INFO.basic.monthlyPriceUZS)} a month, and your essay stays saved.`;
   }
 
   return (

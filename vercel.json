@@ -98,7 +98,7 @@
     },
     "api/combined.ts": {
       "maxDuration": 300,
-      "includeFiles": "api/_lib/questionInbox/fonts/**"
+      "includeFiles": "{api/_lib/questionInbox/fonts/**,public/fonts/*.ttf,public/logo.png}"
     }
   },
   "crons": [

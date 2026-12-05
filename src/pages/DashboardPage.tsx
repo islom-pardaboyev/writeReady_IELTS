@@ -20,7 +20,7 @@ import { dashboardStats, hasProgress, isTask1, nextHalfBand, RECENT } from '../l
 import { profileName } from '../lib/profileInfo';
 import { TelegramBotCard } from '../components/ui/TelegramBotCard';
 import { NotificationBell } from '../components/ui/NotificationBell';
-import { hasFreeReportThisWeek } from '../lib/weeklyFree';
+import { freeReportBackOn, hasFreeReport } from '../lib/freeAllowance';
 import { PLAN_INFO, isPaidPlan as isPaidPlanFn, pdfHistoryLimit } from '../lib/plans';
 import { downloadArchivedReport, listDownloadableReports } from '../lib/reportDownload';
 import { useSingleRun } from '../hooks/useSingleRun';
@@ -98,9 +98,9 @@ export function DashboardPage() {
   const isStudent = !!(centerId && centerName);
   // `profile.plan` is already the plan after expiry, so a learning-center
   // student whose center's contract has ended reads as free here — they get
-  // the same weekly free report as anyone else until the center renews.
+  // the same free report as anyone else until the center renews.
   const centerPlanEnded = isStudent && !isPaidPlan;
-  const freeReportAvailable = hasFreeReportThisWeek(profile?.freeUsage);
+  const freeReportAvailable = hasFreeReport(profile?.freeUsage);
   const usedCount = usage?.count ?? 0;
   const usageLimit = usage?.limit ?? 0;
 
@@ -122,7 +122,7 @@ export function DashboardPage() {
   const anyTask1 = progress.slice(-RECENT).some((r) => isTask1(r.taskType));
 
   // Which recent reports can still be downloaded as a PDF: the newest 10 on
-  // Premium, 3 on the other paid plans (api/_lib/reportArchive.ts).
+  // Premium, 3 on the other paid plans, 1 on Free (api/_lib/reportArchive.ts).
   const pdfLimit = pdfHistoryLimit(profile?.plan ?? 'free');
   const [downloadable, setDownloadable] = useState<Set<string>>(new Set());
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
@@ -226,7 +226,7 @@ export function DashboardPage() {
           <div className="flex flex-wrap items-start gap-[20px]">
             {pending ? (
               <div aria-hidden="true" className={`h-[420px] min-w-0 flex-[2_1_560px] animate-pulse motion-reduce:animate-none ${DS_CARD}`} />
-            ) : isPro ? (
+            ) : isPro || downloadable.size > 0 ? (
               <ReportsTable
                 reports={reports}
                 total={reportCount ?? progress.length}
@@ -241,12 +241,12 @@ export function DashboardPage() {
               <section aria-labelledby="upsell-title" className={`gs-db-stat flex min-w-0 flex-[2_1_560px] flex-col gap-[14px] p-[24px] ${DS_CARD}`}>
                 {onFreePlan && (
                   <span className={`self-start rounded-full px-[9px] py-[4px] text-[12px] font-bold ${freeReportAvailable ? 'bg-ds-success-bg text-ds-success-text' : 'bg-ds-chip text-ds-muted'}`}>
-                    {freeReportAvailable ? 'Free weekly analysis available' : 'Free weekly analysis used · resets Monday'}
+                    {freeReportAvailable ? 'Your free full report is ready' : `Free report used · next on ${freeReportBackOn(profile?.freeUsage)}`}
                   </span>
                 )}
                 <h2 id="upsell-title" className="m-0 font-display text-[22px] font-extrabold tracking-[-0.02em] text-ds-ink">Keep every report in one place</h2>
                 <p className="m-0 max-w-[56ch] text-[15px] leading-[1.55] text-ds-muted">
-                  A plan gives you sentence-level corrections, vocabulary upgrades and a band estimate for each essay, with your recent reports listed here.
+                  A plan gives you more full reports every month and AI checks on your practice sentences, with your recent reports listed here.
                 </p>
                 <Link
                   to="/pricing"

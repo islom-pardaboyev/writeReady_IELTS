@@ -32,10 +32,15 @@ function sharedFilesOutsideApi(): Plugin {
     name: 'writeready:shared-files-outside-api',
     apply: 'serve',
     enforce: 'pre',
-    resolveId(source, _importer, options) {
+    resolveId(source, importer, options) {
       // Vite passes `scan` at runtime but leaves it out of the public type.
       if ((options as { scan?: boolean }).scan) return null;
-      const path = normalizePath(source.split('?')[0]);
+      let path = normalizePath(source.split('?')[0]);
+      // The report PDF's files name them by a relative path with .js, so the
+      // server can load them too (src/lib/feedbackPdfDoc.ts).
+      if (path.startsWith('.') && path.includes('api/_lib/') && importer) {
+        path = normalizePath(resolve(importer, '..', path)).replace(/\.js$/, '');
+      }
       // An @shared import, after the alias below has turned it into a path.
       if (path.startsWith(SHARED_DIR)) {
         const file = /\.[cm]?[jt]s$/.test(path) ? path : `${path}.ts`;

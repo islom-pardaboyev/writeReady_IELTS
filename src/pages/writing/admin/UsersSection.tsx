@@ -6,7 +6,7 @@ import { deleteUserAccount } from "@/firebase/firestore";
 import { useConfirm } from "@/hooks/useConfirm";
 import { formatDateTime } from "@/lib/duration";
 import { CUSTOM_PLAN_PRICES, PLAN_INFO, REPORT_PACKS, customAnalysesOf, customPriceFor, effectivePlan, monthlyLimitOf, type ReportPack } from "@/lib/plans";
-import { hasFreeReportThisWeek } from "@/lib/weeklyFree";
+import { freeReportBackOn, hasFreeReport } from "@/lib/freeAllowance";
 import { monthAfter, nextRenewal, planCycle, usedThisCycle } from "@shared/planCycle";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/Button";
@@ -440,7 +440,7 @@ export function UsersSection({
     const remainingThisMonth = Math.max(0, monthlyLimit - usedThisMonth);
     const usagePct = monthlyLimit > 0 ? Math.min(100, (usedThisMonth / monthlyLimit) * 100) : 0;
     const bonus = selected.bonusAnalyses ?? 0;
-    const freeAvailable = hasFreeReportThisWeek(selected.freeUsage);
+    const freeAvailable = hasFreeReport(selected.freeUsage);
     const grantedPlanLabel = PLANS.find((p) => p.id === grantedPlan)?.label ?? "Free";
     detail = (
       <DetailView>
@@ -605,13 +605,13 @@ export function UsersSection({
           description={
             monthlyLimit > 0
               ? "Bonus reports are spent only after the plan's monthly quota runs out, so a bonus never eats into it."
-              : "Free plan: one AI feedback report a week. A bonus report is spent before that weekly one."
+              : "Free plan: one full AI report every 30 days. A bonus report is spent before the free one."
           }
         >
           <Card className="px-5 py-4">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <span className="text-[0.9375rem] font-semibold text-[var(--text-primary)]">
-                {monthlyLimit > 0 ? `${grantedPlanLabel} · Monthly AI analyses` : "Free plan · Weekly AI analysis"}
+                {monthlyLimit > 0 ? `${grantedPlanLabel} · Monthly AI analyses` : "Free plan · AI report every 30 days"}
               </span>
               <div className="flex items-center gap-2">
                 {bonus > 0 && <Badge variant="warning">🎁 +{bonus} bonus</Badge>}
@@ -621,7 +621,7 @@ export function UsersSection({
                   </span>
                 ) : (
                   <Badge variant={freeAvailable ? "success" : "secondary"}>
-                    {freeAvailable ? "Available" : "Used · resets Monday"}
+                    {freeAvailable ? "Available" : `Used · next on ${freeReportBackOn(selected.freeUsage)}`}
                   </Badge>
                 )}
               </div>

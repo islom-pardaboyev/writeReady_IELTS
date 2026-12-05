@@ -48,7 +48,7 @@ export function WriteScreen({
         <div className="flex flex-col gap-1">
           <h2 className="text-[17px] font-bold">Check an essay</h2>
           <p className="text-[14px] leading-normal text-[#dcd8ff]">
-            Paste or send your essay in the chat. Get a band score and full feedback in about a minute.
+            Send your essay in the chat. Get the full report as a PDF in a few minutes.
           </p>
         </div>
         <button
