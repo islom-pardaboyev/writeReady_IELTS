@@ -5,6 +5,7 @@ import { getAuth, type Auth } from 'firebase-admin/auth';
 import { createHash, randomBytes, timingSafeEqual } from 'crypto';
 import { initFirebase, type StaffClaims } from './_lib/shared.js';
 import { checkPassword, staffAuthId } from './_lib/staffSetup.js';
+import { withErrorTracking } from './_lib/errorTracking.js';
 
 // Server-side credential check for the admin / learning-center / teacher
 // panels, which all live on the isolated `admin-panel` secondary Firebase
@@ -129,7 +130,7 @@ async function partnerPasswordOk(db: Firestore, kind: 'center' | 'teacher', id: 
   return checkPassword(password, rec);
 }
 
-export default createHandler({ init: initFirebase, db: getFirestore, auth: getAuth });
+export default withErrorTracking('staff-login', createHandler({ init: initFirebase, db: getFirestore, auth: getAuth }));
 
 export function createHandler(deps: LoginDeps) {
   return (req: VercelRequest, res: VercelResponse) => handle(deps, req, res);

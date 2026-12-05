@@ -2,6 +2,7 @@ import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { getFirestore, Timestamp } from 'firebase-admin/firestore';
 import { initFirebase, readStaffToken, isAdminToken } from './_lib/shared.js';
 import { setCors } from './_lib/cors.js';
+import { withErrorTracking } from './_lib/errorTracking.js';
 
 // Site-wide maintenance flag, stored on the same `config/featureFlags` doc
 // the client already reads for other flags. Reads go through this endpoint
@@ -85,7 +86,7 @@ export function planMaintenanceUpdate(
   };
 }
 
-export default async function handler(req: VercelRequest, res: VercelResponse) {
+async function handler(req: VercelRequest, res: VercelResponse) {
   setCors(req, res, 'GET, POST, OPTIONS');
   if (req.method === 'OPTIONS') return res.status(200).end();
 
@@ -119,3 +120,5 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   return res.status(405).json({ error: 'Method not allowed' });
 }
+
+export default withErrorTracking('maintenance', handler);

@@ -1,4 +1,5 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
+import { withErrorTracking } from './_lib/errorTracking.js';
 
 // Shown only if the app shell can't be fetched, so it has to stand on its own.
 const FALLBACK = `<!doctype html>
@@ -51,7 +52,7 @@ function shellOrigin(host: string): string | null {
  * route. Vercel sends every unknown, extension-less path here, so crawlers see
  * a 404 while the visitor still gets the app's own "page not found" screen.
  */
-export default async function handler(req: VercelRequest, res: VercelResponse) {
+async function handler(req: VercelRequest, res: VercelResponse) {
   const origin = shellOrigin(req.headers.host ?? '');
 
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
@@ -82,3 +83,5 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   res.status(404).send(FALLBACK);
 }
+
+export default withErrorTracking('not-found', handler);

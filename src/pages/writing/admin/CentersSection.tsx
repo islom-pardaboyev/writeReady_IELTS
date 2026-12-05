@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { addDoc, collection, deleteDoc, doc, getDocs, query, serverTimestamp, updateDoc, where, writeBatch } from "firebase/firestore";
+import { addDoc, collection, deleteDoc, doc, getCountFromServer, getDocs, query, serverTimestamp, updateDoc, where, writeBatch } from "firebase/firestore";
 import { Building2, Loader2, Pencil, Plus, RefreshCw, Trash2, UserPlus } from "lucide-react";
 import { adminDb as db } from "@/firebase/adminConfig";
 import { logAdminAction } from "./adminLog";
@@ -174,7 +174,8 @@ export function CentersSection({ intent, clearIntent }: SectionProps) {
       const snap = await getDocs(collection(db, "learningCenters"));
       const rows = await Promise.all(snap.docs.map(async (d) => {
         const data = d.data();
-        const studSnap = await getDocs(collection(db, "learningCenters", d.id, "students"));
+        // Counted by the database: the students themselves are read only when a center is opened.
+        const students = await getCountFromServer(collection(db, "learningCenters", d.id, "students"));
         const seatPlans = seatPlansOf({ seatPlans: data.seatPlans, plan: data.plan, studentLimit: data.studentLimit });
         const pool = data.pool as { cycleKey?: string; used?: number } | undefined;
         return {
@@ -187,7 +188,7 @@ export function CentersSection({ intent, clearIntent }: SectionProps) {
           studentLimit: seatTotal(seatPlans),
           login: data.login ?? "",
           expiresAt: data.expiresAt ?? "",
-          studentCount: studSnap.size,
+          studentCount: students.data().count,
           // Centers added before plans existed keep the premium allowance
           // their students already have.
           plan: centerPlanOf(data.plan),

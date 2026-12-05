@@ -5,6 +5,7 @@ import { LIMITS, essayKeys, loadSavedReport, type SavedReport } from './_lib/sav
 import { MAX_SENTENCES, countSentences } from './_lib/essayGuard.js';
 import { CreditError, consumeCredit, type Credit } from './_lib/credits.js';
 import { FREE_EVERY_DAYS } from './_lib/freeReport.js';
+import { withErrorTracking } from './_lib/errorTracking.js';
 
 const dayMonth = (d: Date) => d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' });
 
@@ -31,7 +32,7 @@ function savedResponse(saved: SavedReport) {
   return { saved: { raw: saved.raw, tier: saved.tier, reportId: saved.reportId } };
 }
 
-export default async function handler(req: VercelRequest, res: VercelResponse) {
+async function handler(req: VercelRequest, res: VercelResponse) {
   setCors(req, res, 'POST, OPTIONS');
 
   if (req.method === 'OPTIONS') return res.status(200).end();
@@ -110,3 +111,5 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const { source, token } = credit;
   return res.status(200).json({ token, source, limited: false, isBonus: source !== 'paid', uid });
 }
+
+export default withErrorTracking('pre-check', handler);

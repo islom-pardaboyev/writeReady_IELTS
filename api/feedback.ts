@@ -19,6 +19,7 @@ import {
   reportSignature, saveSavedReport, saveScoreLock,
   type EssayKeys, type SavedReport, type ScoreLock, type TaskType, type Tier,
 } from './_lib/savedReports.js';
+import { withErrorTracking } from './_lib/errorTracking.js';
 
 const ALLOWED_MODEL = 'claude-sonnet-5';
 // The full report now writes the scoring evidence before everything else,
@@ -116,7 +117,7 @@ async function spendToken(sig: string, uid: string): Promise<boolean> {
   }
 }
 
-export default async function handler(req: VercelRequest, res: VercelResponse) {
+async function handler(req: VercelRequest, res: VercelResponse) {
   const startedAt = Date.now();
   setCors(req, res, 'POST, OPTIONS');
 
@@ -1424,3 +1425,5 @@ export function buildPrompt(essay: string, question: string, taskType: string, w
   const { cacheable, variable } = promptParts(essay, question, taskType, wordCount);
   return `${cacheable}\n\n${variable}`;
 }
+
+export default withErrorTracking('feedback', handler);

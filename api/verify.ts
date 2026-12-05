@@ -8,6 +8,7 @@ import {
   type Verification,
 } from './_lib/verification.js';
 import { parseCode, verifyUrl } from './_lib/verifyCode.js';
+import { withErrorTracking } from './_lib/errorTracking.js';
 
 /**
  * Score-card verification.
@@ -60,7 +61,7 @@ async function verifyGetAllowed(ip: string): Promise<boolean> {
   return allowed;
 }
 
-export default async function handler(req: VercelRequest, res: VercelResponse) {
+async function handler(req: VercelRequest, res: VercelResponse) {
   setCors(req, res, 'GET, POST, OPTIONS');
   // A verification is someone's name and score: never for search engines.
   res.setHeader('X-Robots-Tag', 'noindex');
@@ -131,3 +132,5 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return res.status(503).json({ error: 'Verification is unavailable right now. Please try again shortly.' });
   }
 }
+
+export default withErrorTracking('verify', handler);

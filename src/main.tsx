@@ -4,6 +4,7 @@ import './index.css'
 import App from './App.tsx'
 import { ThemeProvider } from './contexts/ThemeContext.tsx'
 import { handleStaleBuilds } from './lib/staleBuild'
+import { startErrorTracking } from './lib/errorTracking'
 import { Analytics } from '@vercel/analytics/react'
 import { beforeSend } from './lib/analyticsRedact'
 import { loadQuestionPages } from './pages/questions/loadQuestionPages'
@@ -22,6 +23,9 @@ import { loadQuestionPages } from './pages/questions/loadQuestionPages'
 // A tab still on the previous deploy that opens a page it has not loaded yet
 // moves to the new build instead of crashing (src/lib/staleBuild.ts).
 handleStaleBuilds()
+
+// Errors in this browser reach the admin (src/lib/errorTracking.ts).
+startErrorTracking()
 
 function start() {
   createRoot(document.getElementById('root')!).render(

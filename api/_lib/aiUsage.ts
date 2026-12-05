@@ -1,5 +1,6 @@
 import { getFirestore, FieldValue, Timestamp } from 'firebase-admin/firestore';
 import type Anthropic from '@anthropic-ai/sdk';
+import { checkSpend } from './spendAlert.js';
 
 // Every Claude call is kept in two places:
 //
@@ -50,6 +51,14 @@ function aiUsageBucket(feature: AiFeature, taskType: string | null): string {
   return `${feature}_${taskType === 'Task 1' ? 'task1' : 'task2'}`;
 }
 
+/** What one day counter bucket cost: the assistant runs on Haiku, everything else on Sonnet. */
+export function bucketCostUsd(bucket: string, counts: Partial<Counts>): number {
+  const model = bucket.startsWith('assistant') ? 'claude-haiku-5-5' : 'claude-sonnet-5-5';
+  return callCostUsd(model, {
+    input: counts.input ?? 0, cacheRead: counts.cacheRead ?? 0, cacheWrite: counts.cacheWrite ?? 0, output: counts.output ?? 0,
+  }) ?? 0;
+}
+
 /**
  * Adds one call's usage to today's counts and to the call list. Never throws:
  * a failed write must not cost the student their report or their answer, so
@@ -96,4 +105,5 @@ export async function recordAiUsage(
   for (const w of writes) {
     if (w.status === 'rejected') console.error('ai usage: could not record a call:', w.reason);
   }
+  await checkSpend(bucketCostUsd);
 }

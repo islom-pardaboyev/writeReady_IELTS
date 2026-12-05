@@ -6,10 +6,11 @@ import {
   browserLocalPersistence,
   browserSessionPersistence,
   signOut,
+  connectAuthEmulator,
   type User,
 } from 'firebase/auth';
-import { getFirestore } from 'firebase/firestore';
-import { firebaseConfig } from './config';
+import { connectFirestoreEmulator, getFirestore } from 'firebase/firestore';
+import { firebaseConfig, useEmulators } from './config';
 
 // Secondary Firebase app for admin panel — isolated from the main site's auth
 // so admin logins never overwrite a regular user's session
@@ -33,6 +34,15 @@ export const adminAuth = (() => {
   }
 })();
 export const adminDb = getFirestore(adminApp);
+if (useEmulators) {
+  // A hot reload runs this again on an app already connected.
+  try {
+    connectAuthEmulator(adminAuth, 'http://127.0.0.1:9099', { disableWarnings: true });
+    connectFirestoreEmulator(adminDb, '127.0.0.1', 8080);
+  } catch {
+    // Connected already.
+  }
+}
 
 // The admin role's Firebase Auth account always uses a fixed internal email
 // (minted server-side in api/staff-login.ts). Recognizing an admin session is

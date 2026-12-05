@@ -34,6 +34,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const hour = tashkentHour(typeof schedule === 'string' ? schedule : undefined);
   if (!WORD_HOURS.includes(hour)) return res.status(200).json({ skipped: true, hour });
 
+  const startedAt = Date.now();
   try {
     initFirebase();
     // Housekeeping first and never in the way: the words and reminders go out
@@ -49,7 +50,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const practice = await sendDailyPractice(hour);
     const reminders = await sendReminders();
     // Last, with what is left of the function's 300 s.
-    const postsFinished = await continueBroadcasts(Date.now() + 150_000).catch((e) => {
+    const postsFinished = await continueBroadcasts(Math.min(Date.now() + 150_000, startedAt + 270_000)).catch((e) => {
       console.error('bot-daily: could not carry on a post:', e);
       return 0;
     });

@@ -7,8 +7,9 @@ import {
   browserPopupRedirectResolver,
   getRedirectResult,
   getAuth,
+  connectAuthEmulator,
 } from 'firebase/auth';
-import { getFirestore } from 'firebase/firestore';
+import { connectFirestoreEmulator, getFirestore } from 'firebase/firestore';
 import { startAnalytics } from '../lib/analytics';
 
 export const firebaseConfig = {
@@ -20,6 +21,13 @@ export const firebaseConfig = {
   appId: import.meta.env.VITE_FIREBASE_APP_ID || '1:1004044443581:web:3bfdf0ab147ed0b7bfbcd4',
   measurementId: import.meta.env.VITE_FIREBASE_MEASUREMENT_ID || 'G-SGCXYWD9F7',
 };
+
+/**
+ * VITE_USE_EMULATORS=1 on a dev server: sign-in and the database are the local
+ * test ones (npm run emulators, docs/runbook.md), never the live project.
+ */
+export const useEmulators = import.meta.env.DEV && import.meta.env.VITE_USE_EMULATORS === '1';
+if (useEmulators) firebaseConfig.projectId = 'demo-writeready';
 
 export const app = initializeApp(firebaseConfig);
 /**
@@ -42,6 +50,10 @@ export const auth = (() => {
   }
 })();
 export const db = getFirestore(app);
+if (useEmulators) {
+  connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
+  connectFirestoreEmulator(db, '127.0.0.1', 8080);
+}
 
 /** What "Continue with Google" passes to signInWithPopup. */
 export const googlePopup = browserPopupRedirectResolver;

@@ -13,6 +13,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build && tsx --tsconfig tsconfig.scripts.json scripts/prerender-questions.tsx && node scripts/check-csp-hashes.mjs",
     "lint": "oxlint",
+    "emulators": "firebase emulators:start --project demo-writeready",
     "preview": "vite preview",
     "og:image": "bash scripts/build-og-image.sh",
     "pwa:icons": "bash scripts/build-pwa-icons.sh"
@@ -31,6 +32,7 @@
     "@tiptap/react": "^3.27.1",
     "@tiptap/starter-kit": "^3.27.1",
     "@vercel/analytics": "^2.0.1",
+    "@vercel/functions": "^3.12.1",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "falling-leaves": "0.1.0",

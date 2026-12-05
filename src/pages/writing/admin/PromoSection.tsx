@@ -191,8 +191,8 @@ export function PromoSection({
   const [codes, setCodes] = useState<PromoRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
-  // Who used each code, read for every code at once (a few small sub-collections).
-  const [used, setUsed] = useState<Record<string, Redemption[]> | null>(null);
+  // Who used each code opened so far.
+  const [used, setUsed] = useState<Record<string, Redemption[]>>({});
   const [usedFailed, setUsedFailed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ tone: "success" | "error"; text: string } | null>(null);
@@ -217,24 +217,7 @@ export function PromoSection({
       const rows = snap.docs.map((d) => toRow(d.id, d.data()));
       setCodes(rows);
       setUsedFailed(false);
-      try {
-        const lists = await Promise.all(rows.map(async (p) => {
-          const r = await getDocs(collection(db, PROMO_CODES, p.code, REDEMPTIONS));
-          return [p.code, r.docs.map((d): Redemption => ({
-            uid: d.id,
-            email: typeof d.get("email") === "string" ? d.get("email") : "",
-            at: typeof d.get("at") === "number" ? d.get("at") : 0,
-            code: p.code,
-            kind: d.get("kind") === "percent" ? "percent" : d.get("kind") === "reports" ? "reports" : p.kind,
-            value: typeof d.get("value") === "number" ? d.get("value") : p.value,
-          })).sort((a, b) => b.at - a.at)] as const;
-        }));
-        setUsed(Object.fromEntries(lists));
-      } catch (e) {
-        console.error(e);
-        setUsedFailed(true);
-        setUsed({});
-      }
+      setUsed({});
     } catch (e) {
       console.error(e);
       setFailed(true);
@@ -244,6 +227,29 @@ export function PromoSection({
   }, []);
   useEffect(() => { load(); }, [load]);
   useEffect(() => registerRefresh("promo", load), [registerRefresh, load]);
+
+  // Who used a code is read when its row is opened, not for every code on every visit.
+  useEffect(() => {
+    const p = codes.find((c) => c.code === openCode);
+    if (!p || used[p.code] || usedFailed) return;
+    let gone = false;
+    getDocs(collection(db, PROMO_CODES, p.code, REDEMPTIONS)).then((r) => {
+      if (gone) return;
+      const list = r.docs.map((d): Redemption => ({
+        uid: d.id,
+        email: typeof d.get("email") === "string" ? d.get("email") : "",
+        at: typeof d.get("at") === "number" ? d.get("at") : 0,
+        code: p.code,
+        kind: d.get("kind") === "percent" ? "percent" : d.get("kind") === "reports" ? "reports" : p.kind,
+        value: typeof d.get("value") === "number" ? d.get("value") : p.value,
+      })).sort((a, b) => b.at - a.at);
+      setUsed((u) => ({ ...u, [p.code]: list }));
+    }).catch((e) => {
+      console.error(e);
+      if (!gone) setUsedFailed(true);
+    });
+    return () => { gone = true; };
+  }, [openCode, codes, used, usedFailed]);
 
   const audience: PromoAudience = who === "one" ? "anyone" : who;
   const max = kind === "reports" ? MAX_PROMO_REPORTS : MAX_PROMO_PERCENT;
@@ -295,7 +301,7 @@ export function PromoSection({
       const { code: _code, ...stored } = row;
       await setDoc(ref, stored);
       setCodes((list) => [row, ...list]);
-      setUsed((u) => ({ ...(u ?? {}), [normalized]: [] }));
+      setUsed((u) => ({ ...u, [normalized]: [] }));
       const ok = await logAdminAction(db, {
         kind: "promo_create",
         summary: `${normalized}: ${givesText(kind, n)}${row.maxUses ? `, ${row.maxUses} people` : ""}${audience !== "anyone" ? `, ${AUDIENCE_TEXT[audience].toLowerCase()}` : ""}${forUser ? `, only for ${forUser.email}` : ""}`,
@@ -346,7 +352,6 @@ export function PromoSection({
       await deleteDoc(doc(db, PROMO_CODES, p.code));
       setCodes((list) => list.filter((c) => c.code !== p.code));
       setUsed((u) => {
-        if (!u) return u;
         const { [p.code]: _gone, ...rest } = u;
         return rest;
       });
@@ -458,7 +463,7 @@ export function PromoSection({
 
       <CodeDrawer
         code={picked}
-        list={picked ? used?.[picked.code] : undefined}
+        list={picked ? used[picked.code] : undefined}
         usedFailed={usedFailed}
         onClose={() => setOpenCode(null)}
         onOpenUser={onOpenUser}

@@ -1,4 +1,5 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
+import { withErrorTracking } from './_lib/errorTracking.js';
 
 /**
  * Several small endpoints in one function. Vercel's Hobby plan deploys at
@@ -6,7 +7,7 @@ import type { VercelRequest, VercelResponse } from '@vercel/node';
  * these share one. vercel.json rewrites each address here with ?route=, so
  * the addresses themselves (/api/seen, /api/telegram, /api/bot-link,
  * /api/bot-daily, /api/bot-broadcast, /api/email-code, /api/report-pdf, /api/profile-photo, /api/blog-image, /api/site-stats, /api/samples,
- * /api/center-invite, /api/promo, /api/question-bot, /api/tg-app, /api/vocab-admin, /api/bot-update-notice, /api/support, /api/support-wall) stay the same for the
+ * /api/center-invite, /api/promo, /api/question-bot, /api/tg-app, /api/vocab-admin, /api/bot-update-notice, /api/support, /api/support-wall, /api/client-error, /api/health) stay the same for the
  * browser, Telegram and the cron jobs.
  *
  * Each route is loaded only when it is asked for, so a /api/seen stamp does
@@ -37,13 +38,23 @@ const ROUTES: Record<string, () => Promise<{ default: Handler }>> = {
   'vocab-admin': () => import('./_lib/routes/vocabAdmin.js'),
   'bot-update-notice': () => import('./_lib/routes/botUpdateNotice.js'),
   'staff-setup': () => import('./_lib/routes/staffSetup.js'),
+  'client-error': () => import('./_lib/routes/clientError.js'),
+  health: () => import('./_lib/routes/health.js'),
   // /api/support and /api/support-wall: gifts from /support-the-project.
   support: () => import('./_lib/routes/support.js'),
 };
+
+/** One wrapped handler per route, made the first time it is asked for. */
+const wrapped = new Map<string, ReturnType<typeof withErrorTracking>>();
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   const route = typeof req.query.route === 'string' ? req.query.route : '';
   const load = Object.prototype.hasOwnProperty.call(ROUTES, route) ? ROUTES[route] : undefined;
   if (!load) return res.status(404).json({ error: 'Not found' });
-  return (await load()).default(req, res);
+  let run = wrapped.get(route);
+  if (!run) {
+    run = withErrorTracking(route, async (q, r) => (await load()).default(q, r));
+    wrapped.set(route, run);
+  }
+  return run(req, res);
 }

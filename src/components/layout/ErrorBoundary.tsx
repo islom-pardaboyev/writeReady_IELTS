@@ -1,6 +1,7 @@
 import { Component, useState, type ErrorInfo, type ReactNode } from 'react';
 import { Button } from '@/components/ui/Button';
 import { sendReport } from '@/lib/report';
+import { reportClientError } from '@/lib/errorTracking';
 import { isReloadingForNewBuild, isStaleBuildError, reloadToNewestBuild } from '@/lib/staleBuild';
 
 /**
@@ -12,8 +13,8 @@ import { isReloadingForNewBuild, isStaleBuildError, reloadToNewestBuild } from '
  * were doing, and even that is optional.
  *
  * A boundary only catches errors thrown while rendering. Errors inside event
- * handlers and rejected promises do not reach it; those paths show their own
- * messages today.
+ * handlers and rejected promises do not reach it; src/lib/errorTracking.ts
+ * sends those to the admin.
  */
 
 interface Props { children: ReactNode }
@@ -38,6 +39,7 @@ export class ErrorBoundary extends Component<Props, State> {
     // Keep it in the console too, so it is still visible in Vercel's logs.
     console.error('Unhandled render error:', error, info.componentStack);
     this.setState({ stack: info.componentStack ?? '' });
+    reportClientError(error, 'while rendering');
   }
 
   render() {

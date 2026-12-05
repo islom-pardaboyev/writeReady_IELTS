@@ -3,6 +3,7 @@ import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import { createHash } from 'crypto';
 import { initFirebase, getUid, currentDayKey, resolvePaidStatus } from './_lib/shared.js';
 import { setCors, allowedOrigin } from './_lib/cors.js';
+import { withErrorTracking } from './_lib/errorTracking.js';
 
 /**
  * User feedback and crash reports: saved to Firestore, then pushed to Telegram
@@ -103,7 +104,7 @@ async function withinLimit(key: string, period: string, limit: number): Promise<
   return allowed;
 }
 
-export default async function handler(req: VercelRequest, res: VercelResponse) {
+async function handler(req: VercelRequest, res: VercelResponse) {
   setCors(req, res, 'POST, OPTIONS');
 
   if (req.method === 'OPTIONS') return res.status(200).end();
@@ -229,3 +230,5 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   return res.status(200).json({ ok: true });
 }
+
+export default withErrorTracking('report', handler);

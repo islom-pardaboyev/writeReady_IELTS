@@ -7,6 +7,7 @@ import { botApi, webhookSecret } from '../telegramApi.js';
 import { saveBotReport } from '../botSave.js';
 import { chartBlock, markWhole } from '../../feedback.js';
 import { cronAllowed } from '../cronAuth.js';
+import { runInBackground } from '../errorTracking.js';
 import { handleReviewPress, type ReviewCallback } from '../samples/review.js';
 import { handleSupportPress } from '../support.js';
 import { prepareForPage } from '../samples/generate.js';
@@ -50,6 +51,9 @@ const deps: BotDeps = {
 
   // A connected student's report goes into their history on the site.
   saveToAccount: saveBotReport,
+
+  // The report is written after Telegram has its answer, within the same 300 s.
+  background: (work) => runInBackground('telegram-check', work),
 };
 
 /**

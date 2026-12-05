@@ -25,6 +25,8 @@
     { "source": "/api/staff-setup", "destination": "/api/combined?route=staff-setup" },
     { "source": "/api/support", "destination": "/api/combined?route=support" },
     { "source": "/api/support-wall", "destination": "/api/combined?route=support" },
+    { "source": "/api/client-error", "destination": "/api/combined?route=client-error" },
+    { "source": "/api/health", "destination": "/api/combined?route=health" },
     { "source": "/api/(.*)", "destination": "/api/$1" },
 
     { "source": "/", "destination": "/index.html" },

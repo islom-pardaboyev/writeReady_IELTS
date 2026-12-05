@@ -2,6 +2,7 @@ import { randomBytes } from 'crypto';
 import { FieldValue, Timestamp, type Query } from 'firebase-admin/firestore';
 import { getAuth } from 'firebase-admin/auth';
 import { db } from './db.js';
+import { runPool } from './pool.js';
 import { currentMonthKey, resolvePaidStatus } from './shared.js';
 import { usedThisCycle } from './planCycle.js';
 import { LIMITS, essayKeys, essaySignature, findSimilarReport, loadSavedReport, loadScoreLock, saveScoreLock, type ScoreLock, type TaskType } from './savedReports.js';
@@ -56,6 +57,8 @@ const CONNECT_LINK_MS = 3600 * 1000;
 const CHECK_COST_SOM = 1200;
 /** A check that has shown no result for this long crashed; let the student try again. */
 const STUCK_CHECK_MS = 6 * 60 * 1000;
+/** How many of a student's update ids are remembered against a second delivery. */
+const RECENT_UPDATES = 30;
 
 type Step = 'idle' | 'chart' | 'question' | 'essay' | 'checking';
 
@@ -68,8 +71,9 @@ export interface BotUser {
   /** When they last wrote to the bot or pressed a button. */
   lastSeenAt?: number;
   createdAt: number;
-  /** The newest update handled, so one Telegram delivers twice is handled once. */
+  /** The update handled last, and the last few, so one Telegram delivers twice is handled once. */
   lastUpdateId: number;
+  recentUpdates?: number[];
   step: Step;
   checkingAt?: number;
   /** The task being sent. Missing on a check started before Task 1 was offered, which was Task 2. */
@@ -199,6 +203,8 @@ export interface BotDeps {
   chart(fileId: string): Promise<string>;
   /** Returns the id of the history entry. */
   saveToAccount(uid: string, report: BotReport, source: Credit['source']): Promise<string>;
+  /** Runs a long job after Telegram has been answered. Without it the job is simply waited for. */
+  background?(work: () => Promise<unknown>): void;
 }
 
 // ── Small helpers ────────────────────────────────────────────────────────────
@@ -278,15 +284,19 @@ async function claim(updateId: number, from: TgUser, chatId: number): Promise<{ 
     // visit shown in the admin panel cost nothing extra.
     const base = { chatId, firstName: from.first_name ?? '', username: from.username ?? '', lastSeenAt: Date.now(), lastUpdateId: updateId };
     if (!snap.exists) {
-      const user: BotUser = { telegramId: String(from.id), createdAt: Date.now(), step: 'idle', ...base };
+      const user: BotUser = { telegramId: String(from.id), createdAt: Date.now(), step: 'idle', ...base, recentUpdates: [updateId] };
       tx.set(ref, user);
       return { user, isNew: true };
     }
     const existing = snap.data() as BotUser;
-    if ((existing.lastUpdateId ?? -1) >= updateId) return null;
+    const recent = existing.recentUpdates ?? [];
+    // Not "older than the last one": two messages sent together can arrive the
+    // other way round, and the earlier one still has to be handled.
+    if (existing.lastUpdateId === updateId || recent.includes(updateId)) return null;
+    const fields = { ...base, recentUpdates: [...recent, updateId].slice(-RECENT_UPDATES) };
     // Writing to the bot again means they unblocked it.
-    tx.set(ref, existing.blocked ? { ...base, blocked: false } : base, { merge: true });
-    return { user: { ...existing, ...base }, isNew: false };
+    tx.set(ref, existing.blocked ? { ...fields, blocked: false } : fields, { merge: true });
+    return { user: { ...existing, ...fields }, isNew: false };
   });
 }
 
@@ -367,7 +377,11 @@ async function onButton(user: BotUser, data: string, deps: BotDeps, messageId?: 
   if (data.startsWith('px:')) return answerPractice(user, data, messageId);
   if (data === 'check') return startCheck(user);
   if (data === 'task:1' || data === 'task:2') return pickTask(user, data === 'task:1' ? 'Task 1' : 'Task 2');
-  if (data === 'go') return runCheck(user, deps);
+  if (data === 'go') {
+    // Marking takes minutes; Telegram is answered first, so it never waits on it.
+    if (deps.background) return deps.background(() => runCheck(user, deps));
+    return runCheck(user, deps);
+  }
   if (data === 'invite') return invite(user);
   if (data === 'word') return practiceSettings(user);
   if (data === 'tips') return sendTip(user);
@@ -1314,10 +1328,11 @@ export async function listBotStudents({ limit = 300, before }: { limit?: number;
 
   const uids = [...new Set(users.map((u) => u.uid).filter((uid): uid is string => Boolean(uid)))];
   const accounts = new Map<string, Record<string, unknown> | null>();
-  await Promise.all(uids.map(async (uid) => {
-    const account = await db().collection('users').doc(uid).get().catch(() => null);
-    accounts.set(uid, account?.exists ? (account.data() ?? {}) : null);
-  }));
+  // All in one request.
+  if (uids.length) {
+    const found = await db().getAll(...uids.map((uid) => db().collection('users').doc(uid)));
+    for (const account of found) accounts.set(account.id, account.exists ? (account.data() ?? {}) : null);
+  }
 
   const monthKey = currentMonthKey();
   const students = users.map((u): BotStudent => {
@@ -1660,25 +1675,36 @@ interface AnswerResult { id: string; chosen: number; right: boolean; counted: bo
 export async function recordAnswer(user: BotUser, id: string, chosen: number, extra: Partial<BotUser> = {}): Promise<AnswerResult> {
   const today = tashkentDay();
   const right = chosen === 0;
-  const isToday = user.todayQuestion?.day === today && user.todayQuestion.id === id;
-  if (isToday && typeof user.todayQuestion?.chosen === 'number') return { id, chosen, right, counted: false };
-  const streak = updateStreak({ streak: user.streak ?? 0, lastAnswerDay: user.lastAnswerDay ?? null }, today);
-  const missed = updateMissed(user.missed ?? [], id, right);
-  const update: Partial<BotUser> = {
-    ...extra,
-    lastAnswerId: id,
-    missed,
-    missedPicks: updatePicks(user.missedPicks ?? [], missed, id, chosen, right),
-    streak: streak.streak,
-    lastAnswerDay: streak.lastAnswerDay,
-    practiceWeek: updateWeek(user.practiceWeek, today, right),
-    answeredDays: updateAnsweredDays(user.answeredDays ?? [], today),
-    ...(isToday ? { todayQuestion: { day: today, id, chosen } } : {}),
-  };
-  await userRef(user.telegramId).set(update, { merge: true });
-  Object.assign(user, update);
-  await countPractice(right);
-  return { id, chosen, right, counted: true };
+  const ref = userRef(user.telegramId);
+  // Read again inside a transaction: two taps, or the chat and the Mini App at
+  // once, would otherwise both count the answer from the same old numbers.
+  const result = await db().runTransaction(async (tx) => {
+    const current = (await tx.get(ref)).data() as BotUser;
+    const isToday = current.todayQuestion?.day === today && current.todayQuestion.id === id;
+    const repeat = (isToday && typeof current.todayQuestion?.chosen === 'number')
+      // The same message's buttons, or the same "one more" question, answered a moment ago.
+      || (typeof extra.lastAnswerMessage === 'number' && current.lastAnswerMessage === extra.lastAnswerMessage)
+      || (extra.extraId === null && !isToday && current.extraId !== id);
+    if (repeat) return { counted: false, fields: current as Partial<BotUser> };
+    const streak = updateStreak({ streak: current.streak ?? 0, lastAnswerDay: current.lastAnswerDay ?? null }, today);
+    const missed = updateMissed(current.missed ?? [], id, right);
+    const update: Partial<BotUser> = {
+      ...extra,
+      lastAnswerId: id,
+      missed,
+      missedPicks: updatePicks(current.missedPicks ?? [], missed, id, chosen, right),
+      streak: streak.streak,
+      lastAnswerDay: streak.lastAnswerDay,
+      practiceWeek: updateWeek(current.practiceWeek, today, right),
+      answeredDays: updateAnsweredDays(current.answeredDays ?? [], today),
+      ...(isToday ? { todayQuestion: { day: today, id, chosen } } : {}),
+    };
+    tx.set(ref, update, { merge: true });
+    return { counted: true, fields: update };
+  });
+  Object.assign(user, result.fields);
+  if (result.counted) await countPractice(right);
+  return { id, chosen, right, counted: result.counted };
 }
 
 /**
@@ -1689,10 +1715,15 @@ export async function recordAnswer(user: BotUser, id: string, chosen: number, ex
  */
 export async function retryMistake(user: BotUser, id: string, chosen: number): Promise<boolean> {
   const right = chosen === 0;
-  const missed = updateMissed(user.missed ?? [], id, right);
-  const missedPicks = updatePicks(user.missedPicks ?? [], missed, id, chosen, right);
-  await userRef(user.telegramId).set({ missed, missedPicks }, { merge: true });
-  Object.assign(user, { missed, missedPicks });
+  const ref = userRef(user.telegramId);
+  const fields = await db().runTransaction(async (tx) => {
+    const current = (await tx.get(ref)).data() as BotUser;
+    const missed = updateMissed(current.missed ?? [], id, right);
+    const missedPicks = updatePicks(current.missedPicks ?? [], missed, id, chosen, right);
+    tx.set(ref, { missed, missedPicks }, { merge: true });
+    return { missed, missedPicks };
+  });
+  Object.assign(user, fields);
   return right;
 }
 
@@ -1763,35 +1794,67 @@ async function sendTip(user: BotUser): Promise<void> {
   await userRef(user.telegramId).set({ tipIndex: index + 1 }, { merge: true });
 }
 
+/** Sent already, or answered in the Mini App before the message went out. */
+const hadToday = (user: BotUser, today: string) =>
+  user.lastWordDay === today || (user.todayQuestion?.day === today && typeof user.todayQuestion.chosen === 'number');
+
+/**
+ * Marks today's question as this run's to send, before it is sent, so two runs
+ * of the job at once can never both send it. Null when another already has.
+ */
+async function claimDay(telegramId: string, today: string): Promise<BotUser | null> {
+  const ref = userRef(telegramId);
+  return db().runTransaction(async (tx) => {
+    const current = (await tx.get(ref)).data() as BotUser | undefined;
+    if (!current || hadToday(current, today)) return null;
+    tx.set(ref, { lastWordDay: today }, { merge: true });
+    return current;
+  });
+}
+
+/** Messages at once, and how long the job may go on starting new ones. */
+const SEND_LANES = 10;
+const PRACTICE_MS = 170_000;
+const REMINDER_MS = 50_000;
+
 /**
  * Called by the hourly cron job (api/_lib/routes/botDaily.ts): the daily practice for everyone who
  * picked this hour and has not had today's. A student who blocked the bot is
  * switched off, so they are not tried again every day.
  */
-export async function sendDailyPractice(hour: number, now = new Date()): Promise<{ sent: number; stopped: number }> {
+export async function sendDailyPractice(
+  hour: number, now = new Date(), deadline = Date.now() + PRACTICE_MS,
+): Promise<{ sent: number; stopped: number; left: number }> {
   const today = tashkentDay(now);
   const snap = await db().collection(BOT_USERS).where('wordHour', '==', hour).get();
+  const due = snap.docs.map((doc) => doc.data() as BotUser).filter((user) => !hadToday(user, today));
   let sent = 0;
   let stopped = 0;
-  for (const doc of snap.docs) {
-    const user = doc.data() as BotUser;
-    // Sent already, or answered in the Mini App before the message went out.
-    if (user.lastWordDay === today || (user.todayQuestion?.day === today && typeof user.todayQuestion.chosen === 'number')) continue;
+  // Sunday sends two messages each: the week's score, then the question.
+  const gapMs = planFor(today) === 'summary' ? 90 : 45;
+  const { left } = await runPool(due, async ({ telegramId }) => {
+    let user: BotUser | null = null;
     try {
+      user = await claimDay(telegramId, today);
+      if (!user) return;
       await sendPractice(user, today);
       sent++;
     } catch (e) {
       if (e instanceof TelegramError && e.unreachable) {
-        await userRef(user.telegramId).set({ wordHour: null, blocked: true }, { merge: true });
+        await userRef(telegramId).set({ wordHour: null, blocked: true }, { merge: true });
         stopped++;
-      } else {
-        console.error('bot: daily practice failed for one student:', e);
+        return;
+      }
+      console.error('bot: daily practice failed for one student:', e);
+      // Not sent after all.
+      if (user) {
+        await userRef(telegramId).set({ lastWordDay: user.lastWordDay ?? FieldValue.delete() }, { merge: true })
+          .catch((err) => console.error('bot: could not give back a daily question:', err));
       }
     }
-    // Telegram allows about 30 messages a second; stay well under it.
-    await new Promise((r) => setTimeout(r, 50));
-  }
-  return { sent, stopped };
+  }, { concurrency: SEND_LANES, gapMs, deadline });
+  if (left) console.error(`bot: the daily practice ran out of time with ${left} students not sent to`);
+  return { sent, stopped, left };
 }
 
 // ── "Your free report is back" ────────────────────────────────────────────────
@@ -1801,45 +1864,54 @@ export async function sendDailyPractice(hour: number, now = new Date()): Promise
  * (spendCheck sets remindAt). Run by the same hourly job as the daily practice,
  * so it only goes out between 06:00 and 23:59 Tashkent time.
  */
-export async function sendReminders(now = Date.now()): Promise<{ sent: number; stopped: number }> {
+export async function sendReminders(
+  now = Date.now(), deadline = Date.now() + REMINDER_MS,
+): Promise<{ sent: number; stopped: number; left: number }> {
   // Not while checks are paused: the reminders wait, and go out once they are back.
-  if (!(await checksOpen(now))) return { sent: 0, stopped: 0 };
+  if (!(await checksOpen(now))) return { sent: 0, stopped: 0, left: 0 };
   const snap = await db().collection(BOT_USERS).where('remindAt', '<=', now).get();
   let sent = 0;
   let stopped = 0;
-  for (const doc of snap.docs) {
-    const user = doc.data() as BotUser;
+  // Whoever is left keeps remindAt, so the next hour takes them.
+  const { left } = await runPool(snap.docs.map((doc) => doc.data() as BotUser), async (user) => {
+    const was = user.remindAt ?? null;
+    let claimed = false;
     try {
       // Not if it was spent on the site in the meantime, or turned off.
-      if (!user.remindersOff && (await allowance(user, now)).free > 0) {
-        await send(
-          user.chatId,
-          '🎁 <b>Your free report is back.</b> Send me a Task 1 or Task 2 answer whenever you are ready.',
-          [[{ text: '✍️ Check my essay', data: 'check' }], [{ text: '🔕 Stop these messages', data: 'remind:off' }]],
-        );
-        sent++;
-      }
-      await clearReminder(user.telegramId, user.remindAt ?? null);
+      const due = !user.remindersOff && (await allowance(user, now)).free > 0;
+      claimed = await moveReminder(user.telegramId, was, null);
+      if (!due || !claimed) return;
+      await send(
+        user.chatId,
+        '🎁 <b>Your free report is back.</b> Send me a Task 1 or Task 2 answer whenever you are ready.',
+        [[{ text: '✍️ Check my essay', data: 'check' }], [{ text: '🔕 Stop these messages', data: 'remind:off' }]],
+      );
+      sent++;
     } catch (e) {
       if (e instanceof TelegramError && e.unreachable) {
         await userRef(user.telegramId).set({ remindAt: null, wordHour: null, blocked: true }, { merge: true });
         stopped++;
       } else {
-        // remindAt stays, so the next hour tries again.
         console.error('bot: a reminder failed for one student:', e);
+        // Put back, so the next hour tries again.
+        if (claimed) await moveReminder(user.telegramId, null, was).catch((err) => console.error('bot: could not keep a reminder:', err));
       }
     }
-    await new Promise((r) => setTimeout(r, 50));
-  }
-  return { sent, stopped };
+  }, { concurrency: SEND_LANES, gapMs: 45, deadline });
+  return { sent, stopped, left };
 }
 
-/** Clears a sent reminder, unless a check spent meanwhile has set the next one. */
-async function clearReminder(telegramId: string, was: number | null): Promise<void> {
+/**
+ * Changes remindAt only while it still reads `from`: so a reminder is claimed
+ * by one run alone, and a check spent meanwhile, which sets the next one, wins.
+ */
+async function moveReminder(telegramId: string, from: number | null, to: number | null): Promise<boolean> {
   const ref = userRef(telegramId);
-  await db().runTransaction(async (tx) => {
+  return db().runTransaction(async (tx) => {
     const current = (await tx.get(ref)).data() as BotUser | undefined;
-    if (current && (current.remindAt ?? null) === was) tx.set(ref, { remindAt: null }, { merge: true });
+    if (!current || (current.remindAt ?? null) !== from) return false;
+    tx.set(ref, { remindAt: to }, { merge: true });
+    return true;
   });
 }
 

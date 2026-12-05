@@ -6,6 +6,7 @@ import { getFirestore } from 'firebase-admin/firestore';
 import { initFirebase, currentDayKey, getUid } from './_lib/shared.js';
 import { underGlobalCap } from './_lib/globalCap.js';
 import { recordAiUsage } from './_lib/aiUsage.js';
+import { withErrorTracking } from './_lib/errorTracking.js';
 
 // Claude Haiku 5.5: fast and cheap (about $0.0045 a message), and it uses the
 // same Anthropic key and bill as the essay reports. The assistant ran on the
@@ -289,7 +290,7 @@ function studentContext(raw: unknown): string | null {
   return lines.length ? `About this student (from their own reports on the site):\n${lines.join('\n')}` : null;
 }
 
-export default async function handler(req: VercelRequest, res: VercelResponse) {
+async function handler(req: VercelRequest, res: VercelResponse) {
   setCors(req, res, 'GET, POST, OPTIONS');
 
   if (req.method === 'OPTIONS') return res.status(200).end();
@@ -401,3 +402,5 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return res.status(502).json({ error: 'The assistant is not available right now. Please try again in a minute.' });
   }
 }
+
+export default withErrorTracking('chat', handler);

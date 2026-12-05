@@ -10,6 +10,12 @@ import { mustConfirmEmail } from './emailGate.js';
 
 export function initFirebase(): void {
   if (getApps().length) return;
+  // The local test database (npm run emulators, docs/runbook.md) needs no keys.
+  // Never on the live site, whatever is set there.
+  if (process.env.FIRESTORE_EMULATOR_HOST && process.env.VERCEL_ENV !== 'production') {
+    initializeApp({ projectId: 'demo-writeready' });
+    return;
+  }
   const projectId = process.env.FIREBASE_PROJECT_ID;
   const clientEmail = process.env.FIREBASE_CLIENT_EMAIL;
   const privateKey = process.env.FIREBASE_PRIVATE_KEY?.replace(/\\n/g, '\n');

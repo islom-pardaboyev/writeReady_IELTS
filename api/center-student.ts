@@ -6,6 +6,7 @@ import { initFirebase, readStaffToken, isAdminToken, isCenterToken } from './_li
 import {
   CENTER_PLANS, centerPlan, centerEndsAt, moveVerdict, pickJoinTier, studentExpiry, studentTier, tierUsage,
 } from './_lib/centerPlan.js';
+import { withErrorTracking } from './_lib/errorTracking.js';
 
 /**
  * Creates, changes or removes a learning-center student. Used by the center
@@ -66,7 +67,7 @@ class AddError extends Error {
   constructor(public status: number, message: string) { super(message); }
 }
 
-export default async function handler(req: VercelRequest, res: VercelResponse) {
+async function handler(req: VercelRequest, res: VercelResponse) {
   setCors(req, res, 'POST, OPTIONS');
 
   if (req.method === 'OPTIONS') return res.status(200).end();
@@ -376,3 +377,5 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   await batch.commit();
   return res.status(200).json({ ok: true, login: newLogin });
 }
+
+export default withErrorTracking('center-student', handler);

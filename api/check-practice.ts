@@ -3,6 +3,7 @@ import { setCors } from './_lib/cors.js';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import Anthropic from '@anthropic-ai/sdk';
 import { initFirebase, getUid, currentDayKey, resolvePaidStatus } from './_lib/shared.js';
+import { withErrorTracking } from './_lib/errorTracking.js';
 
 const ALLOWED_MODEL = 'claude-haiku-5-5';
 const MAX_TOKENS = 512;
@@ -36,7 +37,7 @@ class PracticeError extends Error {
 }
 
 
-export default async function handler(req: VercelRequest, res: VercelResponse) {
+async function handler(req: VercelRequest, res: VercelResponse) {
   setCors(req, res, 'POST, OPTIONS');
 
   if (req.method === 'OPTIONS') return res.status(200).end();
@@ -185,3 +186,5 @@ Return ONLY valid JSON — no markdown, no backticks:
   "improved": "<an improved version of their sentence at IELTS band 7 level, keeping their original meaning>"
 }`;
 }
+
+export default withErrorTracking('check-practice', handler);

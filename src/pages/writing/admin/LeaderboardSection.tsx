@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { addDoc, collection, doc, documentId, getDocs, query, updateDoc, where } from "firebase/firestore";
+import { addDoc, collection, doc, documentId, getDocs, increment, query, updateDoc, where } from "firebase/firestore";
 import { Gift, RefreshCw, Trophy, X } from "lucide-react";
 import { adminDb as db } from "@/firebase/adminConfig";
 import { cn } from "@/lib/utils";
@@ -114,13 +114,12 @@ export function LeaderboardSection() {
     setNotice(null);
     try {
       await Promise.all([...selected].map(async (uid) => {
-        const snap = await getDocs(query(collection(db, "users"), where("__name__", "==", uid)));
-        const current = snap.docs[0]?.data()?.bonusAnalyses ?? 0;
         // Shown to the student twice: as the dashboard banner (users.notification)
         // and as the preview line in the notification bell. The rest of the site
         // is in English, so this line is too.
         const msg = `🎁 Congratulations! You got ${n} full AI ${n === 1 ? "report" : "reports"}, the same as a paid plan: band scores, sentence-by-sentence corrections, vocabulary, grammar and a sample answer. Send an essay and see your result!`;
-        await updateDoc(doc(db, "users", uid), { bonusAnalyses: current + n, notification: msg });
+        // Added to whatever is there: the student may be spending a report right now.
+        await updateDoc(doc(db, "users", uid), { bonusAnalyses: increment(n), notification: msg });
         await addDoc(collection(db, "notifications", uid, "items"), {
           type: "bonus",
           fromUserName: "WriteReady",
