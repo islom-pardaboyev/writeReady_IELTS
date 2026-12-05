@@ -625,6 +625,8 @@ type ScoreBasis = 'fresh' | 'anchored' | 'locked' | 'saved';
 export async function storeReport(r: {
   uid: string; source: CreditSource; taskType: TaskType; keys: EssayKeys; signature: number[] | null;
   tier: Tier; raw: string; scores: BandScores; topic: string; issues: string[];
+  /** Set on a report written in the Telegram bot; without it, the site. */
+  channel?: 'bot';
   reportRef: FirebaseFirestore.DocumentReference; upgrade: boolean; newLock: boolean;
 }): Promise<void> {
   const entry = {
@@ -635,6 +637,7 @@ export async function storeReport(r: {
     // Which allowance paid for it, so the admin can tell a bonus report
     // from a plan report and from the free one.
     source: r.source,
+    ...(r.channel ? { channel: r.channel } : {}),
     issues: r.issues,
     sig: reportSignature(r.reportRef.id, r.uid, r.taskType, r.scores),
   };

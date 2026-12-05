@@ -29,6 +29,7 @@ export async function saveBotReport(uid: string, report: BotReport, source: Cred
   const raw = JSON.stringify({ ...(extractJson(report.raw) as Record<string, unknown>), scores: report.scores });
   await storeReport({
     uid, source, taskType, keys,
+    channel: 'bot',
     signature: essaySignature(essay),
     tier: 'full',
     raw,

@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { collection, getDocs, limit, orderBy, query, Timestamp, where } from "firebase/firestore";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { collection, getDocs, limit, orderBy, query, Timestamp, where, type QueryConstraint } from "firebase/firestore";
 import { adminDb as db } from "@/firebase/adminConfig";
 import { getFeatureFlag, getMaintenanceStatus, type MaintenanceStatus } from "@/hooks/useFeatureFlag";
 import { getScoreTestSettings } from "@/lib/scoreTest";
@@ -7,26 +7,16 @@ import { formatDuration } from "@/lib/duration";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/Button";
 import { LoadError, StatStrip } from "@/components/staff/parts";
-import { Segmented, Tag, type TagTone } from "@/components/staff/kit";
+import { Tag } from "@/components/staff/kit";
 import { daysUntil, isExpiredPaid, isPaying, localDayKey, planLabel, timeAgo } from "./format";
+import { newestReports, reportFromDoc, type ReportLite } from "./aiReports";
+import { LatestReportsCard, ReportsChartCard } from "./AiReportCards";
+import { Card, Skeleton, linkClass } from "./homeParts";
 import type { AdminSection, Intent, RegisterRefresh, UserRow } from "./types";
-import { reportBand } from "@shared/bandScore";
 
 interface CenterLite { id: string; name: string; expiresAt: string }
-/** `source` says which allowance paid for the report. Reports written before
- *  it was recorded have none, which reads as an ordinary plan report. */
-type ReportSource = "paid" | "bonus" | "free";
-interface ReportLite { id: string; uid: string; taskType: string; band: string; source: ReportSource | null; createdAt: Date | null }
-
 const ENDING_SOON_DAYS = 14;
 const CHART_DAYS = 30;
-type Range = 7 | 14 | 30;
-
-// The report's official overall band, the same number the student saw.
-function overallBand(scores: Record<string, unknown>): string {
-  const band = reportBand(scores);
-  return band === null ? "" : band.toFixed(1);
-}
 
 function greeting(now = new Date()): string {
   const h = now.getHours();
@@ -40,43 +30,11 @@ function longDate(d: Date): string {
   return `${weekday}, ${rest}`;
 }
 
-/** The plan tag of a report: which allowance paid for it, else the student's plan. */
-function reportPlan(r: ReportLite, user: UserRow | undefined): { label: string; tone: TagTone } {
-  if (r.source === "free") return { label: "Free", tone: "neutral" };
-  if (r.source === "bonus") return { label: "Bonus", tone: "warning" };
-  if (user) return { label: planLabel(user), tone: isPaying(user) ? "plan" : "neutral" };
-  return { label: "Plan", tone: "plan" };
-}
-
-const bandTone = (band: string) => {
-  const n = Number(band);
-  return n >= 7 ? "text-[var(--ad-ok)]" : n > 0 && n < 4 ? "text-[var(--ad-danger-strong)]" : "text-[var(--text-primary)]";
-};
-
-function Card({ children, className }: { children: ReactNode; className?: string }) {
-  return <section className={cn("rounded-xl border border-[var(--border-color)] bg-[var(--bg-card)]", className)}>{children}</section>;
-}
-
-function CardHead({ title, sub, action }: { title: string; sub?: ReactNode; action?: ReactNode }) {
-  return (
-    <div className="flex items-start justify-between gap-3">
-      <div>
-        <h2 className="font-display text-base font-extrabold tracking-[-0.01em]">{title}</h2>
-        {sub && <p className="mt-0.5 text-[13px] text-[var(--text-secondary)]">{sub}</p>}
-      </div>
-      {action}
-    </div>
-  );
-}
-
-const linkClass = "text-[13px] text-[var(--ink-blue)] hover:underline focus-visible:underline focus-visible:outline-none";
-
-function Skeleton({ rows, height = "h-9" }: { rows: number; height?: string }) {
-  return (
-    <div aria-hidden="true" className="flex flex-col gap-2 p-4">
-      {Array.from({ length: rows }, (_, i) => <div key={i} className={cn(height, "animate-pulse rounded-lg bg-[var(--bg-subtle)] motion-reduce:animate-none")} />)}
-    </div>
-  );
+/** The same query on both places a report can be (aiReports.ts). */
+async function readReports(...constraints: QueryConstraint[]): Promise<ReportLite[]> {
+  const lists = await Promise.all((["feedback_reports", "bot_reports"] as const).map(async (name) =>
+    (await getDocs(query(collection(db, name), ...constraints))).docs.map((d) => reportFromDoc(name, d.id, d.data()))));
+  return lists.flat();
 }
 
 export function AdminHome({
@@ -101,13 +59,12 @@ export function AdminHome({
 }) {
   const [centers, setCenters] = useState<CenterLite[]>([]);
   const [reports, setReports] = useState<ReportLite[]>([]);
-  const [daily, setDaily] = useState<Date[]>([]);
+  const [daily, setDaily] = useState<ReportLite[]>([]);
   const [maintenance, setMaintenance] = useState<MaintenanceStatus | null>(null);
   const [botChecksOn, setBotChecksOn] = useState<boolean | null>(null);
   const [scoreTest, setScoreTest] = useState<{ enabled: boolean; uid: string | null } | null>(null);
   const [loading, setLoading] = useState(true);
   const [own, setOwn] = useState({ centers: false, reports: false, chart: false, maintenance: false, flags: false });
-  const [range, setRange] = useState<Range>(14);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -116,8 +73,8 @@ export function AdminHome({
     since.setDate(since.getDate() - (CHART_DAYS - 1));
     const [c, r, chart, m, bot, score] = await Promise.allSettled([
       getDocs(collection(db, "learningCenters")),
-      getDocs(query(collection(db, "feedback_reports"), orderBy("createdAt", "desc"), limit(5))),
-      getDocs(query(collection(db, "feedback_reports"), where("createdAt", ">=", Timestamp.fromDate(since)), orderBy("createdAt", "desc"), limit(1000))),
+      readReports(orderBy("createdAt", "desc"), limit(5)),
+      readReports(where("createdAt", ">=", Timestamp.fromDate(since)), orderBy("createdAt", "desc"), limit(1000)),
       getMaintenanceStatus({ fresh: true, strict: true }),
       getFeatureFlag("botChecksPaused", db),
       getScoreTestSettings(db),
@@ -132,22 +89,8 @@ export function AdminHome({
     if (c.status === "fulfilled") {
       setCenters(c.value.docs.map((d) => ({ id: d.id, name: d.data().name ?? "Unnamed center", expiresAt: d.data().expiresAt ?? "" })));
     }
-    if (r.status === "fulfilled") {
-      setReports(r.value.docs.map((d) => {
-        const data = d.data();
-        return {
-          id: d.id,
-          uid: data.uid ?? "",
-          taskType: String(data.taskType ?? "").toLowerCase().includes("1") ? "Task 1" : "Task 2",
-          band: overallBand(data.scores ?? {}),
-          source: data.source === "bonus" || data.source === "free" || data.source === "paid" ? data.source : null,
-          createdAt: data.createdAt?.toDate?.() ?? null,
-        };
-      }));
-    }
-    if (chart.status === "fulfilled") {
-      setDaily(chart.value.docs.map((d) => d.data().createdAt?.toDate?.() as Date | undefined).filter((d): d is Date => !!d));
-    }
+    if (r.status === "fulfilled") setReports(newestReports(r.value, 5));
+    if (chart.status === "fulfilled") setDaily(chart.value);
     if (m.status === "fulfilled") setMaintenance(m.value);
     if (bot.status === "fulfilled") setBotChecksOn(!bot.value);
     if (score.status === "fulfilled") setScoreTest(score.value);
@@ -167,23 +110,6 @@ export function AdminHome({
     [centers],
   );
   const expired = useMemo(() => users.filter(isExpiredPaid).length, [users]);
-
-  // One bar a day, newest last; the range switch only slices the same 30 days.
-  const bars = useMemo(() => {
-    const perDay = new Map<string, number>();
-    daily.forEach((d) => { const k = localDayKey(d.toISOString()); perDay.set(k, (perDay.get(k) ?? 0) + 1); });
-    const days: { key: string; date: Date; n: number }[] = [];
-    for (let i = CHART_DAYS - 1; i >= 0; i--) {
-      const date = new Date();
-      date.setHours(12, 0, 0, 0);
-      date.setDate(date.getDate() - i);
-      const key = localDayKey(date.toISOString());
-      days.push({ key, date, n: perDay.get(key) ?? 0 });
-    }
-    return days.slice(-range);
-  }, [daily, range]);
-  const barMax = Math.max(1, ...bars.map((b) => b.n));
-  const barTotal = bars.reduce((t, b) => t + b.n, 0);
 
   const issues = renewals.length;
   const today = new Date();
@@ -253,38 +179,7 @@ export function AdminHome({
       />
 
       <div className="grid gap-5 min-[1000px]:grid-cols-3">
-        <Card className="flex flex-col gap-4 p-5 min-[1000px]:col-span-2">
-          <CardHead
-            title="AI reports"
-            sub={own.chart ? "Could not load" : `Last ${range} days · ${barTotal} total`}
-            action={
-              <Segmented<`${Range}`>
-                size="sm"
-                label="Days shown"
-                value={`${range}`}
-                onChange={(v) => setRange(Number(v) as Range)}
-                options={[{ value: "7", label: "7 days" }, { value: "14", label: "14 days" }, { value: "30", label: "30 days" }]}
-              />
-            }
-          />
-          {own.chart ? (
-            <LoadError what="the report counts" onRetry={() => void load()} className="py-6" />
-          ) : (
-            <div role="img" aria-label={`AI reports a day, last ${range} days: ${barTotal} in total`} className="flex h-[150px] items-end gap-1 border-b border-[var(--ad-divider)]">
-              {bars.map((b, i) => (
-                <div key={b.key} className="group relative flex h-full flex-1 items-end">
-                  <div
-                    className={cn("w-full rounded-t-[3px] transition-opacity group-hover:opacity-80", i === bars.length - 1 ? "bg-[var(--ink-blue-solid)]" : "bg-[var(--ad-soft-2)]")}
-                    style={{ height: loading ? "4%" : `${Math.max(b.n ? 4 : 1.5, (b.n / barMax) * 100)}%` }}
-                  />
-                  <span className="pointer-events-none absolute bottom-full left-1/2 z-[1] mb-1 hidden -translate-x-1/2 whitespace-nowrap rounded-md bg-[var(--text-primary)] px-2 py-1 text-xs text-[var(--bg-card)] group-hover:block">
-                    {b.n} {b.n === 1 ? "report" : "reports"} · {b.date.toLocaleDateString("en-GB", { day: "numeric", month: "short" })}
-                  </span>
-                </div>
-              ))}
-            </div>
-          )}
-        </Card>
+        <ReportsChartCard reports={daily} loading={loading} failed={own.chart} onRetry={() => void load()} className="min-[1000px]:col-span-2" />
 
         <Card className="flex flex-col gap-3 p-5">
           <h2 className="font-display text-base font-extrabold tracking-[-0.01em]">Needs attention</h2>
@@ -312,42 +207,17 @@ export function AdminHome({
       </div>
 
       <div className="grid gap-5 min-[1000px]:grid-cols-3">
-        <Card className="overflow-hidden min-[1000px]:col-span-2">
-          <div className="flex items-center justify-between px-5 py-4">
-            <h2 className="font-display text-base font-extrabold tracking-[-0.01em]">Latest AI reports</h2>
-            <button type="button" onClick={() => go("usage")} className={linkClass}>View all →</button>
-          </div>
-          <div className="grid grid-cols-[minmax(0,1fr)_70px_110px_60px] border-y border-[var(--ad-divider)] bg-[var(--ad-surface)] px-5 py-2 text-xs text-[var(--ad-faint)]">
-            <span>Student</span><span>Task</span><span>Plan</span><span className="text-right">Band</span>
-          </div>
-          {loading ? (
-            <Skeleton rows={4} />
-          ) : own.reports ? (
-            <LoadError what="the latest reports" onRetry={() => void load()} className="py-8" />
-          ) : reports.length === 0 ? (
-            <p className="px-5 py-8 text-center text-[13.5px] text-[var(--text-secondary)]">No reports yet.</p>
-          ) : (
-            reports.map((r) => {
-              const plan = reportPlan(r, userOf.get(r.uid));
-              return (
-                <button
-                  key={r.id}
-                  type="button"
-                  onClick={() => go("users", { id: r.uid })}
-                  className="grid w-full grid-cols-[minmax(0,1fr)_70px_110px_60px] items-center border-b border-[var(--ad-row)] px-5 py-[11px] text-left text-[13.5px] transition-colors last:border-b-0 hover:bg-[var(--ad-row-hover)] focus-visible:bg-[var(--ad-row-hover)] focus-visible:outline-none"
-                >
-                  <span className="flex min-w-0 flex-col">
-                    <span className="truncate">{userOf.get(r.uid)?.email ?? "Unknown student"}</span>
-                    <span className="text-xs text-[var(--ad-faint)]">{timeAgo(r.createdAt)}</span>
-                  </span>
-                  <span className="text-[var(--ad-text-3)]">{r.taskType}</span>
-                  <span><Tag tone={plan.tone}>{plan.label}</Tag></span>
-                  <span className={cn("text-right font-mono font-medium", bandTone(r.band))}>{r.band || "—"}</span>
-                </button>
-              );
-            })
-          )}
-        </Card>
+        <LatestReportsCard
+          reports={reports}
+          users={userOf}
+          loading={loading}
+          failed={own.reports}
+          onRetry={() => void load()}
+          onStudent={(id) => go("users", { id })}
+          onTelegram={() => go("telegram")}
+          onViewAll={() => go("usage")}
+          className="min-[1000px]:col-span-2"
+        />
 
         <Card className="overflow-hidden">
           <div className="flex items-center justify-between px-5 py-4">
