@@ -12,6 +12,8 @@ export interface Question {
 
 export interface AppState {
   name: string;
+  /** Today in Tashkent (yyyy-mm-dd). */
+  day: string;
   connected: boolean;
   streak: number;
   week: { answered: number; right: number };

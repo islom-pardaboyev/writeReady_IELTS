@@ -179,11 +179,16 @@ export function Vocabulary({
     return () => window.clearTimeout(t);
   }, [continueId, screen.name, fetchTopic]);
 
-  /** Applies a learned list from the server to the topic and its tile. */
-  const learnedChanged = (id: string, learned: string[]) => {
-    touchedRef.current.add(id);
+  /** Applies a change in learned words to the topic and its tile. */
+  const learnedChanged = (id: string, change: (learned: string[]) => string[]) => {
     const cur = detailsRef.current[id];
-    if (cur) writeCache(initData, `topic:${id}`, { ...cur, learned });
+    if (!cur) return;
+    touchedRef.current.add(id);
+    const learned = change(cur.learned);
+    const topic = { ...cur, learned };
+    // Kept at once, so a second change before the next render builds on this one.
+    detailsRef.current = { ...detailsRef.current, [id]: topic };
+    writeCache(initData, `topic:${id}`, topic);
     setDetails((d) => (d[id] ? { ...d, [id]: { ...d[id], learned } } : d));
     setTopics((ts) => ts?.map((t) => (t.id === id ? { ...t, learned: learned.length } : t)) ?? ts);
   };
@@ -217,7 +222,7 @@ export function Vocabulary({
       <TopicScreen
         topic={detail}
         initData={initData}
-        onLearned={(l) => learnedChanged(detail.id, l)}
+        onLearned={(change) => learnedChanged(detail.id, change)}
         onTab={goTab}
         onBack={back}
       />

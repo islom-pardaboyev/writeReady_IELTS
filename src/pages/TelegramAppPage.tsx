@@ -104,10 +104,10 @@ export function TelegramAppPage() {
   const [checkingJoin, setCheckingJoin] = useState(false);
   const [signInUid, setSignInUid] = useState<string | null>(null);
   const [signedOut, setSignedOut] = useState(false);
-  const [todayAnswer, setTodayAnswer] = useState<Answered | null>(null);
-  /** The question "Next question" brought, which takes the card's place, and how many came so far. */
-  const [extra, setExtra] = useState<{ question: Question; answered: Answered | null } | null>(null);
-  const [extraCount, setExtraCount] = useState(0);
+  /** The answer just given to the daily question, kept with its day and question so it never marks another one. */
+  const [todayAnswer, setTodayAnswer] = useState<{ day: string; id: string; answered: Answered } | null>(null);
+  /** The question "Next question" brought, which takes the card's place for the rest of that day; `no` counts them. */
+  const [extra, setExtra] = useState<{ day: string; no: number; question: Question; answered: Answered | null } | null>(null);
   const [view, setView] = useState<Tab>(() => {
     // Back from Mock or Practice opened in Vocabulary: straight back there.
     try { return sessionStorage.getItem(VOCAB_STACK_KEY) ? 'words' : 'home'; } catch { return 'home'; }
@@ -272,18 +272,17 @@ export function TelegramAppPage() {
   /** The answers still being saved, one after another; "Next question" waits for them, since the server checks against the question it gave. */
   const saving = useRef<Promise<void>>(Promise.resolve());
 
-  const save = async (id: string, option: number) => {
+  const save = async (id: string, option: number): Promise<{ message: string; offline: boolean } | null> => {
     for (let attempt = 1; ; attempt++) {
       try {
         const r = await call<{ state: AppState }>({ action: 'answer', initData, id, option });
         setState((s) => ({ ...r.state, customToken: s?.customToken, joinFirst: s?.joinFirst, goal: s?.goal, ownMistakes: s?.ownMistakes }));
-        return;
+        return null;
       } catch (e) {
         // A refusal (the question changed) will not go better the second time.
         const offline = e instanceof ApiError && /connection|too long/i.test(e.message);
         if (!offline || attempt >= SAVE_TRIES) {
-          setError(e instanceof ApiError ? `Your answer was not saved. ${e.message}` : 'Your answer was not saved. Please try again later.');
-          return;
+          return { offline, message: e instanceof ApiError ? `Your answer was not saved. ${e.message}` : 'Your answer was not saved. Please try again later.' };
         }
         await new Promise((r) => setTimeout(r, 1000 * attempt));
       }
@@ -292,14 +291,26 @@ export function TelegramAppPage() {
 
   /** Marks the answer at once from the question itself; the server only keeps the score, in the background. */
   const answer = (question: Question, option: number, isExtra: boolean) => {
+    if (!state) return;
+    const before = state;
     const right = rightValueOf(question) === option;
     answerHaptic(right);
     if (isExtra) setExtra((x) => (x ? { ...x, answered: { chosen: option, right } } : x));
-    else setTodayAnswer({ chosen: option, right });
+    else setTodayAnswer({ day: before.day, id: question.id, answered: { chosen: option, right } });
     setState((s) => (s ? withAnswer(s, right) : s));
     setMistakes(null);
     setError(null);
-    saving.current = saving.current.then(() => save(question.id, option));
+    saving.current = saving.current.then(async () => {
+      const failed = await save(question.id, option);
+      if (!failed) return;
+      // Not saved: the card opens again for another tap, and the numbers go back.
+      if (isExtra) setExtra((x) => (x?.question.id === question.id ? { ...x, answered: null } : x));
+      else setTodayAnswer(null);
+      setState((s) => (s && s.day === before.day ? { ...s, streak: before.streak, week: before.week, days: before.days } : s));
+      // Refused rather than unreachable: the question may have changed, so ask what it is now.
+      if (!failed.offline) await open(initData);
+      setError(failed.message);
+    });
   };
 
   /** "Next question": one more from the server, in the same card. */
@@ -308,8 +319,9 @@ export function TelegramAppPage() {
       await saving.current;
       const r = await call<{ question: Question | null }>({ action: 'more', initData });
       if (!r.question) throw new ApiError('No more questions right now. Come back tomorrow!');
-      setExtra({ question: r.question, answered: null });
-      setExtraCount((c) => c + 1);
+      const question = r.question;
+      const day = state?.day ?? '';
+      setExtra((x) => ({ day, no: x?.day === day ? x.no + 1 : 1, question, answered: null }));
     });
 
   const loadMistakes = () =>
@@ -394,10 +406,8 @@ export function TelegramAppPage() {
   };
 
   const pickTab = (tab: Tab) => {
-    // The Words tab opens at the topic list.
-    if (tab === 'words') {
-      try { sessionStorage.removeItem(VOCAB_STACK_KEY); } catch { /* private mode */ }
-    }
+    // Picking a tab starts afresh: the kept Vocabulary screen is only for coming back from Mock or Practice.
+    try { sessionStorage.removeItem(VOCAB_STACK_KEY); } catch { /* private mode */ }
     if (tab === 'mistakes') {
       // The list is read again each time; the old one, without what was fixed, shows meanwhile.
       const gone = new Set(fixedHere.current);
@@ -629,19 +639,20 @@ export function TelegramAppPage() {
   let body: React.ReactNode;
   if (view === 'home') {
     const today = state.today;
-    const chosen = todayAnswer?.chosen ?? today?.chosen ?? null;
+    const local = todayAnswer && todayAnswer.day === state.day && todayAnswer.id === today?.question.id ? todayAnswer.answered : null;
     const todayAnswered: Answered | null =
-      todayAnswer ?? (today && chosen !== null ? { chosen, right: rightValueOf(today.question) === chosen } : null);
+      local ?? (today && today.chosen !== null ? { chosen: today.chosen, right: rightValueOf(today.question) === today.chosen } : null);
+    const more = extra?.day === state.day ? extra : null;
     body = (
       <HomeScreen
         state={state}
         tgUser={app?.initDataUnsafe?.user}
-        question={extra?.question ?? today?.question ?? null}
-        questionNo={1 + extraCount}
+        question={more?.question ?? today?.question ?? null}
+        questionNo={1 + (more?.no ?? 0)}
         review={!!today?.review}
-        answered={extra ? extra.answered : todayAnswered}
+        answered={more ? more.answered : todayAnswered}
         onAnswer={(v) => {
-          if (extra) answer(extra.question, v, true);
+          if (more) answer(more.question, v, true);
           else if (today) answer(today.question, v, false);
         }}
         onNext={next}

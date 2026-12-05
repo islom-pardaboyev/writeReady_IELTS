@@ -92,6 +92,8 @@ async function tokenFor(user: BotUser): Promise<string | null> {
 
 export interface AppState {
   name: string;
+  /** Today in Tashkent (yyyy-mm-dd): what the page shows from an earlier day is dropped. */
+  day: string;
   connected: boolean;
   streak: number;
   week: { answered: number; right: number };
@@ -121,6 +123,7 @@ async function state(user: BotUser): Promise<AppState> {
   const plan = planFor(today);
   return {
     name: user.firstName ?? '',
+    day: today,
     connected: !!user.uid,
     streak: liveStreak({ streak: user.streak ?? 0, lastAnswerDay: user.lastAnswerDay ?? null }, today),
     week: { answered: week.answered, right: week.right },
@@ -217,10 +220,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       const id = String(body.id ?? '');
       const option = Number(body.option);
       const view = questionView(id, user.telegramId);
-      const allowed = id === user.todayQuestion?.id || id === user.extraId;
+      const isToday = user.todayQuestion?.day === tashkentDay() && user.todayQuestion.id === id;
+      // The last answer sent again, because the page never got our reply: it is kept already, so it is not counted twice.
+      const resent = id === user.lastAnswerId && id !== user.extraId && !isToday;
+      const allowed = resent || id === user.todayQuestion?.id || id === user.extraId;
       if (!view || !allowed || ![0, 1, 2].includes(option)) throw new AppError(400, 'That question has changed. Please reload.');
-      const result = await recordAnswer(user, id, option, id === user.extraId ? { extraId: null } : {});
-      return res.status(200).json({ right: result.right, rightLetter: view.rightLetter, explain: view.explain, state: await state(user) });
+      const right = resent ? option === 0 : (await recordAnswer(user, id, option, id === user.extraId ? { extraId: null } : {})).right;
+      return res.status(200).json({ right, rightLetter: view.rightLetter, explain: view.explain, state: await state(user) });
     }
 
     if (action === 'more') {

@@ -158,13 +158,15 @@ export function TopicScreen({
 }: {
   topic: TopicView;
   initData: string;
-  onLearned: (learned: string[]) => void;
+  /** Changes the topic's learned words, working from the newest list. */
+  onLearned: (change: (learned: string[]) => string[]) => void;
   onTab: (tab: TopicTab) => void;
   onBack: () => void;
 }) {
   // One word is open at a time; the first starts open.
   const [open, setOpen] = useState<string | null>(() => topic.words[0]?.word ?? null);
-  const [saving, setSaving] = useState<string | null>(null);
+  /** Words whose save is on the way: each one's button waits for its own. */
+  const [saving, setSaving] = useState<ReadonlySet<string>>(new Set());
   const [error, setError] = useState<string | null>(null);
   const learned = new Set(topic.learned);
 
@@ -172,20 +174,25 @@ export function TopicScreen({
     const word = topic.words[index].word;
     const key = wordKey(word);
     const next = !learned.has(key);
-    setSaving(key);
+    setSaving((s) => new Set(s).add(key));
     setError(null);
-    // Shown at once; put back if the server says no.
-    onLearned(next ? [...topic.learned, key] : topic.learned.filter((k) => k !== key));
+    const mark = (on: boolean) => onLearned((list) => (on ? [...list.filter((k) => k !== key), key] : list.filter((k) => k !== key)));
+    // Shown at once; put back if the server says no. Only this word is ever changed: another
+    // word's save may be on the way, and the server's list in one reply can miss it.
+    mark(next);
     // Marking a word as learned opens the next one.
     if (next && index + 1 < topic.words.length) setOpen(topic.words[index + 1].word);
     try {
-      const r = await call<{ learned: string[] }>({ action: 'vocab-learn', initData, topic: topic.id, word, learned: next });
-      onLearned(r.learned);
+      await call<{ learned: string[] }>({ action: 'vocab-learn', initData, topic: topic.id, word, learned: next });
     } catch (e) {
-      onLearned(topic.learned);
+      mark(!next);
       setError(errorText(e));
     } finally {
-      setSaving(null);
+      setSaving((s) => {
+        const n = new Set(s);
+        n.delete(key);
+        return n;
+      });
     }
   };
 
@@ -252,14 +259,14 @@ export function TopicScreen({
                   )}
                   <button
                     type="button"
-                    disabled={saving === key}
+                    disabled={saving.has(key)}
                     onClick={() => toggleLearned(i)}
                     className={cn(
                       'flex h-11 items-center justify-center gap-2 rounded-xl text-[14px] font-bold transition-colors focus-ring-ma disabled:opacity-60',
                       known ? 'border border-[var(--ma-ok-line)] bg-[var(--ma-ok-bg)] text-[var(--ma-ok-text)]' : 'bg-[var(--ma-btn)] text-white',
                     )}
                   >
-                    {saving === key && <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden />}
+                    {saving.has(key) && <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden />}
                     {known ? '✓ Learned' : 'Mark as learned'}
                   </button>
                 </div>
