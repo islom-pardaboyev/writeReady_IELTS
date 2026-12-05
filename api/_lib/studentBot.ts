@@ -6,6 +6,7 @@ import { currentMonthKey, resolvePaidStatus } from './shared.js';
 import { usedThisCycle } from './planCycle.js';
 import { LIMITS, essayKeys, essaySignature, findSimilarReport, loadSavedReport, loadScoreLock, saveScoreLock, type ScoreLock, type TaskType } from './savedReports.js';
 import { CreditError, consumeCredit, freeReportRoom, keepCharge, refundCredit, type Credit } from './credits.js';
+import type { CreditSource } from './charges.js';
 import { FREE_EVERY_DAYS, FREE_EVERY_MS, lastFreeAt, nextFreeReportAt } from './freeReport.js';
 import { MAX_SENTENCES, countSentences } from './essayGuard.js';
 import { extractJson, type BandScores } from './bandScore.js';
@@ -37,6 +38,8 @@ export const BOT_USERS = 'bot_users';
 const BOT_LINKS = 'bot_links';
 /** Checks per Tashkent day (yyyy-mm-dd), and in 'all', for /admin. */
 const BOT_STATS = 'bot_stats';
+/** Bot reports that are in no site history, so /admin can still list and count them. */
+const BOT_REPORTS = 'bot_reports';
 
 /** The most extra checks one student can earn from invites in a month. */
 const MAX_INVITE_REWARDS_PER_MONTH = 1;
@@ -994,9 +997,15 @@ async function runCheck(user: BotUser, deps: BotDeps): Promise<void> {
     await saveScoreLock(keys.contentKey, taskType, { scores: report.scores, topic: report.topic })
       .catch((e) => console.error('bot: could not save the score lock:', e));
   }
-  if (started.uid && !kept) {
-    await deps.saveToAccount(started.uid, report, spent?.from === 'account' ? spent.credit.source : 'bonus')
-      .catch((e) => console.error('bot: could not save to the account:', e));
+  if (!kept) {
+    const source: CreditSource = spent?.from === 'account' ? spent.credit.source : spent?.from === 'bot' ? 'free' : 'bonus';
+    const inHistory = started.uid
+      ? await deps.saveToAccount(started.uid, report, source).then(() => true, (e) => {
+        console.error('bot: could not save to the account:', e);
+        return false;
+      })
+      : false;
+    if (!inHistory) await logReport(code, started, report, source);
   }
   if (spent?.from === 'account') await keepCharge(started.uid!, spent.credit.chargeId);
   await finish(user.telegramId, checkingAt, { ...CLEARED, checks: (started.checks ?? 0) + 1 });
@@ -1062,6 +1071,20 @@ async function sendReport(user: BotUser, report: BotReport, pdf: Buffer, url: st
     },
     { field: 'document', name: `WriteReady_Feedback_${taskType.replace(' ', '')}_${tashkentDay()}.pdf`, type: 'application/pdf', data: pdf },
   );
+}
+
+/** Keeps a delivered report that is in no site history, for /admin: who, which task and the bands, never the essay. Never stops a check. */
+async function logReport(code: string, user: BotUser, report: BotReport, source: CreditSource): Promise<void> {
+  await db().collection(BOT_REPORTS).doc(code).set({
+    telegramId: user.telegramId,
+    name: user.firstName ?? '',
+    username: user.username ?? '',
+    ...(user.uid ? { uid: user.uid } : {}),
+    taskType: report.taskType,
+    scores: report.scores,
+    source,
+    createdAt: FieldValue.serverTimestamp(),
+  }).catch((e) => console.error('bot: could not log the report:', e));
 }
 
 /** Adds one to today's numbers for /admin (and to all-time checks). Never stops a check. */
@@ -1198,6 +1221,8 @@ export async function openLink(
   // wrote full reports holds scores only, and is not saved as one.
   if (link.result && 'issues' in link.result && saveToAccount && opened.accountExists) {
     await saveToAccount(uid, { ...link.result, taskType, question: link.question, essay: link.essay, chart: link.chart }, 'free')
+      // It is in the history now, so /admin counts it there and not twice.
+      .then(() => store.collection(BOT_REPORTS).doc(code).delete())
       .catch((e) => console.error('bot: could not save the report to the account:', e));
   }
   return { kind: 'essay', taskType, question: link.question, essay: link.essay, ...(link.chart ? { chart: link.chart } : {}) };
