@@ -44,7 +44,7 @@ question, written exactly as the exam words it (keep the original spelling, fix 
 
 visual: what the Task 1 picture shows ("mixed" for two kinds together, e.g. a pie chart and a table); "none" for Task 2 or when there is no picture.
 
-canRedraw: true only for line graphs, bar charts, pie charts and tables (or a mix of these) whose values you can read. False for diagrams, maps, processes, anything else, or when the picture is missing, cut off or too blurry to read.
+canRedraw: true only for line graphs, bar charts (side by side or stacked), pie charts and tables (or a mix of these as separate panels) whose values you can read. False for diagrams, maps, processes and anything else; for one chart that draws bars and a line in the same plot, or has a second value axis on the right; and when the picture is missing, cut off or too blurry to read.
 
 panels (empty unless canRedraw is true): one per chart or table in the picture, top to bottom.
 - kind: "line", "bar", "pie" or "table".
@@ -54,7 +54,11 @@ panels (empty unless canRedraw is true): one per chart or table in the picture, 
 - categories: line and bar: the x-axis labels in order (for horizontal bars, the labels down the side, top first). pie: the slice names in the chart's order, clockwise from the top.
 - series: line and bar: one entry per line or bar colour, named as in the legend (empty name when there is no legend), with one value per category; use null where a value is missing. pie: exactly one series whose values are the slice values in the same order as categories.
 - columns, rows: tables only: the header row, and each body row as text, exactly as printed. Empty for the other kinds.
-- Read every value as precisely as the gridlines and printed labels allow. When a value is printed on the chart, use it exactly. Do not round to make the numbers tidy.
+- yMin, yMax: line and bar only: the lowest and the highest number printed on the value axis, exactly as printed. Many exam charts do not start at 0 (an axis from 57 to 64 shows small differences); give that axis as it is, e.g. 57 and 64, never 0 and 80. null when the axis has no printed numbers, and for pies and tables.
+- stacked: bar only: true when each category has one bar split into coloured parts piled on each other (or end to end), false when the bars stand side by side. False for the other kinds.
+- pieLabels: pie only: "inside" when the values are printed inside the slices (the slice names are then usually in a legend); "outside" when each slice has its name and value printed next to it, often with a short line. Use "inside" for the other kinds.
+- Read every value as precisely as the gridlines and printed labels allow. Read each bar or point against the printed axis numbers, not against its height in the picture: on an axis from 57 to 64, a bar halfway up is 60.5. When a value is printed on the chart, use it exactly. Do not round to make the numbers tidy.
+- Several charts of the same thing (two pies for two years, a bar chart for men and one for women) use the same slice or category names in every panel, spelled the same, so they get the same colour.
 
 note: one short sentence for the person checking your work when something is uncertain (a value you could not read well, a legend you guessed); otherwise empty.
 
@@ -86,6 +90,10 @@ const READ_SCHEMA = obj({
       series: { type: 'array', items: obj({ name: str, values: { type: 'array', items: { anyOf: [{ type: 'number' }, { type: 'null' }] } } }) },
       columns: { type: 'array', items: str },
       rows: { type: 'array', items: { type: 'array', items: str } },
+      yMin: { anyOf: [{ type: 'number' }, { type: 'null' }] },
+      yMax: { anyOf: [{ type: 'number' }, { type: 'null' }] },
+      stacked: { type: 'boolean' },
+      pieLabels: { type: 'string', enum: ['inside', 'outside'] },
     }),
   },
   note: str,
@@ -185,6 +193,11 @@ function cleanRead(raw: unknown): ReadPost {
       series,
       columns: arr(p.columns, 10).map((c) => s(c, 80)),
       rows: arr(p.rows, 30).map((row) => arr(row, 10).map((c) => s(c, 80))),
+      // An axis that is upside down or empty is dropped: the drawing then works one out.
+      yMin: num(p.yMin) !== null && num(p.yMax) !== null && (p.yMin as number) < (p.yMax as number) ? (p.yMin as number) : null,
+      yMax: num(p.yMin) !== null && num(p.yMax) !== null && (p.yMin as number) < (p.yMax as number) ? (p.yMax as number) : null,
+      stacked: kind === 'bar' && p.stacked === true,
+      pieLabels: p.pieLabels === 'outside' ? 'outside' : 'inside',
     };
   });
   const drawable = panels.length > 0 && panels.every((p) => (p.kind === 'table'

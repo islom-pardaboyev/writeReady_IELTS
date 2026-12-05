@@ -10,9 +10,11 @@ import { Label } from '../components/ui/label';
 import { SegmentedControl } from '../components/appearance/SegmentedControl';
 import { getAuth, signInWithCustomToken, signInWithEmailAndPassword } from 'firebase/auth';
 import { isTesterEmail } from '@shared/testerAccount';
+// The server's own check (api/_lib/emailShape.ts): the browser lets "name@gmail" through.
+import { emailProblem } from '@shared/emailShape';
 import { AuthAside } from '../components/auth/AuthAside';
 import { AuthNotice } from '../components/auth/AuthNotice';
-import { EmailCodeSignIn } from '../components/auth/EmailCodeSignIn';
+import { EmailCodeSignIn, isAddressRefused, sendEmailCode } from '../components/auth/EmailCodeSignIn';
 import { TelegramSignIn } from '../components/auth/TelegramSignIn';
 import { inTelegram } from '../lib/telegramWebApp';
 import { warmGooglePopup } from '../firebase/config';
@@ -22,10 +24,41 @@ import { peekInvite, tokenFromPath } from '../lib/centerInvite';
 
 type Mode = 'login' | 'signup' | 'student';
 
-function cleanAuthError(err: unknown, fallback: string): string {
-  const msg = err instanceof Error ? err.message : fallback;
-  return msg.replace('Firebase: ', '').replace(/\(auth\/.*\)\.?/, '').trim();
+/**
+ * What went wrong, in words a student can act on. Firebase's own messages are
+ * just "Firebase: Error (auth/invalid-credential)." and cleaned of the code
+ * they used to read "Error" and nothing else. Null: nothing to say (the
+ * student closed Google's window themselves).
+ */
+function authErrorMessage(err: unknown, fallback: string): string | null {
+  const code = typeof err === 'object' && err && 'code' in err ? String((err as { code: unknown }).code) : '';
+  switch (code) {
+    case 'auth/invalid-credential':
+    case 'auth/wrong-password':
+    case 'auth/user-not-found':
+    case 'auth/invalid-login-credentials':
+      return WRONG_PASSWORD;
+    case 'auth/invalid-email':
+      return 'That email address does not look right. Check it for a typo.';
+    case 'auth/too-many-requests':
+      return 'Too many tries. Wait a few minutes, or sign in with an emailed code instead.';
+    case 'auth/network-request-failed':
+      return 'No connection to the server. Check your internet and try again.';
+    case 'auth/user-disabled':
+      return 'This account is switched off. Write to support if you think that is a mistake.';
+    case 'auth/popup-closed-by-user':
+    case 'auth/cancelled-popup-request':
+      return null;
+    case 'auth/popup-blocked':
+      return 'Your browser blocked the Google window. Allow pop-ups for this site and try again.';
+  }
+  const msg = err instanceof Error ? err.message : '';
+  const clean = msg.replace('Firebase: ', '').replace(/\(auth\/.*\)\.?/, '').trim();
+  return clean && clean !== 'Error' ? clean : fallback;
 }
+
+const WRONG_PASSWORD = 'That email and password do not match. Check them and try again, or use "Forgot password?".';
+
 
 /**
  * Temporary: the shared test account (api/_lib/testerAccount.ts) gets straight
@@ -59,6 +92,8 @@ export function AuthPage() {
   const [studentLogin, setStudentLogin] = useState('');
   const [studentPassword, setStudentPassword] = useState('');
   const [error, setError] = useState('');
+  // The email on the sign-up form is not a full address: that field is marked.
+  const [badEmail, setBadEmail] = useState(false);
   const [loading, setLoading] = useState(false);
   // Sign-up was tried with a password that misses some rules: those turn red.
   const [showUnmetRules, setShowUnmetRules] = useState(false);
@@ -66,7 +101,7 @@ export function AuthPage() {
   const [useCode, setUseCode] = useState(false);
   // Waits here while the student confirms their email with a code: a new
   // password account, or an old one whose email was never confirmed.
-  const [pending, setPending] = useState<{ email: string; password: string; isNew: boolean } | null>(null);
+  const [pending, setPending] = useState<{ email: string; password: string; isNew: boolean; sent?: boolean } | null>(null);
   const { signIn, signInWithGoogle, user, loading: authLoading, refreshProfile } = useAuth();
   const navigate = useNavigate();
   // Sent here from a learning center's invite link: say which center, so the
@@ -91,19 +126,28 @@ export function AuthPage() {
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setError('');
+    setBadEmail(false);
     if (isTesterEmail(email)) {
       setLoading(true);
       try {
         await signInAsTester(email, password);
-        navigate(next);
+        navigate(next, { replace: true });
       } catch (err: unknown) {
-        setError(cleanAuthError(err, 'Sign-in failed'));
+        setError(authErrorMessage(err, 'Sign-in failed. Try again in a minute.') ?? '');
       } finally {
         setLoading(false);
       }
       return;
     }
     if (mode === 'signup') {
+      // Before the code screen, so a typo is fixed here, on the form.
+      const bad = emailProblem(email);
+      if (bad) {
+        setError(bad);
+        setBadEmail(true);
+        document.getElementById('auth-email')?.focus();
+        return;
+      }
       if (unmetPasswordRules(password).length > 0) {
         // Said under the field (PasswordRequirements), not in the notice above the form.
         setShowUnmetRules(true);
@@ -111,8 +155,23 @@ export function AuthPage() {
         return;
       }
       // The account is created only after the emailed code proves the address
-      // is theirs (api/_lib/emailCode.ts), not straight from this form.
-      setPending({ email: email.trim(), password, isNew: true });
+      // is theirs (api/_lib/emailCode.ts), not straight from this form. The
+      // code is sent from here, so an address the server refuses (no mail
+      // server, a throwaway inbox) is said on this form and the code screen
+      // opens only once a code has really gone out.
+      setLoading(true);
+      try {
+        await sendEmailCode(email.trim());
+        setPending({ email: email.trim(), password, isNew: true, sent: true });
+      } catch (err: unknown) {
+        setError((err as Error).message);
+        if (isAddressRefused(err)) {
+          setBadEmail(true);
+          document.getElementById('auth-email')?.focus();
+        }
+      } finally {
+        setLoading(false);
+      }
       return;
     }
     setLoading(true);
@@ -122,9 +181,9 @@ export function AuthPage() {
         setPending({ email: email.trim(), password, isNew: false });
         return;
       }
-      navigate(next);
+      navigate(next, { replace: true });
     } catch (err: unknown) {
-      setError(cleanAuthError(err, 'Authentication failed'));
+      setError(authErrorMessage(err, 'Sign-in failed. Try again in a minute.') ?? '');
     } finally {
       setLoading(false);
     }
@@ -150,9 +209,9 @@ export function AuthPage() {
       // Center students keep free premium access even after the center's
       // own subscription expires, so there's no active-center gate here.
       await refreshProfile();
-      navigate(next);
+      navigate(next, { replace: true });
     } catch (err: unknown) {
-      setError(cleanAuthError(err, 'An error occurred'));
+      setError(authErrorMessage(err, 'Something went wrong. Try again in a minute.') ?? '');
     } finally {
       setLoading(false);
     }
@@ -163,9 +222,9 @@ export function AuthPage() {
     setLoading(true);
     try {
       await signInWithGoogle();
-      navigate(next);
+      navigate(next, { replace: true });
     } catch (err: unknown) {
-      setError(cleanAuthError(err, 'Google sign-in failed'));
+      setError(authErrorMessage(err, 'Google sign-in failed. Try again in a minute.') ?? '');
     } finally {
       setLoading(false);
     }
@@ -180,6 +239,7 @@ export function AuthPage() {
     }, { replace: true });
     setMode(m);
     setError('');
+    setBadEmail(false);
     setShowUnmetRules(false);
     setUseCode(false);
     setPending(null);
@@ -215,7 +275,10 @@ export function AuthPage() {
         : `You're joining ${joinCenterName}. Its plan is added when you finish.`
       : mode === 'login'
       ? 'Sign in to pick up where you left off.'
-      : 'Get one free band report every week.';
+      : 'Your first mock exam is free — no card needed.';
+
+  // A wrong email or password: both fields are marked, and typing clears it.
+  const badCredentials = error === WRONG_PASSWORD;
 
   // The Sign in / Create account switch, on the two main forms only.
   const showSwitch = mode !== 'student' && !pending && !useCode;
@@ -273,7 +336,7 @@ export function AuthPage() {
             <p className="mt-1 text-[0.9375rem] leading-relaxed text-[var(--text-secondary)]">{subtitle}</p>
 
             <div className="mt-[calc(var(--auth-gap)*1.5)]">
-              {error && !useCode && !pending && <AuthNotice className="mb-4">{error}</AuthNotice>}
+              {error && !useCode && !pending && <AuthNotice id="auth-error" className="mb-4">{error}</AuthNotice>}
 
               {mode === 'student' ? (
                 <form onSubmit={handleStudentLogin} className="flex flex-col gap-[var(--auth-gap)]">
@@ -306,41 +369,50 @@ export function AuthPage() {
                     />
                   </div>
                   <Button type="submit" loading={loading} className={`mt-1 ${BIG_BUTTON}`}>
-                    Sign in
+                    {loading ? 'Signing in…' : 'Sign in'}
                   </Button>
                 </form>
               ) : pending ? (
                 <EmailCodeSignIn
                   initialEmail={pending.email}
                   password={pending.password}
+                  codeSent={pending.sent}
                   submitLabel={pending.isNew ? 'Create account' : 'Confirm and sign in'}
-                  onSignedIn={() => navigate(next)}
+                  onSignedIn={() => navigate(next, { replace: true })}
                   onBack={() => setPending(null)}
+                  onBadEmail={(message) => {
+                    // A throwaway inbox or a domain that takes no mail: back to the form, where the address can be changed.
+                    setPending(null);
+                    setError(message);
+                    setBadEmail(true);
+                  }}
                 />
               ) : useCode ? (
                 <EmailCodeSignIn
                   initialEmail={email}
-                  onSignedIn={() => navigate(next)}
+                  onSignedIn={() => navigate(next, { replace: true })}
                   onBack={() => { setUseCode(false); setError(''); }}
                 />
               ) : (
                 <>
                   <div className="flex flex-col gap-2.5">
-                    <Button type="button" variant="outline" onClick={handleGoogle} disabled={loading} className={BIG_BUTTON}>
-                      <GoogleIcon />
-                      Continue with Google
-                    </Button>
-                    {/* Only for an account already connected in the bot, so not on sign-up;
-                        and not inside Telegram, where /app signs in by itself. */}
-                    {mode === 'login' && !inTelegram() && (
+                    {/* First: in Uzbekistan Telegram is the easiest way in. On both
+                        tabs, since it makes an account when there is none
+                        (api/_lib/routes/tgApp.ts, 'login'). Not inside Telegram,
+                        where /app signs in by itself. */}
+                    {!inTelegram() && (
                       <TelegramSignIn
                         className={BIG_BUTTON}
                         disabled={loading}
                         onBusy={setLoading}
                         onError={setError}
-                        onSignedIn={() => navigate(next)}
+                        onSignedIn={() => navigate(next, { replace: true })}
                       />
                     )}
+                    <Button type="button" variant="outline" onClick={handleGoogle} disabled={loading} className={BIG_BUTTON}>
+                      <GoogleIcon />
+                      Continue with Google
+                    </Button>
                   </div>
 
                   <div className="my-[var(--auth-gap)] flex items-center gap-3" aria-hidden="true">
@@ -358,11 +430,13 @@ export function AuthPage() {
                         type="email"
                         spellCheck={false}
                         value={email}
-                        onChange={(e) => setEmail(e.target.value)}
+                        onChange={(e) => { setEmail(e.target.value); if (badCredentials || badEmail) { setError(''); setBadEmail(false); } }}
                         required
                         placeholder="you@example.com"
                         autoComplete="email"
-                        className={FIELD}
+                        aria-invalid={badCredentials || badEmail || undefined}
+                        aria-describedby={badCredentials || badEmail ? 'auth-error' : undefined}
+                        className={`${FIELD} ${badCredentials || badEmail ? INVALID : ''}`}
                       />
                     </div>
                     <div className="flex flex-col gap-1.5">
@@ -387,6 +461,7 @@ export function AuthPage() {
                         value={password}
                         onChange={(e) => {
                           setPassword(e.target.value);
+                          if (badCredentials) setError('');
                           // Every rule met now: the red marks are done with.
                           if (showUnmetRules && unmetPasswordRules(e.target.value).length === 0) setShowUnmetRules(false);
                         }}
@@ -395,15 +470,15 @@ export function AuthPage() {
                         // Sign-up checks the rules below itself; the browser's own
                         // "too short" bubble would get in first with a different message.
                         minLength={mode === 'signup' ? undefined : 6}
-                        aria-describedby={showRules ? 'password-rules' : undefined}
-                        aria-invalid={showRules && showUnmetRules && unmetPasswordRules(password).length > 0 ? true : undefined}
+                        aria-describedby={showRules ? 'password-rules' : badCredentials ? 'auth-error' : undefined}
+                        aria-invalid={badCredentials || (showRules && showUnmetRules && unmetPasswordRules(password).length > 0) ? true : undefined}
                         autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
-                        className={FIELD}
+                        className={`${FIELD} ${badCredentials ? INVALID : ''}`}
                       />
                       {showRules && <PasswordRequirements id="password-rules" password={password} showUnmet={showUnmetRules} />}
                     </div>
                     <Button type="submit" loading={loading} className={`mt-1 ${BIG_BUTTON}`}>
-                      {mode === 'login' ? 'Sign in' : 'Create account'}
+                      {mode === 'login' ? (loading ? 'Signing in…' : 'Sign in') : loading ? 'Checking your email…' : 'Create account'}
                     </Button>
                   </form>
 
@@ -424,23 +499,18 @@ export function AuthPage() {
               )}
             </div>
 
-            <div className="mt-[var(--auth-gap)] border-t border-[var(--border-color)] pt-[var(--auth-gap)] text-center text-sm text-[var(--text-secondary)]">
-              {mode === 'student' ? (
+            {/* There are no learning centres yet, so the form does not offer their
+                sign-in; an old ?mode=student link still opens it, with a way out. */}
+            {mode === 'student' && (
+              <div className="mt-[var(--auth-gap)] border-t border-[var(--border-color)] pt-[var(--auth-gap)] text-center text-sm text-[var(--text-secondary)]">
                 <p>
                   Not from a learning centre?{' '}
                   <button type="button" onClick={() => switchTo('login')} className={LINK_BUTTON}>
                     Sign in here
                   </button>
                 </p>
-              ) : (
-                <p>
-                  Got a login from your learning centre?{' '}
-                  <button type="button" onClick={() => switchTo('student')} className={LINK_BUTTON}>
-                    Sign in here
-                  </button>
-                </p>
-              )}
-            </div>
+              </div>
+            )}
           </div>
         </div>
       </main>
@@ -455,6 +525,7 @@ export function AuthPage() {
  */
 const FIELD = 'h-[var(--auth-field,3rem)] rounded-xl px-4 text-base focus-visible:ring-[var(--ring)]';
 const LABEL = 'text-sm font-semibold text-[var(--text-primary)]';
+const INVALID = 'border-red-500 focus-visible:ring-red-500/40 dark:border-red-400';
 const BIG_BUTTON = 'h-[var(--auth-field,3rem)] w-full rounded-full text-[0.9375rem] font-bold';
 
 const LINK_BUTTON =

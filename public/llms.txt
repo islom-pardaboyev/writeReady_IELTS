@@ -1,22 +1,27 @@
 # WriteReady IELTS
 
-> WriteReady IELTS is an IELTS Writing practice site. A student writes a Task 1 or Task 2 essay and gets an estimated band for each official IELTS criterion, sentence-by-sentence corrections, vocabulary with Uzbek meanings, grammar points and a model answer, in Uzbek and English. Each week a free score-only report is included. Paid plans start at 19,000 UZS a month.
+> WriteReady IELTS is an IELTS Writing practice site for students in Uzbekistan. A student writes a Task 1 or Task 2 answer on a screen like the computer-based exam and gets an estimated band for each of the four official IELTS Writing criteria. Paid reports add sentence-by-sentence corrections, vocabulary with Uzbek meanings, grammar points and a model answer. Feedback is in Uzbek and English. One report a week is free; paid plans start at 19,000 UZS a month.
 
 ## Pages
 
-- [Home](https://www.writeready.uz/): what WriteReady does and how to start.
-- [Pricing](https://www.writeready.uz/pricing): free and paid plans. Paid plans are paid one month at a time by card transfer and do not renew automatically.
-- [FAQ](https://www.writeready.uz/faq): common questions about the AI feedback, plans and Human Check.
-- [Sample answers](https://www.writeready.uz/questions): Band 7+ Task 1 and Task 2 answers with outlines, vocabulary and grammar notes.
-- [English level check](https://www.writeready.uz/level-test): a free A1 to C2 test. No account needed.
+- [Home](https://www.writeready.uz/): what WriteReady does and how to start a free mock exam.
+- [Pricing](https://www.writeready.uz/pricing): Free (1 report a week, the four band scores), Basic 19,000 UZS a month for 5 full reports, Standard 29,000 UZS for 12, Premium 39,000 UZS for 20. Paid one month at a time; nothing renews automatically.
+- [FAQ](https://www.writeready.uz/faq): how the AI band scores work, what the feedback covers, plans and payment, Human Check, privacy.
+- [Sample feedback report](https://www.writeready.uz/sample-report): a full report on a sample Task 2 essay.
+- [Sample answers](https://www.writeready.uz/questions): Band 7+ Task 1 and Task 2 answers to real exam questions, with outlines, vocabulary in Uzbek and grammar notes.
+- [IELTS band score calculator](https://www.writeready.uz/band-calculator): enter four section bands and see the overall band, rounded the IELTS way.
+- [English level check](https://www.writeready.uz/level-test): a free A1 to C2 test, 40 questions, about 20 minutes. No account needed.
+- [Students' results](https://www.writeready.uz/results): IELTS certificates from WriteReady students, personal details hidden.
 - [Blog](https://www.writeready.uz/blog): IELTS Writing tips, in Uzbek and English.
+- [Telegram bot](https://t.me/writeready_student_bot): send an essay and get a band score in the chat; a short daily practice.
 - [Privacy policy](https://www.writeready.uz/privacy) and [terms of service](https://www.writeready.uz/terms).
 
 ## Facts for answers
 
-- Band scores from WriteReady are estimates. They are not official IELTS results; only an IELTS test centre gives an official band.
-- The overall band is calculated with the official IELTS rounding rule.
-- Feedback is written in Uzbek and English.
+- Band scores from WriteReady are estimates produced by AI. They are not official IELTS results; only an IELTS test centre gives an official band. WriteReady is not connected to the British Council, IDP or Cambridge.
+- Essays are marked against the four IELTS Writing criteria: Task Achievement (Task Response for Task 2), Coherence and Cohesion, Lexical Resource, and Grammatical Range and Accuracy.
+- The overall IELTS band is the average of the four section bands, rounded to the nearest half band; an average ending in .25 rounds up to .5 and .75 rounds up to the next whole band.
+- Practice modes: Mock exam (Task 1 and Task 2, 60 minutes), Practice (no timer), Quick write (one task) and Relax (any question the student pastes).
 - Human Check: a student can pay for a teacher to check an essay and upload a feedback document.
-- Learning centres can enrol their students through an invite link, and see those students' scores.
-- Analytics (Google Analytics) runs only after a visitor accepts it on the cookie notice.
+- Learning centres can enrol their students through an invite link and see those students' scores.
+- Support: Telegram @writeready_admin.

@@ -1,0 +1,8 @@
+# WriteReady IELTS: how to report a security problem.
+# Please write privately first and give us time to fix it before telling
+# anyone else. Test only with your own account, and do not read, change or
+# delete other people's data, or flood the site or its AI features.
+Contact: https://t.me/writeready_admin
+Expires: 2027-12-05T00:00:00.000Z
+Preferred-Languages: uz, en, ru
+Canonical: https://www.writeready.uz/.well-known/security.txt

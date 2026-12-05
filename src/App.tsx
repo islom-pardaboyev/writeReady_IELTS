@@ -18,6 +18,8 @@ import { OfflineGate } from './components/layout/OfflineGate';
 import { TelegramChrome } from './components/layout/TelegramChrome';
 import { inTelegram } from './lib/telegramWebApp';
 import { HomeRoute } from './components/layout/HomeRoute';
+import { WritingGate } from './components/writing/WritingGate';
+import { GoalRedirect } from './components/layout/GoalRedirect';
 // Not lazy: the build already put these pages in the HTML, and a lazy page
 // would show a loading spinner over them while its code downloads.
 import { QuestionPage, QuestionsIndexPage } from './pages/questions/QuestionPages';
@@ -38,6 +40,7 @@ if (typeof window !== 'undefined') {
 const SampleReportPage = lazy(() => import('./pages/SampleReportPage').then(m => ({ default: m.SampleReportPage })));
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage').then(m => ({ default: m.NotFoundPage })));
 const AuthPage = lazy(() => loadAuth().then(m => ({ default: m.AuthPage })));
+const WelcomePage = lazy(() => import('./pages/WelcomePage').then(m => ({ default: m.WelcomePage })));
 const DashboardPage = lazy(() => import('./pages/DashboardPage').then(m => ({ default: m.DashboardPage })));
 const FeedbackPage = lazy(() => import('./pages/FeedbackPage').then(m => ({ default: m.FeedbackPage })));
 const PricingPage = lazy(() => import('./pages/PricingPage').then(m => ({ default: m.PricingPage })));
@@ -59,6 +62,8 @@ const TelegramLinkPage = lazy(() => import('./pages/TelegramLinkPage').then(m =>
 const JoinPage = lazy(() => import('./pages/JoinPage').then(m => ({ default: m.JoinPage })));
 const StaffSetupPage = lazy(() => import('./pages/StaffSetupPage').then(m => ({ default: m.StaffSetupPage })));
 const SupportPage = lazy(() => import('./pages/SupportPage').then(m => ({ default: m.SupportPage })));
+const BandCalculatorPage = lazy(() => import('./pages/BandCalculatorPage').then(m => ({ default: m.BandCalculatorPage })));
+const SupportProjectPage = lazy(() => import('./pages/SupportProjectPage').then(m => ({ default: m.SupportProjectPage })));
 const TelegramAppPage = lazy(() => loadTelegramApp().then(m => ({ default: m.TelegramAppPage })));
 const LevelTestPage = lazy(() => import('./pages/LevelTestPage').then(m => ({ default: m.LevelTestPage })));
 
@@ -86,6 +91,8 @@ export default function App() {
           <RouteFocus />
           <RouteScroll />
           <RouteSeen />
+          {/* A new account's two welcome steps (/welcome) before the dashboard or a writing mode. */}
+          <GoalRedirect />
           <GlobalShortcuts />
           <OpeningToast />
           <CommandPalette />
@@ -101,6 +108,7 @@ export default function App() {
           <Routes>
             <Route path="/" element={<HomeRoute />} />
             <Route path="/auth" element={withSuspense(<AuthPage />)} />
+            <Route path="/welcome" element={withSuspense(<WelcomePage />)} />
             <Route path="/dashboard" element={withSuspense(<DashboardPage />)} />
             <Route path="/feedback/:id" element={withSuspense(<FeedbackPage />)} />
             <Route path="/app" element={withSuspense(<TelegramAppPage />)} />
@@ -108,6 +116,7 @@ export default function App() {
             <Route path="/join/:token" element={withSuspense(<JoinPage />)} />
             <Route path="/setup/:token" element={withSuspense(<StaffSetupPage />)} />
             <Route path="/level-test" element={withSuspense(<LevelTestPage />)} />
+            <Route path="/band-calculator" element={withSuspense(<BandCalculatorPage />)} />
             <Route path="/pricing" element={withSuspense(<PricingPage />)} />
             <Route path="/account" element={withSuspense(<AccountPage />)} />
             <Route path="/admin" element={withSuspense(<Admin />)} />
@@ -115,17 +124,18 @@ export default function App() {
             {/* Admin -> Vocabulary -> one topic's editor. vercel.json sends this address to the app too. */}
             <Route path="/admin/vocabulary/:topicId" element={withSuspense(<Admin />)} />
             <Route path="/center-admin" element={withSuspense(<CenterAdminPage />)} />
-            <Route path="/writing/mock" element={withSuspense(<Mock />)} />
-            <Route path="/writing/practice" element={withSuspense(<Practice />)} />
-            <Route path="/writing/relax" element={withSuspense(<Relax />)} />
-            <Route path="/writing/quick" element={withSuspense(<Quick />)} />
+            <Route path="/writing/mock" element={withSuspense(<WritingGate mode="mock"><Mock /></WritingGate>)} />
+            <Route path="/writing/practice" element={withSuspense(<WritingGate mode="practice"><Practice /></WritingGate>)} />
+            <Route path="/writing/relax" element={withSuspense(<WritingGate mode="relax"><Relax /></WritingGate>)} />
+            <Route path="/writing/quick" element={withSuspense(<WritingGate mode="quick"><Quick /></WritingGate>)} />
             {/* One question from WriteReady Reports (reports.writeready.uz), opened by its id. */}
-            <Route path="/writing/report-quick" element={withSuspense(<Quick source="reports" />)} />
-            <Route path="/writing/report-mock" element={withSuspense(<Mock source="reports" />)} />
+            <Route path="/writing/report-quick" element={withSuspense(<WritingGate mode="quick"><Quick source="reports" /></WritingGate>)} />
+            <Route path="/writing/report-mock" element={withSuspense(<WritingGate mode="mock"><Mock source="reports" /></WritingGate>)} />
             <Route path="/faq" element={withSuspense(<FaqPage />)} />
             <Route path="/sample-report" element={withSuspense(<SampleReportPage />)} />
             <Route path="/results" element={withSuspense(<ResultsPage />)} />
             <Route path="/support" element={withSuspense(<SupportPage />)} />
+            <Route path="/support-the-project" element={withSuspense(<SupportProjectPage />)} />
             <Route path="/v" element={withSuspense(<VerifyPage />)} />
             <Route path="/v/:code" element={withSuspense(<VerifyPage />)} />
             <Route path="/privacy" element={withSuspense(<PrivacyPolicyPage />)} />

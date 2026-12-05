@@ -24,6 +24,27 @@ export interface AppState {
   vocab?: VocabBundle;
   /** Channels to join before the app works (api/_lib/channelGate.ts). Only 'open' sends it. */
   joinFirst?: { name: string; url: string }[];
+  /** The exam countdown (api/_lib/miniAppExtras.ts). Only 'open' sends it; the page keeps it. */
+  goal?: GoalView | null;
+  /** How many corrected sentences from the student's own reports wait in My mistakes. Only 'open' sends it. */
+  ownMistakes?: number;
+}
+
+/** The student's target band and exam date, with the days left (null: no date, or it has passed). */
+export interface GoalView {
+  band: '6.0' | '6.5' | '7.0+' | null;
+  examDate: string | null;
+  daysLeft: number | null;
+}
+
+/** A sentence from the student's own report, asked back: their version against the report's, in a fixed order. */
+export interface OwnMistakeCard {
+  id: string;
+  options: string[];
+  /** Index of the better version. */
+  answer: number;
+  why: string;
+  kind: 'grammar' | 'word_choice' | 'structure' | 'coherence';
 }
 
 /** A question in My mistakes, with the wrong option the student picked (null for mistakes made before picks were kept). */

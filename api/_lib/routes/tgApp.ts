@@ -4,11 +4,14 @@ import { initFirebase } from '../shared.js';
 import { db } from '../db.js';
 import { verifyInitData, verifyLoginWidget, type TelegramIdentity } from '../telegramAuth.js';
 import {
-  BOT_USERS, tashkentDay, pickToday, recordAnswer, retryMistake, nextExtra, createConnectUrl, startCheck, type BotUser,
+  BOT_USERS, tashkentDay, pickToday, recordAnswer, retryMistake, nextExtra, createConnectUrl, startCheck, signUpWithTelegram, type BotUser,
 } from '../studentBot.js';
 import { questionView, liveStreak, weekOf, planFor, pickOf, type QuestionView } from '../dailyPractice.js';
 import { tgUpload, TelegramError } from '../telegramApi.js';
 import { missingChannels, channelUrl } from '../channelGate.js';
+import {
+  goalOf, goalView, parseGoal, saveGoalFor, ownMistakes, ownMistakeCount, answerOwnMistake, storyCardFor, storyCardUrl,
+} from '../miniAppExtras.js';
 import { vocabHome, vocabTopic, vocabBundle, setLearned, markExamOpened } from '../vocab/store.js';
 
 /**
@@ -29,7 +32,7 @@ import { vocabHome, vocabTopic, vocabBundle, setLearned, markExamOpened } from '
  *   { action: 'vocab-learn', initData, topic, word, learned }   marks a word as learned (or not)
  *   { action: 'vocab-exam', initData, topic, exam }   notes that an exam question was opened
  *   { action: 'login-config' }                    the bot's public id, which the sign-in page's Telegram popup needs
- *   { action: 'login', widget }                   the login widget's data: a customToken for a connected account
+ *   { action: 'login', widget }                   the login widget's data: a customToken; a Telegram account with no site account gets a new one
  *
  * Every request carries what Telegram signed (api/_lib/telegramAuth.ts), so
  * nobody can act as another Telegram account. The practice state is the bot's
@@ -146,11 +149,17 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       const who = verifyLoginWidget((body.widget ?? {}) as Record<string, unknown>, token);
       if (!who) throw new AppError(401, 'Telegram could not confirm this sign-in. Please try again.');
       const snap = await db().collection(BOT_USERS).doc(who.id).get();
-      const customToken = snap.exists ? await tokenFor(snap.data() as BotUser) : null;
-      if (!customToken) {
-        throw new AppError(404, 'This Telegram account is not connected to a WriteReady account yet. Open @writeready_student_bot, tap /account, then "Connect my account".');
+      const bot = snap.exists ? (snap.data() as BotUser) : null;
+      if (bot?.uid) {
+        // Connected already: sign in to that account (null when it is disabled or gone).
+        const customToken = await tokenFor(bot);
+        if (!customToken) throw new AppError(403, 'This Telegram account cannot sign in right now. Please use another way, or write to support.');
+        return res.status(200).json({ customToken });
       }
-      return res.status(200).json({ customToken });
+      // Not connected to any account: make one for it (sign-up with Telegram).
+      const uid = await signUpWithTelegram(who);
+      if (!uid) throw new AppError(403, 'This Telegram account cannot sign in right now. Please use another way, or write to support.');
+      return res.status(200).json({ customToken: await getAuth().createCustomToken(uid), created: true });
     }
 
     const who = verifyInitData(String(body.initData ?? ''), token);
@@ -160,9 +169,42 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     if (action === 'open') {
       // The Vocabulary part is optional: if it cannot be read, the home screen still opens and Vocabulary asks for itself.
       const vocab = body.bundle === true ? vocabBundle(user).catch((e) => { console.error('tg-app: vocab bundle failed:', e); return null; }) : null;
-      const [s, customToken, missing, bundle] = await Promise.all([state(user), tokenFor(user), missingChannels(user.telegramId), vocab]);
+      // The goal and the count of the student's own report sentences come with
+      // "open" only (the app keeps them), so an answer costs no extra reads.
+      const goal = goalOf(user).then((g) => goalView(g)).catch((e) => { console.error('tg-app: goal read failed:', e); return null; });
+      const own = user.uid ? ownMistakeCount(user.uid).catch(() => 0) : 0;
+      const [s, customToken, missing, bundle, goalNow, ownCount] = await Promise.all([state(user), tokenFor(user), missingChannels(user.telegramId), vocab, goal, own]);
       const joinFirst = missing.map((c) => ({ name: c, url: channelUrl(c) }));
-      return res.status(200).json({ ...s, customToken, joinFirst, ...(bundle && !joinFirst.length ? { vocab: bundle } : {}) });
+      return res.status(200).json({ ...s, customToken, joinFirst, goal: goalNow, ownMistakes: ownCount, ...(bundle && !joinFirst.length ? { vocab: bundle } : {}) });
+    }
+
+    if (action === 'goal') {
+      let goal;
+      try {
+        goal = parseGoal(body);
+      } catch (e) {
+        throw new AppError(400, (e as Error).message);
+      }
+      await saveGoalFor(user, goal);
+      return res.status(200).json({ goal: goalView(goal) });
+    }
+
+    if (action === 'own-mistakes') {
+      return res.status(200).json({ cards: user.uid ? await ownMistakes(user.uid) : [] });
+    }
+
+    if (action === 'own-mistake') {
+      const option = Number(body.option);
+      if (!user.uid || ![0, 1].includes(option)) throw new AppError(400, 'That sentence has changed. Please reload.');
+      return res.status(200).json(await answerOwnMistake(user.uid, String(body.id ?? '').slice(0, 32), option));
+    }
+
+    if (action === 'story') {
+      // Drawn from the bot record, not from what the page sends, and signed.
+      const today = tashkentDay();
+      const streak = liveStreak({ streak: user.streak ?? 0, lastAnswerDay: user.lastAnswerDay ?? null }, today);
+      const weekAnswered = user.practiceWeek?.week === weekOf(today) ? user.practiceWeek.answered : 0;
+      return res.status(200).json({ url: storyCardUrl(storyCardFor(user, streak, weekAnswered)) });
     }
 
     if (action === 'answer') {

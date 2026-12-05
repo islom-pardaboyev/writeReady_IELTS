@@ -66,6 +66,12 @@ export interface TelegramWebApp {
     impactOccurred(style: 'light' | 'medium' | 'heavy' | 'rigid' | 'soft'): void;
     selectionChanged(): void;
   };
+  /** Bot API 7.8+: opens Telegram's story editor with this picture (an https address). */
+  shareToStory?(mediaUrl: string, params?: { text?: string; widget_link?: { url: string; name?: string } }): void;
+  /** Bot API 8.0+: asks to put the Mini App's icon on the phone's home screen. */
+  addToHomeScreen?(): void;
+  /** Bot API 8.0+: 'unsupported' | 'unknown' | 'added' | 'missed'. */
+  checkHomeScreenStatus?(cb?: (status: string) => void): void;
   onEvent(event: string, cb: (payload?: unknown) => void): void;
   offEvent(event: string, cb: (payload?: unknown) => void): void;
   BackButton: TelegramButton;

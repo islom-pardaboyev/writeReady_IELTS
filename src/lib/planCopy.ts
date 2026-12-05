@@ -1,0 +1,31 @@
+import type { CoveringPlan } from './studyMonth';
+
+/*
+ * The words each plan is sold with, shared by the landing's pricing section
+ * (a visitor's) and /pricing (a signed-in student's), so the two never differ.
+ * Prices and report counts come from PLAN_INFO (lib/plans.ts).
+ */
+
+/** What each plan includes, word for word as the plans are sold. */
+export const FEATURES: Record<CoveringPlan, string[]> = {
+  free: ["1 score-only report a week", "Band for each IELTS criterion", "No sentence feedback", "All 4 writing modes", "Question bank + PDF export"],
+  basic: [
+    "5 essay reports a month",
+    "Examiner-close band scores",
+    "Every sentence corrected",
+    "Feedback in Uzbek and English",
+    "Vocabulary, grammar and a model answer",
+    "Task 1 and Task 2, PDF download",
+  ],
+  standard: ["12 essay reports a month", "Everything in Basic", "Last 3 reports kept as PDF"],
+  premium: ["20 essay reports a month", "Everything in Standard", "Last 10 reports kept as PDF"],
+};
+
+export const TAGLINE: Record<CoveringPlan, string> = {
+  free: "Know your band every week",
+  basic: "See what to fix in every sentence",
+  standard: "Keep improving week after week",
+  premium: "Practise almost every day",
+};
+
+export const PLAN_ORDER: CoveringPlan[] = ["free", "basic", "standard", "premium"];

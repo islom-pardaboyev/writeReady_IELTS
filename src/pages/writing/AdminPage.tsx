@@ -19,6 +19,7 @@ import {
   Trophy,
   Users,
   Wallet,
+  HeartHandshake,
   TicketPercent,
 } from "lucide-react";
 import { adminDb as db, adminAuth, endSessionWithoutRole, staffSessionOf } from "@/firebase/adminConfig";
@@ -44,6 +45,7 @@ import { UsageSection } from "./admin/UsageSection";
 import { SamplesSection } from "./admin/SamplesSection";
 import { VocabularySection } from "./admin/vocabulary/VocabularySection";
 import { RevenueSection } from "./admin/RevenueSection";
+import { SupportersSection } from "./admin/SupportersSection";
 import { ActivityLogSection } from "./admin/ActivityLogSection";
 import type { AdminSection, Intent, RegisterRefresh, UserRow } from "./admin/types";
 
@@ -81,7 +83,7 @@ export default function Admin() {
 /** Every section's address: /admin for the overview, /admin/<id> for the rest. */
 const SECTIONS: AdminSection[] = [
   "home", "task1", "task2", "blog", "announcements", "results", "telegram", "samples", "vocabulary", "users", "promo",
-  "leaderboard", "centers", "usage", "revenue", "log", "settings",
+  "leaderboard", "centers", "usage", "revenue", "supporters", "log", "settings",
 ];
 const isSection = (v: string | undefined): v is AdminSection => !!v && (SECTIONS as string[]).includes(v);
 const pathOf = (s: AdminSection) => (s === "home" ? "/admin" : `/admin/${s}`);
@@ -369,6 +371,7 @@ function AdminPanel() {
       label: "Money",
       items: [
         { id: "revenue", label: "Revenue", icon: Wallet },
+        { id: "supporters", label: "Supporters", icon: HeartHandshake },
         { id: "log", label: "Activity log", icon: History },
       ],
     },
@@ -425,6 +428,7 @@ function AdminPanel() {
       {keep("blog", <BlogSection {...propsFor("blog")} />)}
       {keep("usage", <UsageSection />)}
       {keep("revenue", <RevenueSection />)}
+      {keep("supporters", <SupportersSection />)}
       {keep("log", <ActivityLogSection onOpenUser={(id) => go("users", { id })} />)}
       {keep("settings", <SettingsSection />)}
     </StaffShell>

@@ -1,5 +1,6 @@
 import { randomBytes } from 'crypto';
 import { FieldValue, Timestamp, type Query } from 'firebase-admin/firestore';
+import { getAuth } from 'firebase-admin/auth';
 import { db } from './db.js';
 import { currentMonthKey, currentWeekKey, resolvePaidStatus } from './shared.js';
 import { usedThisCycle } from './planCycle.js';
@@ -12,6 +13,7 @@ import {
   type PracticeIndex, type WeekScore,
 } from './dailyPractice.js';
 import { WRITING_TIPS } from './writingTips.js';
+import { countdownLine, readGoal, type StudyGoal } from './studyGoal.js';
 import { channelStatus, channelUrl, missingChannels } from './channelGate.js';
 
 /**
@@ -137,6 +139,10 @@ export interface BotUser {
   vocabLast?: string | null;
   /** Exam questions opened from a topic in Mock or Practice mode, as "<topic id>:<question id>". */
   vocabExamOpened?: string[];
+  /** Target band and exam date set in the Mini App while not connected (api/_lib/miniAppExtras.ts); a connected account keeps it on users/{uid}. */
+  goal?: unknown;
+  /** The latest report's band, for the Mini App's story card. */
+  lastBand?: { overall?: number; taskType?: string; at?: number };
 }
 
 /**
@@ -1094,6 +1100,69 @@ export async function openLink(
   return { kind: 'essay', taskType: 'Task 2', question: link.question, essay: link.essay };
 }
 
+/**
+ * "Continue with Telegram" on the sign-in page for a Telegram account that is
+ * not connected to any site account yet: makes one and connects it, so
+ * Telegram works for signing up as well as signing in. The account has no
+ * email (no code sign-in, no emails); its uid is `tg_<telegram id>`, so a
+ * second click or a second tab lands on the same account, never a new one.
+ *
+ * The free report is shared from the start, like a connect: a free check this
+ * Telegram account already spent this week counts as this week's free report.
+ * Returns the uid to sign in as, or null when this Telegram account is
+ * already connected to another account (the caller signs in to that one).
+ */
+export async function signUpWithTelegram(who: { id: string; firstName: string; username: string }): Promise<string | null> {
+  const uid = `tg_${who.id}`;
+  const auth = getAuth();
+  const name = who.firstName.trim().slice(0, 64);
+  const existing = await auth.getUser(uid).catch(() => null);
+  if (!existing) {
+    await auth.createUser({ uid, ...(name ? { displayName: name } : {}) }).catch(async (e: unknown) => {
+      // Made by a second click a moment ago: use that one.
+      if ((e as { code?: string }).code !== 'auth/uid-already-exists') throw e;
+    });
+  } else if (existing.disabled) {
+    return null;
+  }
+
+  const store = db();
+  const botRef = userRef(who.id);
+  const accountRef = store.collection('users').doc(uid);
+  return store.runTransaction(async (tx) => {
+    const botSnap = await tx.get(botRef);
+    const accountSnap = await tx.get(accountRef);
+    const bot = botSnap.exists ? (botSnap.data() as BotUser) : null;
+    if (bot?.uid && bot.uid !== uid) return null;
+
+    const weekKey = currentWeekKey();
+    const lastFree = bot ? lastBotFree(bot) : null;
+    const spentHere = lastFree !== null && lastFree >= weekStartMs(weekKey);
+    if (!accountSnap.exists) {
+      // The same fields the site writes for a new profile (src/firebase/firestore.ts).
+      tx.set(accountRef, {
+        email: '',
+        plan: 'free',
+        subscriptionExpiresAt: null,
+        createdAt: FieldValue.serverTimestamp(),
+        notification: '🎁 Welcome! You get 1 free AI analysis every week. Give it a try!',
+        signUpMethod: 'telegram',
+        ...(spentHere ? { freeUsage: { weekKey, count: FREE_CHECKS_PER_WEEK } } : {}),
+      });
+    }
+    if (!bot) {
+      const fresh: BotUser = {
+        telegramId: who.id, chatId: Number(who.id), firstName: who.firstName, username: who.username,
+        createdAt: Date.now(), lastSeenAt: Date.now(), lastUpdateId: 0, step: 'idle', uid,
+      };
+      tx.set(botRef, fresh);
+    } else if (!bot.uid) {
+      tx.set(botRef, { uid, remindAt: spentHere && !bot.remindersOff ? nextSiteWeek() : null }, { merge: true });
+    }
+    return uid;
+  });
+}
+
 // ── Admin ────────────────────────────────────────────────────────────────────
 
 /** One student in the admin panel's list (src/pages/writing/admin/TelegramBotSection.tsx). */
@@ -1424,11 +1493,24 @@ async function setPracticeHour(user: BotUser, value: string): Promise<void> {
 /** Where the student is in each list. Students from before the daily practice carry on from their place in the word list. */
 const practiceIndexOf = (user: BotUser): PracticeIndex => ({ word: user.wordIndex ?? 0, ...(user.practiceIndex ?? {}) });
 
-/** Sends one question with its A / B / C buttons. */
-async function sendQuestion(user: BotUser, id: string): Promise<void> {
+/** Sends one question with its A / B / C buttons, under `intro` when given. */
+async function sendQuestion(user: BotUser, id: string, intro?: string | null): Promise<void> {
   const q = renderQuestion(id, user.telegramId);
   if (!q) return;
-  await send(user.chatId, q.text, [q.buttons]);
+  await send(user.chatId, intro ? `${intro}\n\n${q.text}` : q.text, [q.buttons]);
+}
+
+/**
+ * The student's target band and exam date: from the site account once
+ * connected (set on /welcome), else from the bot record (set in the Mini App).
+ */
+export async function goalOf(user: BotUser): Promise<StudyGoal | undefined> {
+  if (user.uid) {
+    const snap = await db().collection('users').doc(user.uid).get().catch(() => null);
+    const fromAccount = readGoal(snap?.data()?.goal);
+    if (fromAccount) return fromAccount;
+  }
+  return readGoal(user.goal);
 }
 
 /**
@@ -1460,7 +1542,9 @@ async function sendPractice(user: BotUser, today: string): Promise<void> {
     const streak = liveStreak({ streak: user.streak ?? 0, lastAnswerDay: user.lastAnswerDay ?? null }, today);
     await send(user.chatId, summaryText(user.practiceWeek, streak, today));
   }
-  await sendQuestion(user, await pickToday(user, today));
+  // "⏳ 23 days to your exam" above the question, when the student gave a date.
+  const countdown = countdownLine(await goalOf(user).catch(() => undefined), today);
+  await sendQuestion(user, await pickToday(user, today), countdown);
   await userRef(user.telegramId).set({ lastWordDay: today }, { merge: true });
 }
 

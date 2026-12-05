@@ -8,22 +8,25 @@ import type { AdminLogEntry } from "./adminLog";
  *     records a transfer (the full history);
  *   - report packs: pack_orders (the full history);
  *   - plans and balance top-ups: admin_log, only from the day the log started.
- *     Before that nothing recorded them.
+ *     Before that nothing recorded them;
+ *   - donations: admin_log entries of kind 'donation', written by the server
+ *     when an admin confirms a gift (api/_lib/support.ts). UZS gifts only.
  *
  * Human Check is paid out of the balance, so it is not counted again as
  * income. It is shown apart: what WriteReady keeps and what teachers earn.
  */
 
-export type IncomeSource = "centers" | "plans" | "packs" | "balance";
+export type IncomeSource = "centers" | "plans" | "packs" | "balance" | "donations";
 
 export const SOURCE_LABELS: Record<IncomeSource, string> = {
   centers: "Learning centers",
   plans: "Plans",
   packs: "Report packs",
   balance: "Balance top-ups",
+  donations: "Donations",
 };
 
-export const SOURCES: IncomeSource[] = ["centers", "plans", "packs", "balance"];
+export const SOURCES: IncomeSource[] = ["centers", "plans", "packs", "balance", "donations"];
 
 export interface IncomeItem {
   at: Date;
@@ -74,7 +77,8 @@ export function incomeFromLog(entries: AdminLogEntry[]): IncomeItem[] {
   const out: IncomeItem[] = [];
   for (const e of entries) {
     if (!e.income || !e.at || !e.amountUZS || e.amountUZS <= 0) continue;
-    const source: IncomeSource | null = e.kind === "balance_add" ? "balance" : PLAN_KINDS.has(e.kind) ? "plans" : null;
+    const source: IncomeSource | null =
+      e.kind === "balance_add" ? "balance" : e.kind === "donation" ? "donations" : PLAN_KINDS.has(e.kind) ? "plans" : null;
     if (!source) continue;
     out.push({ at: e.at, source, amountUZS: e.amountUZS, who: e.email ?? e.uid ?? "", note: e.summary });
   }
@@ -84,7 +88,7 @@ export function incomeFromLog(entries: AdminLogEntry[]): IncomeItem[] {
 type SourceTotals = Record<IncomeSource, number> & { total: number };
 
 export function totalsFor(items: IncomeItem[], month: string): SourceTotals {
-  const t: SourceTotals = { centers: 0, plans: 0, packs: 0, balance: 0, total: 0 };
+  const t: SourceTotals = { centers: 0, plans: 0, packs: 0, balance: 0, donations: 0, total: 0 };
   for (const i of items) {
     if (monthKey(i.at) !== month) continue;
     t[i.source] += i.amountUZS;

@@ -1,17 +1,15 @@
 /**
  * What a new password needs, one regular expression per rule, so the form can
- * show each rule ticking off as the student types (PasswordChecklist). Used
- * when choosing a password: sign-up and the change on My Account. Signing in
- * never checks them, so an older, shorter password still works.
+ * tick each rule off as the student types (PasswordRequirements). Used when
+ * choosing a password: sign-up and the change on My Account. Signing in never
+ * checks them, so an older password still works.
  *
- * The server keeps its own floor of 6 to 128 characters (api/_lib/emailCode.ts).
+ * Only the length, on purpose: asking for capitals, numbers and symbols turned
+ * people away at sign-up (owner's call, 2026-12-05). The server keeps its own
+ * floor of 6 to 128 characters (api/_lib/emailCode.ts).
  */
 export const PASSWORD_RULES = [
-  { id: 'length', label: 'At least 8 characters', pattern: /^.{8,}$/s },
-  { id: 'lower', label: 'A small letter (a–z)', pattern: /[a-z]/ },
-  { id: 'upper', label: 'A capital letter (A–Z)', pattern: /[A-Z]/ },
-  { id: 'number', label: 'A number (0–9)', pattern: /\d/ },
-  { id: 'symbol', label: 'A symbol, like ! @ # ?', pattern: /[^A-Za-z0-9\s]/ },
+  { id: 'length', label: '8 or more characters', pattern: /^.{8,}$/s },
 ] as const;
 
 type PasswordRule = (typeof PASSWORD_RULES)[number];

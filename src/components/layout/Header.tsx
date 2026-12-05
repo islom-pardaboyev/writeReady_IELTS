@@ -1,5 +1,5 @@
-import { lazy, Suspense, useEffect, useRef, useSyncExternalStore } from "react";
-import { Link, NavLink, useNavigate } from "react-router";
+import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { Link, NavLink, useLocation, useNavigate } from "react-router";
 import { Download, LayoutDashboard, LogOut, Menu, Star, User } from "lucide-react";
 import { useAuth } from "../../hooks/useAuth";
 import { canInstall, getVersion, install, subscribe } from "@/lib/pwaInstall";
@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
 import { Button } from "../ui/Button";
+import { LiquidGlassRefraction } from "../ui/LiquidGlassRefraction";
 // Loaded only for a signed-in student: it reads the database, which the build's Node render of the sample pages must not load.
 const NotificationBell = lazy(() => import("../ui/NotificationBell").then((m) => ({ default: m.NotificationBell })));
 
@@ -68,17 +69,100 @@ export function SubscriptionBadge({
 }
 
 const navLinkClass =
-  "text-[var(--text-primary)] text-[0.9375rem] font-semibold px-3.5 py-2 rounded-full no-underline hover:bg-[var(--bg-subtle)] transition-colors aria-[current=page]:bg-[var(--accent)] aria-[current=page]:text-[var(--accent-foreground)]";
+  "text-[var(--text-primary)] text-[0.9375rem] font-semibold whitespace-nowrap px-3 xl:px-3.5 py-2 rounded-full no-underline hover:bg-[var(--bg-subtle)] transition-colors aria-[current=page]:bg-[var(--accent)] aria-[current=page]:text-[var(--accent-foreground)]";
 
-// The site's main links, in order. This is the one header of the whole site,
-// including the sample-answer pages (src/components/questions/QuestionsShell.tsx).
-const NAV_LINKS: [to: string, label: string][] = [
-  ["/writing/mock", "Writing"],
-  ["/level-test", "Level test"],
-  ["/questions", "Sample answers"],
-  ["/blog", "Blog"],
-  ["/pricing", "Pricing"],
+// The site's main links, in order: the landing handoff's, the same on every
+// page that has this header (the home page, blog, sample answers, FAQ, results…).
+// A visitor's links go to the home page's sections; a signed-in student cannot
+// open the home page (HomeRoute sends them to the dashboard), so theirs go to
+// the matching pages instead. "Support the project" is in the footer only.
+// Each link is marked in a highlighter colour, the way the essays on the home
+// page mark a phrase (GRA lilac, CC amber, LR mint): see .nav-mark in index.css.
+// The light pastels in both themes, with dark ink on them: the dark-theme field
+// colours turn muddy on the brand band.
+type NavItem = [to: string, label: string, mark: string];
+const VISITOR_LINKS: NavItem[] = [
+  ["/#how", "How it works", "#ffdf8a"],
+  ["/#practice", "Practice", "#dcd0ff"],
+  ["/#results", "Results", "#bdeedb"],
+  ["/#pricing", "Pricing", "#cfe0ff"],
 ];
+const STUDENT_LINKS: NavItem[] = [
+  ["/writing/mock", "Practice", "#dcd0ff"],
+  ["/sample-report", "How it works", "#ffdf8a"],
+  ["/results", "Results", "#bdeedb"],
+  ["/pricing", "Pricing", "#cfe0ff"],
+];
+
+/** The main links: a highlighter stroke instead of a hover background (.nav-mark in index.css). */
+const markLinkClass =
+  "nav-mark text-[var(--text-primary)] text-[0.9375rem] font-semibold whitespace-nowrap px-3 xl:px-3.5 py-2 no-underline";
+
+/**
+ * On the home page, the id of the section the reader is in (practice, how,
+ * results or pricing), so its link keeps its mark while the page scrolls.
+ * Null in the hero and anywhere else.
+ */
+function useActiveSection(enabled: boolean, ids: string[]) {
+  const [active, setActive] = useState<string | null>(null);
+  const key = ids.join(",");
+  useEffect(() => {
+    if (!enabled) {
+      setActive(null);
+      return;
+    }
+    // The section under a line 40% down the screen. Looked up on every scroll,
+    // not observed once: some sections (Results) appear only after their data loads.
+    let frame = 0;
+    const update = () => {
+      frame = 0;
+      const line = window.innerHeight * 0.4;
+      const hit = key.split(",").find((id) => {
+        const r = document.getElementById(id)?.getBoundingClientRect();
+        return r && r.top <= line && r.bottom > line;
+      });
+      setActive(hit ?? null);
+    };
+    const onScroll = () => {
+      if (!frame) frame = requestAnimationFrame(update);
+    };
+    update();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onScroll);
+    };
+  }, [enabled, key]);
+  return active;
+}
+
+/**
+ * A link to a section of the home page. Already on the home page it glides
+ * there without a new history entry; from another page it opens the home page,
+ * which scrolls to the section itself (LandingPage.tsx).
+ */
+function SectionLink({
+  to,
+  className,
+  children,
+  ...rest
+}: { to: string; className: string; children: React.ReactNode } & Omit<React.ComponentProps<typeof Link>, "to" | "className">) {
+  const onClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
+    if (window.location.pathname !== "/") return;
+    const el = document.getElementById(to.slice(2));
+    if (!el) return;
+    e.preventDefault();
+    el.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    window.history.replaceState(window.history.state, "", to);
+  };
+  return (
+    <Link to={to} onClick={onClick} className={className} {...rest}>
+      {children}
+    </Link>
+  );
+}
 
 const dropdownLinkClass =
   "flex items-center gap-2.5 px-3 py-2 text-sm text-[var(--text-primary)] no-underline cursor-pointer hover:bg-[var(--bg-subtle)] rounded-md mx-1";
@@ -97,12 +181,18 @@ const dropdownLinkClass =
  */
 export function Header({ onBrand = false }: { onBrand?: boolean } = {}) {
   const { user, profile, logOut, avatarUrl } = useAuth();
+  const links = user ? STUDENT_LINKS : VISITOR_LINKS;
+  const { pathname } = useLocation();
+  const activeSection = useActiveSection(
+    !user && pathname === "/",
+    VISITOR_LINKS.map(([to]) => to.slice(2)),
+  );
   const navigate = useNavigate();
   const root = useRef<HTMLElement>(null);
   const bar = useRef<HTMLDivElement>(null);
 
-  // The bar is a floating pill. As the page scrolls (the first 140px) it narrows
-  // and shortens, its glass gets denser and the shadow comes in: --hp runs 0 to 1
+  // The bar is a floating pill of liquid glass. As the page scrolls (the first
+  // 140px) it narrows and shortens and its glass gets denser: --hp runs 0 to 1
   // on the header and everything below reads it. Under reduced motion it simply
   // stays in its scrolled form.
   // GSAP arrives in its own download a moment after the page, so it is not
@@ -168,7 +258,7 @@ export function Header({ onBrand = false }: { onBrand?: boolean } = {}) {
       >
         <div
           ref={bar}
-          className="pointer-events-auto mx-auto grid h-[68px] max-w-[1280px] grid-cols-[1fr_auto] items-center gap-2 rounded-full lg:grid-cols-[1fr_auto_1fr] border border-[var(--border-color)] px-4 sm:px-6"
+          className="liquid-glass relative pointer-events-auto mx-auto grid h-[68px] max-w-[1280px] grid-cols-[1fr_auto] items-center gap-2 rounded-full lg:grid-cols-[1fr_auto_1fr] px-4 sm:px-6"
           style={
             onBrand
               ? {
@@ -181,19 +271,18 @@ export function Header({ onBrand = false }: { onBrand?: boolean } = {}) {
                   "--bg-subtle": "color-mix(in srgb, var(--hdr-subtle) calc(var(--sw) * 100%), rgb(255 255 255 / 0.16))",
                   "--accent": "color-mix(in srgb, var(--hdr-accent) calc(var(--sw) * 100%), rgb(255 255 255 / 0.2))",
                   "--accent-foreground": "color-mix(in srgb, var(--hdr-accent-fg) calc(var(--sw) * 100%), #fff)",
-                  background: "color-mix(in srgb, var(--hdr-card) calc(var(--bw) * 94%), transparent)",
-                  backdropFilter: "blur(calc(var(--bw) * 22px))",
-                  WebkitBackdropFilter: "blur(calc(var(--bw) * 22px))",
-                  boxShadow: "0 14px 34px -18px rgb(15 23 42 / calc(0.32 * var(--bw)))",
+                  // Liquid glass (.liquid-glass in index.css): none on the band, coming in with --bw as the bar becomes a pill.
+                  "--g": "var(--bw)",
+                  "--lg-tint": "var(--hdr-card)",
+                  "--lg-fill": "calc(48% + 22% * var(--hp))",
                 } as React.CSSProperties
-              : {
-                  background: "color-mix(in srgb, var(--bg-card) calc(70% + 22% * var(--hp)), transparent)",
-                  backdropFilter: "blur(calc(10px + 12px * var(--hp))) saturate(1.5)",
-                  WebkitBackdropFilter: "blur(calc(10px + 12px * var(--hp))) saturate(1.5)",
-                  boxShadow: "0 14px 34px -18px rgb(15 23 42 / calc(0.1 + 0.32 * var(--hp)))",
-                }
+              : ({
+                  // Liquid glass (.liquid-glass in index.css), a little denser once the page has scrolled.
+                  "--lg-fill": "calc(48% + 22% * var(--hp))",
+                } as React.CSSProperties)
           }
         >
+        <LiquidGlassRefraction target={bar} />
         <Link to="/" className="flex shrink-0 items-center gap-2 no-underline">
           <img
             src={Logo}
@@ -212,11 +301,23 @@ export function Header({ onBrand = false }: { onBrand?: boolean } = {}) {
 
         {/* Logo at the left, the links in the middle, the account and sign-in at the right. */}
         <nav aria-label="Main" className="hidden items-center gap-1 lg:flex">
-          {NAV_LINKS.map(([to, label]) => (
-            <NavLink key={to} to={to} className={navLinkClass}>
-              {label}
-            </NavLink>
-          ))}
+          {links.map(([to, label, mark]) =>
+            to.startsWith("/#") ? (
+              <SectionLink
+                key={to}
+                to={to}
+                className={markLinkClass}
+                style={{ "--mark": mark } as React.CSSProperties}
+                data-active={activeSection === to.slice(2) || undefined}
+              >
+                {label}
+              </SectionLink>
+            ) : (
+              <NavLink key={to} to={to} className={markLinkClass} style={{ "--mark": mark } as React.CSSProperties}>
+                {label}
+              </NavLink>
+            ),
+          )}
         </nav>
 
         <div className="flex shrink-0 items-center justify-self-end gap-1">
@@ -336,12 +437,15 @@ export function Header({ onBrand = false }: { onBrand?: boolean } = {}) {
               >
                 Sign in
               </Link>
+              {/* Opens the Mock Exam behind its "Before you start" card (components/writing/WritingGate.tsx).
+                  A lime sticker like the hero's "Band 6.5": tilted, it straightens on hover and an arrow slides in. */}
               <Link
-                to="/auth?mode=signup"
+                to="/writing/mock"
                 data-cta
-                className="ml-1 bg-[var(--ink-blue-solid)] text-white text-sm font-bold px-4 md:px-5 py-2.5 rounded-full no-underline whitespace-nowrap hover:opacity-90 transition-opacity dark:bg-brand-600"
+                className="cta-sticker ml-1 inline-flex items-center rounded-full bg-[var(--lime)] px-4 py-2.5 text-sm font-bold whitespace-nowrap text-[#14132b] no-underline hover:bg-[var(--lime-hover)] hover:text-[#14132b] hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink-blue)] focus-visible:ring-offset-2 md:px-5"
               >
                 Start Free
+                <span aria-hidden="true" className="cta-arrow">→</span>
               </Link>
             </>
           )}
@@ -375,11 +479,17 @@ export function Header({ onBrand = false }: { onBrand?: boolean } = {}) {
                 </>
               )}
 
-              {NAV_LINKS.map(([to, label]) => (
+              {links.map(([to, label]) => (
                 <DropdownMenuItem key={to} asChild>
-                  <Link to={to} className={dropdownLinkClass}>
-                    {label}
-                  </Link>
+                  {to.startsWith("/#") ? (
+                    <SectionLink to={to} className={dropdownLinkClass}>
+                      {label}
+                    </SectionLink>
+                  ) : (
+                    <Link to={to} className={dropdownLinkClass}>
+                      {label}
+                    </Link>
+                  )}
                 </DropdownMenuItem>
               ))}
 

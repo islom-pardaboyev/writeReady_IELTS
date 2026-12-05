@@ -2,7 +2,7 @@ import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import { createHash } from 'crypto';
 import { initFirebase, getUid, currentDayKey, resolvePaidStatus } from './_lib/shared.js';
-import { setCors } from './_lib/cors.js';
+import { setCors, allowedOrigin } from './_lib/cors.js';
 
 /**
  * User feedback and crash reports: saved to Firestore, then pushed to Telegram
@@ -34,6 +34,15 @@ const PAGE_PATTERN = /^\/[\w\-.~!$&'()*+,;=:@%/?]*$/;
  * lazy case; the limits above are what stop the rest.
  */
 const looksLikeBrowser = (ua: string) => /^Mozilla\/\d/.test(ua);
+
+/**
+ * A browser adds an Origin header to every POST it sends, and the site's own
+ * pages send ours. A signed-out report without it, or with a foreign one, was
+ * not sent from the site (curl, a script, another website), so it is dropped:
+ * not saved and not sent to Telegram. The caller still gets ok, so a script
+ * learns nothing from the answer.
+ */
+const fromSite = (req: VercelRequest) => allowedOrigin(req.headers.origin) !== null;
 
 type ReportType = 'crash' | 'bug' | 'idea' | 'other' | 'rating';
 const TYPES: ReportType[] = ['crash', 'bug', 'idea', 'other', 'rating'];
@@ -127,6 +136,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   let uid: string | null = null;
   try { uid = await getUid(req); } catch { /* anonymous report — still worth having */ }
 
+  const userAgent = clip(String(req.headers['user-agent'] ?? ''), 200);
+  const fromBrowser = looksLikeBrowser(userAgent);
+  if (!uid && (!fromBrowser || !fromSite(req))) return res.status(200).json({ ok: true });
+
   // x-real-ip is set by Vercel and cannot be spoofed by the caller; fall back to
   // the first x-forwarded-for entry only if it is missing. Same rule as chat.ts
   // and email-code, so one client gets one bucket everywhere.
@@ -170,8 +183,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const page = PAGE_PATTERN.test(rawPage)
     ? clip(rawPage.replace(/^(\/feedback\/)[^/?#]+/, '$1…'), 200)
     : '';
-  const userAgent = clip(String(req.headers['user-agent'] ?? ''), 200);
-  const fromBrowser = looksLikeBrowser(userAgent);
   const errorText = clip(String(body.error ?? '').trim(), 500);
   const stack = clip(String(body.stack ?? '').trim(), 900);
 

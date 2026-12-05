@@ -9,6 +9,7 @@ import { saveBotReport } from '../botSave.js';
 import { startMarking } from '../../feedback.js';
 import { cronAllowed } from '../cronAuth.js';
 import { handleReviewPress, type ReviewCallback } from '../samples/review.js';
+import { handleSupportPress } from '../support.js';
 import { prepareForPage } from '../samples/generate.js';
 
 /**
@@ -103,6 +104,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       // (api/_lib/samples/review.ts). Anything else is the student bot's.
       const apiKey = process.env.ANTHROPIC_API_KEY;
       const onApproved = (sampleId: string) => prepareForPage(sampleId, apiKey ? new Anthropic({ apiKey }) : null);
+      // Confirm / Reject on a gift from /support-the-project (api/_lib/support.ts).
+      if (update.callback_query && (await handleSupportPress(update.callback_query as unknown as ReviewCallback))) {
+        await profile;
+        return res.status(200).end();
+      }
       if (update.callback_query && (await handleReviewPress(update.callback_query as unknown as ReviewCallback, { onApproved }))) {
         await profile;
         return res.status(200).end();

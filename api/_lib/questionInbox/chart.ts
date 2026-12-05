@@ -41,6 +41,18 @@ export interface Panel {
   /** A table: its header row and its body rows. */
   columns: string[];
   rows: string[][];
+  /**
+   * Line and bar: the lowest and highest numbers printed on the value axis
+   * (57 and 64, or 0 and 80). An exam chart often starts above zero so small
+   * differences show; drawn from zero they would look flat. null when unknown.
+   * Optional: older reads stored in question_inbox have none.
+   */
+  yMin?: number | null;
+  yMax?: number | null;
+  /** Bar: the series sit on top of each other instead of side by side. */
+  stacked?: boolean;
+  /** Pie: 'inside' prints the values in the slices with a legend beside; 'outside' names each slice next to it. */
+  pieLabels?: 'inside' | 'outside';
 }
 
 // ── Look ─────────────────────────────────────────────────────────────────────
@@ -99,12 +111,50 @@ function fmt(n: number): string {
 
 /** Round axis steps (1, 2, 2.5, 5 × 10^n) covering min..max with about five gridlines. */
 function niceScale(min: number, max: number): { lo: number; hi: number; step: number } {
-  const lo0 = Math.min(0, min);
+  const lo0 = min;
   const hi0 = max <= lo0 ? lo0 + 1 : max;
   const raw = (hi0 - lo0) / 5;
   const mag = 10 ** Math.floor(Math.log10(raw));
   const step = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((s) => s >= raw) ?? 10 * mag;
-  return { lo: Math.floor(lo0 / step) * step, hi: Math.ceil(hi0 / step) * step, step };
+  return { lo: Math.floor(lo0 / step + 1e-9) * step, hi: Math.ceil(hi0 / step - 1e-9) * step, step };
+}
+
+const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+const near = (a: number, b: number) => Math.abs(a - b) < 1e-6 * Math.max(1, Math.abs(a), Math.abs(b));
+
+/**
+ * The value axis. When the picture's own axis is known (yMin..yMax), the same
+ * range with the roundest step that lands on both ends: 57..64 in steps of 1,
+ * as the exam printed it. A value outside that range widens it.
+ *
+ * Without it: bars stand on zero unless they all sit in a narrow band far
+ * above it (then zero would flatten them); a line follows its own values.
+ */
+function valueScale(p: Panel, min: number, max: number, isLine: boolean): { lo: number; hi: number; step: number } {
+  let a = isNum(p.yMin) ? p.yMin : NaN;
+  let b = isNum(p.yMax) ? p.yMax : NaN;
+  if (a < b) {
+    a = Math.min(a, min);
+    b = Math.max(b, max);
+    const span = b - a;
+    const mag = 10 ** Math.floor(Math.log10(span / 10));
+    for (const m of [1, 2, 2.5, 5, 10, 20, 25, 50, 100]) {
+      const step = m * mag;
+      const count = span / step;
+      if (count > 10.001) continue;
+      if (near(a / step, Math.round(a / step)) && near(b / step, Math.round(b / step))) return { lo: a, hi: b, step };
+    }
+    return niceScale(a, b);
+  }
+  if (min >= 0) {
+    const spread = max - min;
+    // Bars: zero unless the spread is under a fifth of the top value. Lines: zero only when the data come close to it.
+    const keepZero = isLine ? min <= max * 0.25 : spread >= max * 0.2;
+    if (keepZero) return niceScale(0, max);
+    const pad = Math.max(spread * 0.15, max * 0.01);
+    return niceScale(Math.max(0, min - pad), max + pad * (isLine ? 1 : 0.5));
+  }
+  return niceScale(Math.min(0, min), Math.max(0, max));
 }
 
 function marker(kind: (typeof MARKERS)[number], x: number, y: number, fill: string): string {
@@ -135,10 +185,10 @@ function legend(items: { name: string; swatch: (x: number, y: number) => string 
   return { svg, height: y - top + 22 };
 }
 
-function titleBlock(title: string, top: number, w: number): { svg: string; height: number } {
+function titleBlock(title: string, top: number, w: number, centre = w / 2): { svg: string; height: number } {
   if (!title.trim()) return { svg: '', height: 0 };
   const lines = wrap(title, 24, w - 2 * PAD, true);
-  const svg = lines.map((l, i) => text(w / 2, top + 26 + i * 32, l, 24, { anchor: 'middle', bold: true })).join('');
+  const svg = lines.map((l, i) => text(centre, top + 26 + i * 32, l, 24, { anchor: 'middle', bold: true })).join('');
   return { svg, height: lines.length * 32 + 12 };
 }
 
@@ -154,14 +204,23 @@ function axisChart(p: Panel, top: number, w: number): { svg: string; height: num
       : (x, y) => `<rect x="${x + 6}" y="${y - 10}" width="22" height="20" rx="4" fill="${color(i)}"/>`,
   })), top + t.height, w);
 
-  const values = p.series.flatMap((s) => s.values).filter((v): v is number => typeof v === 'number');
-  const { lo, hi, step } = niceScale(Math.min(0, ...values), Math.max(0, ...values));
+  const stacked = !isLine && p.stacked === true && p.series.length > 1;
+  // A stack reaches as high as its positive parts together, and as low as its negative ones.
+  const values = stacked
+    ? p.categories.flatMap((_, i) => {
+      const vs = p.series.map((ser) => ser.values[i]).filter(isNum);
+      return [vs.filter((v) => v > 0).reduce((a, b) => a + b, 0), vs.filter((v) => v < 0).reduce((a, b) => a + b, 0)];
+    })
+    : p.series.flatMap((ser) => ser.values).filter(isNum);
+  const { lo, hi, step } = valueScale(p, Math.min(...values, stacked ? 0 : Infinity), Math.max(...values, stacked ? 0 : -Infinity), isLine);
   const ticks: number[] = [];
   for (let v = lo; v <= hi + step / 1000; v += step) ticks.push(Math.round(v * 1e6) / 1e6);
   const yTitle = p.yLabel || p.unit;
   const n = Math.max(p.categories.length, 1);
 
-  if (p.horizontal && !isLine) return horizontalBars(p, top, w, t, lg, { lo, hi, ticks, n });
+  // The line the bars stand on: zero, or the axis's lowest value when it starts above zero.
+  const baseValue = Math.max(lo, Math.min(0, hi));
+  if (p.horizontal && !isLine) return horizontalBars(p, top, w, t, lg, { lo, hi, ticks, n, baseValue, stacked });
 
   const plotTop = top + t.height + lg.height + 24;
   const plotH = w >= WIDTH ? 420 : 320;
@@ -173,7 +232,8 @@ function axisChart(p: Panel, top: number, w: number): { svg: string; height: num
   let svg = t.svg + lg.svg;
 
   for (const v of ticks) {
-    svg += `<line x1="${left}" y1="${y(v)}" x2="${right}" y2="${y(v)}" stroke="${v === 0 ? AXIS : GRID}" stroke-width="${v === 0 ? 1.5 : 1}"${v === 0 ? '' : ' stroke-dasharray="4 5"'}/>`;
+    const axis = near(v, baseValue);
+    svg += `<line x1="${left}" y1="${y(v)}" x2="${right}" y2="${y(v)}" stroke="${axis ? AXIS : GRID}" stroke-width="${axis ? 1.5 : 1}"${axis ? '' : ' stroke-dasharray="4 5"'}/>`;
     svg += text(left - 12, y(v) + 6, fmt(v), 17, { anchor: 'end', fill: INK_2 });
   }
   if (yTitle) svg += text(PAD + 14, plotTop + plotH / 2, yTitle, 18, { anchor: 'middle', fill: INK_2, rotate: -90 });
@@ -181,17 +241,20 @@ function axisChart(p: Panel, top: number, w: number): { svg: string; height: num
   // Category labels: every one when they fit, else every few, and tilted when long.
   const slot = plotW / n;
   const x = (i: number) => (isLine ? left + (n === 1 ? plotW / 2 : (i / (n - 1)) * plotW) : left + slot * (i + 0.5));
-  const longest = Math.max(...p.categories.map((c) => textWidth(c, 17)));
-  const tilt = longest > (isLine ? plotW / Math.max(n - 1, 1) : slot) - 8;
-  const every = tilt ? Math.max(1, Math.ceil(28 / (isLine ? plotW / Math.max(n - 1, 1) : slot))) : 1;
+  // Straight labels when they fit, at 17px or else 15px; tilted only when neither fits.
+  const room = (isLine ? plotW / Math.max(n - 1, 1) : slot) - 8;
+  const labelSize = Math.max(...p.categories.map((c) => textWidth(c, 17))) <= room ? 17 : 15;
+  const longest = Math.max(...p.categories.map((c) => textWidth(c, labelSize)));
+  const tilt = longest > room;
+  const every = tilt ? Math.max(1, Math.ceil(28 / (room + 8))) : 1;
   let labelsH = 30;
   p.categories.forEach((c, i) => {
     if (i % every) return;
     if (tilt) {
-      svg += text(x(i) + 6, plotTop + plotH + 22, c, 17, { anchor: 'end', fill: INK_2, rotate: -35 });
+      svg += text(x(i) + 6, plotTop + plotH + 22, c, labelSize, { anchor: 'end', fill: INK_2, rotate: -35 });
       labelsH = Math.max(labelsH, Math.min(longest, 220) * 0.6 + 34);
     } else {
-      svg += text(x(i), plotTop + plotH + 28, c, 17, { anchor: 'middle', fill: INK_2 });
+      svg += text(x(i), plotTop + plotH + 28, c, labelSize, { anchor: 'middle', fill: INK_2 });
     }
   });
   if (isLine) {
@@ -213,12 +276,28 @@ function axisChart(p: Panel, top: number, w: number): { svg: string; height: num
       svg += `<path d="${d}" fill="none" stroke="${color(si)}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"${dash ? ` stroke-dasharray="${dash}"` : ''}/>`;
       for (const pt of pts) if (pt) svg += marker(MARKERS[si % MARKERS.length], pt[0], pt[1], color(si));
     });
+  } else if (stacked) {
+    // One bar per category, its series piled up from the base in legend order.
+    const barW = Math.min(slot * 0.56, 96);
+    p.categories.forEach((_, i) => {
+      let up = baseValue;
+      let down = baseValue;
+      p.series.forEach((ser, si) => {
+        const v = ser.values[i];
+        if (!isNum(v) || v === 0) return;
+        const from = v > 0 ? up : down;
+        const to = from + v;
+        if (v > 0) up = to; else down = to;
+        const y0 = Math.min(y(from), y(to));
+        svg += `<rect x="${x(i) - barW / 2}" y="${y0}" width="${barW}" height="${Math.max(1, Math.abs(y(to) - y(from)))}" fill="${color(si)}" stroke="${SURFACE}" stroke-width="1"/>`;
+      });
+    });
   } else {
     const groups = p.series.length;
     const gap = 2;
     const inner = Math.min(slot * 0.72, groups * 64);
     const barW = Math.max(4, (inner - gap * (groups - 1)) / groups);
-    const base = y(Math.max(lo, Math.min(0, hi)));
+    const base = y(baseValue);
     p.series.forEach((s, si) => {
       s.values.forEach((v, i) => {
         if (typeof v !== 'number') return;
@@ -227,7 +306,7 @@ function axisChart(p: Panel, top: number, w: number): { svg: string; height: num
         const h = Math.max(1, Math.abs(base - y(v)));
         const r = Math.min(4, barW / 2, h);
         // Rounded at the data end, square on the baseline.
-        svg += v >= 0
+        svg += v >= baseValue
           ? `<path d="M${bx} ${base}V${top + r}Q${bx} ${top} ${bx + r} ${top}H${bx + barW - r}Q${bx + barW} ${top} ${bx + barW} ${top + r}V${base}Z" fill="${color(si)}"/>`
           : `<path d="M${bx} ${base}V${top + h - r}Q${bx} ${top + h} ${bx + r} ${top + h}H${bx + barW - r}Q${bx + barW} ${top + h} ${bx + barW} ${top + h - r}V${base}Z" fill="${color(si)}"/>`;
       });
@@ -244,9 +323,9 @@ function axisChart(p: Panel, top: number, w: number): { svg: string; height: num
 
 function horizontalBars(
   p: Panel, top: number, w: number, t: { svg: string; height: number }, lg: { svg: string; height: number },
-  s: { lo: number; hi: number; ticks: number[]; n: number },
+  s: { lo: number; hi: number; ticks: number[]; n: number; baseValue: number; stacked: boolean },
 ): { svg: string; height: number } {
-  const groups = p.series.length;
+  const groups = s.stacked ? 1 : p.series.length;
   const rowH = Math.max(40, groups * 26 + 14);
   const plotTop = top + t.height + lg.height + 20;
   const plotH = rowH * s.n;
@@ -257,17 +336,28 @@ function horizontalBars(
   const x = (v: number) => left + ((v - s.lo) / (s.hi - s.lo)) * plotW;
   let svg = t.svg + lg.svg;
   for (const v of s.ticks) {
-    svg += `<line x1="${x(v)}" y1="${plotTop}" x2="${x(v)}" y2="${plotTop + plotH}" stroke="${v === 0 ? AXIS : GRID}" stroke-width="${v === 0 ? 1.5 : 1}"${v === 0 ? '' : ' stroke-dasharray="4 5"'}/>`;
+    const axis = near(v, s.baseValue);
+    svg += `<line x1="${x(v)}" y1="${plotTop}" x2="${x(v)}" y2="${plotTop + plotH}" stroke="${axis ? AXIS : GRID}" stroke-width="${axis ? 1.5 : 1}"${axis ? '' : ' stroke-dasharray="4 5"'}/>`;
     svg += text(x(v), plotTop + plotH + 26, fmt(v), 17, { anchor: 'middle', fill: INK_2 });
   }
-  const base = x(Math.max(s.lo, Math.min(0, s.hi)));
+  const base = x(s.baseValue);
   const barH = (rowH - 14 - 2 * (groups - 1)) / groups;
   p.categories.forEach((c, i) => {
     const rowTop = plotTop + i * rowH + 7;
     svg += text(left - 12, rowTop + (rowH - 14) / 2 + 6, c.length > 40 ? `${c.slice(0, 39)}…` : c, 17, { anchor: 'end', fill: INK_2 });
+    let right = s.baseValue;
+    let leftEnd = s.baseValue;
     p.series.forEach((ser, si) => {
       const v = ser.values[i];
       if (typeof v !== 'number') return;
+      if (s.stacked) {
+        if (v === 0) return;
+        const from = v > 0 ? right : leftEnd;
+        const to = from + v;
+        if (v > 0) right = to; else leftEnd = to;
+        svg += `<rect x="${Math.min(x(from), x(to))}" y="${rowTop}" width="${Math.max(1, Math.abs(x(to) - x(from)))}" height="${barH}" fill="${color(si)}" stroke="${SURFACE}" stroke-width="1"/>`;
+        return;
+      }
       const by = rowTop + si * (barH + 2);
       const x0 = Math.min(base, x(v));
       svg += `<rect x="${x0}" y="${by}" width="${Math.max(1, Math.abs(x(v) - base))}" height="${barH}" rx="3" fill="${color(si)}"/>`;
@@ -284,99 +374,209 @@ function horizontalBars(
 
 // ── Pie ──────────────────────────────────────────────────────────────────────
 
+/** Colours for pie slices, by slice name, so one name has one colour in every pie of a picture. */
+type ColorOf = (category: string, index: number) => string;
+
+const pieKey = (c: string) => c.trim().toLowerCase();
+
+function pieColors(panels: Panel[]): ColorOf {
+  const order: string[] = [];
+  for (const p of panels) if (p.kind === 'pie') for (const c of p.categories) if (!order.includes(pieKey(c))) order.push(pieKey(c));
+  return (c, i) => color(order.includes(pieKey(c)) ? order.indexOf(pieKey(c)) : i);
+}
+
+/** Dark text on a light slice, white on a dark one. */
+function inkOn(hex: string): string {
+  const [r, g, b] = [1, 3, 5].map((k) => parseInt(hex.slice(k, k + 2), 16) / 255);
+  const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  return lum > 0.55 ? INK : '#ffffff';
+}
+
+interface PieSlice { i: number; v: number; a0: number; a1: number; mid: number }
+
+function pieSlices(p: Panel): { slices: PieSlice[]; values: number[] } {
+  const values = (p.series[0]?.values ?? []).map((v) => (typeof v === 'number' && v > 0 ? v : 0));
+  const total = values.reduce((a, b) => a + b, 0) || 1;
+  // Clockwise from 12 o'clock (-90°).
+  let angle = -Math.PI / 2;
+  const slices: PieSlice[] = [];
+  values.forEach((v, i) => {
+    if (!v) return;
+    const sweep = (v / total) * Math.PI * 2;
+    slices.push({ i, v, a0: angle, a1: angle + sweep, mid: angle + sweep / 2 });
+    angle += sweep;
+  });
+  return { slices, values };
+}
+
+function wedges(slices: PieSlice[], cx: number, cy: number, r: number, fillOf: (i: number) => string): string {
+  return slices.map((sl) => {
+    const sweep = sl.a1 - sl.a0;
+    if (sweep >= Math.PI * 2 - 1e-6) return `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${fillOf(sl.i)}"/>`;
+    const p1 = [cx + r * Math.cos(sl.a0), cy + r * Math.sin(sl.a0)];
+    const p2 = [cx + r * Math.cos(sl.a1), cy + r * Math.sin(sl.a1)];
+    // A 2px white edge keeps neighbouring slices apart.
+    return `<path d="M${cx} ${cy}L${p1[0].toFixed(1)} ${p1[1].toFixed(1)}A${r} ${r} 0 ${sweep > Math.PI ? 1 : 0} 1 ${p2[0].toFixed(1)} ${p2[1].toFixed(1)}Z" fill="${fillOf(sl.i)}" stroke="${SURFACE}" stroke-width="2" stroke-linejoin="round"/>`;
+  }).join('');
+}
+
+const unitOf = (p: Panel) => (p.unit === '%' ? '%' : p.unit ? ` ${p.unit}` : '');
+
 /** Space between two pie labels on one side, for 18px text. */
 const PIE_LABEL_GAP = 26;
 
 /**
- * A pie labelled the way exam charts are: each label sits just outside its
- * own slice with a short line to it. Thin slices side by side (Wind 0.3%,
- * Hydro 0.2%) would print on top of each other, so the ones near the top
- * are shared out between the left and right, and labels on one side are
- * pushed apart until none touch.
+ * Labels just outside the circle, each with a short line to its slice, pushed
+ * apart on each side so none touch. Used for every label of an 'outside' pie
+ * and for the slices too thin to hold their value in an 'inside' one.
+ * Returns the SVG and the lowest point it reaches.
  */
-function pieChart(p: Panel, top: number, w: number): { svg: string; height: number } {
-  const t = titleBlock(p.title, top, w);
-  const values = (p.series[0]?.values ?? []).map((v) => (typeof v === 'number' && v > 0 ? v : 0));
-  const total = values.reduce((a, b) => a + b, 0) || 1;
-  const unit = p.unit === '%' ? '%' : p.unit ? ` ${p.unit}` : '';
-  const labelOf = (i: number) => `${p.categories[i] ?? ''} ${fmt(values[i])}${unit}`.trim();
-  const SIZE = 18;
-  // The pie shrinks a little when a long label would not fit beside it.
-  const widest = Math.max(0, ...values.map((v, i) => (v ? textWidth(labelOf(i), SIZE) : 0)));
-  const r = Math.max(120, Math.min(w >= WIDTH ? 190 : 165, w / 2 - widest - 40));
-  const cx = w / 2;
-  const cy = top + t.height + 70 + r;
-
-  let svg = t.svg;
-  // Angles run clockwise from 12 o'clock (-90°) to 270°.
-  let angle = -Math.PI / 2;
-  const slices: { i: number; mid: number; right: boolean }[] = [];
-  values.forEach((v, i) => {
-    if (!v) return;
-    const sweep = (v / total) * Math.PI * 2;
-    const a2 = angle + sweep;
-    const large = sweep > Math.PI ? 1 : 0;
-    const p1 = [cx + r * Math.cos(angle), cy + r * Math.sin(angle)];
-    const p2 = [cx + r * Math.cos(a2), cy + r * Math.sin(a2)];
-    svg += sweep >= Math.PI * 2 - 1e-6
-      ? `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${color(i)}"/>`
-      // A 2px white edge keeps neighbouring slices apart.
-      : `<path d="M${cx} ${cy}L${p1[0].toFixed(1)} ${p1[1].toFixed(1)}A${r} ${r} 0 ${large} 1 ${p2[0].toFixed(1)} ${p2[1].toFixed(1)}Z" fill="${color(i)}" stroke="${SURFACE}" stroke-width="2" stroke-linejoin="round"/>`;
-    const mid = angle + sweep / 2;
-    slices.push({ i, mid, right: Math.cos(mid) >= 0 });
-    angle = a2;
-  });
-
-  // Share the labels in the top part between both sides: the one nearest
-  // 12 o'clock moves across until the two sides are about even. Same for the bottom.
-  for (const upper of [true, false]) {
-    const zone = slices.filter((sl) => (upper ? Math.sin(sl.mid) < -0.6 : Math.sin(sl.mid) > 0.6));
-    const nearCentre = (sl: { mid: number }) => Math.abs(Math.cos(sl.mid));
-    for (;;) {
-      const left = zone.filter((sl) => !sl.right);
-      const right = zone.filter((sl) => sl.right);
-      const heavy = left.length - right.length > 1 ? left : right.length - left.length > 1 ? right : null;
-      if (!heavy) break;
-      const move = heavy.reduce((a, b) => (nearCentre(b) < nearCentre(a) ? b : a));
-      move.right = !move.right;
+function outsideLabels(
+  items: { sl: PieSlice; label: string }[], cx: number, cy: number, r: number, lo: number, balance: boolean,
+): { svg: string; bottom: number } {
+  const placed = items.map((it) => ({ ...it, right: Math.cos(it.sl.mid) >= 0 }));
+  if (balance) {
+    // Share the labels near 12 and 6 o'clock between both sides: the one nearest
+    // the middle moves across until the two sides are about even.
+    for (const upper of [true, false]) {
+      const zone = placed.filter((it) => (upper ? Math.sin(it.sl.mid) < -0.6 : Math.sin(it.sl.mid) > 0.6));
+      const nearCentre = (it: { sl: PieSlice }) => Math.abs(Math.cos(it.sl.mid));
+      for (;;) {
+        const left = zone.filter((it) => !it.right);
+        const right = zone.filter((it) => it.right);
+        const heavy = left.length - right.length > 1 ? left : right.length - left.length > 1 ? right : null;
+        if (!heavy) break;
+        const move = heavy.reduce((a, b) => (nearCentre(b) < nearCentre(a) ? b : a));
+        move.right = !move.right;
+      }
     }
   }
-
-  const lo = top + t.height + 16;
+  let svg = '';
   let bottom = cy + r;
   for (const right of [true, false]) {
-    // Top to bottom along the circle's edge, so the lines never cross:
-    // clockwise on the right, anticlockwise on the left.
+    // Top to bottom along the circle's edge, so the lines never cross.
     const key = (m: number) => (right ? (m > Math.PI ? m - 2 * Math.PI : m) : -(m < 0 ? m + 2 * Math.PI : m));
-    const side = slices.filter((sl) => sl.right === right).sort((a, b) => key(a.mid) - key(b.mid));
+    const side = placed.filter((it) => it.right === right).sort((a, b) => key(a.sl.mid) - key(b.sl.mid));
     let prev = -Infinity;
-    const ys = side.map((sl) => {
-      const y = Math.max(cy + (r + 22) * Math.sin(sl.mid), prev + PIE_LABEL_GAP, lo);
+    const ys = side.map((it) => {
+      const y = Math.max(cy + (r + 22) * Math.sin(it.sl.mid), prev + PIE_LABEL_GAP, lo);
       prev = y;
       return y;
     });
-    // Pushed too far down at the bottom: move the column back up where there is room.
     const hi = cy + r + 44;
     for (let k = ys.length - 1; k >= 0; k--) {
       const cap = k === ys.length - 1 ? hi : ys[k + 1] - PIE_LABEL_GAP;
       if (ys[k] > cap && cap >= (k ? ys[k - 1] + PIE_LABEL_GAP : lo)) ys[k] = cap;
     }
-    side.forEach((sl, k) => {
+    side.forEach((it, k) => {
       const y = ys[k];
-      // Just clear of the circle at this height.
       const dy = y - 4 - cy;
       const reach = Math.sqrt(Math.max(0, (r + 16) ** 2 - dy * dy));
       const lx = right ? cx + Math.max(reach + 10, 22) : cx - Math.max(reach + 10, 22);
-      const ex = cx + (r - 4) * Math.cos(sl.mid);
-      const ey = cy + (r - 4) * Math.sin(sl.mid);
-      const bx = cx + (r + 10) * Math.cos(sl.mid);
-      const by = cy + (r + 10) * Math.sin(sl.mid);
+      const ex = cx + (r - 4) * Math.cos(it.sl.mid);
+      const ey = cy + (r - 4) * Math.sin(it.sl.mid);
+      const bx = cx + (r + 10) * Math.cos(it.sl.mid);
+      const by = cy + (r + 10) * Math.sin(it.sl.mid);
       svg += `<polyline points="${ex.toFixed(1)},${ey.toFixed(1)} ${bx.toFixed(1)},${by.toFixed(1)} ${(right ? lx - 5 : lx + 5).toFixed(1)},${(y - 6).toFixed(1)}" fill="none" stroke="${INK_2}" stroke-width="1.5" stroke-linejoin="round"/>`;
-      svg += text(lx, y, labelOf(sl.i), SIZE, { anchor: right ? 'start' : 'end', fill: INK });
+      svg += text(lx, y, it.label, 18, { anchor: right ? 'start' : 'end', fill: INK });
       bottom = Math.max(bottom, y + 8);
     });
   }
-  return { svg, height: bottom - top + 48 };
+  return { svg, bottom };
+}
+
+/** The widest a name-and-value label can be beside a pie of the smallest size in a panel `w` wide. */
+const outsideFits = (p: Panel, w: number) => {
+  const { slices } = pieSlices(p);
+  const widest = Math.max(0, ...slices.map((sl) => textWidth(`${p.categories[sl.i] ?? ''} ${fmt(sl.v)}${unitOf(p)}`, 18)));
+  return widest <= w / 2 - 130 - 40;
+};
+
+/** Whether a pie prints its values inside with a legend: as the picture did, or whenever names beside it would not fit. */
+const pieInside = (p: Panel, w: number) => p.pieLabels !== 'outside' || !outsideFits(p, w);
+
+/** Legend keys in a column: a swatch and the slice name, wrapped to `w`. */
+function legendColumn(names: { name: string; fill: string }[], x: number, top: number, w: number): { svg: string; height: number } {
+  let y = top;
+  let svg = '';
+  for (const { name, fill } of names) {
+    const lines = wrap(name, 19, w - 40);
+    svg += `<rect x="${x}" y="${y + 2}" width="22" height="22" rx="4" fill="${fill}"/>`;
+    lines.forEach((l, k) => { svg += text(x + 36, y + 20 + k * 26, l, 19, { fill: INK }); });
+    y += lines.length * 26 + 16;
+  }
+  return { svg, height: y - top - 16 };
+}
+
+/**
+ * One pie. 'outside': each label (name and value) sits just outside its own
+ * slice with a short line, as many exam charts print it. 'inside': the value
+ * sits in its slice, the names go in a legend (the panel's own, or one shared
+ * by every pie of the picture, drawn by chartSvg). A slice too thin to hold
+ * its value gets it just outside instead.
+ */
+function pieChart(p: Panel, top: number, w: number, colorOf: ColorOf, ownLegend: boolean): { svg: string; height: number } {
+  let t = titleBlock(p.title, top, w);
+  const { slices } = pieSlices(p);
+  const unit = unitOf(p);
+  const fillOf = (i: number) => colorOf(p.categories[i] ?? '', i);
+  const lo = top + t.height + 16;
+
+  if (!pieInside(p, w)) {
+    const widest = Math.max(0, ...slices.map((sl) => textWidth(`${p.categories[sl.i] ?? ''} ${fmt(sl.v)}${unit}`, 18)));
+    const r = Math.max(130, Math.min(w >= WIDTH ? 190 : 165, w / 2 - widest - 40));
+    const cx = w / 2;
+    const cy = top + t.height + 70 + r;
+    const labels = outsideLabels(slices.map((sl) => ({ sl, label: `${p.categories[sl.i] ?? ''} ${fmt(sl.v)}${unit}`.trim() })), cx, cy, r, lo, true);
+    return { svg: t.svg + wedges(slices, cx, cy, r, fillOf) + labels.svg, height: labels.bottom - top + 48 };
+  }
+
+  // A legend of its own goes to the right when there is room, else below.
+  const names = slices.map((sl) => ({ name: p.categories[sl.i] ?? '', fill: fillOf(sl.i) }));
+  const legendW = Math.min(360, Math.max(160, ...names.map((n) => textWidth(n.name, 19) + 44)));
+  const legendRight = ownLegend && w - 2 * PAD - legendW >= 2 * 150 + 90;
+  const pieW = ownLegend && legendRight ? w - legendW - PAD : w;
+  const r = Math.max(140, Math.min(210, pieW / 2 - 70));
+  const cx = ownLegend && legendRight ? PAD + (pieW - PAD) / 2 : w / 2;
+  // The title sits over the pie, not over the pie and its legend.
+  if (cx !== w / 2) t = titleBlock(p.title, top, w, cx);
+  const cy = top + t.height + 54 + r;
+
+  let svg = t.svg + wedges(slices, cx, cy, r, fillOf);
+  const thin: { sl: PieSlice; label: string }[] = [];
+  for (const sl of slices) {
+    const label = `${fmt(sl.v)}${unit === '%' ? '%' : ''}`;
+    const size = r >= 180 ? 24 : 21;
+    const lr = r * (slices.length === 1 ? 0 : 0.64);
+    // Room at that radius: the chord across the slice, and the slice's depth.
+    const chord = 2 * lr * Math.sin(Math.min(Math.PI / 2, (sl.a1 - sl.a0) / 2));
+    if (slices.length > 1 && chord < textWidth(label, size, true) + 14) {
+      thin.push({ sl, label });
+      continue;
+    }
+    const tx = cx + lr * Math.cos(sl.mid);
+    const ty = cy + lr * Math.sin(sl.mid) + size * 0.36;
+    svg += text(tx, ty, label, size, { anchor: 'middle', bold: true, fill: inkOn(fillOf(sl.i)) });
+  }
+  let bottom = cy + r;
+  if (thin.length) {
+    const out = outsideLabels(thin, cx, cy, r, lo, false);
+    svg += out.svg;
+    bottom = Math.max(bottom, out.bottom);
+  }
+  if (ownLegend) {
+    if (legendRight) {
+      const lg = legendColumn(names, w - PAD - legendW, 0, legendW);
+      const lgTop = Math.max(lo, cy - lg.height / 2);
+      svg += `<g transform="translate(0 ${lgTop})">${lg.svg}</g>`;
+      bottom = Math.max(bottom, lgTop + lg.height);
+    } else {
+      const lg = legend(names.map((n) => ({ name: n.name, swatch: (x: number, y: number) => `<rect x="${x + 6}" y="${y - 10}" width="22" height="20" rx="4" fill="${n.fill}"/>` })), bottom + 24, w);
+      svg += lg.svg;
+      bottom += 24 + lg.height;
+    }
+  }
+  return { svg, height: bottom - top + 40 };
 }
 
 // ── Table ────────────────────────────────────────────────────────────────────
@@ -430,16 +630,69 @@ function layout(panels: Panel[]): { cols: number; w: number } {
   return { cols: 2, w: 800 };
 }
 
-const drawPanel = (p: Panel, top: number, w: number) =>
-  p.kind === 'pie' ? pieChart(p, top, w) : p.kind === 'table' ? tableChart(p, top, w) : axisChart(p, top, w);
+/**
+ * Pies only, with values inside: the pies sit side by side, narrower, and one
+ * legend serves them all on the right, as an exam paper prints two pies of
+ * the same things. Each name keeps one colour across the pies.
+ */
+function sharedLegendPies(panels: Panel[]): boolean {
+  return panels.length > 0 && panels.every((p) => p.kind === 'pie') && panels.every((p) => pieInside(p, layout(panels).w));
+}
 
-function chartSvg(panels: Panel[]): string {
-  const { cols, w } = layout(panels);
-  const width = cols * w + (cols - 1) * GAP;
+/**
+ * Charts side by side that measure the same thing (same kind, axis title and
+ * unit) share one value axis, so their bars or lines can be compared by eye.
+ * The picture's own axis wins when the AI read one; otherwise one range is
+ * worked out from all their values.
+ */
+function shareAxes(panels: Panel[]): Panel[] {
+  const groups = new Map<string, Panel[]>();
+  for (const p of panels) {
+    if (p.kind !== 'line' && p.kind !== 'bar') continue;
+    const key = [p.kind, p.stacked === true, p.horizontal, p.yLabel.trim().toLowerCase(), p.unit.trim().toLowerCase()].join('|');
+    groups.set(key, [...(groups.get(key) ?? []), p]);
+  }
+  const range = new Map<Panel, { lo: number; hi: number }>();
+  for (const group of groups.values()) {
+    if (group.length < 2) continue;
+    const known = group.filter((p) => isNum(p.yMin) && isNum(p.yMax) && p.yMin < p.yMax);
+    let lo: number;
+    let hi: number;
+    if (known.length) {
+      lo = Math.min(...known.map((p) => p.yMin as number));
+      hi = Math.max(...known.map((p) => p.yMax as number));
+    } else {
+      // One panel holding every value: its range is the shared one.
+      const all: Panel = { ...group[0], categories: group.flatMap((p) => p.categories), series: [] };
+      const isLine = group[0].kind === 'line';
+      const vals = group.flatMap((p) => (p.stacked === true
+        ? p.categories.flatMap((_, i) => {
+          const vs = p.series.map((x) => x.values[i]).filter(isNum);
+          return [vs.filter((v) => v > 0).reduce((a, b) => a + b, 0), vs.filter((v) => v < 0).reduce((a, b) => a + b, 0)];
+        })
+        : p.series.flatMap((x) => x.values).filter(isNum)));
+      if (!vals.length) continue;
+      ({ lo, hi } = valueScale(all, Math.min(...vals), Math.max(...vals), isLine));
+    }
+    for (const p of group) range.set(p, { lo, hi });
+  }
+  return panels.map((p) => (range.has(p) ? { ...p, yMin: range.get(p)!.lo, yMax: range.get(p)!.hi } : p));
+}
+
+function chartSvg(panels0: Panel[]): string {
+  const panels = shareAxes(panels0);
+  const colorOf = pieColors(panels);
+  const shared = sharedLegendPies(panels);
+  const { cols, w } = shared
+    ? { cols: panels.length === 4 ? 2 : Math.min(panels.length, 3), w: panels.length === 1 ? 620 : 540 }
+    : layout(panels);
+  const drawPanel = (p: Panel, top: number) =>
+    p.kind === 'pie' ? pieChart(p, top, w, colorOf, !shared) : p.kind === 'table' ? tableChart(p, top, w) : axisChart(p, top, w);
+
   let y = PAD - 8;
   let body = '';
   for (let start = 0; start < panels.length; start += cols) {
-    const row = panels.slice(start, start + cols).map((p) => drawPanel(p, 0, w));
+    const row = panels.slice(start, start + cols).map((p) => drawPanel(p, 0));
     if (start) y += GAP + 16;
     // A short last row sits in the middle.
     const x0 = ((cols - row.length) * (w + GAP)) / 2;
@@ -448,6 +701,28 @@ function chartSvg(panels: Panel[]): string {
     });
     y += Math.max(...row.map((part) => part.height));
   }
+  let width = cols * w + (cols - 1) * GAP;
+
+  if (shared) {
+    // Every slice name once, in the order they first appear.
+    const seen = new Set<string>();
+    const names: { name: string; fill: string }[] = [];
+    for (const p of panels) {
+      pieSlices(p).slices.forEach((sl) => {
+        const name = p.categories[sl.i] ?? '';
+        if (seen.has(pieKey(name))) return;
+        seen.add(pieKey(name));
+        names.push({ name, fill: colorOf(name, sl.i) });
+      });
+    }
+    const legendW = Math.min(420, Math.max(200, ...names.map((n) => textWidth(n.name, 19) + 48)));
+    const lg = legendColumn(names, width + 8, 0, legendW);
+    const lgTop = Math.max(PAD, (y - lg.height) / 2);
+    body += `<g transform="translate(0 ${lgTop})">${lg.svg}</g>`;
+    width += 8 + legendW + PAD / 2;
+    y = Math.max(y, lgTop + lg.height + 16);
+  }
+
   const height = Math.ceil(y + PAD - 16);
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><rect width="100%" height="100%" fill="${SURFACE}"/>${body}</svg>`;
 }

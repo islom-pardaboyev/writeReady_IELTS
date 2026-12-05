@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Check, ChevronRight, Coffee, Loader2, RotateCcw, Send, Timer, Zap, type LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { TelegramWebApp } from '@/lib/telegramWebApp';
@@ -32,6 +32,8 @@ export interface HomeProps {
   onNext: () => void;
   nextLoading: boolean;
   error: string | null;
+  /** The exam countdown card (ExamCard), under the greeting. */
+  exam?: ReactNode;
   /** The Vocabulary topic to continue (or to start, when none is begun). */
   topic: { summary: TopicSummary; started: boolean } | null;
   onTopic: () => void;
@@ -47,6 +49,7 @@ export function HomeScreen(p: HomeProps) {
   return (
     <div className="mx-stagger flex flex-col gap-3.5">
       <Header state={p.state} tgUser={p.tgUser} />
+      {p.exam}
       <WeekCard state={p.state} />
       <DailyCard {...p} />
       {p.error && (
@@ -55,7 +58,7 @@ export function HomeScreen(p: HomeProps) {
         </p>
       )}
       {p.topic && <ContinueCard topic={p.topic.summary} started={p.topic.started} onOpen={p.onTopic} />}
-      <Shortcuts mistakes={p.state.mistakes} onMistakes={p.onMistakes} onCheckEssay={p.onCheckEssay} />
+      <Shortcuts mistakes={p.state.mistakes + (p.state.ownMistakes ?? 0)} onMistakes={p.onMistakes} onCheckEssay={p.onCheckEssay} />
       <WriteToday onMode={p.onMode} />
     </div>
   );

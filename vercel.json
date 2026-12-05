@@ -5,6 +5,7 @@
     { "source": "/api/latest-report", "destination": "/api/combined?route=latest-report" },
     { "source": "/api/seen", "destination": "/api/combined?route=seen" },
     { "source": "/api/tg-app", "destination": "/api/combined?route=tg-app" },
+    { "source": "/api/story-card", "destination": "/api/combined?route=story-card" },
     { "source": "/api/telegram", "destination": "/api/combined?route=telegram" },
     { "source": "/api/bot-link", "destination": "/api/combined?route=bot-link" },
     { "source": "/api/bot-daily", "destination": "/api/combined?route=bot-daily" },
@@ -22,10 +23,12 @@
     { "source": "/api/vocab-admin", "destination": "/api/combined?route=vocab-admin" },
     { "source": "/api/bot-update-notice", "destination": "/api/combined?route=bot-update-notice" },
     { "source": "/api/staff-setup", "destination": "/api/combined?route=staff-setup" },
+    { "source": "/api/support", "destination": "/api/combined?route=support" },
+    { "source": "/api/support-wall", "destination": "/api/combined?route=support" },
     { "source": "/api/(.*)", "destination": "/api/$1" },
 
     { "source": "/", "destination": "/index.html" },
-    { "source": "/(auth|dashboard|pricing|account|admin|center-admin|teacher-portal|blog|privacy|terms|faq|app|results|sample-report)", "destination": "/index.html" },
+    { "source": "/(auth|welcome|dashboard|pricing|account|admin|center-admin|teacher-portal|blog|privacy|terms|faq|app|results|sample-report|support|support-the-project)", "destination": "/index.html" },
     { "source": "/(feedback|human-review|blog|tg|join|setup|admin)/([^/]+)", "destination": "/index.html" },
     { "source": "/admin/vocabulary/([^/]+)", "destination": "/index.html" },
     { "source": "/writing/(mock|practice|relax|quick|report-quick|report-mock)", "destination": "/index.html" },
@@ -33,6 +36,7 @@
     { "source": "/(v|V)/([^/]+)", "destination": "/index.html" },
     { "source": "/questions", "destination": "/questions/index.html" },
     { "source": "/level-test", "destination": "/level-test/index.html" },
+    { "source": "/band-calculator", "destination": "/band-calculator/index.html" },
     { "source": "/questions/:task(task1|task2)/:slug([a-z0-9-]+)", "destination": "/questions/:task/:slug/index.html" },
 
     { "source": "/((?!api/|_vercel/|@|src/|node_modules/|.*\\.[a-zA-Z0-9]+$).*)", "destination": "/api/not-found" }
@@ -47,7 +51,7 @@
         { "key": "Permissions-Policy", "value": "camera=(), microphone=(), geolocation=(), payment=()" },
         { "key": "Strict-Transport-Security", "value": "max-age=63072000; includeSubDomains" },
         { "key": "Cross-Origin-Opener-Policy", "value": "same-origin-allow-popups" },
-        { "key": "Content-Security-Policy", "value": "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://apis.google.com https://telegram.org https://cdn.jsdelivr.net/npm/tesseract.js@v7.0.0/ https://cdn.jsdelivr.net/npm/tesseract.js-core@v7.0.0/; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' blob: https:; connect-src 'self' blob: data: https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://api.languagetool.org https://cdn.jsdelivr.net/npm/@tesseract.js-data/ https://cdn.jsdelivr.net/npm/tesseract.js-core@v7.0.0/; frame-src 'self' data: blob: https://oauth.telegram.org https://writing-database-d0b7c.firebaseapp.com https://accounts.google.com https://apis.google.com; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self' https://web.telegram.org; upgrade-insecure-requests" }
+        { "key": "Content-Security-Policy", "value": "default-src 'self'; script-src 'self' 'sha256-yy1QrUxJwE8zCkvXJiZ+qWeMDYYU2lcMeCTWMlmB+jk=' 'sha256-qnnUwFf3JxoFdRfRJRDqC3LC9gC4WjBxYt1vYnrRCnY=' 'sha256-CzxzfPI8Xv4l11A2ZtOBM4hX5xv7FWJfnaxTfOs9+pE=' 'wasm-unsafe-eval' https://apis.google.com https://telegram.org https://cdn.jsdelivr.net/npm/tesseract.js@v7.0.0/ https://cdn.jsdelivr.net/npm/tesseract.js-core@v7.0.0/; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' blob: https:; connect-src 'self' blob: data: https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://api.languagetool.org https://cdn.jsdelivr.net/npm/@tesseract.js-data/ https://cdn.jsdelivr.net/npm/tesseract.js-core@v7.0.0/; frame-src 'self' data: blob: https://oauth.telegram.org https://writing-database-d0b7c.firebaseapp.com https://accounts.google.com https://apis.google.com; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self' https://web.telegram.org; upgrade-insecure-requests" }
       ]
     },
     {
@@ -73,6 +77,10 @@
     {
       "source": "/(v|V)(/.*)?",
       "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow" }]
+    },
+    {
+      "source": "/(app|welcome|support|support-the-project|setup/.*)",
+      "headers": [{ "key": "X-Robots-Tag", "value": "noindex" }]
     }
   ],
   "functions": {

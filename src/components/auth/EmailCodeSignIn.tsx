@@ -6,6 +6,8 @@ import { Button } from '../ui/Button';
 import { Input } from '../ui/input';
 import { Label } from '../ui/label';
 import { AuthNotice } from './AuthNotice';
+import { cn } from '@/lib/utils';
+import { emailProblem } from '@shared/emailShape';
 
 // Sign in with a 6-digit code sent to the student's email (api/_lib/emailCode.ts).
 // For a shared computer: no Google sign-in and no password needed. The same
@@ -14,6 +16,14 @@ import { AuthNotice } from './AuthNotice';
 
 const RESEND_WAIT_S = 60;
 
+class PostError extends Error {
+  status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
+}
+
 async function post(body: Record<string, string>): Promise<Record<string, unknown>> {
   const res = await fetch('/api/email-code', {
     method: 'POST',
@@ -21,9 +31,20 @@ async function post(body: Record<string, string>): Promise<Record<string, unknow
     body: JSON.stringify(body),
   });
   const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
-  if (!res.ok) throw new Error(typeof data.error === 'string' ? data.error : 'Something went wrong. Try again in a minute.');
+  if (!res.ok) throw new PostError(res.status, typeof data.error === 'string' ? data.error : 'Something went wrong. Try again in a minute.');
   return data;
 }
+
+/**
+ * Sends a code to `email`. Throws an error with the server's words; `status`
+ * 400 means the address itself was refused (a domain that takes no mail, a
+ * throwaway inbox), so nothing was sent.
+ */
+export async function sendEmailCode(email: string): Promise<void> {
+  await post({ action: 'send', email });
+}
+
+export const isAddressRefused = (err: unknown) => err instanceof PostError && err.status === 400;
 
 export function EmailCodeSignIn({
   initialEmail,
@@ -31,8 +52,12 @@ export function EmailCodeSignIn({
   submitLabel,
   onSignedIn,
   onBack,
+  onBadEmail,
+  codeSent = false,
 }: {
   initialEmail: string;
+  /** The page already sent the code (sign-up waits for that on its own form), so none is sent on opening. */
+  codeSent?: boolean;
   /**
    * Sign-up: the password the student chose. The code is sent straight away,
    * and the account is created with this password once the code checks out.
@@ -42,15 +67,23 @@ export function EmailCodeSignIn({
   submitLabel?: string;
   onSignedIn: () => void;
   onBack: () => void;
+  /**
+   * Sign-up only: the server refused the address itself (a throwaway inbox
+   * service, a domain that takes no mail). The page goes back to its form.
+   */
+  onBadEmail?: (message: string) => void;
 }) {
   const signingUp = password !== undefined;
   const [step, setStep] = useState<'email' | 'code'>(signingUp ? 'code' : 'email');
   const [email, setEmail] = useState(initialEmail);
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
-  const [sent, setSent] = useState(false);
+  const [sent, setSent] = useState(codeSent);
   const [error, setError] = useState('');
-  const [wait, setWait] = useState(0);
+  const [wait, setWait] = useState(codeSent ? RESEND_WAIT_S : 0);
+  const [focused, setFocused] = useState(false);
+  // The last code typed was refused: the boxes stay red until it is changed.
+  const [wrongCode, setWrongCode] = useState(false);
   const codeRef = useRef<HTMLInputElement>(null);
   const autoSent = useRef(false);
 
@@ -68,15 +101,25 @@ export function EmailCodeSignIn({
   const sendCode = async (e?: FormEvent) => {
     e?.preventDefault();
     setError('');
+    // Checked here first (api/_lib/emailShape.ts), so a typo costs no code.
+    const problem = emailProblem(email);
+    if (problem) {
+      if (signingUp && onBadEmail) onBadEmail(problem);
+      else setError(problem);
+      return;
+    }
     setBusy(true);
     try {
       await post({ action: 'send', email: email.trim() });
       setStep('code');
       setSent(true);
       setCode('');
+      setWrongCode(false);
       setWait(RESEND_WAIT_S);
     } catch (err) {
-      setError((err as Error).message);
+      const status = err instanceof PostError ? err.status : 0;
+      if (status === 400 && signingUp && onBadEmail) onBadEmail((err as Error).message);
+      else setError((err as Error).message);
     } finally {
       setBusy(false);
     }
@@ -85,7 +128,7 @@ export function EmailCodeSignIn({
   // Sign-up arrives with the address and password already typed: send the code
   // at once. Once only, even when React runs effects twice in development.
   useEffect(() => {
-    if (!signingUp || autoSent.current) return;
+    if (!signingUp || codeSent || autoSent.current) return;
     autoSent.current = true;
     void sendCode();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -105,13 +148,17 @@ export function EmailCodeSignIn({
       onSignedIn();
     } catch (err) {
       setError((err as Error).message);
+      setWrongCode(true);
       setBusy(false);
+      // Ready for the next try straight away.
+      window.setTimeout(() => codeRef.current?.focus(), 0);
     }
   };
 
   const onCodeChange = (raw: string) => {
     const digits = raw.replace(/\D/g, '').slice(0, 6);
     setCode(digits);
+    if (wrongCode) { setWrongCode(false); setError(''); }
     // All six digits in (typed or pasted): check straight away.
     if (digits.length === 6 && !busy) void verify(digits);
   };
@@ -167,23 +214,53 @@ export function EmailCodeSignIn({
           </p>
           <div className="flex flex-col gap-2">
             <Label htmlFor="code-digits" className={LABEL}>6-digit code</Label>
-            <Input
-              ref={codeRef}
-              id="code-digits"
-              name="one-time-code"
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              pattern="\d{6}"
-              maxLength={6}
-              value={code}
-              onChange={(e) => onCodeChange(e.target.value)}
-              placeholder="000000"
-              className="h-14 rounded-xl text-center font-mono text-2xl tracking-[0.4em] focus-visible:ring-[var(--ring)]"
-              aria-describedby="code-help"
-            />
+            {/* One real field (so pasting and the phone's "from Messages/Mail"
+                fill work) drawn as six boxes. The field lies over the boxes,
+                see-through, and takes every tap. */}
+            <div className="relative">
+              <div aria-hidden="true" className="grid grid-cols-6 gap-2">
+                {Array.from({ length: 6 }, (_, i) => {
+                  const active = focused && !busy && i === Math.min(code.length, 5);
+                  return (
+                    <div
+                      key={i}
+                      className={cn(
+                        'grid h-14 place-items-center rounded-xl border bg-[var(--bg-card)] font-mono text-2xl font-semibold tabular-nums text-[var(--text-primary)] transition-[border-color,box-shadow] duration-150 motion-reduce:transition-none dark:bg-[var(--bg-base)]',
+                        wrongCode
+                          ? 'border-red-500 dark:border-red-400'
+                          : active
+                          ? 'border-[var(--ink-blue)] ring-2 ring-[var(--ring)]/40'
+                          : code[i]
+                          ? 'border-[var(--border-strong)]'
+                          : 'border-[var(--border-color)]',
+                      )}
+                    >
+                      {code[i] ?? (active ? <span className="h-6 w-px animate-pulse bg-[var(--text-primary)] motion-reduce:animate-none" /> : '')}
+                    </div>
+                  );
+                })}
+              </div>
+              <input
+                ref={codeRef}
+                id="code-digits"
+                name="one-time-code"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                pattern="\d{6}"
+                maxLength={6}
+                value={code}
+                onChange={(e) => onCodeChange(e.target.value)}
+                onFocus={() => setFocused(true)}
+                onBlur={() => setFocused(false)}
+                disabled={busy && sent}
+                aria-invalid={wrongCode || undefined}
+                aria-describedby="code-help"
+                className="absolute inset-0 h-full w-full cursor-text rounded-xl border-0 bg-transparent p-0 text-transparent caret-transparent outline-none selection:bg-transparent [-webkit-text-fill-color:transparent]"
+              />
+            </div>
           </div>
           <Button type="submit" loading={busy && sent} disabled={code.length !== 6 || busy} className={BIG_BUTTON}>
-            {submitLabel ?? (signingUp ? 'Create account' : 'Sign in')}
+            {busy && sent ? 'Checking the code…' : submitLabel ?? (signingUp ? 'Create account' : 'Sign in')}
           </Button>
           <div id="code-help" className="flex flex-wrap items-center justify-between gap-2 text-sm">
             <button

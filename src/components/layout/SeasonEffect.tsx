@@ -47,7 +47,9 @@ export function SeasonEffect() {
   const { resolvedTheme } = useTheme();
 
   // The Telegram Mini App (/app) stays clean too: the falling flakes hurt its readability (handoff "design_handoff_mini_app").
-  if (vibe === 'off' || reduced || pathname.startsWith('/writing/') || pathname === '/app') return null;
+  // Nor the sign-in page and the welcome steps after it: flakes fell over the
+  // fields and the text there and made them hard to read (owner's review, 2026-12-05).
+  if (vibe === 'off' || reduced || pathname.startsWith('/writing/') || pathname === '/app' || pathname === '/auth' || pathname === '/welcome') return null;
 
   return (
     <QuietBoundary>

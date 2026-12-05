@@ -6,7 +6,7 @@ import type { VercelRequest, VercelResponse } from '@vercel/node';
  * these share one. vercel.json rewrites each address here with ?route=, so
  * the addresses themselves (/api/seen, /api/telegram, /api/bot-link,
  * /api/bot-daily, /api/bot-broadcast, /api/email-code, /api/report-pdf, /api/profile-photo, /api/blog-image, /api/site-stats, /api/samples,
- * /api/center-invite, /api/promo, /api/question-bot, /api/tg-app, /api/vocab-admin, /api/bot-update-notice) stay the same for the
+ * /api/center-invite, /api/promo, /api/question-bot, /api/tg-app, /api/vocab-admin, /api/bot-update-notice, /api/support, /api/support-wall) stay the same for the
  * browser, Telegram and the cron jobs.
  *
  * Each route is loaded only when it is asked for, so a /api/seen stamp does
@@ -33,9 +33,12 @@ const ROUTES: Record<string, () => Promise<{ default: Handler }>> = {
   promo: () => import('./_lib/routes/promo.js'),
   'question-bot': () => import('./_lib/routes/questionBot.js'),
   'tg-app': () => import('./_lib/routes/tgApp.js'),
+  'story-card': () => import('./_lib/routes/storyCard.js'),
   'vocab-admin': () => import('./_lib/routes/vocabAdmin.js'),
   'bot-update-notice': () => import('./_lib/routes/botUpdateNotice.js'),
   'staff-setup': () => import('./_lib/routes/staffSetup.js'),
+  // /api/support and /api/support-wall: gifts from /support-the-project.
+  support: () => import('./_lib/routes/support.js'),
 };
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {

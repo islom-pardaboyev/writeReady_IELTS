@@ -13,7 +13,7 @@ export function ReportHeader({ questionOpen, onToggleQuestion, onDownload, downl
   downloading?: boolean;
 }) {
   return (
-    <header className="sticky top-0 z-30 border-b border-ds-border bg-ds-surface/92 backdrop-blur-[8px]">
+    <header className="liquid-glass liquid-glass-bar sticky top-0 z-30 [--lg-tint:var(--ds-surface)]">
       <div className="mx-auto flex max-w-[1200px] flex-wrap items-center gap-4 px-6 py-3 leading-normal">
         <Link
           to="/dashboard"

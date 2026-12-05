@@ -13,6 +13,8 @@ import {
   Timer,
   Zap,
   Gauge,
+  Calculator,
+  Heart,
   LifeBuoy,
   Settings,
   ChevronLeft,
@@ -62,6 +64,7 @@ const NAV_GROUPS: { label: string | null; items: NavItem[] }[] = [
     label: "Learn",
     items: [
       { to: "/level-test", label: "Level test", icon: Gauge },
+      { to: "/band-calculator", label: "Calculator", icon: Calculator },
       { to: "/questions", label: "Sample answers", icon: BookOpen },
       { to: "/blog", label: "Blog", icon: Newspaper },
     ],
@@ -243,6 +246,22 @@ export function AppSidebar() {
           </div>
         ))}
       </nav>
+
+      <div className={cn("pb-[8px] pt-[4px]", collapsed ? "px-[12px]" : "px-[14px]")}>
+        {/* Quiet, under the list and outside its scroll, so it shows on a short screen too: the gift page (pages/SupportProjectPage.tsx). Never a popup or a reminder. */}
+        <Link
+          to="/support-the-project"
+          title={collapsed ? "Support the project" : undefined}
+          onClick={handleNavClick}
+          className={cn(
+            "flex h-[36px] shrink-0 items-center gap-[10px] rounded-[9px] px-[10px] text-[13px] font-medium text-ds-muted no-underline transition-colors hover:bg-ds-nav-hover hover:text-ds-ink-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-primary",
+            collapsed && "justify-center px-0",
+          )}
+        >
+          <Heart size={18} strokeWidth={1.75} aria-hidden="true" className="shrink-0 text-ds-danger" fill="currentColor" />
+          {collapsed ? <span className="sr-only">Support the project</span> : <span className="flex-1 truncate">Support the project</span>}
+        </Link>
+      </div>
 
       {/* Footer: plan card and the student */}
       {user && (

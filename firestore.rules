@@ -159,8 +159,18 @@ service cloud.firestore {
       // payment cannot be made to cover several reviews. The review itself is
       // checked under humanReviews. Renaming or removing a center's student goes
       // through api/center-student.ts, which also changes the sign-in account.
+      // And save the goal from the welcome steps (src/lib/studyGoal.ts): the
+      // band they need (or null, skipped) and their exam date (or null).
       allow update: if isSelf(uid)
         && (changed().hasOnly(['notification'])
+          || (changed().hasOnly(['goal'])
+            && request.resource.data.goal is map
+            && request.resource.data.goal.keys().hasOnly(['band', 'examDate', 'at'])
+            && request.resource.data.goal.get('band', null) in [null, '6.0', '6.5', '7.0+']
+            && (request.resource.data.goal.get('examDate', null) == null
+              || (request.resource.data.goal.examDate is string
+                && request.resource.data.goal.examDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')))
+            && request.resource.data.goal.get('at', 0) is int)
           || (changed().hasOnly(['balanceUZS', 'lastReviewId'])
             && request.resource.data.balanceUZS is number
             && request.resource.data.balanceUZS >= 0

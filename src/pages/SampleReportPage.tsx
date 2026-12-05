@@ -1,6 +1,7 @@
 import { Link } from 'react-router';
 import { ArrowRight } from 'lucide-react';
 import { Header } from '@/components/layout/Header';
+import { SiteFooter } from '@/components/layout/SiteFooter';
 import { FeedbackReport } from '@/components/report/FeedbackReport';
 import type { WordCheck } from '@/components/report/PracticeTab';
 import { SAMPLE_ESSAY, SAMPLE_FEEDBACK, SAMPLE_QUESTION } from '@/components/report/sampleReport';
@@ -50,6 +51,7 @@ export function SampleReportPage() {
           onCheckWord={checkSampleWord}
         />
       </main>
+      <SiteFooter />
     </div>
   );
 }

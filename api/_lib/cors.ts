@@ -24,15 +24,17 @@ export function allowedOrigin(origin: string | undefined): string | null {
   return null;
 }
 
-/** Sets CORS headers for an allowed origin, or no wildcard. Returns false when
- *  the origin is not allowed (caller should still answer, but without CORS). */
+/** Sets CORS headers for an allowed origin only. A foreign origin, or a
+ *  request with none (curl, scripts), gets no CORS header at all: not the
+ *  origin, not the allowed methods or headers. Returns false then (the caller
+ *  still answers; the browser just cannot read it). */
 export function setCors(req: VercelRequest, res: VercelResponse, methods: string): boolean {
+  res.setHeader('Vary', 'Origin');
   const origin = allowedOrigin(req.headers.origin);
-  if (origin) {
-    res.setHeader('Access-Control-Allow-Origin', origin);
-    res.setHeader('Vary', 'Origin');
-  }
+  if (!origin) return false;
+  res.setHeader('Access-Control-Allow-Origin', origin);
   res.setHeader('Access-Control-Allow-Methods', methods);
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
-  return origin !== null;
+  res.setHeader('Access-Control-Max-Age', '600');
+  return true;
 }

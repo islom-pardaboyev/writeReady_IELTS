@@ -1,5 +1,5 @@
 import { useRef, useEffect, useState, useId } from "react";
-import { Link } from "react-router";
+import { Link, Navigate } from "react-router";
 import { X, Copy, Send, Check, Gift, Infinity as InfinityIcon, TicketPercent } from "lucide-react";
 import { Layout } from "../components/layout/Layout";
 import { AppShell } from "../components/layout/AppShell";
@@ -7,6 +7,7 @@ import { Button } from "../components/ui/Button";
 import { useAuth } from "../hooks/useAuth";
 import { CUSTOM_PLAN_PRICES, PLAN_INFO, REPORT_PACKS, customPriceFor } from "../lib/plans";
 import { formatSum } from "@/lib/money";
+import { FEATURES, PLAN_ORDER, TAGLINE } from "@/lib/planCopy";
 import { cn } from "@/lib/utils";
 import type { CoveringPlan } from "../lib/studyMonth";
 import { discounted } from "@shared/promoRules";
@@ -91,29 +92,6 @@ const PLANS: SelectedPlan[] = [
   },
 ];
 
-/** What each plan includes, word for word as the plans are sold. */
-const FEATURES: Record<CoveringPlan, string[]> = {
-  free: ["1 score-only report a week", "Band for each IELTS criterion", "No sentence feedback", "All 4 writing modes", "Question bank + PDF export"],
-  basic: [
-    "5 essay reports a month",
-    "Examiner-close band scores",
-    "Every sentence corrected",
-    "Feedback in Uzbek and English",
-    "Vocabulary, grammar and a model answer",
-    "Task 1 and Task 2, PDF download",
-  ],
-  standard: ["12 essay reports a month", "Everything in Basic", "Last 3 reports kept as PDF"],
-  premium: ["20 essay reports a month", "Everything in Standard", "Last 10 reports kept as PDF"],
-};
-
-const TAGLINE: Record<CoveringPlan, string> = {
-  free: "Start practising for free",
-  basic: "Try AI feedback",
-  standard: "For regular practice",
-  premium: "For daily practice",
-};
-
-const PLAN_ORDER: CoveringPlan[] = ["free", "basic", "standard", "premium"];
 
 /** How often a student writes, and the smallest plan that covers about that many essays a month. */
 const FREQS: { label: string; plan: CoveringPlan }[] = [
@@ -132,7 +110,7 @@ function PublicFrame({ children }: { children: React.ReactNode }) {
 }
 
 export function PricingPage() {
-  const { user, profile, refreshProfile } = useAuth();
+  const { user, profile, loading, refreshProfile } = useAuth();
   const [paymentTarget, setPaymentTarget] = useState<PaymentTarget | null>(null);
   const [copied, setCopied] = useState(false);
   const [customAnalyses, setCustomAnalyses] = useState(10);
@@ -240,8 +218,12 @@ export function PricingPage() {
     }
   };
 
+  // A visitor sees the plans on the home page (its #pricing section); payment,
+  // packs, the Customizable plan and promo codes are for signed-in students here.
+  if (!loading && !user) return <Navigate to="/#pricing" replace />;
+
   // A signed-in student stays in the app, with the sidebar, like the
-  // dashboard; a visitor gets the public site's header and footer.
+  // dashboard; while sign-in is still checked the public frame stands in.
   const Frame = user ? AppShell : PublicFrame;
 
   const lifetime = currentPlan === "forever";
@@ -277,9 +259,11 @@ export function PricingPage() {
       <div className="min-h-screen bg-ds-bg px-4 pb-[56px] pt-[24px] leading-[normal] text-ds-ink sm:px-[32px] sm:pt-[32px]">
         <div className="mx-auto flex max-w-[1200px] flex-col gap-[24px]">
           <header className="mx-auto max-w-[680px] text-center">
-            <h1 className="m-0 text-balance font-display text-[36px] font-extrabold tracking-[-0.035em] max-sm:text-[30px]">Pick the plan that fits your month</h1>
+            {/* What hurts first (a score with no reasons), then the relief, then the plans with one highlighted button. */}
+            <h1 className="m-0 text-balance font-display text-[36px] font-extrabold tracking-[-0.035em] max-sm:text-[30px]">A band alone won&rsquo;t tell you what to fix</h1>
             <p className="m-0 mt-[8px] text-[15px] text-ds-muted">
-              Examiner-close band scores on every plan. Bigger plans give you more AI analyses. Pay monthly, nothing renews automatically.
+              The free plan gives you a score. Paid plans correct every sentence, in Uzbek and English, so you know exactly what to
+              change before your next essay. From {formatSum(PLAN_INFO.basic.monthlyPriceUZS)} UZS a month, and nothing renews automatically.
             </p>
           </header>
 
@@ -296,7 +280,7 @@ export function PricingPage() {
           <section aria-labelledby="freq-title" className="flex flex-wrap items-center gap-[16px] rounded-[16px] border border-ds-border bg-ds-surface p-[20px]">
             <div className="flex-[1_1_240px]">
               <h2 id="freq-title" className="m-0 text-[15px] font-bold">How often will you write?</h2>
-              <p className="m-0 mt-[2px] text-[13px] text-ds-subtle">We&rsquo;ll highlight the plan that covers it.</p>
+              <p className="m-0 mt-[2px] text-[13px] text-ds-subtle">We&rsquo;ll highlight the plan that covers it, so you don&rsquo;t overpay.</p>
             </div>
             <div role="group" aria-labelledby="freq-title" className="flex flex-wrap gap-[4px] rounded-[10px] bg-ds-chip p-[3px]">
               {FREQS.map((f, i) => {
@@ -386,8 +370,8 @@ export function PricingPage() {
           <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,340px),1fr))] gap-[16px]">
             <section aria-labelledby="packs-title" className="flex flex-col gap-[14px] rounded-[16px] border border-ds-border bg-ds-surface p-[22px]">
               <div>
-                <h2 id="packs-title" className="m-0 text-[16px] font-bold">Just need a few reports?</h2>
-                <p className="m-0 mt-[2px] text-[13px] text-ds-subtle">One-time packs. They never expire.</p>
+                <h2 id="packs-title" className="m-0 text-[16px] font-bold">Exam soon? Buy only the reports you need</h2>
+                <p className="m-0 mt-[2px] text-[13px] text-ds-subtle">One-time packs, no monthly plan. They never expire.</p>
               </div>
               {REPORT_PACKS.map((pack) => {
                 const each = pack.priceUZS / pack.analyses;

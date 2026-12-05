@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect, useMemo } from 'react';
-import { ArrowUp, Check, GitCompareArrows, GraduationCap, ListTree, MoreHorizontal, Sparkles, SquarePen, X, type LucideIcon } from 'lucide-react';
+import { Link } from 'react-router';
+import { ArrowUp, Check, GitCompareArrows, Gift, GraduationCap, ListTree, MoreHorizontal, Send, Sparkles, SquarePen, X, type LucideIcon } from 'lucide-react';
 import { TOGGLE_ASSISTANT_EVENT, compactShortcut, useShortcutBindings, useShortcutHints } from '@/lib/shortcuts';
 import { useAuth } from '@/hooks/useAuth';
 import { cn } from '@/lib/utils';
@@ -22,6 +23,24 @@ function plain(text: string): string {
     .replace(/__(.+?)__/g, '$1')
     .replace(/^\s*\*\s+/gm, '- ');
 }
+
+/** The same limits as api/chat.ts: one question at most this many words. */
+const MAX_WORDS = 70;
+const countWords = (text: string) => text.trim().split(/\s+/).filter(Boolean).length;
+
+/**
+ * The conversation as the server takes it: the newest 12 turns, no question
+ * over the word limit (an older chat may hold one), replies cut to size.
+ */
+function forServer(history: Message[]): Message[] {
+  return history
+    .filter((m) => m.role === 'assistant' || countWords(m.content) <= MAX_WORDS)
+    .map((m) => (m.role === 'assistant' ? { ...m, content: m.content.slice(0, 2500) } : m))
+    .slice(-12);
+}
+
+/** Today's messages, from api/chat.ts. */
+interface Allowance { limit: number; remaining: number; signedIn: boolean }
 
 interface Snapshot {
   firstName: string;
@@ -139,9 +158,36 @@ export function ChatBot({ hideOverId }: {
     if (el) el.scrollTop = el.scrollHeight;
   }, [messages, loading, open]);
 
+  // Today's allowance, read (not counted) whenever the panel opens or the
+  // student signs in or out, then updated by every answer.
+  const [allowance, setAllowance] = useState<Allowance | null>(null);
+  const authHeaders = async (): Promise<Record<string, string>> => {
+    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+    const token = await user?.getIdToken().catch(() => null);
+    if (token) headers.Authorization = `Bearer ${token}`;
+    return headers;
+  };
+  useEffect(() => {
+    if (!open) return;
+    let live = true;
+    (async () => {
+      try {
+        const res = await fetch('/api/chat', { headers: await authHeaders() });
+        const data = await res.json() as Partial<Allowance>;
+        if (live && res.ok && typeof data.remaining === 'number') setAllowance(data as Allowance);
+      } catch { /* the bar just stays hidden */ }
+    })();
+    return () => { live = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, user]);
+
+  const words = countWords(input);
+  const tooLong = words > MAX_WORDS;
+  const usedUp = allowance?.remaining === 0;
+
   const send = async (text: string) => {
     const trimmed = text.trim();
-    if (!trimmed || loading) return;
+    if (!trimmed || loading || usedUp || countWords(trimmed) > MAX_WORDS) return;
 
     const newMessages: Message[] = [...messages, { role: 'user', content: trimmed }];
     setMessages(newMessages);
@@ -150,17 +196,17 @@ export function ChatBot({ hideOverId }: {
     setLoading(true);
 
     try {
-      // A signed-in student gets their own, larger daily allowance (api/chat.ts).
-      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-      const token = await user?.getIdToken().catch(() => null);
-      if (token) headers.Authorization = `Bearer ${token}`;
+      // A signed-in student gets a larger daily allowance (api/chat.ts).
       const student = me && me.band !== null ? { name: me.firstName, band: me.band, criteria: me.criteria } : me ? { name: me.firstName } : undefined;
       const res = await fetch('/api/chat', {
         method: 'POST',
-        headers,
-        body: JSON.stringify({ messages: newMessages, student }),
+        headers: await authHeaders(),
+        body: JSON.stringify({ messages: forServer(newMessages), student }),
       });
-      const data = await res.json() as { reply?: string; error?: string };
+      const data = await res.json() as { reply?: string; error?: string } & Partial<Allowance>;
+      if (typeof data.remaining === 'number' && typeof data.limit === 'number') {
+        setAllowance({ limit: data.limit, remaining: data.remaining, signedIn: Boolean(data.signedIn) });
+      }
       setMessages((prev) => [...prev, {
         role: 'assistant',
         content: plain(data.reply ?? data.error ?? 'Sorry, I could not answer right now. Please try again in a moment.').trim(),
@@ -189,12 +235,15 @@ export function ChatBot({ hideOverId }: {
     { icon: Check, text: 'Check my sentence: "The graph show a increase."' },
     { icon: ListTree, text: 'What is a good Task 2 essay structure?' },
     { icon: GitCompareArrows, text: 'Difference between Task 1 and Task 2?' },
+    // Two about the site itself, which the assistant also knows (api/chat.ts).
+    { icon: Gift, text: 'What do I get on the free plan?' },
+    { icon: Send, text: 'Is there a WriteReady Telegram bot?' },
   ];
 
   const contextLine = me?.band != null
     ? `Knows your reports · band ${me.band.toFixed(1)}${me.next ? `, next ${me.next.toFixed(1)}` : ''}`
     : 'Ask about IELTS Writing';
-  const canSend = input.trim().length > 0 && !loading;
+  const canSend = input.trim().length > 0 && !loading && !tooLong && !usedUp;
 
   return (
     <>
@@ -261,6 +310,7 @@ export function ChatBot({ hideOverId }: {
             </button>
           </div>
 
+
           <div ref={scrollRef} aria-live="polite" className="flex flex-1 flex-col gap-[12px] overflow-y-auto p-[16px]">
             {messages.length === 0 && (
               <div className="flex flex-col gap-[14px]">
@@ -309,7 +359,60 @@ export function ChatBot({ hideOverId }: {
           </div>
 
           <div className="shrink-0 border-t border-ds-border-soft px-[14px] pb-[14px] pt-[12px]">
-            <div className="flex items-end gap-[8px] rounded-[14px] border-[1.5px] border-solid border-ds-input-border bg-ds-surface py-[6px] pl-[12px] pr-[6px] focus-within:border-ds-primary">
+            {allowance && (
+              <div className="mb-[10px]">
+                <div className="flex items-baseline justify-between text-[12px] text-ds-subtle">
+                  <span>Messages today</span>
+                  <span>
+                    <b className={cn('text-ds-ink', usedUp && 'text-ds-danger-text')}>{allowance.remaining}</b> of {allowance.limit} left
+                  </span>
+                </div>
+                <div
+                  role="progressbar"
+                  aria-label="Messages left today"
+                  aria-valuemin={0}
+                  aria-valuemax={allowance.limit}
+                  aria-valuenow={allowance.remaining}
+                  className="mt-[6px] h-[4px] overflow-hidden rounded-full bg-ds-chip-2"
+                >
+                  <div
+                    className={cn('h-full rounded-full transition-[width] motion-reduce:transition-none', allowance.remaining <= 1 ? 'bg-ds-danger' : 'bg-ds-primary')}
+                    style={{ width: `${(allowance.remaining / allowance.limit) * 100}%` }}
+                  />
+                </div>
+              </div>
+            )}
+            {usedUp ? (
+              allowance?.signedIn ? (
+                <div className="rounded-[12px] bg-ds-chip-2 px-[14px] py-[12px] text-center text-[13px] leading-[1.5] text-ds-ink">
+                  You have used today's {allowance.limit} messages. They come back tomorrow.
+                </div>
+              ) : (
+                <div className="flex flex-col gap-[8px] text-center">
+                  <div className="text-[13px] leading-[1.5] text-ds-ink">
+                    You have used today's {allowance?.limit} free messages. A free account gets 15 a day.
+                  </div>
+                  <Link
+                    to="/auth?mode=signup"
+                    onClick={() => setOpen(false)}
+                    className="rounded-[12px] bg-ds-primary px-[16px] py-[10px] text-[14px] font-bold text-white no-underline transition-colors hover:bg-ds-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-primary focus-visible:ring-offset-2"
+                  >
+                    Create a free account
+                  </Link>
+                  <Link
+                    to="/auth?mode=login"
+                    onClick={() => setOpen(false)}
+                    className="rounded-[12px] border border-ds-border px-[16px] py-[9px] text-[14px] font-bold text-ds-ink no-underline transition-colors hover:border-ds-primary hover:bg-ds-primary-tint focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-primary"
+                  >
+                    Sign in
+                  </Link>
+                </div>
+              )
+            ) : (<>
+            <div className={cn(
+              'flex items-end gap-[8px] rounded-[14px] border-[1.5px] border-solid bg-ds-surface py-[6px] pl-[12px] pr-[6px]',
+              tooLong ? 'border-ds-danger' : 'border-ds-input-border focus-within:border-ds-primary',
+            )}>
               <textarea
                 name="message-to-ielts-assistant"
                 autoComplete="off"
@@ -345,7 +448,18 @@ export function ChatBot({ hideOverId }: {
                 <ArrowUp className="size-[19px]" aria-hidden="true" />
               </button>
             </div>
-            <div className="mt-[8px] text-center text-[11px] text-ds-faint">AI can make mistakes. Enter to send, Shift+Enter for a new line.</div>
+            <div className="mt-[8px] flex justify-between gap-[8px] text-[11px] text-ds-faint">
+              <span>AI can make mistakes. Enter to send.</span>
+              <span aria-live="polite" className={cn('shrink-0 tabular-nums', tooLong && 'font-bold text-ds-danger-text')}>
+                {words}/{MAX_WORDS} words
+              </span>
+            </div>
+            {tooLong && (
+              <div className="mt-[4px] text-[12px] leading-[1.4] text-ds-danger-text">
+                Keep a question under {MAX_WORDS} words. For a whole essay, use Get AI feedback after you write it.
+              </div>
+            )}
+            </>)}
           </div>
         </div>
       )}

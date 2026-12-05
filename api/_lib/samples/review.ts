@@ -32,7 +32,7 @@ const CHUNK_LIMIT = 3900;
  * id in TELEGRAM_ADMIN_IDS (the bot's /admin list). For an admin who chats
  * with the bot privately the two are the same number.
  */
-function adminChatId(): string {
+export function adminChatId(): string {
   const chat = (process.env.ADMIN_TELEGRAM_CHAT_ID ?? '').trim();
   return chat || (adminUserIds()[0] ?? '');
 }
@@ -53,7 +53,7 @@ const same = (a: string, b: string) => {
  * chat, and from the admin. In a private chat with the bot the chat id is the
  * admin's own user id; in a group, the presser must be in TELEGRAM_ADMIN_IDS.
  */
-function pressAllowed(chatId: number | string | undefined, fromId: number | string | undefined): boolean {
+export function pressAllowed(chatId: number | string | undefined, fromId: number | string | undefined): boolean {
   const admin = adminChatId();
   if (!admin || chatId === undefined || fromId === undefined) return false;
   if (!same(String(chatId), admin)) return false;

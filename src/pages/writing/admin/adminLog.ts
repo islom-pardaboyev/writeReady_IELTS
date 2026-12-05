@@ -29,7 +29,9 @@ export type AdminActionKind =
   | "settings"
   /** Written by the server (api/_lib/routes/staffSetup.ts). */
   | "setup_link"
-  | "password_set";
+  | "password_set"
+  /** Written by the server when a gift from /support-the-project is confirmed (api/_lib/support.ts). */
+  | "donation";
 
 export const ACTION_LABELS: Record<AdminActionKind, string> = {
   balance_add: "Balance top-up",
@@ -51,6 +53,7 @@ export const ACTION_LABELS: Record<AdminActionKind, string> = {
   settings: "Setting changed",
   setup_link: "Setup link made",
   password_set: "Password set",
+  donation: "Donation confirmed",
 };
 
 export interface AdminLogInput {

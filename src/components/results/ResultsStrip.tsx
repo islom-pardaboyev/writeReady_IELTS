@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router';
 import { ArrowRight, ZoomIn } from 'lucide-react';
@@ -14,12 +14,14 @@ const TINTS = ['bg-field-mint', 'bg-field-amber', 'bg-[var(--field-lilac)]', 'bg
 const MONO = "font-mono";
 
 /**
- * The home page's "Our students' results": the newest result large on an indigo
- * card, the next ones in a grid, and a full-screen view of any certificate.
- * Nothing at all until the first result is added.
+ * The home page's results, laid out as in the landing handoff: the newest
+ * certificate on an indigo panel with its band, then a bar asking for more.
+ * The section heading is the page's (LandingPage.tsx). Nothing until the first
+ * result is added.
  */
-export function ResultsStrip() {
+export function HomeResults({ heading }: { heading: ReactNode }) {
   const [results, setResults] = useState<StudentResult[]>([]);
+  const [open, setOpen] = useState(false);
   useEffect(() => {
     let cancelled = false;
     // Loaded after the page is up, so Firestore stays out of the first bundle.
@@ -30,7 +32,72 @@ export function ResultsStrip() {
     return () => { cancelled = true; };
   }, []);
 
-  return <ResultsStripView results={results} />;
+  const featured = results[0];
+  if (!featured) return null;
+  return (
+    <section id="results" aria-labelledby="results-title" className="scroll-mt-24 px-6 pt-20 lg:pt-28">
+      <div className="mx-auto max-w-[1160px]">
+        {heading}
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,320px),1fr))] items-center gap-10 rounded-[28px] bg-brand-700 p-[clamp(24px,4vw,44px)] text-white dark:bg-brand-900">
+          <button
+            type="button"
+            onClick={() => setOpen(true)}
+            className="relative block aspect-[4/3] w-full cursor-zoom-in overflow-hidden rounded-[18px] border-0 bg-white/10 p-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lime)]"
+          >
+            <img
+              src={featured.imageUrl}
+              alt={`${featured.name}'s IELTS certificate`}
+              loading="lazy"
+              decoding="async"
+              className="absolute inset-4 m-auto block h-[calc(100%-2rem)] w-[calc(100%-2rem)] object-contain drop-shadow-[0_24px_32px_rgba(10,6,60,.35)]"
+            />
+          </button>
+          <div className="flex flex-col gap-[18px]">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <span className="rounded-full bg-[var(--lime)] px-2.5 py-[5px] text-[12px] font-extrabold uppercase tracking-[.06em] text-[#14132b]">
+                {featured.badge || 'Real certificate'}
+              </span>
+              <span className="text-[13px] text-white/75">{meta(featured, true)}</span>
+            </div>
+            <h3 className="m-0 font-display text-[clamp(24px,3vw,32px)] font-extrabold tracking-[-0.02em] text-white">{featured.name}</h3>
+            <p className="m-0 flex items-baseline gap-3.5">
+              <span className="font-mono text-[88px] font-bold leading-none text-[var(--lime)]">{featured.band}</span>
+              <span className="text-[15px] text-white/85">Writing band</span>
+            </p>
+            <div className="flex flex-wrap gap-2.5">
+              <button
+                type="button"
+                onClick={() => setOpen(true)}
+                className="cursor-pointer rounded-xl border-0 bg-white px-[18px] py-3 font-[inherit] text-sm font-bold text-[#14132b] transition-colors hover:bg-[var(--lime)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lime)] focus-visible:ring-offset-2 focus-visible:ring-offset-brand-700"
+              >
+                See certificate
+              </button>
+              {results.length > 1 && (
+                <Link
+                  to="/results"
+                  className="rounded-xl border-[1.5px] border-white/35 px-4 py-[10.5px] text-sm font-semibold text-white no-underline transition-colors hover:bg-white/10 hover:text-white hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                >
+                  More results
+                </Link>
+              )}
+            </div>
+          </div>
+        </div>
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-4 rounded-[18px] border border-ds-border bg-ds-surface px-6 py-[18px]">
+          <span className="text-[15px] text-ds-ink-2">Got your score? Share it and inspire the next student.</span>
+          <a
+            href={TELEGRAM_CONTACT_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="rounded-full bg-ds-inverse px-[18px] py-[11px] text-sm font-bold text-ds-inverse-text no-underline transition-colors hover:bg-ds-inverse-hover hover:text-ds-inverse-text hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-primary"
+          >
+            Share your result<span className="sr-only"> (opens in a new tab)</span>
+          </a>
+        </div>
+      </div>
+      {open && <Lightbox result={featured} onClose={() => setOpen(false)} />}
+    </section>
+  );
 }
 
 /** "12 Nov 2026" or "Nov 2026" from "2026-11-12". */

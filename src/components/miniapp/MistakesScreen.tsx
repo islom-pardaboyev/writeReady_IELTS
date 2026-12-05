@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 import { Html } from './ui';
 import { answerHaptic, plainTitle, rightValueOf, splitPrompt, type MistakeQuestion } from './practice';
@@ -19,11 +19,13 @@ interface Props {
   onReload: () => void;
   /** Saves a retry; false when it could not be saved (the page shows why). */
   onRetry: (q: MistakeQuestion, option: number) => Promise<boolean>;
+  /** "From your essays" (OwnMistakes), shown above the daily questions. */
+  own?: ReactNode;
 }
 
 const ALL = 'All';
 
-export function MistakesScreen({ mistakes, loading, error, onReload, onRetry }: Props) {
+export function MistakesScreen({ mistakes, loading, error, onReload, onRetry, own }: Props) {
   const [filter, setFilter] = useState(ALL);
   const [fixed, setFixed] = useState<ReadonlySet<string>>(new Set());
   /** Cards showing their options again, with the option picked so far (null: none yet). */
@@ -83,6 +85,9 @@ export function MistakesScreen({ mistakes, loading, error, onReload, onRetry }: 
           Answer each one correctly to clear it. Missed ones come back in your daily review.
         </p>
       </div>
+
+      {own}
+      {own && <h2 className="mt-2 text-[17px] font-bold text-[var(--ma-text)]">Daily questions</h2>}
 
       {error && (
         <p role="alert" className="rounded-[14px] bg-[var(--ma-err-bg)] px-3.5 py-3 text-[14px] leading-normal text-[var(--ma-err-text-2)]">{error}</p>

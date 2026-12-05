@@ -18,6 +18,7 @@ import {
   type PublicSample, type PublicVocab, type QuestionImage, type QuestionIndexData, type QuestionPageData, type QuestionSummary, type QuestionTask,
 } from '../../src/lib/questionData';
 import type { PageSeo } from '../../src/lib/pageSeo';
+import type { PageExtras } from './publicPageContent';
 
 export interface RawSample {
   id: string;
@@ -451,6 +452,110 @@ export function levelTestFile(template: string): OutFile {
   return { path: 'level-test/index.html', content: html };
 }
 
+/** A published blog post, as the build reads it from `blogPosts`. */
+export interface RawPost {
+  slug: string;
+  title: string;
+  excerpt: string;
+  content: string;
+  metaTitle: string;
+  metaDescription: string;
+  featuredImage: string;
+  category: string;
+  author: string;
+  publishedAt: string | null;
+  updatedAt: string | null;
+}
+
+const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'", apos: "'", nbsp: ' ' };
+
+/**
+ * The post's words as plain paragraphs, for the HTML a crawler reads before
+ * any script runs. HTML from the editor loses its tags; Markdown loses its
+ * marks. Never the post's own HTML: nothing it holds is put into the page.
+ */
+export function postParagraphs(content: string): string[] {
+  const html = content.trimStart().startsWith('<');
+  const textOnly = html
+    ? content
+      .replace(/<(script|style)[\s\S]*?<\/\1>/gi, '')
+      .replace(/<br\s*\/?>/gi, '\n')
+      .replace(/<\/(p|h[1-6]|li|blockquote|div|tr)>/gi, '\n')
+      .replace(/<[^>]+>/g, '')
+      .replace(/&(amp|lt|gt|quot|#39|apos|nbsp);/g, (_, e: string) => ENTITIES[e])
+    : content
+      .replace(/^\s{0,3}#{1,6}\s+/gm, '')
+      .replace(/^\s*[-*+]\s+/gm, '')
+      .replace(/\*\*|__|`/g, '')
+      .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
+      .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1');
+  return textOnly.split(/\n+/).map((l) => l.replace(/\s+/g, ' ').trim()).filter(Boolean).slice(0, 200);
+}
+
+/** A post's picture as a full address, or null for one stored inline or missing. */
+function postImage(src: string): string | null {
+  if (/^https:\/\//.test(src)) return src;
+  if (src.startsWith('/')) return `${SITE_URL}${src}`;
+  return null;
+}
+
+/**
+ * dist/blog/<slug>/index.html: the post's own title, description, canonical
+ * and BlogPosting data in the HTML, and its text inside #root, so search
+ * engines list it without running the app. A post published after the build
+ * still opens: vercel.json sends any /blog/<slug> to the app.
+ */
+export function blogPostFile(template: string, post: RawPost): OutFile {
+  const path = `/blog/${post.slug}`;
+  const url = `${SITE_URL}${path}`;
+  const title = post.metaTitle.trim() || `${post.title} | WriteReady IELTS`;
+  const description = (post.metaDescription.trim() || post.excerpt.trim() || post.title).slice(0, 300);
+  const image = postImage(post.featuredImage);
+  const content = renderToString(
+    <article className="mx-auto w-full max-w-[720px] px-4 pb-16 pt-10">
+      <p className="text-sm text-[var(--text-secondary)]"><a href="/blog">IELTS Writing Blog</a>{post.category ? ` · ${post.category}` : ''}</p>
+      <h1 className="mt-2 text-balance font-display text-3xl font-extrabold leading-[1.15] tracking-[-0.025em]">{post.title}</h1>
+      {post.excerpt ? <p className="mt-3 text-lg leading-relaxed text-[var(--text-secondary)]">{post.excerpt}</p> : null}
+      {postParagraphs(post.content).map((para, i) => <p key={i} className="mt-4 text-base leading-relaxed">{para}</p>)}
+    </article>,
+  );
+  const org = { '@type': 'Organization', name: 'WriteReady IELTS', url: SITE_URL, logo: { '@type': 'ImageObject', url: `${SITE_URL}/logo.png` } };
+  const html = pageHtml(template, {
+    title,
+    description,
+    path,
+    type: 'article',
+    // Telegram and others get the site picture: a post's own picture has no known size.
+    image: DEFAULT_OG,
+    jsonLd: [
+      {
+        '@context': 'https://schema.org',
+        '@type': 'BlogPosting',
+        headline: post.title.slice(0, 110),
+        description,
+        url,
+        mainEntityOfPage: url,
+        ...(image ? { image: [image] } : {}),
+        ...(post.publishedAt ? { datePublished: post.publishedAt } : {}),
+        ...(post.updatedAt || post.publishedAt ? { dateModified: post.updatedAt || post.publishedAt } : {}),
+        author: post.author ? { '@type': 'Person', name: post.author } : org,
+        publisher: org,
+        inLanguage: 'en',
+      },
+      {
+        '@context': 'https://schema.org',
+        '@type': 'BreadcrumbList',
+        itemListElement: [
+          { '@type': 'ListItem', position: 1, name: 'Blog', item: `${SITE_URL}/blog` },
+          { '@type': 'ListItem', position: 2, name: post.title, item: url },
+        ],
+      },
+    ],
+    embedded: { path, kind: 'page', data: null },
+  }, content);
+  return { path: `blog/${post.slug}/index.html`, content: html };
+}
+
 /**
  * dist/404.html, which Vercel serves (with a 404 status) for a file that does
  * not exist: a question page that was never built or was taken down. It is
@@ -470,12 +575,13 @@ export function notFoundHtml(template: string): string {
  * that does not run scripts still reads what the page is about. React replaces
  * the text when the app starts.
  */
-export function staticPageFile(template: string, page: PageSeo): OutFile {
+export function staticPageFile(template: string, page: PageSeo, extras: PageExtras | null = null): OutFile {
   const url = `${SITE_URL}${page.path}`;
   const content = renderToString(
     <div className="mx-auto w-full max-w-[720px] px-4 pb-16 pt-10">
       <h1 className="text-balance font-display text-3xl font-extrabold leading-[1.15] tracking-[-0.025em]">{page.title}</h1>
       <p className="mt-3 text-base leading-relaxed text-[var(--text-secondary)]">{page.description}</p>
+      {extras?.body}
     </div>,
   );
   const html = pageHtml(template, {
@@ -485,18 +591,48 @@ export function staticPageFile(template: string, page: PageSeo): OutFile {
     type: 'website',
     image: DEFAULT_OG,
     jsonLd: [
-      {
-        '@context': 'https://schema.org',
-        '@type': 'WebPage',
-        name: page.title,
-        url,
-        description: page.description,
-        isPartOf: { '@type': 'WebSite', name: 'WriteReady IELTS', url: SITE_URL },
-      },
+      page.tool
+        ? {
+          '@context': 'https://schema.org',
+          '@type': 'WebApplication',
+          name: page.title,
+          url,
+          description: page.description,
+          applicationCategory: 'EducationalApplication',
+          operatingSystem: 'Any',
+          isAccessibleForFree: true,
+          offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+          inLanguage: 'en',
+          publisher: { '@type': 'Organization', name: 'WriteReady IELTS', url: SITE_URL },
+        }
+        : {
+          '@context': 'https://schema.org',
+          '@type': 'WebPage',
+          name: page.title,
+          url,
+          description: page.description,
+          isPartOf: { '@type': 'WebSite', name: 'WriteReady IELTS', url: SITE_URL },
+        },
+      ...(extras?.jsonLd ?? []),
     ],
     embedded: { path: page.path, kind: 'page', data: null },
   }, content);
   return { path: `${page.path.slice(1)}/index.html`, content: html };
+}
+
+/**
+ * dist/index.html with the home page in words inside #root (homeSummary),
+ * for readers that do not run scripts. The loading logo stays what visitors
+ * see: index.html's own style hides #wr-seo unless scripts are off, and React
+ * clears #root when it starts. Every app address shares this file, and those
+ * are kept out of search (robots.txt, X-Robots-Tag in vercel.json, RouteTitle).
+ */
+export function homeFile(template: string, summary: ReactNode): OutFile {
+  const bodyEnd = template.lastIndexOf('</body>');
+  const rootEnd = template.lastIndexOf('</div>', bodyEnd);
+  if (template.indexOf('<div id="root">') < 0 || rootEnd < 0) throw new Error('index.html has no <div id="root"> to fill');
+  const html = `${template.slice(0, rootEnd)}  <div id="wr-seo">${renderToString(summary)}</div>\n    ${template.slice(rootEnd)}`;
+  return { path: 'index.html', content: html };
 }
 
 // ── Sitemap ──────────────────────────────────────────────────────────────────
@@ -506,7 +642,7 @@ export function staticPageFile(template: string, page: PageSeo): OutFile {
  * answers on) plus /questions and every question page, with the chart of each
  * Task 1 page as an image entry.
  */
-export function sitemapXml(staticSitemap: string, site: BuiltSite): string {
+export function sitemapXml(staticSitemap: string, site: BuiltSite, posts: RawPost[] = []): string {
   const blocks = (staticSitemap.match(/<url>[\s\S]*?<\/url>/g) ?? [])
     .map((b) => b.replace(/https:\/\/writeready\.uz/g, SITE_URL))
     .filter((b) => !b.includes(`<loc>${SITE_URL}/questions`));
@@ -518,6 +654,10 @@ export function sitemapXml(staticSitemap: string, site: BuiltSite): string {
       ? `\n    <image:image>\n      <image:loc>${escText(`${SITE_URL}${p.image.src}`)}</image:loc>\n    </image:image>`
       : '';
     blocks.push(`<url>\n    <loc>${escText(`${SITE_URL}${questionPath(p.taskType, p.slug)}`)}</loc>\n    <lastmod>${day(p.updatedAt)}</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>0.7</priority>${image}\n  </url>`);
+  }
+  for (const post of posts) {
+    const changed = post.updatedAt || post.publishedAt;
+    blocks.push(`<url>\n    <loc>${escText(`${SITE_URL}/blog/${post.slug}`)}</loc>${changed ? `\n    <lastmod>${day(changed)}</lastmod>` : ''}\n    <changefreq>monthly</changefreq>\n    <priority>0.6</priority>\n  </url>`);
   }
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n  ${blocks.join('\n  ')}\n</urlset>\n`;
 }

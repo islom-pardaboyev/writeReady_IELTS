@@ -24,7 +24,15 @@
       @media (prefers-reduced-motion: reduce) {
         .wr-tile { animation: wr-pulse 2.4s ease-in-out infinite; transform: rotateY(-12deg) rotateX(4deg); }
       }
+      /* The home page in words, which the build puts in #root for readers that
+         run no scripts (scripts/lib/publicPageContent.tsx). Visitors see the
+         loading logo, then the app; with scripts off they see the words. */
+      #wr-seo { display: none; }
     </style>
+    <noscript><style>#wr-seo { display: block; } #wr-splash { display: none !important; }</style></noscript>
+    <!-- Every inline script here is allowed by its sha256 hash in vercel.json
+         (script-src), not by 'unsafe-inline'. Editing one changes its hash: the
+         build then fails (scripts/check-csp-hashes.mjs) and prints the new hash. -->
     <script>
       // Dark mode before first paint (main.tsx applies the same rule later), so
       // dark-mode visitors never see a white flash behind the loading logo.
@@ -78,8 +86,18 @@
       href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Playfair+Display:ital,wght@1,700&family=Inter:wght@300;400;500;600;700;800&family=Source+Serif+4:opsz,wght@8..60,400&family=Wix+Madefor+Display:wght@600;700;800&display=swap"
       rel="stylesheet"
       media="print"
-      onload="this.media='all'"
+      id="wr-fonts"
     />
+    <script>
+      // Switches the font sheet above from print to all once it has loaded.
+      // A script, not an onload="" attribute: the CSP (vercel.json) allows
+      // inline scripts only by their hash, and blocks every inline handler.
+      (function (l) {
+        if (!l) return;
+        if (l.sheet) l.media = 'all';
+        else l.addEventListener('load', function () { l.media = 'all'; });
+      })(document.getElementById('wr-fonts'));
+    </script>
     <noscript>
       <link
         href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Playfair+Display:ital,wght@1,700&family=Inter:wght@300;400;500;600;700;800&family=Source+Serif+4:opsz,wght@8..60,400&family=Wix+Madefor+Display:wght@600;700;800&display=swap"
@@ -184,6 +202,11 @@
             "logo": "https://www.writeready.uz/logo.png",
             "description": "AI-powered IELTS Writing coach for Uzbek students. Practice Task 1 and Task 2 with instant band score feedback in Uzbek and English.",
             "areaServed": "UZ",
+            "sameAs": [
+              "https://t.me/writeready_ielts",
+              "https://t.me/writeready_student_bot",
+              "https://www.instagram.com/writeready_ielts/"
+            ],
             "offers": {
               "@type": "Offer",
               "category": "Education",

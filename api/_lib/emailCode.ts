@@ -1,5 +1,6 @@
 import { createHash, randomBytes, randomInt, timingSafeEqual } from 'crypto';
 import { TESTER_EMAIL, isTesterEmail } from './testerAccount.js';
+import { emailProblem } from './emailShape.js';
 
 // Sign-in with a code sent by email: the student types their address, gets a
 // 6-digit code, types it in, and is signed in to the account with that email
@@ -63,6 +64,12 @@ export type Update = <R>(
 export interface Deps {
   update: Update;
   send: (email: string, code: string) => Promise<void>;
+  /**
+   * Why a code should not go to this address (a throwaway inbox service, a
+   * domain that takes no mail), or null. Asked before anything is counted, so
+   * a bad address spends no limit and no email (api/_lib/emailDomain.ts).
+   */
+  mailbox: (email: string) => Promise<string | null>;
   auth: {
     getUserByEmail(email: string): Promise<{ uid: string; disabled: boolean; emailVerified: boolean } | null>;
     /** Creates an account for an address the student has just proved is theirs, with a password when they chose one. */
@@ -100,9 +107,10 @@ function sameHash(a: string, b: string): boolean {
 
 function normalizeEmail(raw: unknown): string {
   const email = typeof raw === 'string' ? raw.trim().toLowerCase() : '';
-  if (!email || email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-    throw new CodeError(400, 'Enter a valid email address.');
-  }
+  // The same check as the sign-in form (api/_lib/emailShape.ts): "name@gmail"
+  // or "name@gmial.com" is answered with the likely address, before any limit.
+  const problem = emailProblem(email);
+  if (problem) throw new CodeError(400, problem);
   // Staff and learning-centre accounts use made-up addresses that cannot
   // receive email, and have sign-ins of their own. Never mint a token for them.
   if (email.endsWith('@writeready.internal')) throw new CodeError(400, 'Staff sign in on their own portal.');
@@ -113,6 +121,8 @@ function normalizeEmail(raw: unknown): string {
 /** Sends a fresh code to `rawEmail`. Answers the same whether or not an account exists. */
 export async function sendCode(deps: Deps, rawEmail: unknown, ip: string): Promise<void> {
   const email = normalizeEmail(rawEmail);
+  const refused = await deps.mailbox(email);
+  if (refused) throw new CodeError(400, refused);
   const now = deps.now();
 
   await deps.update('email_code_ips', keyFor(`ip:${ip || 'unknown'}`), (cur) => {

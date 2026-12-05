@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { signInWithCustomToken } from 'firebase/auth';
-import { Loader2, LogIn, LogOut, Megaphone, Link2 } from 'lucide-react';
+import { Loader2, LogIn, LogOut, Megaphone, Link2, Share2, SmartphoneNfc } from 'lucide-react';
 import { auth } from '@/firebase/config';
 import { useAuth } from '@/hooks/useAuth';
 import { LogoLoader } from '@/components/ui/LogoLoader';
@@ -13,9 +13,11 @@ import { WriteScreen } from '@/components/miniapp/WriteScreen';
 import { ProfileScreen, LoadingValue, type ProfileLink } from '@/components/miniapp/ProfileScreen';
 import { TabBar, TAB_BAR_ROOM, type Tab } from '@/components/miniapp/TabBar';
 import { MistakesScreen } from '@/components/miniapp/MistakesScreen';
+import { OwnMistakes } from '@/components/miniapp/OwnMistakes';
+import { ExamCard } from '@/components/miniapp/ExamCard';
 import { call, ApiError, type TopicSummary } from '@/components/miniapp/api';
 import { readCache, seedVocab } from '@/components/miniapp/cache';
-import { answerHaptic, rightValueOf, type Answered, type AppState, type MistakeQuestion, type Question } from '@/components/miniapp/practice';
+import { answerHaptic, rightValueOf, type Answered, type AppState, type GoalView, type MistakeQuestion, type OwnMistakeCard, type Question } from '@/components/miniapp/practice';
 import { OutlineButton, PrimaryButton } from '@/components/miniapp/ui';
 import { PLAN_INFO, effectivePlan } from '@/lib/plans';
 import { TELEGRAM_BOT_URL } from '@/lib/links';
@@ -111,6 +113,10 @@ export function TelegramAppPage() {
     try { return sessionStorage.getItem(VOCAB_STACK_KEY) ? 'words' : 'home'; } catch { return 'home'; }
   });
   const [mistakes, setMistakes] = useState<MistakeQuestion[] | null>(null);
+  /** "From your essays" on My mistakes: sentences a full report corrected (null until loaded). */
+  const [ownCards, setOwnCards] = useState<OwnMistakeCard[] | null>(null);
+  /** Telegram's answer to "is the icon on the home screen?" ('added', 'missed', 'unknown', 'unsupported'); null before it answers. */
+  const [homeStatus, setHomeStatus] = useState<string | null>(null);
   const [vocabList, setVocabList] = useState<VocabList | null>(null);
   /** What Telegram signed: from the address at once, or from Telegram's script once it loads. */
   const [initData, setInitData] = useState(() => (inTelegram() ? initDataFromAddress() : ''));
@@ -270,7 +276,7 @@ export function TelegramAppPage() {
     for (let attempt = 1; ; attempt++) {
       try {
         const r = await call<{ state: AppState }>({ action: 'answer', initData, id, option });
-        setState((s) => ({ ...r.state, customToken: s?.customToken, joinFirst: s?.joinFirst }));
+        setState((s) => ({ ...r.state, customToken: s?.customToken, joinFirst: s?.joinFirst, goal: s?.goal, ownMistakes: s?.ownMistakes }));
         return;
       } catch (e) {
         // A refusal (the question changed) will not go better the second time.
@@ -309,9 +315,64 @@ export function TelegramAppPage() {
   const loadMistakes = () =>
     run('mistakes', async () => {
       await saving.current;
+      // The student's own report sentences come along, for a connected account; a failure there leaves the daily list alone.
+      const own = state?.connected
+        ? call<{ cards: OwnMistakeCard[] }>({ action: 'own-mistakes', initData }).then((o) => setOwnCards(o.cards)).catch(() => setOwnCards((c) => c ?? []))
+        : null;
       const r = await call<{ mistakes: MistakeQuestion[] }>({ action: 'mistakes', initData });
       setMistakes(r.mistakes);
+      await own;
     });
+
+  /** Own sentences answered right on this visit: gone from the list the next time the tab opens. */
+  const fixedOwn = useRef(new Set<string>());
+
+  /** "Which is better?" on one of the student's own sentences: right takes it off the list on the server. */
+  const answerOwn = async (c: OwnMistakeCard, option: number): Promise<boolean> => {
+    setError(null);
+    try {
+      const r = await call<{ right: boolean; left: number }>({ action: 'own-mistake', initData, id: c.id, option });
+      if (r.right) fixedOwn.current.add(c.id);
+      setState((s) => (s ? { ...s, ownMistakes: r.left } : s));
+      return true;
+    } catch (e) {
+      setError(e instanceof ApiError ? `Not saved. ${e.message}` : 'Not saved. Please try again.');
+      return false;
+    }
+  };
+
+
+  /** The exam card's Save: an error message to show, or null once saved. */
+  const saveGoal = async (goal: { band: GoalView['band']; examDate: string | null }): Promise<string | null> => {
+    try {
+      const r = await call<{ goal: GoalView | null }>({ action: 'goal', initData, ...goal });
+      setState((s) => (s ? { ...s, goal: r.goal } : s));
+      return null;
+    } catch (e) {
+      return e instanceof ApiError ? e.message : 'Could not save. Please try again.';
+    }
+  };
+
+  /** Telegram's story editor, with a picture of the student's week drawn and signed by the server. */
+  const canStory = !!app?.shareToStory && app.isVersionAtLeast('7.8') && /^(ios|android)/.test(app.platform);
+  const shareStory = () =>
+    run('story', async () => {
+      const r = await call<{ url: string }>({ action: 'story', initData });
+      app?.shareToStory?.(r.url, { text: 'My IELTS practice this week with WriteReady' });
+    });
+
+  // Whether the Mini App's icon can still go on the home screen (Bot API 8.0).
+  useEffect(() => {
+    if (!app?.checkHomeScreenStatus || !app.isVersionAtLeast('8.0')) return;
+    const added = () => setHomeStatus('added');
+    try {
+      app.checkHomeScreenStatus((status) => setHomeStatus(status));
+      app.onEvent('homeScreenAdded', added);
+    } catch {
+      /* an older Telegram app */
+    }
+    return () => app.offEvent('homeScreenAdded', added);
+  }, [app]);
 
   /** Mistakes fixed on this visit to the tab: gone from the list the next time it opens. */
   const fixedHere = useRef(new Set<string>());
@@ -342,6 +403,9 @@ export function TelegramAppPage() {
       const gone = new Set(fixedHere.current);
       fixedHere.current.clear();
       if (gone.size) setMistakes((m) => m?.filter((q) => !gone.has(q.id)) ?? m);
+      const ownGone = new Set(fixedOwn.current);
+      fixedOwn.current.clear();
+      if (ownGone.size) setOwnCards((c) => c?.filter((x) => !ownGone.has(x.id)) ?? c);
       if (tab !== view) void loadMistakes();
     }
     goTab(tab);
@@ -484,7 +548,7 @@ export function TelegramAppPage() {
         initData={initData}
         signedIn={signedIn}
         onExit={() => goTab('home')}
-        tabBar={<TabBar active="words" mistakes={state.mistakes} onPick={pickTab} />}
+        tabBar={<TabBar active="words" mistakes={state.mistakes + (state.ownMistakes ?? 0)} onPick={pickTab} />}
       />
     );
   }
@@ -583,6 +647,7 @@ export function TelegramAppPage() {
         onNext={next}
         nextLoading={pending === 'more'}
         error={error}
+        exam={<ExamCard goal={state.goal ?? null} onSave={saveGoal} />}
         topic={homeTopic}
         onTopic={() => homeTopic && openTopic(homeTopic.summary.id)}
         onMistakes={() => pickTab('mistakes')}
@@ -598,6 +663,7 @@ export function TelegramAppPage() {
         error={error}
         onReload={loadMistakes}
         onRetry={retryMistake}
+        own={<OwnMistakes cards={state.connected ? ownCards : []} connected={state.connected} onAnswer={answerOwn} />}
       />
     );
   } else if (view === 'write') {
@@ -627,6 +693,40 @@ export function TelegramAppPage() {
         onTheme={setTheme}
       >
         {errorLine}
+        {(canStory || homeStatus === 'missed' || homeStatus === 'unknown') && (
+          <div className="overflow-hidden rounded-[18px] border border-[var(--ma-line)] bg-[var(--ma-surface)]">
+            {canStory && (
+              <button
+                type="button"
+                onClick={() => void shareStory()}
+                disabled={busy}
+                className="flex w-full items-center gap-3 px-4 py-[15px] text-left transition-colors active:bg-[var(--ma-raised)] focus-visible:bg-[var(--ma-raised)] focus-visible:outline-none disabled:opacity-50"
+              >
+                {pending === 'story' ? <Loader2 className="size-4 animate-spin text-[var(--ma-lilac)] motion-reduce:animate-none" aria-hidden /> : <Share2 className="size-4 text-[var(--ma-lilac)]" aria-hidden />}
+                <span className="flex flex-1 flex-col">
+                  <span className="text-[15px] font-semibold text-[var(--ma-text)]">Share my week to Story</span>
+                  <span className="text-[12px] text-[var(--ma-muted)]">Your streak and this week, as a picture</span>
+                </span>
+              </button>
+            )}
+            {(homeStatus === 'missed' || homeStatus === 'unknown') && (
+              <button
+                type="button"
+                onClick={() => app?.addToHomeScreen?.()}
+                className={cn(
+                  'flex w-full items-center gap-3 px-4 py-[15px] text-left transition-colors active:bg-[var(--ma-raised)] focus-visible:bg-[var(--ma-raised)] focus-visible:outline-none',
+                  canStory && 'border-t border-[var(--ma-divide)]',
+                )}
+              >
+                <SmartphoneNfc className="size-4 text-[var(--ma-lilac)]" aria-hidden />
+                <span className="flex flex-1 flex-col">
+                  <span className="text-[15px] font-semibold text-[var(--ma-text)]">Add to home screen</span>
+                  <span className="text-[12px] text-[var(--ma-muted)]">Open WriteReady in one tap, like an app</span>
+                </span>
+              </button>
+            )}
+          </div>
+        )}
         {accountBlock}
       </ProfileScreen>
     );
@@ -637,7 +737,7 @@ export function TelegramAppPage() {
       <main key={view} className={cn('mx-screen mx-auto w-full max-w-[480px] px-4', view === 'home' ? 'pt-[18px]' : 'pt-5', TAB_BAR_ROOM)}>
         {body}
       </main>
-      <TabBar active={view} mistakes={state.mistakes} onPick={pickTab} />
+      <TabBar active={view} mistakes={state.mistakes + (state.ownMistakes ?? 0)} onPick={pickTab} />
     </div>
   );
 }

@@ -6,6 +6,7 @@ import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { getStudent, initFirebase } from '../shared.js';
 import { db } from '../db.js';
 import { CodeError, sendCode, testerSignIn, verifyCode, type Deps } from '../emailCode.js';
+import { mailboxProblem } from '../emailDomain.js';
 import { codeEmailHtml } from '../codeEmailHtml.js';
 import { WELCOME_EMAIL_HTML, WELCOME_EMAIL_SUBJECT, WELCOME_EMAIL_TEXT } from '../welcomeEmailHtml.js';
 
@@ -151,6 +152,7 @@ function firestoreDeps(): Deps {
   return {
     now: () => Date.now(),
     send: sendWithResend,
+    mailbox: mailboxProblem,
     update: (collection, key, fn) =>
       store.runTransaction(async (tx) => {
         const ref = store.collection(collection).doc(key);

@@ -271,19 +271,6 @@ export const GROUPS: Group[] = [
     title: "Accounts and privacy",
     items: [
       {
-        q: "My learning centre gave me an account. How does that work?",
-        plain:
-          "Your centre bought places and chose a plan for its students, so you get that plan for as long as its contract runs. When the contract ends your account stays and goes back to the free weekly report until the centre renews. Centre staff can see your name, your login and how much you have practised, but not the essays you write.",
-        a: (
-          <>
-            Your centre bought places and chose a plan for its students, so you get that plan for as long as its contract
-            runs. When the contract ends your account stays and goes back to the free weekly report until the centre
-            renews. Centre staff can see your name, your login and how much you have practised, but not the essays you
-            write.
-          </>
-        ),
-      },
-      {
         q: "Is my writing used to train AI?",
         home: true,
         plain:
@@ -335,7 +322,7 @@ export const GROUPS: Group[] = [
   },
 ];
 
-/** Google reads this to show the questions directly in search results. */
+/** The FAQPage structured data the build puts into /faq's HTML (scripts/lib/publicPageContent.tsx). */
 export function faqJsonLd(): string {
   return JSON.stringify({
     "@context": "https://schema.org",

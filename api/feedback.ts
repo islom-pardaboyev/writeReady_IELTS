@@ -7,6 +7,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { initFirebase, currentDayKey, getUid, resolvePaidStatus } from './_lib/shared.js';
 import { archiveReport, pdfHistoryLimit } from './_lib/reportArchive.js';
 import { recordAiUsage } from './_lib/aiUsage.js';
+import { notifyReportReady, saveReportMistakes } from './_lib/miniAppExtras.js';
 import { MAX_SENTENCES, countSentences, nextRefundUsage } from './_lib/essayGuard.js';
 import { chargeIdOf, clearCharge, pendingChargeOf, poolRefundOf, refundFields, type CreditSource } from './_lib/charges.js';
 import { poolRefundWrites } from './_lib/centerPool.js';
@@ -330,7 +331,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const raw = JSON.stringify({ taskType, topic: lock.topic, wordCount, scores: lock.scores });
     startResponse(reportRef.id, tier, 'locked');
     res.end(raw);
-    await store(raw, lock.scores, lock.topic, []);
+    await Promise.all([
+      store(raw, lock.scores, lock.topic, []),
+      notifyReportReady(uid, { taskType, scores: lock.scores, tier, practiceAdded: 0 }),
+    ]);
     await keepCharge(uid, chargeId);
     return;
   }
@@ -465,9 +469,24 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     // lose reports at random. The PDF copy was saved after res.end(), and so
     // most full reports never got their "Download PDF". Side by side, they
     // hold the end of the stream back by a moment only.
+    // The Telegram side (./_lib/miniAppExtras.ts): a full report's corrected
+    // sentences go to the student's Mini App practice, then the bot tells a
+    // connected student the report is ready. Never throws, never blocks the save.
+    const telegram = async () => {
+      let practiceAdded = 0;
+      if (tier === 'full') {
+        try {
+          practiceAdded = await saveReportMistakes(uid, reportRef.id, report.json as Record<string, unknown>);
+        } catch (e) {
+          console.error('feedback: report_mistakes save failed:', e);
+        }
+      }
+      await notifyReportReady(uid, { taskType, scores: lock?.scores ?? report.scores, tier, practiceAdded });
+    };
     await Promise.all([
       store(clean, lock?.scores ?? report.scores, report.topic, report.issues),
       archive(),
+      telegram(),
     ]);
     await keepCharge(uid, chargeId);
     res.end();

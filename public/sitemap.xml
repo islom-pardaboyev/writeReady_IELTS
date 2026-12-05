@@ -11,9 +11,14 @@
     <priority>0.9</priority>
   </url>
   <url>
+    <loc>https://www.writeready.uz/band-calculator</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
     <loc>https://www.writeready.uz/pricing</loc>
     <changefreq>monthly</changefreq>
-    <priority>0.9</priority>
+    <priority>0.8</priority>
   </url>
   <url>
     <loc>https://www.writeready.uz/faq</loc>
@@ -24,6 +29,11 @@
     <loc>https://www.writeready.uz/results</loc>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://www.writeready.uz/sample-report</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.6</priority>
   </url>
   <url>
     <loc>https://www.writeready.uz/blog</loc>

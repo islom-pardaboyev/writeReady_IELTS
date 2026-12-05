@@ -12,6 +12,8 @@ export interface PageSeo {
   /** The page's own name. The site name follows it: " | WriteReady IELTS". */
   title: string;
   description: string;
+  /** A free tool people use on the page (the band calculator): described to search engines as a web app. */
+  tool?: boolean;
 }
 
 export const HOME_TITLE = 'WriteReady IELTS — AI Writing Coach for Uzbek Students';
@@ -32,9 +34,20 @@ export const PUBLIC_PAGES: PageSeo[] = [
   },
   { path: LEVEL_TEST_PATH, title: LEVEL_TEST_TITLE, description: LEVEL_TEST_DESCRIPTION },
   {
+    path: '/band-calculator',
+    tool: true,
+    title: 'IELTS Band Score Calculator',
+    description: 'Free IELTS band score calculator: enter Listening, Reading, Writing and Speaking bands or raw marks and see your overall band. IELTS umumiy balini hisoblang.',
+  },
+  {
     path: '/questions',
     title: 'Band 7+ IELTS Writing Sample Answers',
     description: 'Band 7+ IELTS Writing Task 1 and Task 2 sample answers with outlines, vocabulary in Uzbek and grammar notes. Read one, then write your own.',
+  },
+  {
+    path: '/sample-report',
+    title: 'Sample IELTS Writing Feedback Report',
+    description: 'See a full WriteReady feedback report on a sample IELTS Writing Task 2 essay: band scores for the four criteria, corrected sentences and vocabulary notes.',
   },
   {
     path: '/blog',
@@ -60,7 +73,7 @@ export const PUBLIC_PAGES: PageSeo[] = [
 
 /** Signed-in pages and the staff portals. Never listed by search engines. */
 const APP_PATHS = [
-  '/auth', '/dashboard', '/account', '/admin', '/center-admin', '/teacher-portal',
+  '/auth', '/welcome', '/dashboard', '/account', '/admin', '/center-admin', '/teacher-portal',
   '/writing/mock', '/writing/practice', '/writing/relax', '/writing/quick', '/writing/report-quick', '/writing/report-mock',
 ];
 

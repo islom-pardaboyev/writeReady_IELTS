@@ -19,7 +19,7 @@ import { createCipheriv, createDecipheriv, createHmac, hkdfSync, randomBytes, ti
  * then treated as missing, and the student's next request is marked afresh.
  */
 
-type Purpose = 'saved-report' | 'score-lock' | 'report-sig' | 'verification' | 'verification-code';
+type Purpose = 'saved-report' | 'score-lock' | 'report-sig' | 'verification' | 'verification-code' | 'story-card';
 
 function key(purpose: Purpose): Buffer {
   const secret = process.env.NONCE_SECRET;

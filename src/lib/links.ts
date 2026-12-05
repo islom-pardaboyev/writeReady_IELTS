@@ -8,3 +8,6 @@ export const TELEGRAM_BOT_URL = "https://t.me/writeready_student_bot";
 
 /** WriteReady Reports: questions from recent real exams, on its own site. */
 export const REPORTS_URL = "https://reports.writeready.uz";
+
+/** WriteReady on Instagram. */
+export const INSTAGRAM_URL = "https://www.instagram.com/writeready_ielts/";

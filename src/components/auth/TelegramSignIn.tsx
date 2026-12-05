@@ -4,6 +4,18 @@ import { Button } from '@/components/ui/Button';
 
 const WIDGET_URL = 'https://telegram.org/js/telegram-widget.js?22';
 
+/**
+ * The only address Telegram's login window accepts for this bot: the domain
+ * set in BotFather (/setdomain) is www.writeready.uz, where the site lives
+ * (writeready.uz redirects there). Anywhere else (localhost, Vercel previews)
+ * Telegram answers "Bot domain invalid", so the button is not shown there.
+ */
+const LOGIN_HOSTS = new Set(['www.writeready.uz']);
+const loginAllowedHere = () => typeof window !== 'undefined' && LOGIN_HOSTS.has(window.location.hostname);
+/** On the local dev server the button is still drawn, so the page looks as it does live; pressing it only explains. */
+const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
+const isLocal = () => typeof window !== 'undefined' && LOCAL_HOSTS.has(window.location.hostname);
+
 /** The bot id and Telegram's login script, fetched once per page load. */
 let preparing: Promise<number | null> | null = null;
 
@@ -33,13 +45,13 @@ function prepare(): Promise<number | null> {
 }
 
 /**
- * "Continue with Telegram" on the sign-in page, for a student whose site
- * account is already connected to their Telegram (the bot's /account →
- * Connect). Telegram's own window asks them to confirm, then the server
- * checks what Telegram signed (api/_lib/routes/tgApp.ts, action 'login').
+ * "Continue with Telegram" on both tabs of the sign-in page. Telegram's own
+ * window asks them to confirm, then the server checks what Telegram signed
+ * (api/_lib/routes/tgApp.ts, action 'login'): a Telegram account connected to
+ * a site account signs in to it, any other gets a new account, connected.
  *
  * Telegram only allows this on the domain set for the bot in BotFather
- * (/setdomain → writeready.uz), so it does not work on localhost.
+ * (LOGIN_HOSTS), so the button is hidden on localhost and previews.
  */
 export function TelegramSignIn({
   className,
@@ -54,17 +66,24 @@ export function TelegramSignIn({
   onError: (message: string) => void;
   onSignedIn: () => void;
 }) {
-  const [botId, setBotId] = useState<number | null>(null);
+  // undefined while it loads: the button is shown but waits, so the Google
+  // button under it does not jump down when this one turns up.
+  const [botId, setBotId] = useState<number | null | undefined>(() => (loginAllowedHere() ? undefined : null));
 
   // Ready before the click: a window opened after waiting on the network is
   // blocked as a pop-up by most browsers.
   useEffect(() => {
+    if (!loginAllowedHere()) return;
     let live = true;
     void prepare().then((id) => { if (live) setBotId(id); });
     return () => { live = false; };
   }, []);
 
   const start = () => {
+    if (isLocal()) {
+      onError('Telegram sign-in works only on www.writeready.uz, not on localhost.');
+      return;
+    }
     const login = window.Telegram?.Login;
     if (!login || !botId) {
       onError('Telegram sign-in is not available right now. Please use another way.');
@@ -93,10 +112,10 @@ export function TelegramSignIn({
   };
 
   // Not set up (no bot token on the server, or Telegram's script blocked): no button at all.
-  if (!botId) return null;
+  if (botId === null && !isLocal()) return null;
 
   return (
-    <Button type="button" variant="outline" onClick={start} disabled={disabled} className={className}>
+    <Button type="button" variant="outline" onClick={start} disabled={disabled || (botId === undefined && !isLocal())} className={className}>
       <TelegramIcon />
       Continue with Telegram
     </Button>

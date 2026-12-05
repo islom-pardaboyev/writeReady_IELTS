@@ -19,6 +19,7 @@ import { db } from './config';
 import { customAnalysesOf, effectivePlan, monthlyLimitOf } from '../lib/plans';
 import { nextRenewal, planCycle, usedThisCycle } from '@shared/planCycle';
 import type { UsageRecord, UserProfile } from '../types';
+import { readGoal } from '../lib/studyGoal';
 
 function toDate(val: unknown): Date {
   if (val instanceof Timestamp) return val.toDate();
@@ -65,6 +66,7 @@ export async function getUserProfile(uid: string): Promise<UserProfile | null> {
     studentLogin: typeof d.studentLogin === 'string' ? d.studentLogin : undefined,
     photoVersion: typeof d.photoVersion === 'number' ? d.photoVersion : undefined,
     promoDiscount: readDiscount(d.promoDiscount) ?? undefined,
+    goal: readGoal(d.goal),
     usage: usageOf(uid, d),
   };
 }

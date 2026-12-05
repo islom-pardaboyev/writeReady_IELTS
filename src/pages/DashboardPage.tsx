@@ -3,6 +3,7 @@ import { useNavigate, Link, Navigate } from 'react-router';
 import { Plus, Sparkles } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import { useUsage } from '../hooks/useUsage';
+import { daysToExam, targetBandValue } from '../lib/studyGoal';
 import { AppShell } from '../components/layout/AppShell';
 import { Skeleton } from '../components/ui/Skeleton';
 import { countFeedbackReports, getActivityDays, getProgressReports, type FeedbackReport } from '../firebase/firestore';
@@ -152,8 +153,13 @@ export function DashboardPage() {
   const firstName = user ? profileName(user, profile).split(' ')[0] : '';
   const band = stats?.currentBand ?? null;
   const next = band === null ? null : nextHalfBand(band);
-  // The site keeps no target band yet, so the mark is the next half band.
-  const target = next ? { band: next.next, label: 'Next band' } : null;
+  // The band the student said they need (/welcome); without one, the next half band.
+  const goalBand = profile?.goal?.band ?? null;
+  const target = goalBand
+    ? { band: targetBandValue(goalBand), label: 'Your target' }
+    : next ? { band: next.next, label: 'Next band' } : null;
+  const toTarget = goalBand && band !== null ? targetBandValue(goalBand) - band : null;
+  const examIn = daysToExam(profile?.goal?.examDate ?? null);
 
   return (
     <AppShell>
@@ -175,11 +181,17 @@ export function DashboardPage() {
               ) : (
                 <p className="m-0 mt-[6px] text-[15px] text-ds-muted">
                   {band === null ? (
-                    'Write your first essay to get a band estimate.'
+                    goalBand ? `Write your first essay to see how far you are from band ${goalBand}. ` : 'Write your first essay to get a band estimate. '
+                  ) : goalBand && toTarget !== null ? (
+                    toTarget > 0
+                      ? <>You're <b className="font-bold text-ds-ink">{oneDecimal(toTarget)}</b> away from your target, band {goalBand}. </>
+                      : <>You're at your target, band {goalBand}. </>
                   ) : next ? (
                     <>You're <b className="font-bold text-ds-ink">{oneDecimal(next.toGo)}</b> away from band {oneDecimal(next.next)}. </>
                   ) : 'You are at band 9, the top of the scale. '}
-                  {band !== null && (stats?.wroteToday ? 'You have written today.' : 'One essay today keeps your week on track.')}
+                  {examIn !== null ? (
+                    examIn === 0 ? 'Your exam is today. Good luck!' : <>Your exam is in <b className="font-bold text-ds-ink">{examIn}</b> {examIn === 1 ? 'day' : 'days'}.</>
+                  ) : band !== null && (stats?.wroteToday ? 'You have written today.' : 'One essay today keeps your week on track.')}
                 </p>
               )}
             </div>

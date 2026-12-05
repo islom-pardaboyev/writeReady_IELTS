@@ -34,7 +34,7 @@ export function AuthAside() {
             </span>
           </p>
           <p className="mt-[clamp(0.75rem,2.4dvh,1.25rem)] max-w-[40ch] text-base leading-relaxed text-white/85">
-            An estimated band for your Task 1 or Task 2 answer, with a note on every sentence.
+            Stop guessing why your band won’t move. See which criterion holds it down, and fix that before exam day.
           </p>
           <ReportSample className="mt-[clamp(1rem,3.5dvh,2rem)] [@media(max-height:600px)]:hidden" captionClassName="text-white/80" />
         </div>

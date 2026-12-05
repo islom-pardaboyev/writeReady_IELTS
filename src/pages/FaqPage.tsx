@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { Link } from "react-router";
 import { Layout } from "@/components/layout/Layout";
 import { FaqAccordion, FaqAnswerStyles } from "@/components/ui/FaqAccordion";
-import { GROUPS, faqJsonLd } from "@/lib/faq";
+import { GROUPS } from "@/lib/faq";
 import { LEGAL, TELEGRAM_CONTACT_URL } from "@/lib/legal";
 
 export function FaqPage() {
@@ -12,8 +12,7 @@ export function FaqPage() {
 
   return (
     <Layout>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: faqJsonLd() }} />
-
+      {/* The FAQPage structured data is in the page's own HTML (scripts/lib/publicPageContent.tsx), once. */}
       <div className="mx-auto w-full max-w-[760px] px-6 py-12">
         <header>
           <h1 className="m-0 font-display text-[clamp(2.25rem,5vw,3.5rem)] font-extrabold leading-[1.05] tracking-[-0.035em] text-balance text-[var(--text-primary)]">

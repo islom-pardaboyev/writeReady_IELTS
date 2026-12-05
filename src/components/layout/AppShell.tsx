@@ -29,7 +29,7 @@ function MinimalTopBar() {
   };
 
   return (
-    <header className="sticky top-0 z-30 flex items-center justify-between h-14 px-4 sm:px-6 border-b border-[var(--border-color)] bg-[var(--bg-card)]/90 backdrop-blur-md">
+    <header className="liquid-glass liquid-glass-bar sticky top-0 z-30 flex items-center justify-between h-14 px-4 sm:px-6">
       <Link to="/dashboard" className="flex items-center gap-2 no-underline min-w-0">
         <img src={Logo} width={28} height={28} alt="" className="shrink-0" />
         <span className="font-bold text-sm text-[var(--text-primary)] truncate hidden sm:inline">
@@ -76,7 +76,7 @@ export function AppShell({ children, minimal = false, topBar }: AppShellProps) {
             inside (this top bar, the My Account card) scroll away. Clip still
             stops wide content from scrolling the page sideways. */}
         <SidebarInset className="overflow-x-clip overflow-y-visible">
-          <div className="md:hidden sticky top-0 z-20 flex items-center gap-2 px-3 py-2 bg-ds-surface/95 backdrop-blur-[8px] border-b border-ds-border">
+          <div className="liquid-glass liquid-glass-bar md:hidden sticky top-0 z-20 flex items-center gap-2 px-3 py-2 [--lg-tint:var(--ds-surface)]">
             <SidebarTrigger className="text-ds-ink-2 dark:text-ds-ink-2 hover:bg-ds-nav-hover dark:hover:bg-ds-nav-hover" />
             <Link to="/dashboard" className="flex items-center gap-2 no-underline">
               <img src={Logo} width={24} height={24} alt="" className="rounded-[7px]" />

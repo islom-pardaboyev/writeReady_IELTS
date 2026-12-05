@@ -1,3 +1,4 @@
+import type { StudyGoal } from '../lib/studyGoal';
 export type Plan = 'free' | 'basic' | 'standard' | 'premium' | 'custom' | 'forever';
 
 export interface UserProfile {
@@ -19,6 +20,8 @@ export interface UserProfile {
   photoVersion?: number;
   /** A promo code's discount, waiting for their next card payment (api/_lib/promo.ts). */
   promoDiscount?: { code: string; percent: number; at: number };
+  /** The band they need and their exam date, from the welcome steps (src/lib/studyGoal.ts). */
+  goal?: StudyGoal;
   /** This plan month's AI reports, worked out from the same read (src/hooks/useUsage.ts). */
   usage: UsageRecord;
 }

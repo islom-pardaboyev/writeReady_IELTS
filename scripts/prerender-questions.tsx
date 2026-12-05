@@ -5,8 +5,10 @@
  *   dist/questions/<task>/<slug>/index.html         one page per question
  *   dist/question-data/...json                      the same data, for the app
  *   dist/question-images/<slug>.jpg                 each Task 1 chart, public for good
- *   dist/sitemap.xml                                public/sitemap.xml + every question
+ *   dist/blog/<slug>/index.html                     one page per published blog post
+ *   dist/sitemap.xml                                public/sitemap.xml + every question and post
  *   dist/404.html                                   the app, for a question page that does not exist
+ *   dist/index.html                                 the home page in words, for readers that run no scripts
  *
  * It reads the published samples with the Admin SDK (FIREBASE_PROJECT_ID,
  * FIREBASE_CLIENT_EMAIL, FIREBASE_PRIVATE_KEY, which Vercel also gives the
@@ -22,7 +24,8 @@
 import { mkdir, readFile, writeFile } from 'fs/promises';
 import { dirname, join } from 'path';
 import { Timestamp } from 'firebase-admin/firestore';
-import { buildPages, levelTestFile, notFoundHtml, renderSite, sitemapXml, staticPageFile, type BuiltSite, type RawQuestion, type RawSample } from './lib/questionSite';
+import { blogPostFile, buildPages, homeFile, levelTestFile, notFoundHtml, renderSite, sitemapXml, staticPageFile, type BuiltSite, type RawPost, type RawQuestion, type RawSample } from './lib/questionSite';
+import { homeSummary, pageExtras } from './lib/publicPageContent';
 import { PUBLIC_PAGES } from '../src/lib/pageSeo';
 import type { QuestionTask } from '../src/lib/questionData';
 
@@ -32,6 +35,36 @@ const production = process.env.VERCEL_ENV === 'production';
 const asDate = (v: unknown): Date | null =>
   v instanceof Timestamp ? v.toDate() : v instanceof Date ? v : typeof v === 'number' ? new Date(v) : null;
 const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string' && x.trim() !== '') : []);
+
+/** Published blog posts with a slug, newest first. A post the build cannot read is left to the app. */
+async function loadPosts(): Promise<RawPost[]> {
+  const { initFirebase } = await import('../api/_lib/shared.js');
+  const { getFirestore } = await import('firebase-admin/firestore');
+  initFirebase();
+  const snap = await getFirestore().collection('blogPosts').where('status', '==', 'published').get();
+  const text = (v: unknown) => (typeof v === 'string' ? v : '');
+  const iso = (v: unknown) => (v instanceof Timestamp ? v.toDate().toISOString() : null);
+  return snap.docs
+    .map((d): RawPost => {
+      const p = d.data();
+      const seo = (p.seo && typeof p.seo === 'object' ? p.seo : {}) as Record<string, unknown>;
+      return {
+        slug: text(p.slug),
+        title: text(p.title),
+        excerpt: text(p.excerpt),
+        content: text(p.content),
+        metaTitle: text(seo.metaTitle),
+        metaDescription: text(seo.metaDescription),
+        featuredImage: text(p.featuredImage),
+        category: text(p.category),
+        author: text(p.author),
+        publishedAt: iso(p.publishedAt),
+        updatedAt: iso(p.updatedAt),
+      };
+    })
+    .filter((p) => /^[a-z0-9][a-z0-9-]{0,120}$/.test(p.slug) && p.title.trim())
+    .sort((a, b) => (b.publishedAt ?? '').localeCompare(a.publishedAt ?? ''));
+}
 
 async function load(): Promise<{ questions: RawQuestion[]; samples: RawSample[] }> {
   const { initFirebase } = await import('../api/_lib/shared.js');
@@ -114,6 +147,7 @@ async function main(): Promise<void> {
   const staticSitemap = await readFile('public/sitemap.xml', 'utf8');
 
   let site: BuiltSite;
+  let posts: RawPost[] = [];
   const haveCredentials = !!(process.env.FIREBASE_PROJECT_ID && process.env.FIREBASE_CLIENT_EMAIL && process.env.FIREBASE_PRIVATE_KEY);
   if (process.env.QUESTIONS_PRERENDER === 'skip' || !haveCredentials) {
     if (production && process.env.QUESTIONS_PRERENDER !== 'skip') {
@@ -125,6 +159,11 @@ async function main(): Promise<void> {
     const { questions, samples } = await load();
     site = buildPages(questions, samples);
     for (const w of site.warnings) console.warn(`prerender: ${w}`);
+    // A blog that cannot be read costs its pages and sitemap entries, never the deploy: the app still shows every post.
+    posts = await loadPosts().catch((e) => {
+      console.warn('prerender: blog posts could not be read, so they are left out of the sitemap:', e);
+      return [];
+    });
   }
 
   // The home page is dist/index.html itself; /questions and /level-test have their own builders above.
@@ -132,12 +171,16 @@ async function main(): Promise<void> {
   const files = [
     ...renderSite(template, site),
     levelTestFile(template),
-    ...otherPages.map((page) => staticPageFile(template, page)),
+    ...otherPages.map((page) => staticPageFile(template, page, pageExtras(page.path, posts))),
+    ...posts.map((post) => blogPostFile(template, post)),
   ];
   for (const f of files) await write(f.path, f.content);
-  await write('sitemap.xml', sitemapXml(staticSitemap, site));
+  await write('sitemap.xml', sitemapXml(staticSitemap, site, posts));
   await write('404.html', notFoundHtml(template));
-  console.log(`prerender: ${site.pages.length} question pages, ${site.images.length} chart images, sitemap with ${site.pages.length + 1} new entries`);
+  // Last: every other page above was built from the plain index.html.
+  const home = homeFile(template, homeSummary());
+  await write(home.path, home.content);
+  console.log(`prerender: ${site.pages.length} question pages, ${posts.length} blog posts, ${site.images.length} chart images, sitemap with ${site.pages.length + posts.length + 1} new entries`);
 }
 
 main().then(

@@ -23,6 +23,7 @@ type TitleFor = string | ((query: URLSearchParams) => string);
 
 const ROUTE_TITLES: [RegExp, TitleFor][] = [
   [/^\/auth$/, (q) => (q.get('mode') === 'signup' ? 'Create your account' : q.get('mode') === 'student' ? 'Learning centre sign-in' : 'Sign in')],
+  [/^\/welcome$/, 'Your goal'],
   [/^\/dashboard$/, 'Dashboard'],
   [/^\/feedback\/[^/]+$/, 'Feedback report'],
   [/^\/tg\/[^/]+$/, 'Opening your essay'],
@@ -32,6 +33,7 @@ const ROUTE_TITLES: [RegExp, TitleFor][] = [
   [/^\/pricing$/, 'Pricing'],
   [/^\/account$/, 'My Account'],
   [/^\/support$/, 'Help & support'],
+  [/^\/support-the-project$/, 'Support the project'],
   [/^\/writing\/mock$/, 'Mock Exam'],
   [/^\/writing\/practice$/, 'Practice Mode'],
   [/^\/writing\/relax$/, 'Relax Mode'],

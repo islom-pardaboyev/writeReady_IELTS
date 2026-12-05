@@ -17,6 +17,7 @@ export type AdminSection =
   | "teachers"
   | "usage"
   | "revenue"
+  | "supporters"
   | "log"
   | "settings";
 
