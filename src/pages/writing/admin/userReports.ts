@@ -17,6 +17,8 @@ export interface UserReport {
   questionKey?: string;
   mode?: string;
   words?: number;
+  /** 'bot' for a report written in the Telegram bot; absent for the site. */
+  channel?: "bot";
 }
 
 const REPORT_MODES = ["mock", "practice", "quickwrite", "relax"];
@@ -33,6 +35,7 @@ export function toUserReport(id: string, data: Record<string, any>): UserReport 
   if (typeof data.mode === "string" && REPORT_MODES.includes(data.mode)) report.mode = data.mode;
   if (typeof data.questionKey === "string" && data.questionKey) report.questionKey = data.questionKey;
   if (typeof data.words === "number") report.words = data.words;
+  if (data.channel === "bot") report.channel = "bot";
   return report;
 }
 
