@@ -5,11 +5,13 @@ export interface PilotReport {
   createdAt: Date | null;
   taskType: string;
   topic: string;
+  /** The question the report was written on; reports from before it was stored have none. */
+  questionKey?: string;
   mode?: string;
   words?: number;
 }
 
-export type SignalKind = "first-report" | "silent" | "week" | "questions-due" | "band-due" | "ended" | "paused";
+export type SignalKind = "first-report" | "silent" | "week" | "last-week" | "questions-due" | "band-due" | "ended" | "paused";
 
 export interface Signal {
   kind: SignalKind;
@@ -34,6 +36,9 @@ const WINDOW_DAYS = 7;
 const FIRST_REPORT_DAYS = 2;
 const SILENT_DAYS = 7;
 const WEEK_TARGET = 2;
+
+/** One question, by its key; older reports without a key fall back to the topic label. */
+const questionOf = (r: PilotReport) => r.questionKey || (r.topic || "").trim().toLowerCase();
 
 /** Mock, Practice and Quick only; Task 2 at least 250 words, Task 1 at least 150. */
 export function isCounted(r: PilotReport): boolean {
@@ -81,7 +86,7 @@ export function pilotStatus(pilot: Pilot, reports: PilotReport[], now: Date): Pi
 
   const dated = (reports || [])
     .map((r) => ({ r, day: dayOfDate(r.createdAt) }))
-    .filter((x): x is { r: PilotReport; day: number } => x.day !== null);
+    .filter((x): x is { r: PilotReport; day: number } => x.day !== null && (start === null || x.day >= start));
   const counted = dated.filter((x) => isCounted(x.r));
 
   const last = counted.reduce<number | null>((a, x) => (a === null || x.day > a ? x.day : a), null);
@@ -93,14 +98,25 @@ export function pilotStatus(pilot: Pilot, reports: PilotReport[], now: Date): Pi
     winStart = start + Math.max(0, Math.floor((today - start) / WINDOW_DAYS)) * WINDOW_DAYS;
     const winEnd = winStart + WINDOW_DAYS;
     const inWin = dated.filter((x) => x.day >= winStart! && x.day < winEnd);
-    status.weekCounted = new Set(
-      inWin.filter((x) => isCounted(x.r)).map((x) => (x.r.topic || "").trim().toLowerCase()),
-    ).size;
+    status.weekCounted = new Set(inWin.filter((x) => isCounted(x.r)).map((x) => questionOf(x.r))).size;
     status.relaxThisWeek = inWin.filter((x) => x.r.mode === "relax").length;
   }
 
+  // The exam signals matter after the pilot ends too: the questions and the
+  // band are still owed.
+  const examSignals = () => {
+    if (exam === null) return;
+    if (!pilot.questionsSent && today >= exam + 2) {
+      status.signals.push({ kind: "questions-due", tone: "warn", text: "Exam passed, questions not sent" });
+    }
+    if (!pilot.bandSent && today >= exam + 3) {
+      status.signals.push({ kind: "band-due", tone: "warn", text: "Exam passed, Writing band not sent" });
+    }
+  };
+
   if (end !== null && today > end) {
     status.signals.push({ kind: "ended", tone: "info", text: "Pilot ended" });
+    examSignals();
     return status;
   }
 
@@ -124,14 +140,7 @@ export function pilotStatus(pilot: Pilot, reports: PilotReport[], now: Date): Pi
     }
   }
 
-  if (exam !== null) {
-    if (!pilot.questionsSent && today >= exam + 2) {
-      status.signals.push({ kind: "questions-due", tone: "warn", text: "Exam passed, questions not sent" });
-    }
-    if (!pilot.bandSent && today >= exam + 3) {
-      status.signals.push({ kind: "band-due", tone: "warn", text: "Exam passed, Writing band not sent" });
-    }
-  }
+  examSignals();
 
   if (!paused && winStart !== null && status.weekCounted < WEEK_TARGET) {
     const daysAfterToday = winStart + WINDOW_DAYS - 1 - today;
@@ -142,6 +151,20 @@ export function pilotStatus(pilot: Pilot, reports: PilotReport[], now: Date): Pi
         tone: "warn",
         text: `This week ${status.weekCounted} of ${WEEK_TARGET}${relax}`,
       });
+    }
+  }
+
+  // A missed week is not forgotten when its window ends: look back one full window.
+  if (!paused && start !== null && winStart !== null) {
+    const prevStart = winStart - WINDOW_DAYS;
+    const pausedThen = pausedUntil !== null && pausedUntil >= prevStart;
+    if (prevStart >= start && !pausedThen) {
+      const prev = new Set(
+        dated.filter((x) => x.day >= prevStart && x.day < winStart! && isCounted(x.r)).map((x) => questionOf(x.r)),
+      ).size;
+      if (prev < WEEK_TARGET) {
+        status.signals.push({ kind: "last-week", tone: "warn", text: `Last week ${prev} of ${WEEK_TARGET}` });
+      }
     }
   }
 

@@ -102,6 +102,7 @@ export function PilotBlock({ user, busy, onSave }: { user: UserRow; busy: boolea
         <div className="flex flex-col gap-1.5">
           <label htmlFor="pilot-note" className="text-sm font-medium text-[var(--text-primary)]">Note</label>
           <Input id="pilot-note" name="pilot-note" autoComplete="off" value={draft.note} disabled={busy} onChange={(e) => set({ note: e.target.value })} />
+          <p className="text-xs text-[var(--ad-faint)]">The student can see this note on their own account data.</p>
         </div>
         <div className="flex flex-wrap gap-x-6 gap-y-2">
           {check("pilot-questions", "Questions received", draft.questionsSent, (v) => set({ questionsSent: v }))}

@@ -645,6 +645,7 @@ export async function storeReport(r: {
     uid: r.uid,
     taskType: r.taskType,
     topic: r.topic,
+    questionKey: r.keys.questionKey,
     scores: r.scores,
     // Which allowance paid for it, so the admin can tell a bonus report
     // from a plan report and from the free one.

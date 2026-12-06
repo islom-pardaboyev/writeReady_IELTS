@@ -13,6 +13,8 @@ export interface UserReport {
   taskType: string;
   band: number | null;
   topic: string;
+  /** The question the report was written on; absent on older reports. */
+  questionKey?: string;
   mode?: string;
   words?: number;
 }
@@ -29,6 +31,7 @@ export function toUserReport(id: string, data: Record<string, any>): UserReport 
     topic: typeof data.topic === "string" ? data.topic : "",
   };
   if (typeof data.mode === "string" && REPORT_MODES.includes(data.mode)) report.mode = data.mode;
+  if (typeof data.questionKey === "string" && data.questionKey) report.questionKey = data.questionKey;
   if (typeof data.words === "number") report.words = data.words;
   return report;
 }

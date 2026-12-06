@@ -1,8 +1,6 @@
 import type { Dispatch, SetStateAction } from "react";
 import type { Pilot } from "./pilot";
 
-export type { Pilot };
-
 export type AdminSection =
   | "home"
   | "task1"
