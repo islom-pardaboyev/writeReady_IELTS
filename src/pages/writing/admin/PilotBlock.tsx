@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/input";
 import { Notice, Switch } from "@/components/staff/parts";
 import { DetailSection } from "@/components/staff/ListDetail";
+import { pilotContractText } from "./pilotContract";
 import type { Pilot } from "./pilot";
 import type { UserRow } from "./types";
 
@@ -48,7 +49,9 @@ const EMPTY: Pilot = { active: false, startedAt: "", endsAt: "", examDate: "", p
 export function PilotBlock({ user, busy, onSave }: { user: UserRow; busy: boolean; onSave: (next: Pilot) => Promise<void> }) {
   const [draft, setDraft] = useState<Pilot>(user.pilot ?? EMPTY);
   const [problem, setProblem] = useState("");
-  const set = (patch: Partial<Pilot>) => { setDraft((d) => ({ ...d, ...patch })); setProblem(""); };
+  const [contract, setContract] = useState("");
+  const [copied, setCopied] = useState(false);
+  const set = (patch: Partial<Pilot>) => { setDraft((d) => ({ ...d, ...patch })); setProblem(""); setContract(""); };
 
   const toggle = (on: boolean) => {
     // First time on: the standard two months from today.
@@ -60,6 +63,28 @@ export function PilotBlock({ user, busy, onSave }: { user: UserRow; busy: boolea
     const p = problemOf(draft);
     setProblem(p);
     if (!p) void onSave(draft);
+  };
+
+  // The message for this student, from what is on screen (saved or not).
+  // It needs both dates, whatever the Pilot switch says.
+  const makeContract = () => {
+    if (!validKey(draft.startedAt) || !validKey(draft.endsAt) || draft.endsAt < draft.startedAt) {
+      setProblem("Fill Started and Ends with real dates first.");
+      return;
+    }
+    const p = problemOf(draft);
+    setProblem(p);
+    if (!p) { setContract(pilotContractText(draft)); setCopied(false); }
+  };
+
+  const copyContract = async () => {
+    try {
+      await navigator.clipboard.writeText(contract);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1800);
+    } catch {
+      // Clipboard blocked: the text is on screen to copy by hand.
+    }
   };
 
   const dateField = (id: string, label: string, value: string, onChange: (v: string) => void, required: boolean) => (
@@ -109,9 +134,25 @@ export function PilotBlock({ user, busy, onSave }: { user: UserRow; busy: boolea
           {check("pilot-band", "Band received", draft.bandSent, (v) => set({ bandSent: v }))}
         </div>
         {problem && <Notice tone="error">{problem}</Notice>}
-        <div>
+        <div className="flex flex-wrap gap-2">
           <Button type="submit" variant="outline" loading={busy}>Save pilot</Button>
+          <Button type="button" variant="outline" disabled={busy} onClick={makeContract}>Generate contract</Button>
         </div>
+        {contract && (
+          <div className="flex flex-col gap-2">
+            <label htmlFor="pilot-contract" className="text-sm font-medium text-[var(--text-primary)]">Contract message</label>
+            <textarea
+              id="pilot-contract"
+              readOnly
+              value={contract}
+              rows={14}
+              className="w-full resize-y rounded-lg border border-[var(--border-strong)] bg-transparent p-3 text-[13.5px] leading-relaxed text-[var(--text-primary)]"
+            />
+            <div>
+              <Button type="button" variant="outline" onClick={copyContract}>{copied ? "Copied" : "Copy message"}</Button>
+            </div>
+          </div>
+        )}
       </form>
     </DetailSection>
   );
