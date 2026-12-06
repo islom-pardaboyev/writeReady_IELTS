@@ -43,6 +43,8 @@ export function AdminHome({
   task1Count,
   task2Count,
   failed,
+  pilotActive,
+  pilotAttention,
   go,
   refresh,
   registerRefresh,
@@ -53,6 +55,10 @@ export function AdminHome({
   task1Count: number | null;
   task2Count: number | null;
   failed: { users: boolean; prompts: boolean };
+  /** Active pilot users, from the users list. */
+  pilotActive: number;
+  /** How many of them need attention; "loading" or "failed" while their reports are not there. */
+  pilotAttention: number | "loading" | "failed";
   go: (section: AdminSection, extra?: Omit<Intent, "section">) => void;
   refresh: () => void;
   registerRefresh: RegisterRefresh;
@@ -174,6 +180,12 @@ export function AdminHome({
             value: failed.prompts || task1Count === null || task2Count === null ? "…" : task1Count + task2Count,
             hint: failed.prompts ? "Not loaded" : task1Count === null || task2Count === null ? undefined : `${task1Count} Task 1 · ${task2Count} Task 2`,
             onClick: () => go("task1"),
+          },
+          {
+            label: "Pilot users",
+            value: usersLoading && !users.length ? "…" : dash(pilotActive),
+            hint: usersNote ?? (pilotActive === 0 ? "none yet" : pilotAttention === "failed" ? "Not loaded" : pilotAttention === "loading" ? undefined : pilotAttention > 0 ? `${pilotAttention} need attention` : "all on track"),
+            onClick: () => go("pilot"),
           },
         ]}
       />

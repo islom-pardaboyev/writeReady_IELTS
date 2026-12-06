@@ -501,6 +501,7 @@ export function FeedbackPage() {
           questionText: question,
           taskType,
           preCheckToken,
+          mode: reportData.mode,
           chartImage: chart || undefined,
           // Lets the dashboard's PDF of this report fetch the same chart later.
           chartId: taskKey === 'task1' ? reportData.task1?.id || undefined : undefined,

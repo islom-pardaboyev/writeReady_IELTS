@@ -1,4 +1,5 @@
 import type { Dispatch, SetStateAction } from "react";
+import type { Pilot } from "./pilot";
 
 export type AdminSection =
   | "home"
@@ -11,6 +12,7 @@ export type AdminSection =
   | "samples"
   | "vocabulary"
   | "users"
+  | "pilot"
   | "promo"
   | "leaderboard"
   | "centers"
@@ -61,6 +63,8 @@ export interface UserRow {
   freeUsage?: { at?: number };
   /** A discount from a promo code, waiting for their next payment (api/_lib/promo.ts). */
   promoDiscount?: { code: string; percent: number; at: number };
+  /** A pilot contract, when this student has one (admin/pilot.ts). */
+  pilot?: Pilot;
 }
 
 

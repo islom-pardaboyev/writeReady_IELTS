@@ -3,6 +3,7 @@ import { collection, getDocs, query, where } from "firebase/firestore";
 import { adminDb as db } from "@/firebase/adminConfig";
 import { toHalfBand } from "@shared/bandScore";
 import { isTask1 } from "@/lib/dashboardStats";
+import { MODE_LABEL } from "./pilotUi";
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/badge";
 import { Notice } from "@/components/staff/parts";
@@ -132,8 +133,8 @@ export function UserHistory({ uid, reports }: { uid: string; reports: UserReport
               {(allEssays ? essays : essays.slice(0, SHOWN)).map((r) => (
                 <Row
                   key={r.id}
-                  left={isTask1(r.taskType) ? "Task 1" : "Task 2"}
-                  sub={when(r.createdAt)}
+                  left={[isTask1(r.taskType) ? "Task 1" : "Task 2", r.channel === "bot" ? "Telegram bot" : r.mode ? MODE_LABEL[r.mode] ?? "—" : "—", ...(typeof r.words === "number" ? [`${r.words} words`] : [])].join(" · ")}
+                  sub={`${when(r.createdAt)}${r.mode === "relax" ? " · Relax, not counted" : r.channel === "bot" ? " · Telegram bot, not counted" : ""}`}
                   right={<span className="font-mono text-sm font-semibold tabular-nums text-[var(--text-primary)]">{r.band === null ? "–" : toHalfBand(r.band).toFixed(1)}</span>}
                 />
               ))}

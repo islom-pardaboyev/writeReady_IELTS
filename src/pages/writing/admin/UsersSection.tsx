@@ -19,13 +19,17 @@ import { StudentBands } from "./StudentBands";
 import { UserHistory } from "./UserHistory";
 import { DirectMessageForm } from "./DirectMessage";
 import { useUserReports } from "./userReports";
+import { PilotBlock } from "./PilotBlock";
+import { PilotRowSignals, PilotRowSkeleton } from "./PilotRowSignals";
+import { usePilotReports } from "./usePilotReports";
+import { pilotSummary, type Pilot } from "./pilot";
 import { logAdminAction, type AdminLogInput } from "./adminLog";
 import { csvName, downloadCsv, toCsv } from "./csv";
 import { PLANS, formatDate, isExpiredPaid, isPaying, joinedToday, lastActiveLabel, localDayKey, planBadge, planLabel, planOf, planStatus, uzs, type PlanId } from "./format";
 import type { SectionProps, SetState, UserRow } from "./types";
 import { NumberInput } from "@/components/ui/number-input";
 
-type Filter = "all" | "today" | "paying" | "custom" | "expired";
+type Filter = "all" | "today" | "paying" | "custom" | "expired" | "pilot";
 
 const DEFAULT_CUSTOM_ANALYSES = 10;
 
@@ -130,6 +134,7 @@ export function UsersSection({
     paying: users.filter(isPaying).length,
     custom: users.filter((u) => planOf(u) === "custom").length,
     expired: users.filter(isExpiredPaid).length,
+    pilot: users.filter((u) => u.pilot?.active === true).length,
   }), [users]);
 
   const filtered = useMemo(() => {
@@ -140,12 +145,17 @@ export function UsersSection({
         : filter === "paying" ? isPaying(u)
         : filter === "custom" ? planOf(u) === "custom"
         : filter === "expired" ? isExpiredPaid(u)
+        : filter === "pilot" ? u.pilot?.active === true
         : true)
       .filter((u) => !q || u.email.toLowerCase().includes(q))
       // Most recently active first, so the people using the site right now
       // are at the top; join date breaks ties and orders those never seen.
       .sort((a, b) => (b.lastActiveAt ?? "").localeCompare(a.lastActiveAt ?? "") || (b.createdAt ?? "").localeCompare(a.createdAt ?? ""));
   }, [users, filter, search]);
+
+  // Row signals read each pilot user's reports, only while the Pilot filter is on.
+  const pilotReports = usePilotReports(filter === "pilot" ? filtered.map((u) => u.id) : []);
+  const pilotNow = new Date();
 
   const selected = users.find((u) => u.id === selectedId) ?? null;
   // Read once and shared by the average band and the history below it.
@@ -189,6 +199,15 @@ export function UsersSection({
     }
     setBusy(false);
   };
+
+  const savePilot = (user: UserRow, pilot: Pilot) =>
+    save(async () => {
+      await updateDoc(doc(db, "users", user.id), { pilot });
+      const summary = pilotSummary(user.pilot, pilot);
+      patchUser(user.id, { pilot });
+      const warn = await log(user, { kind: "pilot_change", summary });
+      return `Pilot saved. ${summary}.${warn}`;
+    }, "Could not save the pilot. Try again.");
 
   // `analyses` is the Customizable plan's number; other plans ignore it.
   const changePlan = (user: UserRow, type: PlanId, analyses: number) =>
@@ -381,6 +400,7 @@ export function UsersSection({
               { id: "paying", label: "Paying", count: counts.paying },
               { id: "custom", label: "Customizable", count: counts.custom },
               { id: "expired", label: "Expired", count: counts.expired },
+              { id: "pilot", label: "Pilot", count: counts.pilot },
             ]}
           />
         </>
@@ -412,6 +432,10 @@ export function UsersSection({
                   {(u.bonusAnalyses ?? 0) > 0 && <> · <span className="tabular-nums">{u.bonusAnalyses} bonus</span></>}
                 </p>
                 <p className="mt-0.5 truncate text-xs text-[var(--text-secondary)]">{lastActiveLabel(u)}</p>
+                {filter === "pilot" && u.pilot && (
+                  pilotReports.status === "loading" ? <PilotRowSkeleton />
+                  : <PilotRowSignals pilot={u.pilot} reports={pilotReports.byUid[u.id] ?? null} now={pilotNow} />
+                )}
               </div>
             </ListRow>
           ))}
@@ -681,6 +705,8 @@ export function UsersSection({
             ]}
           />
         </DetailSection>
+
+        <PilotBlock key={selected.id} user={selected} busy={busy} onSave={(p) => savePilot(selected, p)} />
 
         <DetailSection title="Telegram message" description="Write to them from the WriteReady bot. It reaches them only if they connected Telegram to this account.">
           <DirectMessageForm key={selected.id} to={{ uid: selected.id }} who={selected.email || "this user"} />

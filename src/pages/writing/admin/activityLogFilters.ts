@@ -14,7 +14,7 @@ export const KIND_GROUPS: Record<Exclude<KindFilter, "all">, AdminActionKind[]> 
   money: ["balance_add", "balance_reset", "pack_add", "center_payment"],
   plans: ["plan_change", "plan_renew", "custom_count", "bonus_set", "usage_adjust", "promo_create", "promo_change", "promo_redeem", "discount_used"],
   deletes: ["user_delete", "center_delete"],
-  other: ["settings", "bot_message", "setup_link", "password_set"],
+  other: ["settings", "pilot_change", "bot_message", "setup_link", "password_set"],
 };
 
 export const KIND_LABELS: Record<KindFilter, string> = {

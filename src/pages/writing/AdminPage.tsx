@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useNavigate, useParams } from "react-router";
 import { collection, getCountFromServer, getDocs, limit, orderBy, query } from "firebase/firestore";
 import { onAuthStateChanged, signOut as fbSignOut } from "firebase/auth";
@@ -17,6 +17,7 @@ import {
   Send,
   Settings,
   Trophy,
+  UserCheck,
   Users,
   Wallet,
   HeartHandshake,
@@ -47,7 +48,11 @@ import { VocabularySection } from "./admin/vocabulary/VocabularySection";
 import { RevenueSection } from "./admin/RevenueSection";
 import { SupportersSection } from "./admin/SupportersSection";
 import { ActivityLogSection } from "./admin/ActivityLogSection";
+import { PilotSection } from "./admin/PilotSection";
+import { pilotOverview } from "./admin/pilotOverview";
+import { usePilotReports } from "./admin/usePilotReports";
 import type { AdminSection, Intent, RegisterRefresh, UserRow } from "./admin/types";
+import { pilotOf } from "./admin/pilot";
 
 /**
  * How many recent essay checks the user list looks through to guess when
@@ -82,14 +87,14 @@ export default function Admin() {
 
 /** Every section's address: /admin for the overview, /admin/<id> for the rest. */
 const SECTIONS: AdminSection[] = [
-  "home", "task1", "task2", "blog", "announcements", "results", "telegram", "samples", "vocabulary", "users", "promo",
+  "home", "task1", "task2", "blog", "announcements", "results", "telegram", "samples", "vocabulary", "users", "pilot", "promo",
   "leaderboard", "centers", "usage", "revenue", "supporters", "log", "settings",
 ];
 const isSection = (v: string | undefined): v is AdminSection => !!v && (SECTIONS as string[]).includes(v);
 const pathOf = (s: AdminSection) => (s === "home" ? "/admin" : `/admin/${s}`);
 
 /** Sections that show the user list; it is the biggest download, so it waits for one of them. */
-const NEEDS_USERS: AdminSection[] = ["home", "users", "promo"];
+const NEEDS_USERS: AdminSection[] = ["home", "users", "pilot", "promo"];
 
 function AdminPanel() {
   const [isLoggedIn, setIsLoggedIn] = useState(false);
@@ -205,6 +210,7 @@ function AdminPanel() {
               centerId: typeof data.centerId === "string" && data.centerId.length > 0 ? data.centerId : undefined,
               freeUsage: data.freeUsage ?? undefined,
               promoDiscount: readDiscount(data.promoDiscount) ?? undefined,
+              pilot: pilotOf(data),
             };
           }),
       );
@@ -259,6 +265,15 @@ function AdminPanel() {
     loadPromptCounts();
   }, [isLoggedIn, loadPromptCounts]);
 
+  // The pilot students' reports, read once here for the Overview box, the sidebar badge and the Pilot users page.
+  const pilotIds = useMemo(() => users.filter((u) => u.pilot?.active === true).map((u) => u.id), [users]);
+  const pilotReports = usePilotReports(pilotIds);
+  const pilotView = useMemo(
+    () => pilotOverview(users, pilotReports.byUid, pilotReports.status, new Date()),
+    [users, pilotReports.byUid, pilotReports.status],
+  );
+  const reloadPilotReports = pilotReports.reload;
+
   const [usersRequested, setUsersRequested] = useState(false);
   const needsUsers = NEEDS_USERS.includes(section);
   useEffect(() => {
@@ -312,6 +327,7 @@ function AdminPanel() {
 
   const refreshFor: Partial<Record<AdminSection, () => void>> = {
     users: loadUsers,
+    pilot: () => { loadUsers(); reloadPilotReports(); },
     task1: loadPrompts,
     task2: loadPrompts,
     ...Object.fromEntries(refreshers.current),
@@ -356,7 +372,14 @@ function AdminPanel() {
     {
       label: "People",
       items: [
-        { id: "users", label: "Users", icon: Users, badge: usersRequested && !usersPending && !failed.users ? users.length : undefined },
+        {
+          id: "users", label: "Users", icon: Users, badge: usersRequested && !usersPending && !failed.users ? users.length : undefined,
+          children: [{
+            id: "pilot", label: "Pilot users", icon: UserCheck,
+            badge: pilotReports.status === "ready" && pilotView.counts.attention > 0 ? pilotView.counts.attention : undefined,
+            badgeTone: "warn",
+          }],
+        },
         { id: "promo", label: "Promo codes", icon: TicketPercent },
         { id: "leaderboard", label: "Leaderboard", icon: Trophy },
       ],
@@ -409,6 +432,8 @@ function AdminPanel() {
           task1Count={task1Total}
           task2Count={task2Total}
           failed={failed}
+          pilotActive={pilotView.counts.active}
+          pilotAttention={pilotReports.status === "ready" ? pilotView.counts.attention : pilotReports.status}
           go={go}
           refresh={() => { loadUsers(); if (promptsLoaded) loadPrompts(); else loadPromptCounts(); }}
           registerRefresh={registerRefresh}
@@ -417,6 +442,18 @@ function AdminPanel() {
       {keep("task1", <PromptsSection key="task1" task={1} list={task1} setList={setTask1} loading={listPending} failed={listFailed} reload={loadPrompts} {...propsFor("task1")} />)}
       {keep("task2", <PromptsSection key="task2" task={2} list={task2} setList={setTask2} loading={listPending} failed={listFailed} reload={loadPrompts} {...propsFor("task2")} />)}
       {keep("users", <UsersSection users={users} setUsers={setUsers} loading={usersPending} failed={failed.users} reload={loadUsers} {...propsFor("users")} />)}
+      {keep("pilot", (
+        <PilotSection
+          overview={pilotView}
+          byUid={pilotReports.byUid}
+          reportsStatus={pilotReports.status}
+          usersLoading={usersPending}
+          usersFailed={failed.users}
+          go={go}
+          refresh={() => { loadUsers(); reloadPilotReports(); }}
+          registerRefresh={registerRefresh}
+        />
+      ))}
       {keep("promo", <PromoSection users={users} onOpenUser={(id) => go("users", { id })} registerRefresh={registerRefresh} {...propsFor("promo")} />)}
       {keep("leaderboard", <LeaderboardSection />)}
       {keep("announcements", <AnnouncementsSection {...propsFor("announcements")} />)}

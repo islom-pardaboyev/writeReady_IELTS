@@ -13,6 +13,8 @@ export interface StaffNavItem<T extends string> {
   badge?: number;
   /** "warn" for a count that is work waiting for someone. */
   badgeTone?: "warn";
+  /** Pages under this one; listed, indented, only while this page or one of them is open. */
+  children?: StaffNavItem<T>[];
 }
 
 export interface StaffNavGroup<T extends string> {
@@ -58,6 +60,30 @@ function Avatar({ name, photo, size }: { name: string; photo?: string; size: num
     >
       {(name.trim()[0] ?? "A").toUpperCase()}
     </span>
+  );
+}
+
+function NavButton<T extends string>({ item, on, onGo, child }: { item: StaffNavItem<T>; on: boolean; onGo: (id: T) => void; child?: boolean }) {
+  const Icon = item.icon;
+  return (
+    <button
+      type="button"
+      aria-current={on ? "page" : undefined}
+      onClick={() => onGo(item.id)}
+      className={cn(
+        "flex items-center gap-2.5 rounded-[7px] py-1.5 text-left transition-colors focus-ring",
+        child ? "ml-4 px-2.5 text-[13px]" : "px-2.5 text-sm",
+        on ? "bg-[var(--ad-soft)] font-medium text-[var(--ad-primary-text)]" : "text-[var(--ad-text-2)] hover:bg-[var(--ad-hover)]",
+      )}
+    >
+      <Icon size={child ? 14 : 16} strokeWidth={1.8} className="shrink-0 opacity-85" aria-hidden="true" />
+      <span className="flex-1 truncate">{item.label}</span>
+      {!!item.badge && (
+        <span className={cn("font-mono text-[11px] font-normal tabular-nums", item.badgeTone === "warn" ? "text-[var(--ad-warn-text)]" : "text-[var(--ad-faint)]")}>
+          {item.badge}
+        </span>
+      )}
+    </button>
   );
 }
 
@@ -117,14 +143,14 @@ export function StaffShell<T extends string>({
 
   const current = useMemo(() => {
     for (const g of nav) {
-      const item = g.items.find((i) => i.id === active);
+      const item = g.items.flatMap((i) => [i, ...(i.children ?? [])]).find((i) => i.id === active);
       if (item) return { group: g.label ?? role, label: item.label };
     }
     return { group: role, label: "" };
   }, [nav, active, role]);
 
   const sections = useMemo<PaletteSection[]>(() => {
-    const pages: PaletteItem[] = nav.flatMap((g) => g.items.map((i) => ({
+    const pages: PaletteItem[] = nav.flatMap((g) => g.items.flatMap((i) => [i, ...(i.children ?? [])]).map((i) => ({
       id: `page-${i.id}`,
       label: i.label,
       hint: g.label ?? role,
@@ -187,27 +213,14 @@ export function StaffShell<T extends string>({
                   <p className="px-2.5 pb-1.5 pt-1 text-xs font-medium text-[var(--text-secondary)]">{group.label}</p>
                 )}
                 {group.items.map((item) => {
-                  const Icon = item.icon;
-                  const on = item.id === active;
+                  const open = item.id === active || !!item.children?.some((c) => c.id === active);
                   return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      aria-current={on ? "page" : undefined}
-                      onClick={() => go(item.id)}
-                      className={cn(
-                        "flex items-center gap-2.5 rounded-[7px] px-2.5 py-1.5 text-left text-sm transition-colors focus-ring",
-                        on ? "bg-[var(--ad-soft)] font-medium text-[var(--ad-primary-text)]" : "text-[var(--ad-text-2)] hover:bg-[var(--ad-hover)]",
-                      )}
-                    >
-                      <Icon size={16} strokeWidth={1.8} className="shrink-0 opacity-85" aria-hidden="true" />
-                      <span className="flex-1 truncate">{item.label}</span>
-                      {!!item.badge && (
-                        <span className={cn("font-mono text-[11px] font-normal tabular-nums", item.badgeTone === "warn" ? "text-[var(--ad-warn-text)]" : "text-[var(--ad-faint)]")}>
-                          {item.badge}
-                        </span>
-                      )}
-                    </button>
+                    <div key={item.id} className="flex flex-col gap-px">
+                      <NavButton item={item} on={item.id === active} onGo={go} />
+                      {open && item.children?.map((child) => (
+                        <NavButton key={child.id} item={child} on={child.id === active} onGo={go} child />
+                      ))}
+                    </div>
                   );
                 })}
               </div>
