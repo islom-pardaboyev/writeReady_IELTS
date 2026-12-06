@@ -1,12 +1,7 @@
 import { cn } from "@/lib/utils";
 import type { Pilot } from "./pilot";
 import { pilotStatus, type PilotReport } from "./pilotSignals";
-
-const TONE = {
-  bad: "text-red-600 dark:text-red-400",
-  warn: "text-amber-700 dark:text-amber-400",
-  info: "text-[var(--text-secondary)]",
-} as const;
+import { TONE } from "./pilotUi";
 
 /** Under a user row while the Pilot filter is on. `reports` is null when they could not be read. */
 export function PilotRowSignals({ pilot, reports, now }: { pilot: Pilot; reports: PilotReport[] | null; now: Date }) {

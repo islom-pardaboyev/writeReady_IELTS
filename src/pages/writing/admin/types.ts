@@ -12,6 +12,7 @@ export type AdminSection =
   | "samples"
   | "vocabulary"
   | "users"
+  | "pilot"
   | "promo"
   | "leaderboard"
   | "centers"

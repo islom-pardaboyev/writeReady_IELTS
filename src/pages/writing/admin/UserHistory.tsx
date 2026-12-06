@@ -3,6 +3,7 @@ import { collection, getDocs, query, where } from "firebase/firestore";
 import { adminDb as db } from "@/firebase/adminConfig";
 import { toHalfBand } from "@shared/bandScore";
 import { isTask1 } from "@/lib/dashboardStats";
+import { MODE_LABEL } from "./pilotUi";
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/badge";
 import { Notice } from "@/components/staff/parts";
@@ -63,8 +64,6 @@ const SHOWN = 8;
 function when(d: Date | null): string {
   return d ? formatDate(d) ?? "Unknown date" : "Unknown date";
 }
-
-const MODE_LABEL: Record<string, string> = { mock: "Mock", practice: "Practice", quickwrite: "Quick", relax: "Relax" };
 
 function Rows({ children }: { children: React.ReactNode }) {
   return <ul className="divide-y divide-[var(--border-color)] rounded-xl border border-[var(--border-color)]">{children}</ul>;

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { collection, getDocs, query, where } from "firebase/firestore";
 import { adminDb as db } from "@/firebase/adminConfig";
 import { newestFirst, toUserReport, type UserReport } from "./userReports";
@@ -16,9 +16,12 @@ const LOADING: PilotReports = { status: "loading", byUid: {} };
  * Reads each user's reports once. A user whose read fails is left out of
  * byUid; status is "failed" only when every read failed.
  */
-export function usePilotReports(uids: string[]): PilotReports {
+export function usePilotReports(uids: string[]): PilotReports & { reload: () => void } {
   // A stable key, so a new array with the same people never re-reads.
   const key = [...new Set(uids)].sort().join(",");
+  // Bumped by reload(): reads again, keeping what is shown until the new reports arrive.
+  const [round, setRound] = useState(0);
+  const reload = useCallback(() => setRound((n) => n + 1), []);
   const [state, setState] = useState<{ key: string; value: PilotReports }>({ key: "", value: LOADING });
   useEffect(() => {
     if (!key) return;
@@ -42,7 +45,7 @@ export function usePilotReports(uids: string[]): PilotReports {
       setState({ key, value: { status: failed ? "failed" : "ready", byUid } });
     });
     return () => { cancelled = true; };
-  }, [key]);
-  if (!key) return { status: "ready", byUid: {} };
-  return state.key === key ? state.value : LOADING;
+  }, [key, round]);
+  if (!key) return { status: "ready", byUid: {}, reload };
+  return { ...(state.key === key ? state.value : LOADING), reload };
 }
