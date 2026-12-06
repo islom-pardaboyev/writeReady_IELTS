@@ -15,26 +15,28 @@ function dateUz(s: string): string {
  */
 export function pilotContractText(p: Pilot): string {
   const lines = [
-    `Sizga saytdan ${dateUz(p.startedAt)} dan ${dateUz(p.endsAt)} gacha bepul foydalanish uchun to'liq (pullik) tarif beraman. Esseylarni yozib, AI feedbacklardan foydalaning (oyiga 12 tagacha). Access faqat sizning o'zingiz uchun.`,
+    `${dateUz(p.startedAt)} dan ${dateUz(p.endsAt)} gacha saytning pullik tarifidan bepul foydalanasiz (oyiga 12 tagacha AI feedback). Bu imkoniyat faqat sizning o'zingiz uchun.`,
     "",
     "Shartlar:",
-    "1. Access berilgan kundan boshlab 2 kun ichida kamida 1 ta report feedback olasiz.",
-    "2. Keyin haftasiga kamida 2 ta essay yozib, feedback olasiz. Har biri boshqa-boshqa savolga bo'lsin. Task 2 kamida 250 so'z, Task 1 kamida 150 so'z.",
-    "3. Hisobga faqat Mock, Practice va Quick rejimlaridagi esselar kiradi. Relax rejimidan xohlagancha foydalanishingiz mumkin, lekin u yerdagi reportlar hisobga kirmaydi. Sababi: Relax'da vaqt yo'q, oldindan yozilgan essayni ham yuborish mumkin. Men sizning o'sha paytda yozgan ishingizni ko'rmoqchiman.",
-    "4. Men faolligingizni ko'raman: qachon, qaysi rejimda, nechta ball olganingizni. Maqsadim saytning o'zi sizga rostan ham kerakmi yoki yo'qmi, shuni bilish. 7 kun ketma-ket hech narsa qilmasangiz, accessni to'xtatishim mumkin. Avval yozib so'rayman.",
-    "5. Imtihon yoki kasallik sabab ishlay olmasangiz, oldindan yozing, 1 haftagacha tanaffus bor.",
+    "",
+    "1. Ruxsat berilgan kundan 2 kun ichida kamida 1 ta essay yozib, AI feedback olasiz.",
+    "2. Keyin har hafta kamida 2 ta essay yozasiz, har biri boshqa savolga. Task 1 kamida 150 so'z, Task 2 kamida 250 so'z.",
+    "3. Hisobga faqat Mock, Practice va Quick rejimlaridagi essaylar kiradi. Relax rejimidan xohlagancha foydalanishingiz mumkin, lekin u hisobga kirmaydi: unda oldindan yozib qo'ygan essayingizni ham tekshirtirish mumkin, men esa hozir yozgan ishingizni ko'rmoqchiman.",
+    "4. Men faolligingizni ko'raman: qachon, qaysi rejimda yozganingizni va qancha ball olganingizni. 7 kun ketma-ket hisobga kiradigan essay yozmasangiz, oldindan yozib so'rab, bepul tarifni o'chirishim mumkin.",
+    "5. Kasal bo'lib qolsangiz yoki boshqa imtihonlaringiz chiqsa, oldindan yozing, 1 haftagacha tanaffus beraman.",
     p.examDate
       ? `6. Imtihon sanangiz: ${dateUz(p.examDate)}. O'zgarsa, menga yozing.`
-      : "6. Hozir imtihon sanangizni ayting.",
+      : "6. IELTS topshiradigan kuningizni ayting.",
     "",
-    "Real examdan keyin:",
-    "1. Writing qismida tushgan savollarni 2 kun ichida menga yuborasiz.",
-    "2. Natija chiqqach, 3 kun ichida Writing balingizni yuborasiz (skrinshot yoki sertifikat bilan). Faqat Writing kerak, Overall va boshqa skillar qiziq emas.",
-    "3. Writing 6.5 yoki undan baland bo'lsa, ismingiz (yoki xohlasangiz faqat birinchi harfi) va balingizni saytning \"natijalar\" qismiga qo'shaman. Avval sizdan ruxsat so'rayman.",
+    "Real imtihondan keyin:",
     "",
-    "Ball 6.5 dan past chiqsa, hech qanday ziyoni yo'q va pul so'ramayman. Faqat Writing savollarini yuborsangiz yetadi.",
+    "1. Imtihondan keyin 2 kun ichida Writing qismida tushgan savollarni menga yozib yuborasiz.",
+    "2. Natija chiqqach, 3 kun ichida Writing balingizni (skrinshot yoki sertifikat) yuborasiz. Faqat Writing bali kerak, Overall va boshqa skillar qiziq emas.",
+    "3. Writing 6.5 yoki undan baland bo'lsa, ruxsatingiz bilan ismingizni (yoki bosh harfini) va balingizni saytdagi natijalar bo'limiga qo'yaman.",
     "",
-    "Rozi bo'lsangiz, boshlaymiz.",
+    "Ball 6.5 dan past chiqsa ham hech narsa to'lamaysiz. Faqat tushgan savollarni yuborsangiz yetadi.",
+    "",
+    p.examDate ? "Rozi bo'lsangiz, boshlaymiz." : "Rozi bo'lsangiz, imtihon sanangizni yozing, boshlaymiz.",
   ];
   return lines.join("\n");
 }
