@@ -20,6 +20,7 @@ import {
   type EssayKeys, type SavedReport, type ScoreLock, type TaskType, type Tier,
 } from './_lib/savedReports.js';
 import { withErrorTracking } from './_lib/errorTracking.js';
+import type { ReportMode } from '../src/lib/reportEncoding.js';
 
 const ALLOWED_MODEL = 'claude-sonnet-5';
 // The full report now writes the scoring evidence before everything else,
@@ -125,6 +126,7 @@ async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
 
   const { essayText, questionText, taskType, preCheckToken, chartImage, chartId, scoreTest } = req.body ?? {};
+  const mode = modeOf(req.body?.mode);
   // The admin's score test needs no pre-check token: it spends no report.
   if (scoreTest === true) return runScoreTest(req, res);
   if (typeof preCheckToken !== 'string' || !preCheckToken) {
@@ -247,6 +249,7 @@ async function handler(req: VercelRequest, res: VercelResponse) {
   const store = (raw: string, scores: BandScores, topic: string, issues: string[]) =>
     storeReport({
       uid, source, taskType, keys, signature, tier, raw, scores, topic, issues, reportRef,
+      mode, words: wordCount,
       upgrade: saved !== null,
       newLock: lock === null,
     });
@@ -616,6 +619,13 @@ export async function markWhole(
 /** How a report's bands were decided, for the student and for support. */
 type ScoreBasis = 'fresh' | 'anchored' | 'locked' | 'saved';
 
+const REPORT_MODES = ['mock', 'practice', 'quickwrite', 'relax'] as const;
+
+/** The report mode from a request body, or undefined when it is not one of the four. */
+export function modeOf(v: unknown): ReportMode | undefined {
+  return REPORT_MODES.find(m => m === v);
+}
+
 /**
  * Saves a finished report in the three places it lives: the history entry
  * (signed), the student's saved copy (sealed), and, for a text marked for the
@@ -627,6 +637,8 @@ export async function storeReport(r: {
   tier: Tier; raw: string; scores: BandScores; topic: string; issues: string[];
   /** Set on a report written in the Telegram bot; without it, the site. */
   channel?: 'bot';
+  /** The practice mode the student wrote in, and the answer's word count. Bot reports pass neither. */
+  mode?: ReportMode; words?: number;
   reportRef: FirebaseFirestore.DocumentReference; upgrade: boolean; newLock: boolean;
 }): Promise<void> {
   const entry = {
@@ -638,6 +650,8 @@ export async function storeReport(r: {
     // from a plan report and from the free one.
     source: r.source,
     ...(r.channel ? { channel: r.channel } : {}),
+    ...(r.mode ? { mode: r.mode } : {}),
+    ...(typeof r.words === 'number' ? { words: r.words } : {}),
     issues: r.issues,
     sig: reportSignature(r.reportRef.id, r.uid, r.taskType, r.scores),
   };
