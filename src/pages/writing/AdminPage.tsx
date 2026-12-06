@@ -48,6 +48,7 @@ import { RevenueSection } from "./admin/RevenueSection";
 import { SupportersSection } from "./admin/SupportersSection";
 import { ActivityLogSection } from "./admin/ActivityLogSection";
 import type { AdminSection, Intent, RegisterRefresh, UserRow } from "./admin/types";
+import { pilotOf } from "./admin/pilot";
 
 /**
  * How many recent essay checks the user list looks through to guess when
@@ -205,6 +206,7 @@ function AdminPanel() {
               centerId: typeof data.centerId === "string" && data.centerId.length > 0 ? data.centerId : undefined,
               freeUsage: data.freeUsage ?? undefined,
               promoDiscount: readDiscount(data.promoDiscount) ?? undefined,
+              pilot: pilotOf(data),
             };
           }),
       );

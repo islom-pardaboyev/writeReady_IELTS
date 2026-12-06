@@ -28,6 +28,7 @@ export type AdminActionKind =
   | "discount_used"
   | "bot_message"
   | "settings"
+  | "pilot_change"
   /** Written by the server (api/_lib/routes/staffSetup.ts). */
   | "setup_link"
   | "password_set"
@@ -52,6 +53,7 @@ export const ACTION_LABELS: Record<AdminActionKind, string> = {
   discount_used: "Discount used",
   bot_message: "Telegram message sent",
   settings: "Setting changed",
+  pilot_change: "Pilot contract changed",
   setup_link: "Setup link made",
   password_set: "Password set",
   donation: "Donation confirmed",
