@@ -59,7 +59,7 @@ export function DashboardPage() {
       return;
     }
     if (!user?.uid) return;
-    refreshProfile();
+    refreshProfile().catch((e) => console.error('Could not refresh the profile:', e));
     // The chart shows the saved copy at once; the count (one read) says
     // whether it is still current (src/lib/progressCache.ts).
     const uid = user.uid;
