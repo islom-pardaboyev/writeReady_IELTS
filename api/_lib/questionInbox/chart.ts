@@ -724,7 +724,10 @@ function chartSvg(panels0: Panel[]): string {
   }
 
   const height = Math.ceil(y + PAD - 16);
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><rect width="100%" height="100%" fill="${SURFACE}"/>${body}</svg>`;
+  // A strip of its own under the drawing, so the name never sits on a value.
+  const total = height + 34;
+  const mark = `<text x="${width - 18}" y="${total - 12}" text-anchor="end" font-family="${FONT}" font-size="18" font-weight="600" fill="#8a8a85">writeready.uz</text>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${total}" viewBox="0 0 ${width} ${total}"><rect width="100%" height="100%" fill="${SURFACE}"/>${body}${mark}</svg>`;
 }
 
 /**

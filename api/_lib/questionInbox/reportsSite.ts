@@ -18,6 +18,24 @@ const PROJECT = 'writeready-reports';
 
 export type Provider = 'idp' | 'bc';
 
+/**
+ * Where a post came from. The two channels agreed on the condition that the
+ * site links to them; 'own' (not forwarded from a channel) and 'other' credit
+ * nobody. Keep the ids in step with the reports repo's src/lib/sources.ts.
+ */
+export type Source = 'cdi_report' | 'tushgan_writing' | 'own' | 'other';
+
+export const SOURCE_LABEL: Record<Source, string> = {
+  cdi_report: 'CDI_Report', tushgan_writing: 'Tushgan_Writing', own: 'my own (no credit)', other: 'another channel (no credit)',
+};
+
+/** The source from the channel a post was forwarded from (its @name), or none. */
+export function sourceOf(forwardedFrom: { type?: string; chat?: { username?: string } } | undefined): Source {
+  if (forwardedFrom?.type !== 'channel') return 'own';
+  const name = (forwardedFrom.chat?.username ?? '').toLowerCase();
+  return name === 'cdi_report' || name === 'tushgan_writing' ? name : 'other';
+}
+
 export const ESSAY_TYPES = ['opinion', 'advantages-disadvantages', 'discussion', 'problem-solution', 'positive-negative', 'two-part'] as const;
 export const THEMES = ['technology', 'environment', 'education', 'health', 'society', 'work'] as const;
 
@@ -34,6 +52,24 @@ const TASK1_TYPE: Record<Visual, string> = {
   line: 'line-graph', bar: 'bar-chart', pie: 'pie-chart', table: 'table', mixed: 'mixed',
   diagram: 'process', map: 'map', process: 'process', none: 'mixed',
 };
+
+/** The essay's kind from how it asks, for when the AI left it out. */
+function essayTypeOf(text: string): string {
+  const t = text.toLowerCase();
+  if (/discuss both/.test(t)) return 'discussion';
+  if (/outweigh|advantages and (the )?disadvantages/.test(t)) return 'advantages-disadvantages';
+  if (/positive or (a )?negative/.test(t)) return 'positive-negative';
+  if (/solution|solve|measures/.test(t)) return 'problem-solution';
+  if (/agree or disagree|to what extent/.test(t)) return 'opinion';
+  return 'two-part';
+}
+
+/** A Task 1 posted without its picture: the kind its own words name. */
+function visualOf(text: string): Visual {
+  const found = (['line', 'bar', 'pie', 'table', 'map', 'process', 'diagram'] as const)
+    .filter((v) => new RegExp(`\\b${v === 'process' ? 'process' : v}s?\\b`, 'i').test(text));
+  return found.length === 1 ? found[0] : found.length > 1 ? 'mixed' : 'none';
+}
 
 /**
  * The exam's day from "MM-DD" or "YYYY-MM-DD". A date without a year is its
@@ -98,6 +134,7 @@ export interface SiteQuestion {
   chart?: string;
   exam: Exam;
   providers: Provider[];
+  source?: Source;
   /** The post's other question, when it has one: if the site already holds it, this one joins its exam. */
   siblingText?: string;
 }
@@ -125,10 +162,12 @@ export async function publishToReportsSite(q: SiteQuestion, store: Firestore = r
       if (found.exists && (!taken || taken.id === id)) reportRef = found.ref;
     }
   }
-  const type = q.task === 'task1' ? TASK1_TYPE[q.visual] : (ESSAY_TYPES as readonly string[]).includes(q.essayType) ? q.essayType : 'opinion';
+  const type = q.task === 'task1'
+    ? TASK1_TYPE[q.visual === 'none' ? visualOf(q.text) : q.visual]
+    : (ESSAY_TYPES as readonly string[]).includes(q.essayType) ? q.essayType : essayTypeOf(q.text);
   const images = q.task === 'task1' && q.chart ? await reportImages(q.chart) : null;
   const themes = q.themes.filter((t) => (THEMES as readonly string[]).includes(t));
-  const examFields = { appeared_date: q.exam.date, providers: q.providers, location: q.exam.city || null };
+  const examFields = { appeared_date: q.exam.date, providers: q.providers, location: q.exam.city || null, source: q.source ?? null };
   const summary = { id, task, type, themes, text: q.text, thumb: images?.thumb ?? null, has_image: Boolean(images) };
 
   await store.runTransaction(async (tx) => {

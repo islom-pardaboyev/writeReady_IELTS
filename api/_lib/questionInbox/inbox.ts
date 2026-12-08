@@ -3,10 +3,10 @@ import { db } from '../db.js';
 import { timingSafeEqual } from 'crypto';
 import { botApi, esc, TelegramError } from '../telegramApi.js';
 import { drawChart, pictureToChart } from './chart.js';
-import { readPost, ReadError, type AskModel, type ReadPost, type Visual } from './read.js';
+import { readKey, readPost, ReadError, type AskModel, type ReadPost, type Visual } from './read.js';
 import { overLimit, readActiveLimit } from '../questionPoolRules.js';
 import { layoutTask2 } from '../questionLayout.js';
-import { publishToReportsSite, readExam, type Exam, type Provider } from './reportsSite.js';
+import { publishToReportsSite, readExam, sourceOf, SOURCE_LABEL, type Exam, type Provider, type Source } from './reportsSite.js';
 
 /**
  * New exam questions, from the admin's own Telegram channel into the bank.
@@ -49,6 +49,8 @@ const TASK2 = 'task2_reports';
 const CHARTS = 'task1_images';
 /** Running total of what reading posts has cost: bot_costs/question_inbox. Only api/ touches it. */
 const COSTS = 'bot_costs';
+/** What the AI answered for a post, so the same post is never paid for twice: bot_reads/{readKey}. */
+const READS = 'bot_reads';
 /** The admin panel keeps charts under this too (src/lib/task1Chart.ts MAX_BYTES). */
 const MAX_CHART_BYTES = 850_000;
 
@@ -73,6 +75,8 @@ interface InboxItem {
   exam?: Exam;
   essayType?: string;
   themes?: string[];
+  /** Which channel the reports site credits; the preview's button changes it. */
+  origin?: Source;
   /** The bank already has it, so publishing only adds it to the reports site. */
   inBank?: boolean;
   /** Set once the reports site has it. */
@@ -85,7 +89,7 @@ interface Similar { where: 'bank' | 'inbox'; question: string; percent: number }
 
 // ── Telegram shapes (only what is read here) ────────────────────────────────
 
-interface PhotoSize { file_id: string; width: number; height: number; file_size?: number }
+interface PhotoSize { file_id: string; file_unique_id?: string; width: number; height: number; file_size?: number }
 interface TgPost {
   message_id: number;
   chat: { id: number; type: string; title?: string };
@@ -93,8 +97,10 @@ interface TgPost {
   text?: string;
   caption?: string;
   photo?: PhotoSize[];
-  document?: { file_id: string; mime_type?: string; file_size?: number };
+  document?: { file_id: string; file_unique_id?: string; mime_type?: string; file_size?: number };
   reply_to_message?: { message_id: number };
+  /** Set by Telegram on a forwarded post. */
+  forward_origin?: { type?: string; chat?: { username?: string } };
 }
 interface InboxCallback { id: string; from: { id: number }; data?: string; message?: { message_id: number; chat: { id: number } } }
 export interface InboxUpdate { channel_post?: TgPost; message?: TgPost; callback_query?: InboxCallback }
@@ -147,13 +153,13 @@ const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const;
 type ImageType = (typeof IMAGE_TYPES)[number];
 
 /** The post's picture: the largest size of a photo, or an image sent as a file. */
-function pictureOf(post: TgPost): { fileId: string; mime: ImageType } | null {
+function pictureOf(post: TgPost): { fileId: string; uniqueId?: string; mime: ImageType } | null {
   if (post.photo?.length) {
     const best = [...post.photo].sort((a, b) => b.width * b.height - a.width * a.height)[0];
-    return { fileId: best.file_id, mime: 'image/jpeg' };
+    return { fileId: best.file_id, uniqueId: best.file_unique_id, mime: 'image/jpeg' };
   }
   const mime = post.document?.mime_type as ImageType | undefined;
-  if (post.document && mime && IMAGE_TYPES.includes(mime)) return { fileId: post.document.file_id, mime };
+  if (post.document && mime && IMAGE_TYPES.includes(mime)) return { fileId: post.document.file_id, uniqueId: post.document.file_unique_id, mime };
   return null;
 }
 
@@ -267,8 +273,27 @@ async function costLines(usd: unknown): Promise<string> {
   const total = await db().collection(COSTS).doc('question_inbox').get().catch(() => null);
   const sum = total?.get('totalUsd');
   const lines = [`💵 AI cost of this post (both tasks together): $${usd.toFixed(3)}`];
-  if (typeof sum === 'number') lines.push(`💰 All posts so far: $${sum.toFixed(2)} (${total?.get('posts')} posts)`);
+  if (typeof sum === 'number') lines.push(`💰 All posts so far: $${sum.toFixed(3)} (${total?.get('posts')} posts)`);
   return `\n${lines.join('\n')}`;
+}
+
+/**
+ * Reads the post, or takes the answer kept from the last time this very post
+ * came in (costUsd 0). Only answers that held a question are kept, so a post
+ * that failed can be forwarded again to retry.
+ */
+async function readOnce(picture: ReturnType<typeof pictureOf>, text: string, ask: () => AskModel): Promise<ReadPost> {
+  // A picture without Telegram's id cannot be recognised again.
+  const ref = picture && !picture.uniqueId ? null : db().collection(READS).doc(readKey(text, picture?.uniqueId ?? ''));
+  const kept = ref ? (await ref.get().catch(() => null))?.get('read') : undefined;
+  if (typeof kept === 'string') return { ...(JSON.parse(kept) as ReadPost), costUsd: 0 };
+  const image = picture ? { data: await download(picture.fileId), mime: picture.mime } : undefined;
+  const read = await readPost({ image, text }, ask());
+  if (ref && read.task !== 'none' && read.question) {
+    await ref.set({ read: JSON.stringify(read), at: FieldValue.serverTimestamp() })
+      .catch((e) => console.error('inbox: could not keep the answer:', e));
+  }
+  return read;
 }
 
 // ── A post in the channel ────────────────────────────────────────────────────
@@ -298,8 +323,7 @@ async function handleChannelPost(post: TgPost, ask: () => AskModel): Promise<voi
 
   let read: ReadPost;
   try {
-    const image = picture ? { data: await download(picture.fileId), mime: picture.mime } : undefined;
-    read = await readPost({ image, text }, ask());
+    read = await readOnce(picture, text, ask);
   } catch (e) {
     console.error(`inbox: could not read post ${id}:`, e);
     await ref.set({ status: 'failed', error: String(e instanceof ReadError ? e.message : e).slice(0, 300) }, { merge: true });
@@ -315,7 +339,8 @@ async function handleChannelPost(post: TgPost, ask: () => AskModel): Promise<voi
     return;
   }
 
-  await offerQuestion(id, source, read);
+  const origin = sourceOf(post.forward_origin);
+  await offerQuestion(id, source, read, origin);
 
   // The same post's Task 2, as an inbox item of its own with its own preview.
   if (read.alsoTask2) {
@@ -325,12 +350,12 @@ async function handleChannelPost(post: TgPost, ask: () => AskModel): Promise<voi
     } catch {
       return;
     }
-    await offerQuestion(id2, source, { ...read, task: 'task2', question: read.alsoTask2, themes: read.alsoThemes, visual: 'none', canRedraw: false, panels: [], note: '', alsoTask2: '' });
+    await offerQuestion(id2, source, { ...read, task: 'task2', question: read.alsoTask2, themes: read.alsoThemes, visual: 'none', canRedraw: false, panels: [], note: '', alsoTask2: '' }, origin);
   }
 }
 
 /** Saves one question read from a post (already claimed as `id`) and sends its preview, or says it is a duplicate. */
-async function offerQuestion(id: string, source: InboxItem['source'], read: ReadPost): Promise<void> {
+async function offerQuestion(id: string, source: InboxItem['source'], read: ReadPost, origin: Source): Promise<void> {
   if (read.task === 'none') return;
   const ref = db().collection(INBOX).doc(id);
   const question = read.task === 'task2' ? layoutTask2(read.question) : read.question;
@@ -355,6 +380,7 @@ async function offerQuestion(id: string, source: InboxItem['source'], read: Read
     essayType: read.essayType,
     themes: read.themes,
     inBank,
+    origin,
     costUsd: read.costUsd ?? null,
   };
   if (read.task === 'task1' && read.canRedraw) {
@@ -372,11 +398,12 @@ async function offerQuestion(id: string, source: InboxItem['source'], read: Read
 
 // ── The preview ──────────────────────────────────────────────────────────────
 
-const buttons = (id: string, canPublish: boolean) => {
+const buttons = (id: string, canPublish: boolean, origin?: Source) => {
   const press = (text: string, code: string) => ({ text, callback_data: `qin:${code}:${id}` });
   return {
     inline_keyboard: [
       ...(canPublish ? [[press('✅ IDP', 'i'), press('✅ British Council', 'b')], [press('✅ Both', 'a'), press('✅ Not sure', 'n')]] : []),
+      ...(origin ? [[press(`🔁 Source: ${SOURCE_LABEL[origin]}`, 'c')]] : []),
       [press('⏭ Skip', 's')],
     ],
   };
@@ -404,6 +431,7 @@ function previewHtml(item: InboxItem): string {
   if (item.exam) {
     lines.push('', `📅 ${item.exam.date}${item.exam.dateFromPost ? '' : ' (no date in the post, today is used)'} · 📍 ${esc(item.exam.city || 'city not said')}`);
   }
+  if (item.origin) lines.push(`🔗 Source: ${SOURCE_LABEL[item.origin]}`);
   if (item.inBank) lines.push('♻️ Already in the bank: publishing adds it to the reports site only.');
   if (item.status === 'pending') lines.push('<b>Where was this exam?</b> A tap publishes it.');
   lines.push('', `<a href="${item.source.link}">Original post</a>`);
@@ -442,7 +470,7 @@ async function sendPreview(id: string, item: InboxItem): Promise<void> {
     parse_mode: 'HTML',
     disable_web_page_preview: true,
     ...(replyTo ? { reply_parameters: { message_id: replyTo, allow_sending_without_reply: true } } : {}),
-    reply_markup: buttons(id, item.status === 'pending'),
+    reply_markup: buttons(id, item.status === 'pending', item.origin),
   });
   await db().collection(INBOX).doc(id).set({
     review: { chatId: String(chatId), buttonMessageId: sent.message_id, buttonHtml: html },
@@ -462,14 +490,38 @@ async function closePreview(chatId: number | string, messageId: number, html: st
   }
 }
 
+// ── The source button ────────────────────────────────────────────────────────
+
+const SOURCE_ORDER: Source[] = ['cdi_report', 'tushgan_writing', 'own', 'other'];
+
+/** Moves a waiting question on to the next source and rewrites its preview. */
+async function handleSourcePress(cb: InboxCallback, id: string): Promise<void> {
+  const ref = db().collection(INBOX).doc(id);
+  const item = (await ref.get()).data() as InboxItem | undefined;
+  const open = item && cb.message && (item.status === 'pending' || item.status === 'needs_image' || ((item.status === 'published' || item.status === 'duplicate') && item.exam && !item.onSite));
+  if (!item || !cb.message || !open) {
+    await tg('answerCallbackQuery', { callback_query_id: cb.id, text: 'This question is already done.' }).catch(() => {});
+    return;
+  }
+  const origin = SOURCE_ORDER[(SOURCE_ORDER.indexOf(item.origin ?? 'other') + 1) % SOURCE_ORDER.length];
+  const next = { ...item, origin };
+  const html = previewHtml(next);
+  await ref.set({ origin, review: { ...item.review, buttonHtml: html } }, { merge: true });
+  await tg('editMessageText', {
+    chat_id: cb.message.chat.id, message_id: cb.message.message_id, text: html, parse_mode: 'HTML',
+    disable_web_page_preview: true, reply_markup: buttons(id, item.status !== 'needs_image', origin),
+  }).catch((e) => console.error('inbox: could not change the source:', e));
+  await tg('answerCallbackQuery', { callback_query_id: cb.id, text: `Source: ${SOURCE_LABEL[origin]}` }).catch(() => {});
+}
+
 // ── Publish / Skip ───────────────────────────────────────────────────────────
 
 /** "p" is the single Publish button of previews sent before the provider buttons. */
 const PRESS_PROVIDERS: Record<string, Provider[]> = { i: ['idp'], b: ['bc'], a: ['idp', 'bc'], n: [], p: [] };
 
-function readInboxPress(data: string | undefined): { action: 'publish' | 'skip'; providers: Provider[]; id: string } | null {
-  const m = /^qin:([ibanps]):([\w-]{1,80})$/.exec(data ?? '');
-  return m ? { action: m[1] === 's' ? 'skip' : 'publish', providers: PRESS_PROVIDERS[m[1]] ?? [], id: m[2] } : null;
+function readInboxPress(data: string | undefined): { action: 'publish' | 'skip' | 'source'; providers: Provider[]; id: string } | null {
+  const m = /^qin:([ibanpsc]):([\w-]{1,80})$/.exec(data ?? '');
+  return m ? { action: m[1] === 's' ? 'skip' : m[1] === 'c' ? 'source' : 'publish', providers: PRESS_PROVIDERS[m[1]] ?? [], id: m[2] } : null;
 }
 
 type Outcome = { label: string; publishedTo?: string };
@@ -550,6 +602,10 @@ async function handlePress(cb: InboxCallback): Promise<boolean> {
     await answer('Not allowed.');
     return true;
   }
+  if (press.action === 'source') {
+    await handleSourcePress(cb, press.id);
+    return true;
+  }
   let outcome: Outcome;
   try {
     outcome = await applyPress(press.action, press.id);
@@ -607,6 +663,7 @@ async function addToSite(id: string, providers: Provider[]): Promise<string> {
     chart,
     exam: item.exam,
     providers,
+    source: item.origin,
   });
   await ref.set({ onSite: true }, { merge: true });
   return result === 'added' ? ' · on the reports site' : ' · the reports site already had it';

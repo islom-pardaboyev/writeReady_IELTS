@@ -1,3 +1,4 @@
+import { createHash } from 'crypto';
 import Anthropic from '@anthropic-ai/sdk';
 import type { Panel, PanelKind } from './chart.js';
 import { ESSAY_TYPES, THEMES } from './reportsSite.js';
@@ -8,12 +9,15 @@ import { callCostUsd } from '../aiUsage.js';
  * question for the bank: which task, the question as the site stores it, and
  * for a Task 1 chart the numbers to redraw it from (./chart.ts).
  *
- * One call to Claude Sonnet 5.5 per post, about 2–3 US cents. The model can be
- * changed with QUESTION_READER_MODEL.
+ * One call per post. A post with a picture goes to Claude Sonnet 5.5 (about 2–3
+ * US cents), which reads chart numbers well; a text-only post goes to Claude
+ * Haiku 5.5, about twenty times cheaper. The models can be changed with
+ * QUESTION_READER_MODEL and QUESTION_TEXT_MODEL.
  */
 
 const DEFAULT_MODEL = 'claude-sonnet-5-5';
 const model = () => (process.env.QUESTION_READER_MODEL ?? '').trim() || DEFAULT_MODEL;
+const textModel = () => (process.env.QUESTION_TEXT_MODEL ?? '').trim() || 'claude-haiku-5-5';
 
 export type Visual = 'line' | 'bar' | 'pie' | 'table' | 'mixed' | 'diagram' | 'map' | 'process' | 'none';
 
@@ -79,7 +83,7 @@ examDate: the day the exam was held, when the post says it (e.g. "NOVEMBER 29"):
 
 examCity: the city or country where the exam was held, when the post says it (e.g. "SAMARKAND"). Only the place, not IDP or British Council. Empty when not said.
 
-essayType: the kind of the Task 2 question (in question or in alsoTask2): ${ESSAY_TYPES.join(', ')}. Empty when there is no Task 2.
+essayType: the kind of the Task 2 question (in question or in alsoTask2): ${ESSAY_TYPES.join(', ')}. Never empty when alsoTask2 or a Task 2 question is given ("Discuss both views" is discussion). Empty only when there is no Task 2.
 
 themes: the topics of question, any of: ${THEMES.join(', ')}. Empty when none fits. alsoThemes: the same for alsoTask2.`;
 
@@ -141,15 +145,23 @@ export function buildReadRequest(post: PostInput) {
       : 'The post has a picture and no caption.',
   });
   return {
-    model: model(),
+    model: post.image ? model() : textModel(),
     max_tokens: 16000,
     system: SYSTEM,
     messages: [{ role: 'user' as const, content }],
     output_config: { effort: 'medium' as const, format: { type: 'json_schema' as const, schema: READ_SCHEMA } },
     // If Sonnet 5.5 declines (it should not for a chart), Sonnet 5 answers instead.
-    betas: ['server-side-fallback-2026-06-01'],
-    fallbacks: [{ model: 'claude-sonnet-5' }],
+    ...(post.image ? { betas: ['server-side-fallback-2026-06-01'], fallbacks: [{ model: 'claude-sonnet-5' }] } : {}),
   };
+}
+
+/**
+ * The same for two posts that would be read the same way: their words, their
+ * picture (Telegram's file_unique_id survives forwarding) and the instructions.
+ * A change to the instructions or the answer's shape reads everything afresh.
+ */
+export function readKey(text: string, pictureId: string): string {
+  return createHash('sha256').update(JSON.stringify([SYSTEM, READ_SCHEMA, text.trim(), pictureId])).digest('hex');
 }
 
 export type AskModel = (request: ReturnType<typeof buildReadRequest>) => Promise<{ text: string; stopReason: string | null; costUsd?: number | null }>;
