@@ -1,5 +1,6 @@
 import Anthropic from '@anthropic-ai/sdk';
 import type { Panel, PanelKind } from './chart.js';
+import { ESSAY_TYPES, THEMES } from './reportsSite.js';
 
 /**
  * Reads one forwarded post (a picture, its caption, or text alone) into a
@@ -26,6 +27,13 @@ export interface ReadPost {
   note: string;
   /** A Task 2 question in the same post as a Task 1 (exam-day posts often list both); empty otherwise. */
   alsoTask2: string;
+  /** The exam day as the post gives it, "MM-DD" or "YYYY-MM-DD"; empty when it has none. */
+  examDate: string;
+  examCity: string;
+  /** Kind of the Task 2 essay, whether it is `question` or `alsoTask2`; empty without one. */
+  essayType: string;
+  themes: string[];
+  alsoThemes: string[];
 }
 
 const KINDS: PanelKind[] = ['line', 'bar', 'pie', 'table'];
@@ -33,7 +41,7 @@ const VISUALS: Visual[] = ['line', 'bar', 'pie', 'table', 'mixed', 'diagram', 'm
 
 const SYSTEM = `You turn a post from an IELTS exam-questions Telegram channel into one question for a question bank. The post is a picture of the question, a caption, or both.
 
-Ignore everything that is not the exam question: channel names and @handles, logos, watermarks, "subscribe" or advertising text, dates, hashtags, emojis, and the page header ("WRITING TASK 1", "You should spend about 20 minutes on this task").
+Ignore everything that is not the exam question: channel names and @handles, logos, watermarks, "subscribe" or advertising text, dates, hashtags, emojis, and the page header ("WRITING TASK 1", "You should spend about 20 minutes on this task"). None of these go into the question; the exam's date and city are reported separately (examDate, examCity).
 
 task: "task1" for a chart, table, diagram, map or process question; "task2" for an essay question; "none" when the post holds no IELTS Writing question.
 
@@ -62,7 +70,15 @@ panels (empty unless canRedraw is true): one per chart or table in the picture, 
 
 note: one short sentence for the person checking your work when something is uncertain (a value you could not read well, a legend you guessed); otherwise empty.
 
-alsoTask2: some posts hold both tasks of one exam day, e.g. a Task 1 chart with a caption that lists the Task 1 and the Task 2 question. Then task is "task1", everything above describes Task 1, and alsoTask2 holds the Task 2 question worded as described for Task 2. Otherwise an empty string.`;
+alsoTask2: some posts hold both tasks of one exam day, e.g. a Task 1 chart with a caption that lists the Task 1 and the Task 2 question. Then task is "task1", everything above describes Task 1, and alsoTask2 holds the Task 2 question worded as described for Task 2. Otherwise an empty string.
+
+examDate: the day the exam was held, when the post says it (e.g. "NOVEMBER 29"): "MM-DD", or "YYYY-MM-DD" when the year is written. Empty when the post gives no date. Never guess.
+
+examCity: the city or country where the exam was held, when the post says it (e.g. "SAMARKAND"). Only the place, not IDP or British Council. Empty when not said.
+
+essayType: the kind of the Task 2 question (in question or in alsoTask2): ${ESSAY_TYPES.join(', ')}. Empty when there is no Task 2.
+
+themes: the topics of question, any of: ${THEMES.join(', ')}. Empty when none fits. alsoThemes: the same for alsoTask2.`;
 
 const str = { type: 'string' };
 const obj = (properties: Record<string, unknown>) => ({
@@ -98,6 +114,11 @@ const READ_SCHEMA = obj({
   },
   note: str,
   alsoTask2: str,
+  examDate: str,
+  examCity: str,
+  essayType: { type: 'string', enum: ['', ...ESSAY_TYPES] },
+  themes: { type: 'array', items: { type: 'string', enum: THEMES } },
+  alsoThemes: { type: 'array', items: { type: 'string', enum: THEMES } },
 });
 
 interface PostInput {
@@ -212,5 +233,10 @@ function cleanRead(raw: unknown): ReadPost {
     panels: canRedraw ? panels : [],
     note: s(r.note, 300),
     alsoTask2: task === 'task1' ? s(r.alsoTask2, 2000) : '',
+    examDate: s(r.examDate, 10),
+    examCity: s(r.examCity, 60),
+    essayType: s(r.essayType, 30),
+    themes: arr(r.themes, 6).map((t) => s(t, 20)),
+    alsoThemes: arr(r.alsoThemes, 6).map((t) => s(t, 20)),
   };
 }

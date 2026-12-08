@@ -6,6 +6,7 @@ import { drawChart, pictureToChart } from './chart.js';
 import { readPost, ReadError, type AskModel, type ReadPost, type Visual } from './read.js';
 import { overLimit, readActiveLimit } from '../questionPoolRules.js';
 import { layoutTask2 } from '../questionLayout.js';
+import { publishToReportsSite, readExam, type Exam, type Provider } from './reportsSite.js';
 
 /**
  * New exam questions, from the admin's own Telegram channel into the bank.
@@ -27,7 +28,13 @@ import { layoutTask2 } from '../questionLayout.js';
  *   4. It waits in question_inbox and a preview goes to the admin's chat
  *      with @writeready_bot (reviewChatId) with ✅ Publish / ⏭ Skip.
  *
- * Publish saves it the way Admin → Prompts does: task1_reports or
+ * The preview's publish buttons say where the exam was taken (IDP, British
+ * Council, both, not sure). One tap saves the question to the bank and to
+ * reports.writeready.uz (./reportsSite.ts) with the post's date and city. A
+ * question the bank already has still gets a preview when the post names an
+ * exam day, and goes to the reports site only.
+ *
+ * Publish saves it to the bank the way Admin → Prompts does: task1_reports or
  * task2_reports (active, with `archived: false`; see questionPoolRules.ts), the chart in task1_images, and a new promptsVersion so
  * students' browsers fetch the list again (src/lib/promptCache.ts).
  *
@@ -60,6 +67,14 @@ interface InboxItem {
   bankId?: string;
   /** The closest question already in the bank or the inbox, when it is alike but not the same. */
   similar?: Similar | null;
+  /** For the reports site; missing on items made before it was added. */
+  exam?: Exam;
+  essayType?: string;
+  themes?: string[];
+  /** The bank already has it, so publishing only adds it to the reports site. */
+  inBank?: boolean;
+  /** Set once the reports site has it. */
+  onSite?: boolean;
 }
 
 interface Similar { where: 'bank' | 'inbox'; question: string; percent: number }
@@ -284,7 +299,7 @@ async function handleChannelPost(post: TgPost, ask: () => AskModel): Promise<voi
     } catch {
       return;
     }
-    await offerQuestion(id2, source, { task: 'task2', question: read.alsoTask2, visual: 'none', canRedraw: false, panels: [], note: '', alsoTask2: '' });
+    await offerQuestion(id2, source, { ...read, task: 'task2', question: read.alsoTask2, themes: read.alsoThemes, visual: 'none', canRedraw: false, panels: [], note: '', alsoTask2: '' });
   }
 }
 
@@ -294,7 +309,9 @@ async function offerQuestion(id: string, source: InboxItem['source'], read: Read
   const ref = db().collection(INBOX).doc(id);
   const question = read.task === 'task2' ? layoutTask2(read.question) : read.question;
   const match = await findMatch(read.task, question, id);
-  if (match?.exact) {
+  const exam = readExam(read.examDate, read.examCity);
+  const inBank = Boolean(match?.exact && match.where === 'bank');
+  if (match?.exact && !(inBank && exam.dateFromPost)) {
     await ref.set({ status: 'duplicate', task: read.task, question }, { merge: true });
     await say(`♻️ Already ${match.where === 'bank' ? 'in the bank' : 'waiting for you above'}, so skipped:\n<i>${esc(question.slice(0, 300))}</i>`);
     return;
@@ -308,6 +325,10 @@ async function offerQuestion(id: string, source: InboxItem['source'], read: Read
     note: read.note,
     source,
     similar: toSimilar(match),
+    exam,
+    essayType: read.essayType,
+    themes: read.themes,
+    inBank,
   };
   if (read.task === 'task1' && read.canRedraw) {
     try {
@@ -324,12 +345,15 @@ async function offerQuestion(id: string, source: InboxItem['source'], read: Read
 
 // ── The preview ──────────────────────────────────────────────────────────────
 
-const buttons = (id: string, canPublish: boolean) => ({
-  inline_keyboard: [[
-    ...(canPublish ? [{ text: '✅ Publish', callback_data: `qin:p:${id}` }] : []),
-    { text: '⏭ Skip', callback_data: `qin:s:${id}` },
-  ]],
-});
+const buttons = (id: string, canPublish: boolean) => {
+  const press = (text: string, code: string) => ({ text, callback_data: `qin:${code}:${id}` });
+  return {
+    inline_keyboard: [
+      ...(canPublish ? [[press('✅ IDP', 'i'), press('✅ British Council', 'b')], [press('✅ Both', 'a'), press('✅ Not sure', 'n')]] : []),
+      [press('⏭ Skip', 's')],
+    ],
+  };
+};
 
 function previewHtml(item: InboxItem): string {
   const lines: string[] = [];
@@ -350,6 +374,11 @@ function previewHtml(item: InboxItem): string {
     lines.push(`<i>${esc(item.similar.question.slice(0, 400))}</i>`);
     lines.push('Publish if it is a different question, Skip if it is the same.');
   }
+  if (item.exam) {
+    lines.push('', `📅 ${item.exam.date}${item.exam.dateFromPost ? '' : ' (no date in the post, today is used)'} · 📍 ${esc(item.exam.city || 'city not said')}`);
+  }
+  if (item.inBank) lines.push('♻️ Already in the bank: publishing adds it to the reports site only.');
+  if (item.status === 'pending') lines.push('<b>Where was this exam?</b> A tap publishes it.');
   lines.push('', `<a href="${item.source.link}">Original post</a>`);
   if (item.status === 'needs_image') {
     lines.push('↩️ Reply to this message with your own picture of it to publish it.');
@@ -408,9 +437,12 @@ async function closePreview(chatId: number | string, messageId: number, html: st
 
 // ── Publish / Skip ───────────────────────────────────────────────────────────
 
-function readInboxPress(data: string | undefined): { action: 'publish' | 'skip'; id: string } | null {
-  const m = /^qin:([ps]):([\w-]{1,80})$/.exec(data ?? '');
-  return m ? { action: m[1] === 'p' ? 'publish' : 'skip', id: m[2] } : null;
+/** "p" is the single Publish button of previews sent before the provider buttons. */
+const PRESS_PROVIDERS: Record<string, Provider[]> = { i: ['idp'], b: ['bc'], a: ['idp', 'bc'], n: [], p: [] };
+
+function readInboxPress(data: string | undefined): { action: 'publish' | 'skip'; providers: Provider[]; id: string } | null {
+  const m = /^qin:([ibanps]):([\w-]{1,80})$/.exec(data ?? '');
+  return m ? { action: m[1] === 's' ? 'skip' : 'publish', providers: PRESS_PROVIDERS[m[1]] ?? [], id: m[2] } : null;
 }
 
 type Outcome = { label: string; publishedTo?: string };
@@ -424,6 +456,7 @@ async function applyPress(action: 'publish' | 'skip', id: string): Promise<Outco
     const item = snap.data() as InboxItem;
     if (item.status === 'published') return { label: '✅ Already published' };
     if (item.status === 'skipped') return { label: '⏭ Already skipped' };
+    if (item.status === 'duplicate') return { label: '♻️ Already in the bank' };
     if (item.status !== 'pending' && item.status !== 'needs_image') return { label: `⚠️ ${item.status}` };
     const now = FieldValue.serverTimestamp();
     if (action === 'skip') {
@@ -431,6 +464,11 @@ async function applyPress(action: 'publish' | 'skip', id: string): Promise<Outco
       return { label: '⏭ Skipped' };
     }
     if (item.status !== 'pending' || (item.task === 'task1' && !item.chart)) return { label: '🖼 Reply with a picture first' };
+
+    if (item.inBank) {
+      tx.set(ref, { status: 'duplicate', updatedAt: now }, { merge: true });
+      return { label: '♻️ Already in the bank' };
+    }
 
     const collection = item.task === 'task1' ? TASK1 : TASK2;
     // A preview made before questions were set out in paragraphs is set out here.
@@ -496,11 +534,51 @@ async function handlePress(cb: InboxCallback): Promise<boolean> {
   if (outcome.publishedTo) {
     await keepToActiveLimit(outcome.publishedTo).catch((e) => console.error('inbox: could not apply the active limit:', e));
   }
+  if (press.action === 'publish') {
+    try {
+      outcome = { label: outcome.label + (await addToSite(press.id, press.providers)) };
+    } catch (e) {
+      // The buttons stay, so another tap tries the reports site again.
+      console.error(`inbox: could not add ${press.id} to the reports site:`, e);
+      await say(`⚠️ ${esc(outcome.label)}, but the reports site did not take it: ${esc(String(e).slice(0, 200))}\nTap the button again to retry.`, true);
+      await answer('Reports site failed. Tap again.');
+      return true;
+    }
+  }
   const snap = await db().collection(INBOX).doc(press.id).get().catch(() => null);
   const html = snap?.exists ? snap.get('review.buttonHtml') : undefined;
   if (cb.message && !outcome.label.startsWith('🖼')) await closePreview(cb.message.chat.id, cb.message.message_id, typeof html === 'string' ? html : undefined, outcome.label);
   await answer(outcome.label);
   return true;
+}
+
+/**
+ * The reports site's half of a publish, after the bank's. Returns what to add
+ * to the preview's label, '' when there is nothing to do (skipped, waiting for
+ * a picture, already there, or an item from before the reports site).
+ */
+async function addToSite(id: string, providers: Provider[]): Promise<string> {
+  const ref = db().collection(INBOX).doc(id);
+  const snap = await ref.get();
+  const item = snap.data() as (InboxItem & { publishedAt?: unknown }) | undefined;
+  if (!item?.exam || item.onSite || (item.status !== 'published' && item.status !== 'duplicate')) return '';
+  if (item.task === 'none') return '';
+  // The bank publish takes the chart off the inbox item; a second try reads it back.
+  let chart = item.chart;
+  if (!chart && item.task === 'task1' && item.bankId) chart = (await db().collection(CHARTS).doc(item.bankId).get()).get('data');
+  const result = await publishToReportsSite({
+    inboxId: id,
+    task: item.task,
+    text: item.task === 'task2' ? layoutTask2(item.question) : item.question,
+    visual: item.visual,
+    essayType: item.essayType ?? '',
+    themes: item.themes ?? [],
+    chart,
+    exam: item.exam,
+    providers,
+  });
+  await ref.set({ onSite: true }, { merge: true });
+  return result === 'added' ? ' · on the reports site' : ' · the reports site already had it';
 }
 
 // ── A reply to a preview: a new picture or new wording ──────────────────────
@@ -547,6 +625,7 @@ async function handleReply(message: TgPost): Promise<boolean> {
       return true;
     }
     update.similar = toSimilar(match);
+    update.inBank = false;
   }
   if (!Object.keys(update).length) return true;
 
