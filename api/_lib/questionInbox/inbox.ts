@@ -47,6 +47,8 @@ const INBOX = 'question_inbox';
 const TASK1 = 'task1_reports';
 const TASK2 = 'task2_reports';
 const CHARTS = 'task1_images';
+/** Running total of what reading posts has cost: bot_costs/question_inbox. Only api/ touches it. */
+const COSTS = 'bot_costs';
 /** The admin panel keeps charts under this too (src/lib/task1Chart.ts MAX_BYTES). */
 const MAX_CHART_BYTES = 850_000;
 
@@ -75,6 +77,8 @@ interface InboxItem {
   inBank?: boolean;
   /** Set once the reports site has it. */
   onSite?: boolean;
+  /** The AI's price for reading the post this came from. */
+  costUsd?: number | null;
 }
 
 interface Similar { where: 'bank' | 'inbox'; question: string; percent: number }
@@ -247,6 +251,26 @@ async function findMatch(task: 'task1' | 'task2', question: string, except?: str
 const toSimilar = (m: Match | null): Similar | null =>
   m && !m.exact ? { where: m.where, question: m.question, percent: Math.round(m.score * 100) } : null;
 
+// ── What it costs ────────────────────────────────────────────────────────────
+
+/** Adds one read to the running total. A failure only leaves the total short. */
+async function addCost(usd: number | null | undefined): Promise<void> {
+  if (!usd) return;
+  await db().collection(COSTS).doc('question_inbox')
+    .set({ totalUsd: FieldValue.increment(usd), posts: FieldValue.increment(1) }, { merge: true })
+    .catch((e) => console.error('inbox: could not add the cost:', e));
+}
+
+/** The lines under a published preview: this post's price and the total so far. '' when not known. */
+async function costLines(usd: unknown): Promise<string> {
+  if (typeof usd !== 'number') return '';
+  const total = await db().collection(COSTS).doc('question_inbox').get().catch(() => null);
+  const sum = total?.get('totalUsd');
+  const lines = [`💵 AI cost of this post (both tasks together): $${usd.toFixed(3)}`];
+  if (typeof sum === 'number') lines.push(`💰 All posts so far: $${sum.toFixed(2)} (${total?.get('posts')} posts)`);
+  return `\n${lines.join('\n')}`;
+}
+
 // ── A post in the channel ────────────────────────────────────────────────────
 
 async function handleChannelPost(post: TgPost, ask: () => AskModel): Promise<void> {
@@ -282,6 +306,8 @@ async function handleChannelPost(post: TgPost, ask: () => AskModel): Promise<voi
     await say(`⚠️ Could not read <a href="${source.link}">this post</a>${e instanceof ReadError ? `: ${esc(e.message)}` : ''}. Forward it to the channel again to retry.`, true);
     return;
   }
+
+  await addCost(read.costUsd);
 
   if (read.task === 'none' || !read.question) {
     await ref.set({ status: 'not_question', task: 'none', question: '' }, { merge: true });
@@ -329,6 +355,7 @@ async function offerQuestion(id: string, source: InboxItem['source'], read: Read
     essayType: read.essayType,
     themes: read.themes,
     inBank,
+    costUsd: read.costUsd ?? null,
   };
   if (read.task === 'task1' && read.canRedraw) {
     try {
@@ -547,7 +574,8 @@ async function handlePress(cb: InboxCallback): Promise<boolean> {
   }
   const snap = await db().collection(INBOX).doc(press.id).get().catch(() => null);
   const html = snap?.exists ? snap.get('review.buttonHtml') : undefined;
-  if (cb.message && !outcome.label.startsWith('🖼')) await closePreview(cb.message.chat.id, cb.message.message_id, typeof html === 'string' ? html : undefined, outcome.label);
+  const cost = press.action === 'publish' ? await costLines(snap?.get('costUsd')) : '';
+  if (cb.message && !outcome.label.startsWith('🖼')) await closePreview(cb.message.chat.id, cb.message.message_id, typeof html === 'string' ? html : undefined, outcome.label + cost);
   await answer(outcome.label);
   return true;
 }
@@ -566,7 +594,10 @@ async function addToSite(id: string, providers: Provider[]): Promise<string> {
   // The bank publish takes the chart off the inbox item; a second try reads it back.
   let chart = item.chart;
   if (!chart && item.task === 'task1' && item.bankId) chart = (await db().collection(CHARTS).doc(item.bankId).get()).get('data');
+  const siblingId = id.endsWith('_t2') ? id.slice(0, -3) : `${id}_t2`;
+  const sibling = (await db().collection(INBOX).doc(siblingId).get()).data() as InboxItem | undefined;
   const result = await publishToReportsSite({
+    siblingText: sibling?.question,
     inboxId: id,
     task: item.task,
     text: item.task === 'task2' ? layoutTask2(item.question) : item.question,

@@ -98,6 +98,8 @@ export interface SiteQuestion {
   chart?: string;
   exam: Exam;
   providers: Provider[];
+  /** The post's other question, when it has one: if the site already holds it, this one joins its exam. */
+  siblingText?: string;
 }
 
 /**
@@ -107,12 +109,22 @@ export interface SiteQuestion {
  */
 export async function publishToReportsSite(q: SiteQuestion, store: Firestore = reportsDb()): Promise<'added' | 'exists'> {
   const id = `tg_${q.inboxId}`;
-  const reportRef = store.collection('reports').doc(`tg_${q.inboxId.replace(/_t2$/, '')}`);
+  let reportRef = store.collection('reports').doc(`tg_${q.inboxId.replace(/_t2$/, '')}`);
   const questions = store.collection('questions');
   const same = await questions.where('text', '==', q.text).where('appeared_date', '==', q.exam.date).limit(1).get();
   if (!same.empty && same.docs[0].id !== id) return 'exists';
 
   const task = q.task === 'task1' ? 1 : 2;
+  // The same post forwarded twice: the other task may sit on an earlier copy's exam.
+  if (q.siblingText) {
+    const sibling = await questions.where('text', '==', q.siblingText).where('appeared_date', '==', q.exam.date).limit(1).get();
+    const reportId = sibling.docs[0]?.get('report_id');
+    if (reportId) {
+      const found = await store.collection('reports').doc(reportId).get();
+      const taken = found.get(`task${task}`);
+      if (found.exists && (!taken || taken.id === id)) reportRef = found.ref;
+    }
+  }
   const type = q.task === 'task1' ? TASK1_TYPE[q.visual] : (ESSAY_TYPES as readonly string[]).includes(q.essayType) ? q.essayType : 'opinion';
   const images = q.task === 'task1' && q.chart ? await reportImages(q.chart) : null;
   const themes = q.themes.filter((t) => (THEMES as readonly string[]).includes(t));

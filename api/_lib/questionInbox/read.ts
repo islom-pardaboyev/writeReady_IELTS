@@ -1,6 +1,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import type { Panel, PanelKind } from './chart.js';
 import { ESSAY_TYPES, THEMES } from './reportsSite.js';
+import { callCostUsd } from '../aiUsage.js';
 
 /**
  * Reads one forwarded post (a picture, its caption, or text alone) into a
@@ -34,6 +35,8 @@ export interface ReadPost {
   essayType: string;
   themes: string[];
   alsoThemes: string[];
+  /** What reading the post cost in US dollars (one call, both tasks); null when not known. */
+  costUsd?: number | null;
 }
 
 const KINDS: PanelKind[] = ['line', 'bar', 'pie', 'table'];
@@ -149,7 +152,7 @@ export function buildReadRequest(post: PostInput) {
   };
 }
 
-export type AskModel = (request: ReturnType<typeof buildReadRequest>) => Promise<{ text: string; stopReason: string | null }>;
+export type AskModel = (request: ReturnType<typeof buildReadRequest>) => Promise<{ text: string; stopReason: string | null; costUsd?: number | null }>;
 
 /** The real call. Checks run with a fake one instead, so they cost nothing. */
 export function claudeReader(apiKey: string): AskModel {
@@ -157,14 +160,19 @@ export function claudeReader(apiKey: string): AskModel {
   return async (request) => {
     const message = await client.beta.messages.create(request as unknown as Anthropic.Beta.Messages.MessageCreateParamsNonStreaming);
     const text = message.content.map((b) => (b.type === 'text' ? b.text : '')).join('');
-    return { text, stopReason: message.stop_reason };
+    const u = message.usage;
+    const counts = {
+      input: u.input_tokens ?? 0, cacheRead: u.cache_read_input_tokens ?? 0,
+      cacheWrite: u.cache_creation_input_tokens ?? 0, output: u.output_tokens ?? 0,
+    };
+    return { text, stopReason: message.stop_reason, costUsd: callCostUsd(message.model, counts) ?? callCostUsd(request.model, counts) };
   };
 }
 
 export class ReadError extends Error {}
 
 export async function readPost(post: PostInput, ask: AskModel): Promise<ReadPost> {
-  const { text, stopReason } = await ask(buildReadRequest(post));
+  const { text, stopReason, costUsd } = await ask(buildReadRequest(post));
   if (stopReason === 'refusal') throw new ReadError('the AI declined to read this post');
   if (stopReason === 'max_tokens') throw new ReadError('the AI reply was cut off');
   const start = text.indexOf('{');
@@ -176,7 +184,7 @@ export async function readPost(post: PostInput, ask: AskModel): Promise<ReadPost
   } catch {
     throw new ReadError('the AI reply was not valid JSON');
   }
-  return cleanRead(raw);
+  return { ...cleanRead(raw), costUsd: costUsd ?? null };
 }
 
 // ── Checking what came back ──────────────────────────────────────────────────
