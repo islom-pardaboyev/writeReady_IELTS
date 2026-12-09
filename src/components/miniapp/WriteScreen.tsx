@@ -19,14 +19,12 @@ const MODES: { mode: WriteModeKey; name: string; sub: string; meta: string; Icon
 ];
 
 export function WriteScreen({
-  signedIn,
   busy,
   checking,
   error,
   onCheckEssay,
   onMode,
 }: {
-  signedIn: boolean;
   busy: boolean;
   checking: boolean;
   error: string | null;
@@ -68,7 +66,7 @@ export function WriteScreen({
             key={mode}
             type="button"
             onClick={() => onMode(mode)}
-            disabled={!signedIn}
+            disabled={busy}
             className="flex items-center gap-3.5 ma-card p-3.5 text-left text-[var(--ma-text)] transition-colors active:bg-[var(--ma-raised)] focus-ring-ma disabled:opacity-60"
           >
             <span className={cn('flex size-11 shrink-0 items-center justify-center rounded-[13px]', tile)}>
@@ -84,11 +82,6 @@ export function WriteScreen({
         ))}
       </div>
 
-      {!signedIn && (
-        <p className="text-center text-[13px] leading-normal text-[var(--ma-muted)]">
-          Connect your WriteReady account on the Profile tab to open the modes here.
-        </p>
-      )}
     </div>
   );
 }

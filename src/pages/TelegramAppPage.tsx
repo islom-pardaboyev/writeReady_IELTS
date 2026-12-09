@@ -429,6 +429,19 @@ export function TelegramAppPage() {
     goTab('words');
   };
 
+  /** A writing mode: signed in, it opens; with no site account yet, one is made from the Telegram account first, so the tap just works. */
+  const openMode = (mode: string) => {
+    if (signedIn) return navigate(`/writing/${mode}`);
+    if (signedOut) return void signInAgain();
+    void run('start', async () => {
+      const r = await call<{ customToken: string }>({ action: 'start', initData });
+      await signInWithCustomToken(auth, r.customToken);
+      setSignInUid(uidOf(r.customToken));
+      setState((s) => (s ? { ...s, connected: true } : s));
+      navigate(`/writing/${mode}`);
+    });
+  };
+
   const connect = () =>
     run('connect', async () => {
       const r = await call<{ url: string }>({ action: 'connect', initData });
@@ -663,7 +676,7 @@ export function TelegramAppPage() {
         onTopic={() => homeTopic && openTopic(homeTopic.summary.id)}
         onMistakes={() => pickTab('mistakes')}
         onCheckEssay={() => pickTab('write')}
-        onMode={(mode: WriteMode) => (signedIn ? navigate(`/writing/${mode}`) : goTab('write'))}
+        onMode={(mode: WriteMode) => openMode(mode)}
       />
     );
   } else if (view === 'mistakes') {
@@ -680,12 +693,11 @@ export function TelegramAppPage() {
   } else if (view === 'write') {
     body = (
       <WriteScreen
-        signedIn={signedIn}
         busy={busy}
         checking={pending === 'check'}
         error={error}
         onCheckEssay={checkEssay}
-        onMode={(mode) => signedIn && navigate(`/writing/${mode}`)}
+        onMode={(mode) => openMode(mode)}
       />
     );
   } else {

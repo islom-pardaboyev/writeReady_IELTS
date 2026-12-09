@@ -24,6 +24,7 @@ import { vocabHome, vocabTopic, vocabBundle, setLearned, markExamOpened } from '
  *   { action: 'more', initData }                  one more question, to review
  *   { action: 'mistakes', initData }              the questions still to get right, each with the wrong option picked (`chosen`, null when not kept)
  *   { action: 'retry', initData, id, option }     "Try again" on a mistake: right takes it off the list, wrong keeps it; not counted as a day's answer
+ *   { action: 'start', initData }                 a customToken for a student who taps a writing mode: a Telegram account with no site account gets a new one (sign-up with Telegram)
  *   { action: 'connect', initData }               a one-hour "connect my account" link on the site
  *   { action: 'check', initData }                 the bot asks for an essay in the chat
  *   { action: 'pdf', initData, fileName, data }   the bot sends a PDF, or a score card's PNG, (base64) the page made to the student's chat
@@ -185,6 +186,16 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       const [s, customToken, missing, bundle, goalNow, ownCount] = await Promise.all([state(user), tokenFor(user), missingChannels(user.telegramId), vocab, goal, own]);
       const joinFirst = missing.map((c) => ({ name: c, url: channelUrl(c) }));
       return res.status(200).json({ ...s, customToken, joinFirst, goal: goalNow, ownMistakes: ownCount, ...(bundle && !joinFirst.length ? { vocab: bundle } : {}) });
+    }
+
+    if (action === 'start') {
+      // Already connected: that account's token. Otherwise make a Telegram account, so a first tap on "Mock exam" just works.
+      const existing = await tokenFor(user);
+      if (existing) return res.status(200).json({ customToken: existing });
+      if (user.uid) throw new AppError(403, 'This Telegram account cannot sign in right now. Please use another way, or write to support.');
+      const uid = await signUpWithTelegram(who);
+      if (!uid) throw new AppError(403, 'This Telegram account cannot sign in right now. Please use another way, or write to support.');
+      return res.status(200).json({ customToken: await getAuth().createCustomToken(uid), created: true });
     }
 
     if (action === 'goal') {
