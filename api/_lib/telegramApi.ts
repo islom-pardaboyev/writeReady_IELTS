@@ -21,6 +21,31 @@ export class TelegramError extends Error {
   }
 }
 
+/**
+ * Errors from before the request left this server (the connection to Telegram
+ * could not be made). Nothing reached Telegram, so trying again is always safe,
+ * even for sendMessage.
+ */
+const CONNECT_FAILURES = new Set(['UND_ERR_CONNECT_TIMEOUT', 'ECONNREFUSED', 'ENOTFOUND', 'EAI_AGAIN']);
+
+/** True for a failure to reach Telegram at all (as opposed to Telegram answering with an error). */
+export function isNetworkError(e: unknown): boolean {
+  const code = (e as { cause?: { code?: string } } | null)?.cause?.code;
+  return e instanceof TypeError && typeof code === 'string' && (CONNECT_FAILURES.has(code) || code.startsWith('UND_ERR') || code === 'ECONNRESET');
+}
+
+/** fetch that tries once more when the connection to Telegram times out, which happens now and then from Vercel. */
+async function fetchTelegram(url: string, init: RequestInit): Promise<Response> {
+  try {
+    return await fetch(url, init);
+  } catch (e) {
+    const code = (e as { cause?: { code?: string } } | null)?.cause?.code;
+    if (!code || !CONNECT_FAILURES.has(code)) throw e;
+    await new Promise((r) => setTimeout(r, 500));
+    return fetch(url, init);
+  }
+}
+
 export async function tg<T = unknown>(method: string, body: Record<string, unknown>): Promise<T> {
   return studentBot.tg<T>(method, body);
 }
@@ -62,7 +87,7 @@ export function botApi(tokenVar: string): BotApi {
     return t;
   };
   const call = async <T>(method: string, init: { headers?: Record<string, string>; body: string | FormData }): Promise<T> => {
-    const res = await fetch(`https://api.telegram.org/bot${token()}/${method}`, { method: 'POST', ...init });
+    const res = await fetchTelegram(`https://api.telegram.org/bot${token()}/${method}`, { method: 'POST', ...init });
     const data = (await res.json().catch(() => null)) as {
       ok?: boolean; result?: T; error_code?: number; description?: string; parameters?: { retry_after?: number };
     } | null;
@@ -87,7 +112,7 @@ export function botApi(tokenVar: string): BotApi {
     async download(fileId: string) {
       const file = await call<{ file_path?: string }>('getFile', { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ file_id: fileId }) });
       if (!file.file_path) throw new Error('Telegram gave no file path');
-      const res = await fetch(`https://api.telegram.org/file/bot${token()}/${file.file_path}`);
+      const res = await fetchTelegram(`https://api.telegram.org/file/bot${token()}/${file.file_path}`);
       if (!res.ok) throw new Error(`file download failed: ${res.status}`);
       return Buffer.from(await res.arrayBuffer());
     },
