@@ -35,7 +35,7 @@ export function isNetworkError(e: unknown): boolean {
 }
 
 /** fetch that tries once more when the connection to Telegram times out, which happens now and then from Vercel. */
-async function fetchTelegram(url: string, init: RequestInit): Promise<Response> {
+async function fetchTelegram(url: string, init?: RequestInit): Promise<Response> {
   try {
     return await fetch(url, init);
   } catch (e) {
