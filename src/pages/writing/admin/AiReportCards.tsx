@@ -122,7 +122,7 @@ const bandTone = (band: string) => {
   return n >= 7 ? "text-[var(--ad-ok)]" : n > 0 && n < 4 ? "text-[var(--ad-danger-strong)]" : "text-[var(--text-primary)]";
 };
 
-const COLUMNS = "grid grid-cols-[minmax(0,1fr)_60px_80px_100px_44px] gap-x-2";
+const COLUMNS = "grid grid-cols-[minmax(0,1fr)_56px_70px_76px_90px_40px] gap-x-2";
 
 export function LatestReportsCard({ reports, users, loading, failed, onRetry, onStudent, onTelegram, onViewAll, className }: {
   reports: ReportLite[];
@@ -143,7 +143,7 @@ export function LatestReportsCard({ reports, users, loading, failed, onRetry, on
         <button type="button" onClick={onViewAll} className={linkClass}>View all →</button>
       </div>
       <div className={cn(COLUMNS, "border-y border-[var(--ad-divider)] bg-[var(--ad-surface)] px-5 py-2 text-xs text-[var(--ad-faint)]")}>
-        <span>Student</span><span>Task</span><span>From</span><span>Plan</span><span className="text-right">Band</span>
+        <span>Student</span><span>Task</span><span>Mode</span><span>From</span><span>Plan</span><span className="text-right">Band</span>
       </div>
       {loading ? (
         <Skeleton rows={4} />
@@ -169,6 +169,7 @@ export function LatestReportsCard({ reports, users, loading, failed, onRetry, on
                 <span className="text-xs text-[var(--ad-faint)]">{timeAgo(r.createdAt)}{r.uid ? "" : " · no site account"}</span>
               </span>
               <span className="text-[var(--ad-text-3)]">{r.taskType}</span>
+              <span className="text-[var(--ad-text-3)]">{r.mode || "—"}</span>
               <span className="text-[var(--ad-text-3)]">{r.channel === "telegram" ? "Telegram" : "Website"}</span>
               <span><Tag tone={plan.tone}>{plan.label}</Tag></span>
               <span className={cn("text-right font-mono font-medium", bandTone(r.band))}>{r.band || "—"}</span>
