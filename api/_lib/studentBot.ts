@@ -322,7 +322,10 @@ export async function handleUpdate(update: TgUpdate, deps: BotDeps): Promise<voi
   // which also keeps its invite for after they join.
   const text = message?.text?.trim();
   const isStart = !callback && !!text && /^\/start(@\w+)?(\s|$)/i.test(text);
-  if (!isStart) {
+  // Opting out of messages must always work, even for someone who left the
+  // channel or never joined: nobody should be unable to make the bot stop.
+  const isOptOut = !!callback && ['news:off', 'remind:off'].includes(callback.data ?? '');
+  if (!isStart && !isOptOut) {
     const missing = await missingChannels(user.telegramId);
     if (missing.length > 0) {
       if (callback) {
