@@ -60,7 +60,7 @@ export function NextStepCard({ stats, loading, anyTask1 }: { stats: DashboardSta
   const done = essaysThisWeek(stats);
 
   return (
-    <section aria-labelledby="next-step-title" className="gs-db-stat flex flex-col gap-[16px] rounded-[16px] bg-ds-hero p-[24px] text-white">
+    <section data-tour="next" aria-labelledby="next-step-title" className="gs-db-stat flex flex-col gap-[16px] rounded-[16px] bg-ds-hero p-[24px] text-white">
       <p className="m-0 flex items-center gap-[8px] text-[13px] font-semibold text-[#D9D5FF]">
         <Target className="size-[18px] text-ds-lime" strokeWidth={2.5} aria-hidden="true" />
         Your next best step

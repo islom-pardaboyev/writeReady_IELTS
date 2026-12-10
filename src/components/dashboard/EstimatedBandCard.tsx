@@ -42,7 +42,7 @@ export function EstimatedBandCard({
   const weakest = stats?.weakest?.criterion ?? null;
 
   return (
-    <section aria-labelledby="band-title" className={`gs-db-stat flex flex-col gap-[20px] p-[24px] ${DS_CARD}`}>
+    <section data-tour="band" aria-labelledby="band-title" className={`gs-db-stat flex flex-col gap-[20px] p-[24px] ${DS_CARD}`}>
       <div className="flex flex-wrap items-start justify-between gap-[12px]">
         <div>
           <h2 id="band-title" className="m-0 text-[13px] font-semibold text-ds-subtle">Estimated band</h2>

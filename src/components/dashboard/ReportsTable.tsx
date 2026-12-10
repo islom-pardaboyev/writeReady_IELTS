@@ -55,7 +55,7 @@ export function ReportsTable({
   const rows = showAll ? filtered : filtered.slice(0, PREVIEW);
 
   return (
-    <section aria-labelledby="recent-title" className={`gs-db-stat min-w-0 flex-[2_1_560px] overflow-hidden ${DS_CARD}`}>
+    <section data-tour="reports" aria-labelledby="recent-title" className={`gs-db-stat min-w-0 flex-[2_1_560px] overflow-hidden ${DS_CARD}`}>
       <div className="flex flex-wrap items-center justify-between gap-[12px] px-[20px] pb-[14px] pt-[20px]">
         <div className="flex items-baseline gap-[8px]">
           <h2 id="recent-title" className={DS_H3}>Recent reports</h2>

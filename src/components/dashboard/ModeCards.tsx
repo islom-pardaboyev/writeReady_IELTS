@@ -19,7 +19,7 @@ export function ModeCards() {
   const showHints = useShortcutHints();
 
   return (
-    <section aria-labelledby="modes-title" className="flex flex-col gap-[12px]">
+    <section data-tour="modes" aria-labelledby="modes-title" className="flex flex-col gap-[12px]">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
         <h2 id="modes-title" className={DS_H3}>Start writing</h2>
         <span className="text-[13px] text-ds-subtle">

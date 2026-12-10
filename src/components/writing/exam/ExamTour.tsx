@@ -12,7 +12,7 @@ import { markTourSeen, type TourMode } from "@/lib/examTour";
  * a phone the layout is different and the divider does not exist.
  */
 
-type Place = "below" | "below-end" | "right" | "above" | "above-end" | "center";
+type Place = "below" | "below-end" | "right" | "above" | "above-end" | "center" | "auto";
 export interface TourStep {
   title: string;
   body: string;
@@ -147,7 +147,66 @@ const RELAX_STEPS: TourStep[] = [
   },
 ];
 
+// The dashboard's first-visit guide. Steps whose part is not on screen (a phone
+// hides the sidebar, a new student has no trend chart yet) are dropped when it opens.
+const DASHBOARD_STEPS: TourStep[] = [
+  {
+    title: "Welcome to WriteReady",
+    body: "A 30-second look at your dashboard, so you know where everything is.",
+    place: "center",
+  },
+  {
+    title: "Menu",
+    body: "Every page is here: the four writing modes, your results, vocabulary, the level test and your account.",
+    place: "right",
+    target: "sidebar",
+  },
+  {
+    title: "Write an essay",
+    body: "New essay opens Practice, the quickest way to start. Ask AI answers questions about IELTS writing.",
+    place: "below-end",
+    target: "new-essay",
+  },
+  {
+    title: "Your band",
+    body: "Your estimated band, worked out from your recent AI reports, with your weakest criterion.",
+    place: "auto",
+    target: "band",
+  },
+  {
+    title: "Your next step",
+    body: "The one thing to practise next, picked from your reports. It updates after every essay.",
+    place: "auto",
+    target: "next",
+  },
+  {
+    title: "Four ways to write",
+    body: "Mock Exam is the full 60 minutes. Practice, Quick Write and Relax are lighter. Not sure where to begin? Take the level test.",
+    place: "auto",
+    target: "modes",
+  },
+  {
+    title: "Your reports",
+    body: "Your AI feedback reports are listed here. Open one to see your band for each criterion and your sentences marked.",
+    place: "auto",
+    target: "reports",
+  },
+  {
+    title: "Your streak",
+    body: "Finish one essay a day to keep your week going.",
+    place: "auto",
+    target: "activity",
+  },
+  {
+    title: "Band trend",
+    body: "Your band over time, against your target. It appears after your first report.",
+    place: "auto",
+    target: "trend",
+  },
+];
+
 const STEPS_BY_MODE: Record<TourMode, { label: string; steps: TourStep[] }> = {
+  dashboard: { label: "Dashboard guide", steps: DASHBOARD_STEPS },
   mock: { label: "Mock Exam guide", steps: MOCK_STEPS },
   practice: { label: "Practice guide", steps: PRACTICE_STEPS },
   quick: { label: "Quick Write guide", steps: QUICK_STEPS },
@@ -175,7 +234,10 @@ const sameRect = (a: DOMRect | null, b: DOMRect | null) =>
   a === b || (!!a && !!b && a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height);
 
 export function ExamTour({ mode, onDone }: { mode: TourMode; onDone: () => void }) {
-  const { label, steps: STEPS } = STEPS_BY_MODE[mode];
+  const { label, steps: ALL_STEPS } = STEPS_BY_MODE[mode];
+  const isDashboard = mode === "dashboard";
+  // Fixed when the guide opens: the dashboard drops the parts it cannot show.
+  const [STEPS] = useState(() => (isDashboard ? ALL_STEPS.filter((x) => !x.target || measure(x.target)) : ALL_STEPS));
   const [step, setStep] = useState(0);
   const [rect, setRect] = useState<DOMRect | null>(null);
   const primaryRef = useRef<HTMLButtonElement>(null);
@@ -189,6 +251,17 @@ export function ExamTour({ mode, onDone }: { mode: TourMode; onDone: () => void 
 
   // Follow the target while the layout settles (the chart loads, the window is resized).
   useLayoutEffect(() => {
+    // A part below the fold (the dashboard is a long page) is scrolled into view first.
+    if (isDashboard && s.target) {
+      const el = document.querySelector(`[data-tour="${s.target}"]`);
+      if (el) {
+        const r = el.getBoundingClientRect();
+        if (r.top < 60 || r.bottom > window.innerHeight - 20) {
+          const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+          el.scrollIntoView({ block: "center", behavior: calm ? "auto" : "smooth" });
+        }
+      }
+    }
     let frame = 0;
     const update = () => {
       const next = measure(s.target);
@@ -205,7 +278,7 @@ export function ExamTour({ mode, onDone }: { mode: TourMode; onDone: () => void 
       window.clearTimeout(frame);
       window.removeEventListener("resize", update);
     };
-  }, [s.target]);
+  }, [s.target, isDashboard]);
 
   useEffect(() => {
     primaryRef.current?.focus();
@@ -238,18 +311,26 @@ export function ExamTour({ mode, onDone }: { mode: TourMode; onDone: () => void 
     if (s.place === "below-end") card = { left: clampX(hole.left + hole.width - CARD_W), top: hole.top + hole.height + GAP };
     if (s.place === "right") card = { left: clampX(hole.left + hole.width + GAP + 2), top: Math.max(hole.top + 40, 120) };
     if (s.place === "above") card = { left: centreX, top: hole.top - GAP, transform: "translateY(-100%)" };
+    if (s.place === "auto") {
+      // Below the part if the card fits there, else above it, else pinned to the bottom of the window.
+      const CARD_H = 230;
+      const vh = window.innerHeight;
+      if (hole.top + hole.height + GAP + CARD_H <= vh) card = { left: centreX, top: hole.top + hole.height + GAP };
+      else if (hole.top - GAP - CARD_H >= 0) card = { left: centreX, top: hole.top - GAP, transform: "translateY(-100%)" };
+      else card = { left: centreX, bottom: EDGE };
+    }
     if (s.place === "above-end")
       card = { left: clampX(hole.left + hole.width - CARD_W), top: hole.top - GAP, transform: "translateY(-100%)" };
   }
 
-  const shade = "rgba(15, 23, 42, 0.62)";
+  const shade = "rgba(2, 6, 23, 0.72)";
 
   return (
     <div className="fixed inset-0 z-[60]">
       {hole ? (
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute rounded-md ring-2 ring-brand-blue-500 transition-[top,left,width,height] duration-200 motion-reduce:transition-none"
+          className="pointer-events-none absolute rounded-md ring-2 ring-brand-blue-500 dark:ring-brand-blue-400 dark:outline dark:outline-2 dark:outline-offset-2 dark:outline-white/40 transition-[top,left,width,height] duration-200 motion-reduce:transition-none"
           style={{ ...hole, boxShadow: `0 0 0 9999px ${shade}` }}
         />
       ) : (
@@ -261,7 +342,7 @@ export function ExamTour({ mode, onDone }: { mode: TourMode; onDone: () => void 
         aria-modal="true"
         aria-labelledby="exam-tour-title"
         aria-describedby="exam-tour-body"
-        className="absolute rounded-lg border border-slate-200 bg-white p-5 text-slate-900 shadow-xl dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-100"
+        className="absolute rounded-lg border border-slate-200 bg-white p-5 text-slate-900 shadow-xl dark:border-white/30 dark:bg-neutral-800 dark:text-neutral-100 dark:shadow-[0_0_0_1px_rgba(255,255,255,0.08),0_20px_50px_rgba(0,0,0,0.6)]"
         style={{ width: CARD_W, ...card }}
       >
         <div className="flex items-center justify-between text-xs text-slate-500 dark:text-neutral-400">
@@ -289,7 +370,7 @@ export function ExamTour({ mode, onDone }: { mode: TourMode; onDone: () => void 
             onClick={finish}
             className="rounded text-sm text-slate-500 underline-offset-2 hover:text-slate-800 hover:underline focus-ring-exam dark:text-neutral-400 dark:hover:text-neutral-100"
           >
-            {step === 0 ? "Skip, start the clock" : "Skip tour"}
+            {step === 0 && !isDashboard ? "Skip, start the clock" : "Skip tour"}
           </button>
           <div className="flex gap-2">
             {step > 1 && (
@@ -307,7 +388,7 @@ export function ExamTour({ mode, onDone }: { mode: TourMode; onDone: () => void 
               onClick={() => (last ? finish() : setStep(step + 1))}
               className="rounded-md bg-brand-blue-600 px-3.5 py-1.5 text-sm font-semibold text-white transition-colors hover:bg-brand-blue-700 focus-ring-exam focus-visible:ring-offset-2 dark:focus-visible:ring-offset-neutral-900"
             >
-              {step === 0 ? "Show me" : last ? "Start the clock" : "Next"}
+              {step === 0 ? "Show me" : last ? (isDashboard ? "Got it" : "Start the clock") : "Next"}
             </button>
           </div>
         </div>

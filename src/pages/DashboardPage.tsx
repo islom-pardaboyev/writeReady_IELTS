@@ -24,6 +24,8 @@ import { freeReportBackOn, hasFreeReport } from '../lib/freeAllowance';
 import { PLAN_INFO, isPaidPlan as isPaidPlanFn, pdfHistoryLimit } from '../lib/plans';
 import { downloadArchivedReport, listDownloadableReports } from '../lib/reportDownload';
 import { useSingleRun } from '../hooks/useSingleRun';
+import { ExamTour } from '../components/writing/exam/ExamTour';
+import { shouldShowTour } from '../lib/examTour';
 
 const todayLabel = new Intl.DateTimeFormat(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
 
@@ -38,6 +40,8 @@ export function DashboardPage() {
   const { user, profile, loading, refreshProfile } = useAuth();
   const { usage } = useUsage(user?.uid ?? null);
   const navigate = useNavigate();
+  // First visit: a short guide over the dashboard (src/components/writing/exam/ExamTour.tsx).
+  const [tourOpen, setTourOpen] = useState(() => shouldShowTour('dashboard'));
   // The newest 30 reports, oldest first. One download feeds the figures at the
   // top, the progress charts and the recent analyses.
   const [progress, setProgress] = useState<FeedbackReport[]>([]);
@@ -199,6 +203,7 @@ export function DashboardPage() {
               <NotificationBell side="bottom" align="end" />
               <button
                 type="button"
+                data-tour="ask-ai"
                 onClick={() => toggleAssistant()}
                 className="flex h-[40px] cursor-pointer items-center gap-[6px] rounded-[10px] border border-ds-border bg-ds-surface px-[14px] font-[inherit] text-[14px] font-semibold text-ds-ink-2 transition-colors hover:border-ds-border-hover focus-ring-ds"
               >
@@ -206,6 +211,7 @@ export function DashboardPage() {
               </button>
               <Link
                 to="/writing/practice"
+                data-tour="new-essay"
                 className="flex h-[40px] items-center gap-[6px] rounded-[10px] bg-ds-primary px-[16px] text-[14px] font-bold text-white no-underline transition-colors hover:bg-ds-primary-hover hover:text-white hover:no-underline focus-ring-ds focus-visible:ring-offset-2 focus-visible:ring-offset-ds-bg"
               >
                 <Plus className="size-[18px]" aria-hidden="true" />New essay
@@ -238,7 +244,7 @@ export function DashboardPage() {
                 onDownload={downloadReport}
               />
             ) : (
-              <section aria-labelledby="upsell-title" className={`gs-db-stat flex min-w-0 flex-[2_1_560px] flex-col gap-[14px] p-[24px] ${DS_CARD}`}>
+              <section data-tour="reports" aria-labelledby="upsell-title" className={`gs-db-stat flex min-w-0 flex-[2_1_560px] flex-col gap-[14px] p-[24px] ${DS_CARD}`}>
                 {onFreePlan && (
                   <span className={`self-start rounded-full px-[9px] py-[4px] text-[12px] font-bold ${freeReportAvailable ? 'bg-ds-success-bg text-ds-success-text' : 'bg-ds-chip text-ds-muted'}`}>
                     {freeReportAvailable ? 'Your free full report is ready' : `Free report used · next on ${freeReportBackOn(profile?.freeUsage)}`}
@@ -281,6 +287,7 @@ export function DashboardPage() {
           ) : null}
         </div>
       </div>
+      {tourOpen && !pending && !statsLoading && <ExamTour mode="dashboard" onDone={() => setTourOpen(false)} />}
     </AppShell>
   );
 }

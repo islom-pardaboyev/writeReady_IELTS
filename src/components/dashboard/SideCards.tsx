@@ -36,7 +36,7 @@ export function ActivityCard({ stats, loading }: { stats: DashboardStats | null;
         : `${streak}-day streak. Write today to keep it.`;
 
   return (
-    <section aria-labelledby="activity-title" className={`gs-db-stat flex flex-col gap-[16px] p-[20px] ${DS_CARD}`}>
+    <section data-tour="activity" aria-labelledby="activity-title" className={`gs-db-stat flex flex-col gap-[16px] p-[20px] ${DS_CARD}`}>
       <div className="flex items-baseline justify-between">
         <h2 id="activity-title" className={DS_H3}>Activity</h2>
         <span className="text-[13px] text-ds-faint">Last 14 days</span>

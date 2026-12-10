@@ -48,7 +48,7 @@ export function BandTrendChart({ reports, target }: { reports: FeedbackReport[];
   const tip = hover !== null ? pts[hover] : null;
 
   return (
-    <section id={PROGRESS_ID} aria-labelledby="trend-title" className={`gs-db-stat scroll-mt-24 px-[20px] pb-[16px] pt-[20px] ${DS_CARD}`}>
+    <section data-tour="trend" id={PROGRESS_ID} aria-labelledby="trend-title" className={`gs-db-stat scroll-mt-24 px-[20px] pb-[16px] pt-[20px] ${DS_CARD}`}>
       <div className="flex flex-wrap items-center justify-between gap-[12px]">
         <div className="flex flex-wrap items-baseline gap-[10px]">
           <h2 id="trend-title" className={DS_H3}>Band trend</h2>
