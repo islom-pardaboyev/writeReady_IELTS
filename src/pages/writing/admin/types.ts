@@ -41,6 +41,8 @@ export interface SectionProps {
 
 export interface UserRow {
   id: string;
+  /** The exam date they set (YYYY-MM-DD), from their goal; absent when none. */
+  examDate?: string;
   email: string;
   plan: string;
   subscription?: string;

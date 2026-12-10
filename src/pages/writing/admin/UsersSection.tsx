@@ -29,7 +29,7 @@ import { PLANS, formatDate, isExpiredPaid, isPaying, joinedToday, lastActiveLabe
 import type { SectionProps, SetState, UserRow } from "./types";
 import { NumberInput } from "@/components/ui/number-input";
 
-type Filter = "all" | "today" | "paying" | "custom" | "expired" | "pilot";
+type Filter = "all" | "today" | "paying" | "custom" | "expired" | "pilot" | "exam";
 
 const DEFAULT_CUSTOM_ANALYSES = 10;
 
@@ -75,6 +75,10 @@ function CustomCountSelect({ value, onChange, disabled }: { value: number; onCha
     </select>
   );
 }
+
+/** An account made with "Continue with Telegram" has no email; its uid is tg_<Telegram id> (api/_lib/studentBot.ts). */
+const isTelegramUser = (u: { id: string; email: string }) => !u.email && u.id.startsWith("tg_");
+const userLabel = (u: { id: string; email: string }) => u.email || (isTelegramUser(u) ? `Telegram ${u.id.slice(3)}` : "No email");
 
 export function UsersSection({
   users,
@@ -135,6 +139,7 @@ export function UsersSection({
     custom: users.filter((u) => planOf(u) === "custom").length,
     expired: users.filter(isExpiredPaid).length,
     pilot: users.filter((u) => u.pilot?.active === true).length,
+    exam: users.filter((u) => !!u.examDate).length,
   }), [users]);
 
   const filtered = useMemo(() => {
@@ -146,8 +151,9 @@ export function UsersSection({
         : filter === "custom" ? planOf(u) === "custom"
         : filter === "expired" ? isExpiredPaid(u)
         : filter === "pilot" ? u.pilot?.active === true
+        : filter === "exam" ? !!u.examDate
         : true)
-      .filter((u) => !q || u.email.toLowerCase().includes(q))
+      .filter((u) => !q || userLabel(u).toLowerCase().includes(q) || (isTelegramUser(u) && "telegram".includes(q)))
       // Most recently active first, so the people using the site right now
       // are at the top; join date breaks ties and orders those never seen.
       .sort((a, b) => (b.lastActiveAt ?? "").localeCompare(a.lastActiveAt ?? "") || (b.createdAt ?? "").localeCompare(a.createdAt ?? ""));
@@ -269,7 +275,7 @@ export function UsersSection({
   // A bought pack: the reports go to the student's bonus count, and the sale is
   // written to pack_orders so income can be told apart from gifted bonuses.
   const addPack = async (user: UserRow, pack: ReportPack) => {
-    if (!(await confirm(`Add ${pack.analyses} reports to ${user.email}? They paid ${uzs(pack.priceUZS)}.`, { title: "Add report pack?", confirmLabel: `Add ${pack.analyses} reports` }))) return;
+    if (!(await confirm(`Add ${pack.analyses} reports to ${userLabel(user)}? They paid ${uzs(pack.priceUZS)}.`, { title: "Add report pack?", confirmLabel: `Add ${pack.analyses} reports` }))) return;
     setBusy(true);
     setNotice(null);
     try {
@@ -345,14 +351,14 @@ export function UsersSection({
 
   const deleteUser = async (user: UserRow) => {
     const ok = await confirm(
-      `Delete ${user.email} permanently?\n\nTheir profile, AI feedback reports and notifications are removed from the database. This cannot be undone.\n\nThis deletes their data only: they can still sign in with their old login, but they will have no data and no paid plan.`,
+      `Delete ${userLabel(user)} permanently?\n\nTheir profile, AI feedback reports and notifications are removed from the database. This cannot be undone.\n\nThis deletes their data only: they can still sign in with their old login, but they will have no data and no paid plan.`,
       { title: "Delete user?", destructive: true, confirmLabel: "Delete user" },
     );
     if (!ok) return;
     setDeleting(true);
     try {
       await deleteUserAccount(user.id, db);
-      await log(user, { kind: "user_delete", summary: `Deleted ${user.email || user.id} (${planLabel(user)})` });
+      await log(user, { kind: "user_delete", summary: `Deleted ${userLabel(user)} (${planLabel(user)})` });
       setUsers((p) => p.filter((u) => u.id !== user.id));
       select(null);
     } catch (e) {
@@ -389,7 +395,7 @@ export function UsersSection({
       }
       toolbar={
         <>
-          <SearchField value={search} onChange={setSearch} placeholder="Search by email or login…" label="Search users" inputRef={searchRef} />
+          <SearchField value={search} onChange={setSearch} placeholder="Search by email, login or Telegram…" label="Search users" inputRef={searchRef} />
           <FilterChips
             label="Filter users"
             value={filter}
@@ -401,6 +407,7 @@ export function UsersSection({
               { id: "custom", label: "Customizable", count: counts.custom },
               { id: "expired", label: "Expired", count: counts.expired },
               { id: "pilot", label: "Pilot", count: counts.pilot },
+              { id: "exam", label: "Exam date", count: counts.exam },
             ]}
           />
         </>
@@ -424,7 +431,8 @@ export function UsersSection({
             <ListRow key={u.id} selected={u.id === selectedId} onSelect={() => select(u.id)}>
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2">
-                  <span className="min-w-0 flex-1 truncate text-sm font-medium text-[var(--text-primary)]">{u.email || "No email"}</span>
+                  <span className="min-w-0 flex-1 truncate text-sm font-medium text-[var(--text-primary)]">{userLabel(u)}</span>
+                  {isTelegramUser(u) && <Badge variant="outline" className="shrink-0 text-[0.7rem]">Telegram</Badge>}
                   <Badge variant={planBadge(u)} className="shrink-0 text-[0.7rem]">{planLabel(u)}</Badge>
                 </div>
                 <p className="mt-0.5 truncate text-xs text-[var(--text-secondary)]">
@@ -432,6 +440,11 @@ export function UsersSection({
                   {(u.bonusAnalyses ?? 0) > 0 && <> · <span className="tabular-nums">{u.bonusAnalyses} bonus</span></>}
                 </p>
                 <p className="mt-0.5 truncate text-xs text-[var(--text-secondary)]">{lastActiveLabel(u)}</p>
+                {u.examDate && (
+                  <p className="mt-0.5 truncate text-xs text-[var(--text-secondary)]">
+                    Exam {formatDate(`${u.examDate}T12:00:00`)}{u.examDate < localDayKey(new Date().toISOString()) ? " · passed" : ""}
+                  </p>
+                )}
                 {filter === "pilot" && u.pilot && (
                   pilotReports.status === "loading" ? <PilotRowSkeleton />
                   : <PilotRowSignals pilot={u.pilot} reports={pilotReports.byUid[u.id] ?? null} now={pilotNow} />
@@ -469,8 +482,8 @@ export function UsersSection({
     detail = (
       <DetailView>
         <DetailHeader
-          leading={<Initials name={selected.email} size={44} />}
-          title={selected.email || "No email"}
+          leading={<Initials name={userLabel(selected)} size={44} />}
+          title={userLabel(selected)}
           badges={
             <>
               <Badge variant={planBadge(selected)}>{planLabel(selected)}</Badge>
@@ -521,7 +534,7 @@ export function UsersSection({
               busy={busy}
               onChanged={(tier) => patchUser(selected.id, { plan: tier })}
               onLifetime={async () => {
-                if (await confirm(`Give ${selected.email} lifetime access? They stay in their center and keep their place, but the center's plan no longer limits them.`, { title: "Grant lifetime access?", confirmLabel: "Grant lifetime" })) {
+                if (await confirm(`Give ${userLabel(selected)} lifetime access? They stay in their center and keep their place, but the center's plan no longer limits them.`, { title: "Grant lifetime access?", confirmLabel: "Grant lifetime" })) {
                   void changePlan(selected, "forever", countChoice);
                 }
               }}
@@ -709,7 +722,7 @@ export function UsersSection({
         <PilotBlock key={selected.id} user={selected} busy={busy} onSave={(p) => savePilot(selected, p)} />
 
         <DetailSection title="Telegram message" description="Write to them from the WriteReady bot. It reaches them only if they connected Telegram to this account.">
-          <DirectMessageForm key={selected.id} to={{ uid: selected.id }} who={selected.email || "this user"} />
+          <DirectMessageForm key={selected.id} to={{ uid: selected.id }} who={userLabel(selected)} />
         </DetailSection>
 
         <UserHistory uid={selected.id} reports={reports} />

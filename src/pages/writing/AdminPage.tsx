@@ -36,6 +36,7 @@ import { UsersSection } from "./admin/UsersSection";
 import { LeaderboardSection } from "./admin/LeaderboardSection";
 import { PromoSection } from "./admin/PromoSection";
 import { readDiscount } from "@shared/promoRules";
+import { readGoal } from "@shared/studyGoal";
 import { AnnouncementsSection } from "./admin/AnnouncementsSection";
 import { ResultsSection } from "./admin/ResultsSection";
 import { TelegramBotSection } from "./admin/TelegramBotSection";
@@ -211,6 +212,7 @@ function AdminPanel() {
               freeUsage: data.freeUsage ?? undefined,
               promoDiscount: readDiscount(data.promoDiscount) ?? undefined,
               pilot: pilotOf(data),
+              examDate: readGoal(data.goal)?.examDate ?? undefined,
             };
           }),
       );
