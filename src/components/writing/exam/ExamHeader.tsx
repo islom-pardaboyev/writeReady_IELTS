@@ -18,7 +18,6 @@ import {
 import { useAuth } from "@/hooks/useAuth";
 import { NotificationBell } from "@/components/ui/NotificationBell";
 import { useTheme } from "@/hooks/useTheme";
-import { inTelegram, matchTelegramColours, telegramWebAppLoaded } from "@/lib/telegramWebApp";
 import {
   EXAM_ZOOMS,
   WRITING_FONTS,
@@ -146,22 +145,8 @@ export function ExamHeader({
     menuButton.current?.focus();
   };
 
-  // Inside Telegram the bar above the page takes this header's colour, so the two read as one.
-  const { resolvedTheme } = useTheme();
-  useEffect(() => {
-    if (!inTelegram()) return;
-    let live = true;
-    const paint = () => telegramWebAppLoaded().then((app) => { if (live && app) matchTelegramColours(app); });
-    requestAnimationFrame(paint);
-    return () => {
-      live = false;
-      // Header gone from the page: the bar goes back to the page colour.
-      setTimeout(() => void telegramWebAppLoaded().then((app) => { if (app) matchTelegramColours(app); }), 0);
-    };
-  }, [resolvedTheme]);
-
   return (
-    <header data-exam-header className="exam-header sticky top-0 z-30 flex h-14 shrink-0 items-stretch border-b border-neutral-300 bg-white text-black dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-100">
+    <header className="sticky top-0 z-30 flex h-14 shrink-0 items-stretch border-b border-neutral-300 bg-white text-black dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-100">
       <div className="flex min-w-0 flex-1 items-start gap-4 pl-4 sm:gap-8">
         <IeltsMark className="mt-[13px] shrink-0 text-[27px] sm:text-[30px]" />
         <div className="min-w-0 pt-2 leading-tight">
@@ -177,7 +162,7 @@ export function ExamHeader({
       </div>
 
       {status && (
-        <div className="exam-header-center pointer-events-none absolute inset-y-0 left-1/2 flex -translate-x-1/2 items-center text-base max-sm:hidden [&>*]:pointer-events-auto">
+        <div className="pointer-events-none absolute inset-y-0 left-1/2 flex -translate-x-1/2 items-center text-base max-sm:hidden [&>*]:pointer-events-auto">
           <span data-tour="timer" className="inline-flex px-1">{status}</span>
         </div>
       )}
@@ -315,7 +300,7 @@ function ExamOptions({
       role="dialog"
       aria-modal="true"
       aria-labelledby={titleId}
-      className="fixed inset-0 z-[200] overflow-y-auto bg-white pt-[var(--tg-top,0px)] text-black dark:bg-neutral-900 dark:text-neutral-100"
+      className="fixed inset-0 z-[200] overflow-y-auto bg-white text-black dark:bg-neutral-900 dark:text-neutral-100"
     >
       <div className="relative flex h-16 items-start justify-center">
         {page !== "main" && (

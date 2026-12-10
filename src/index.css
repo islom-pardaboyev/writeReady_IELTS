@@ -1407,29 +1407,6 @@ html.tg-fullscreen .min-h-screen {
   min-height: calc(100vh - var(--tg-top) - var(--tg-bottom));
 }
 
-/* The writing modes (exam room): no grey strip above the header. The header's own white (or dark) bar
-   reaches up behind Telegram's buttons and carries the inset itself; the screen is as tall as the
-   display minus the bottom inset only. */
-html.tg-fullscreen body:has(.exam-screen) {
-  padding-top: 0;
-}
-html.tg-fullscreen .exam-screen {
-  min-height: calc(100dvh - var(--tg-bottom));
-}
-@media (min-width: 768px) {
-  html.tg-fullscreen .exam-screen {
-    height: calc(100dvh - var(--tg-bottom));
-    min-height: 0;
-  }
-}
-html.tg-fullscreen .exam-header {
-  height: calc(3.5rem + var(--tg-top));
-  padding-top: var(--tg-top);
-}
-html.tg-fullscreen .exam-header-center {
-  top: var(--tg-top);
-}
-
 /* ── Telegram Mini App (/app) ─────────────────────────────────────────────
    The colours of the Mini App design (handoff "Vocabulary Mini App"), used by
    src/pages/TelegramAppPage.tsx and src/components/miniapp/. Light is the
