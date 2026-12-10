@@ -177,10 +177,7 @@ export function telegramWebAppLoaded(): Promise<TelegramWebApp | null> {
         app.onEvent('themeChanged', follow);
         // In fullscreen Telegram's own buttons float over the top of the page;
         // index.css moves the page down below them while this class is on.
-        // A tablet's Telegram keeps its bar above the page yet still reports a top inset for it:
-        // obeying that leaves an empty strip, so the page takes no inset there.
-        const tablet = PHONES.has(app.platform) && Math.min(window.screen.width, window.screen.height) >= 700;
-        const fullscreen = () => document.documentElement.classList.toggle('tg-fullscreen', Boolean(app.isFullscreen) && !tablet);
+        const fullscreen = () => document.documentElement.classList.toggle('tg-fullscreen', Boolean(app.isFullscreen));
         fullscreen();
         app.onEvent('fullscreenChanged', fullscreen);
         // Once the page is scrolled, content passes under Telegram's floating buttons: index.css paints that strip.
