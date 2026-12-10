@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { Check, ChevronRight, Coffee, Loader2, RotateCcw, Send, Timer, Zap, type LucideIcon } from 'lucide-react';
+import { Check, ChevronRight, Coffee, FileText, Loader2, RotateCcw, Send, Timer, Zap, type LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { TelegramWebApp } from '@/lib/telegramWebApp';
 import { Html, TopicPicture } from './ui';
@@ -40,6 +40,8 @@ export interface HomeProps {
   onMistakes: () => void;
   onCheckEssay: () => void;
   onMode: (mode: WriteMode) => void;
+  /** The free AI report (or, before sign-in, the example report): one tappable card under the daily question. */
+  reportCard?: { title: string; sub: string; ready: boolean; onPress: () => void };
 }
 
 const card = 'rounded-[20px] border border-[var(--ma-line)] bg-[var(--ma-surface)]';
@@ -57,6 +59,7 @@ export function HomeScreen(p: HomeProps) {
           {p.error}
         </p>
       )}
+      {p.reportCard && <ReportCard {...p.reportCard} />}
       {p.topic && <ContinueCard topic={p.topic.summary} started={p.topic.started} onOpen={p.onTopic} />}
       <Shortcuts mistakes={p.state.mistakes + (p.state.ownMistakes ?? 0)} onMistakes={p.onMistakes} onCheckEssay={p.onCheckEssay} />
       <WriteToday onMode={p.onMode} />
@@ -257,6 +260,23 @@ function ContinueCard({ topic, started, onOpen }: { topic: TopicSummary; started
         </span>
       </span>
       <ChevronRight className="size-[18px] shrink-0 text-[var(--ma-faint)]" aria-hidden />
+    </button>
+  );
+}
+
+// ── Free report · Example report ─────────────────────────────────────────────
+
+function ReportCard({ title, sub, ready, onPress }: { title: string; sub: string; ready: boolean; onPress: () => void }) {
+  return (
+    <button type="button" onClick={onPress} className={cn(press, 'flex items-center gap-3 ma-card p-3.5 text-left text-[var(--ma-text)]')}>
+      <span className={cn('flex size-9 shrink-0 items-center justify-center rounded-[11px]', ready ? 'bg-[var(--ma-ok-bg)] text-[var(--ma-ok-text)]' : 'bg-[var(--ma-soft)] text-[var(--ma-lilac)]')}>
+        <FileText className="size-[18px]" aria-hidden />
+      </span>
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className="text-[15px] font-bold">{title}</span>
+        <span className="text-[12px] text-[var(--ma-muted)]">{sub}</span>
+      </span>
+      <ChevronRight className="size-4 text-[var(--ma-faint)]" aria-hidden />
     </button>
   );
 }

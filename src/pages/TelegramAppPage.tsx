@@ -10,6 +10,9 @@ import { Button } from '@/components/ui/Button';
 import { Vocabulary } from '@/components/miniapp/Vocabulary';
 import { HomeScreen, type WriteMode } from '@/components/miniapp/HomeScreen';
 import { WriteScreen } from '@/components/miniapp/WriteScreen';
+import { MyProgress } from '@/components/miniapp/MyProgress';
+import { BandCalcScreen } from '@/components/miniapp/BandCalcScreen';
+import { LevelTestScreen } from '@/components/miniapp/LevelTestScreen';
 import { ProfileScreen, LoadingValue, type ProfileLink } from '@/components/miniapp/ProfileScreen';
 import { TabBar, TAB_BAR_ROOM, type Tab } from '@/components/miniapp/TabBar';
 import { MistakesScreen } from '@/components/miniapp/MistakesScreen';
@@ -20,6 +23,8 @@ import { readCache, seedVocab } from '@/components/miniapp/cache';
 import { answerHaptic, rightValueOf, type Answered, type AppState, type GoalView, type MistakeQuestion, type OwnMistakeCard, type Question } from '@/components/miniapp/practice';
 import { OutlineButton, PrimaryButton } from '@/components/miniapp/ui';
 import { PLAN_INFO, effectivePlan } from '@/lib/plans';
+import { targetBandValue } from '@/lib/studyGoal';
+import { freeReportBackOn, hasFreeReport } from '@/lib/freeAllowance';
 import { TELEGRAM_BOT_URL } from '@/lib/links';
 import { cn } from '@/lib/utils';
 import { initDataFromAddress, inTelegram, matchTelegramColours, scrollToTop, takeEarlyOpen, telegramWebApp, telegramWebAppLoaded, type TelegramWebApp } from '@/lib/telegramWebApp';
@@ -112,6 +117,12 @@ export function TelegramAppPage() {
     // Back from Mock or Practice opened in Vocabulary: straight back there.
     try { return sessionStorage.getItem(VOCAB_STACK_KEY) ? 'words' : 'home'; } catch { return 'home'; }
   });
+  /** A tool screen opened from Profile (band calculator, level test); it takes the whole screen. */
+  const [tool, setTool] = useState<'calc' | 'level' | null>(null);
+  const openTool = (t: 'calc' | 'level' | null) => {
+    setTool(t);
+    scrollToTop();
+  };
   const [mistakes, setMistakes] = useState<MistakeQuestion[] | null>(null);
   /** "From your essays" on My mistakes: sentences a full report corrected (null until loaded). */
   const [ownCards, setOwnCards] = useState<OwnMistakeCard[] | null>(null);
@@ -216,14 +227,15 @@ export function TelegramAppPage() {
   // Telegram's back button on Write, Mistakes and Profile goes Home (Vocabulary runs its own).
   useEffect(() => {
     if (!app || phase !== 'ready' || view === 'home' || view === 'words') return;
-    const back = () => goTab('home');
+    // A tool screen opened from Profile closes first.
+    const back = () => (tool ? setTool(null) : goTab('home'));
     app.BackButton.show();
     app.BackButton.onClick(back);
     return () => {
       app.BackButton.offClick(back);
       app.BackButton.hide();
     };
-  }, [app, phase, view, goTab]);
+  }, [app, phase, view, goTab, tool]);
 
   // The phone's back (Android's back button and gesture) closes the Mini App
   // unless Telegram's back button is showing. So on the home screen, when the
@@ -646,8 +658,30 @@ export function TelegramAppPage() {
   /** Profile's links with a real page in the app: the others (essays, notifications, language) have none yet. */
   const profileLinks: ProfileLink[] = [
     { label: 'Dashboard', meta: 'Progress & history', disabled: !signedIn, onPress: () => navigate('/dashboard') },
+    { label: 'Band calculator', meta: 'Overall band', onPress: () => openTool('calc') },
+    { label: 'Level test', meta: 'A1 to C2', onPress: () => openTool('level') },
     { label: 'Plan', meta: planLabel ?? (signedIn && !profile ? <LoadingValue /> : undefined), disabled: !signedIn, onPress: () => navigate('/pricing') },
+    // The free report only matters to a student on the free plan: when it is ready, or the day it is back.
+    { label: 'Example report', meta: 'See the feedback', onPress: () => navigate('/sample-report') },
+    ...(signedIn && profile && effectivePlan(profile) === 'free'
+      ? [{
+          label: 'Free AI report',
+          meta: hasFreeReport(profile.freeUsage) ? 'Ready' : `Back on ${freeReportBackOn(profile.freeUsage)}`,
+          onPress: () => navigate('/writing/quick'),
+        }]
+      : []),
   ];
+
+  // Home's report card: the free report for a free-plan student, the example report before sign-in.
+  const freePlan = signedIn && !!profile && effectivePlan(profile) === 'free';
+  const homeReportCard = freePlan
+    ? hasFreeReport(profile?.freeUsage)
+      ? { title: 'Your free AI report is ready', sub: 'Write an essay and get the full report', ready: true, onPress: () => openMode('quick') }
+      : { title: 'Next free AI report', sub: `Back on ${freeReportBackOn(profile?.freeUsage)}`, ready: false, onPress: () => openMode('quick') }
+    : !signedIn
+      ? { title: 'See an example report', sub: 'What the AI feedback looks like', ready: false, onPress: () => navigate('/sample-report') }
+      : undefined;
+  const targetBand = profile?.goal?.band ? targetBandValue(profile.goal.band) : null;
 
   let body: React.ReactNode;
   if (view === 'home') {
@@ -677,6 +711,7 @@ export function TelegramAppPage() {
         onMistakes={() => pickTab('mistakes')}
         onCheckEssay={() => pickTab('write')}
         onMode={(mode: WriteMode) => openMode(mode)}
+        reportCard={homeReportCard}
       />
     );
   } else if (view === 'mistakes') {
@@ -712,6 +747,7 @@ export function TelegramAppPage() {
           { label: 'Right this week', value: state.week.right },
         ]}
         links={profileLinks}
+        progress={signedIn && signInUid ? <MyProgress uid={signInUid} target={targetBand} onOpen={(id) => navigate(`/feedback/${id}`)} onAll={() => navigate('/dashboard')} /> : undefined}
         theme={theme}
         onTheme={setTheme}
       >
@@ -752,6 +788,20 @@ export function TelegramAppPage() {
         )}
         {accountBlock}
       </ProfileScreen>
+    );
+  }
+
+  if (tool) {
+    return (
+      <div data-miniapp className="min-h-dvh bg-[var(--ma-bg)] text-[var(--ma-text)]">
+        <main key={tool} className="mx-screen mx-auto w-full max-w-[480px] px-4 pb-[calc(40px+var(--tg-bottom,0px))] pt-5">
+          {tool === 'calc' ? (
+            <BandCalcScreen onBack={() => openTool(null)} />
+          ) : (
+            <LevelTestScreen onBack={() => openTool(null)} onWrite={() => { setTool(null); pickTab('write'); }} />
+          )}
+        </main>
+      </div>
     );
   }
 

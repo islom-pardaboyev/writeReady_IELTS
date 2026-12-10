@@ -104,3 +104,19 @@ export function saveProgress(p: Progress): void {
 export function clearProgress(): void {
   try { sessionStorage.removeItem(KEY); } catch { /* nothing to clear */ }
 }
+
+/** What each level usually means for IELTS Writing (the ladder and the result). A guide, never a score. */
+export const IELTS_RANGE: Record<string, string> = {
+  A1: '2–3', A2: '3–4', B1: '4–5', 'B1+': '5–5.5', B2: '5.5–6.5', C1: '7–8', C2: '8.5–9',
+};
+
+/** A rough guide from each level to IELTS Writing, shown on the result. Worded as "around", never as a score. */
+export const IELTS_GUIDE: Record<string, string> = {
+  A1: 'IELTS Writing starts at around level B1. Keep building your English, then try a mock exam.',
+  A2: 'IELTS Writing starts at around level B1. Keep building your English, then try a mock exam.',
+  B1: 'Most B1 writers score around 4.0 to 5.0 on IELTS Writing.',
+  'B1+': 'Most writers at this level score around 5.0 on IELTS Writing.',
+  B2: 'Most B2 writers score around 5.5 to 6.5 on IELTS Writing.',
+  C1: 'Most C1 writers score around 7.0 to 8.0 on IELTS Writing.',
+  C2: 'Most C2 writers score around 8.5 to 9.0 on IELTS Writing.',
+};
