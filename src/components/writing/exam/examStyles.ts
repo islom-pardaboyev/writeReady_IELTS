@@ -4,7 +4,7 @@
  */
 export const examUi = {
   screen:
-    "flex flex-col min-h-screen bg-white dark:bg-neutral-900 md:h-dvh md:min-h-0 md:overflow-hidden",
+    "exam-screen flex flex-col min-h-screen bg-white dark:bg-neutral-900 md:h-dvh md:min-h-0 md:overflow-hidden",
   partNote:
     "exam-zoom mx-3 mt-4 shrink-0 rounded-[4px] border border-[#d5d5d5] bg-[#f1f2ec] px-4 py-3 text-base leading-snug text-black sm:mx-4 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100",
   questionPane:

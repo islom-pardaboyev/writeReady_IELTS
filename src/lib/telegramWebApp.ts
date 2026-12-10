@@ -278,7 +278,8 @@ export function subscribeTelegramScheme(cb: () => void): () => void {
 
 /** Paints Telegram's own top bar and background in the page's colour, so the app looks like one piece. */
 export function matchTelegramColours(app: TelegramWebApp): void {
-  const rgb = getComputedStyle(document.body).backgroundColor.match(/\d+/g);
+  // The exam room's header (white or dark) in place of the page, when one is on screen.
+  const rgb = getComputedStyle(document.querySelector('[data-exam-header]') ?? document.body).backgroundColor.match(/\d+/g);
   if (!rgb || rgb.length < 3) return;
   const hex = `#${rgb.slice(0, 3).map((n) => Number(n).toString(16).padStart(2, '0')).join('')}`;
   try {
