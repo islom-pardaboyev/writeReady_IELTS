@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import {
   LayoutDashboard,
@@ -17,14 +17,22 @@ import {
   Heart,
   LifeBuoy,
   Settings,
+  Flame,
+  MoreVertical,
+  Sun,
+  Moon,
+  Send,
+  Bot,
+  ArrowUpRight,
+  ChevronDown,
   ChevronLeft,
   Menu,
   type LucideIcon,
 } from "lucide-react";
 import Logo from "/logo.svg";
 import { useAuth } from "../../hooks/useAuth";
-import { useUsage } from "../../hooks/useUsage";
 import { isPaidPlan, PLAN_INFO } from "@/lib/plans";
+import { useUsage } from "../../hooks/useUsage";
 import { FREE_EVERY_DAYS, hasFreeReport } from "@/lib/freeAllowance";
 import { cn } from "@/lib/utils";
 import { Sidebar } from "@/components/ui/sidebar";
@@ -32,6 +40,11 @@ import { useSidebar } from "@/components/ui/sidebar-context";
 import { IS_MAC, TOGGLE_SIDEBAR_EVENT, compactShortcut, openCommandPalette, useShortcutBindings, useShortcutHints, type ShortcutId } from "@/lib/shortcuts";
 import { announceOpening } from "./OpeningToast";
 import { syncLatestReport, useLatestReport } from "@/lib/latestReports";
+import { useTheme } from "@/hooks/useTheme";
+import { getActivityDays } from "@/firebase/firestore";
+import { readProgressCache } from "@/lib/progressCache";
+import { dashboardStats } from "@/lib/dashboardStats";
+import { INSTAGRAM_URL, TELEGRAM_BOT_URL, TELEGRAM_CHANNEL_URL } from "@/lib/links";
 
 // The app sidebar from the redesign (design_handoff_writeready_app,
 // Sidebar.dc.html): logo, search, four nav groups, then the plan card and the
@@ -86,6 +99,25 @@ function initials(name: string): string {
   return ((parts[0]?.[0] ?? "") + (parts.length > 1 ? parts[parts.length - 1][0] : "")).toUpperCase() || "?";
 }
 
+/** Days in a row with an essay, from the saved progress copy plus the activity document (one read). */
+function useStreak(uid: string | undefined): { streak: number; wroteToday: boolean } {
+  const [state, setState] = useState({ streak: 0, wroteToday: false });
+  useEffect(() => {
+    if (!uid) return;
+    let alive = true;
+    const reports = readProgressCache(uid)?.reports ?? [];
+    void getActivityDays(uid).then((finished) => {
+      if (!alive) return;
+      const stats = dashboardStats(reports, new Date(), finished);
+      setState({ streak: stats.streak, wroteToday: stats.wroteToday });
+    });
+    return () => {
+      alive = false;
+    };
+  }, [uid]);
+  return state;
+}
+
 export function AppSidebar() {
   const { user, profile, avatarUrl } = useAuth();
   const location = useLocation();
@@ -93,13 +125,16 @@ export function AppSidebar() {
   const { open, isMobile, mobileOpen, setMobileOpen, toggle } = useSidebar();
   const collapsed = !open && !isMobile;
 
-  const { usage } = useUsage(user?.uid ?? null);
+  const { resolvedTheme, setTheme } = useTheme();
+  const { streak, wroteToday } = useStreak(user?.uid);
+  const [socialOpen, setSocialOpen] = useState(false);
+  const dark = resolvedTheme === "dark";
+
   const plan = profile?.plan ?? "free";
+  const { usage } = useUsage(user?.uid ?? null);
   const paid = isPaidPlan(plan);
-  const used = usage?.count ?? 0;
-  const limit = usage?.limit ?? 0;
-  const left = Math.max(0, limit - used);
-  const leftShare = limit > 0 ? Math.min(100, (left / limit) * 100) : 0;
+  const left = Math.max(0, (usage?.limit ?? 0) - (usage?.count ?? 0));
+  const leftShare = usage?.limit ? Math.min(100, (left / usage.limit) * 100) : 0;
   const freeLeft = hasFreeReport(profile?.freeUsage);
   // Full reports from a promo code, a pack or an admin's gift (api/_lib/credits.ts).
   const bonus = profile?.bonusAnalyses ?? 0;
@@ -139,13 +174,6 @@ export function AppSidebar() {
     const [first, ...rest] = NAV_GROUPS;
     return [{ ...first, items: [...first.items, item] }, ...rest];
   }, [latest]);
-
-  const planChip =
-    plan === "forever"
-      ? "bg-ds-warning-bg text-ds-warning-text-2"
-      : paid
-        ? "bg-ds-primary-soft text-ds-primary-text"
-        : "bg-ds-chip text-ds-muted";
 
   return (
     <Sidebar variant="ds">
@@ -199,7 +227,7 @@ export function AppSidebar() {
       </div>
 
       {/* Nav groups */}
-      <nav aria-label="App" className={cn("flex flex-1 flex-col gap-[2px] overflow-y-auto overflow-x-hidden py-[4px]", collapsed ? "px-[12px]" : "px-[14px]")}>
+      <nav data-tour="sidebar" aria-label="App" className={cn("flex flex-1 flex-col gap-[2px] overflow-y-auto overflow-x-hidden py-[4px]", collapsed ? "px-[12px]" : "px-[14px]")}>
         {groups.map((group) => (
           <div key={group.label ?? "main"} role="group" aria-label={group.label ?? undefined} className="flex flex-col gap-[2px]">
             {group.label &&
@@ -247,88 +275,208 @@ export function AppSidebar() {
         ))}
       </nav>
 
-      <div className={cn("pb-[8px] pt-[4px]", collapsed ? "px-[12px]" : "px-[14px]")}>
-        {/* Quiet, under the list and outside its scroll, so it shows on a short screen too: the gift page (pages/SupportProjectPage.tsx). Never a popup or a reminder. */}
+      <div className={cn("flex flex-col gap-[10px] border-t border-ds-border-soft", collapsed ? "items-center px-[12px] py-[12px]" : "p-[14px]")}>
+        {/* Quiet, under the list: the gift page (pages/SupportProjectPage.tsx). Never a popup or a reminder. */}
         <Link
           to="/support-the-project"
           title={collapsed ? "Support the project" : undefined}
           onClick={handleNavClick}
           className={cn(
-            "flex h-[36px] shrink-0 items-center gap-[10px] rounded-[9px] px-[10px] text-[13px] font-medium text-ds-muted no-underline transition-colors hover:bg-ds-nav-hover hover:text-ds-ink-2 hover:no-underline focus-ring-ds",
-            collapsed && "justify-center px-0",
+            "flex shrink-0 items-center rounded-[12px] border border-ds-border-soft bg-ds-surface text-ds-ink no-underline transition-colors hover:bg-ds-nav-hover hover:no-underline focus-ring-ds",
+            collapsed ? "size-[40px] justify-center" : "h-[40px] gap-[10px] px-[12px] text-[14px] font-bold",
           )}
         >
-          <Heart size={18} strokeWidth={1.75} aria-hidden="true" className="shrink-0 text-ds-danger" fill="currentColor" />
-          {collapsed ? <span className="sr-only">Support the project</span> : <span className="flex-1 truncate">Support the project</span>}
+          <Heart size={collapsed ? 18 : 17} strokeWidth={1.75} aria-hidden="true" className="shrink-0 text-ds-danger" fill="currentColor" />
+          {collapsed ? (
+            <span className="sr-only">Support the project</span>
+          ) : (
+            <>
+              <span className="flex-1 truncate">Support the project</span>
+              <ArrowUpRight size={16} strokeWidth={1.75} aria-hidden="true" className="shrink-0 text-ds-subtle" />
+            </>
+          )}
         </Link>
-      </div>
 
-      {/* Footer: plan card and the student */}
-      {user && (
-        <div className={cn("flex flex-col gap-[12px] border-t border-ds-border-soft", collapsed ? "items-center px-[12px] py-[14px]" : "p-[14px]")}>
-          {!collapsed && (
+        {user && (
+          <>
+            {/* Community */}
+            {collapsed ? (
+              <a
+                href={TELEGRAM_CHANNEL_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                title="Our community: Telegram"
+                className="grid size-[40px] place-items-center rounded-[12px] bg-ds-primary-soft text-ds-primary-text no-underline hover:no-underline focus-ring-ds"
+              >
+                <Send size={18} strokeWidth={1.75} aria-hidden="true" />
+                <span className="sr-only">Our community: Telegram</span>
+              </a>
+            ) : (
+              <div className="overflow-hidden rounded-[14px] border border-ds-border-soft bg-ds-surface">
+                <button
+                  type="button"
+                  onClick={() => setSocialOpen((v) => !v)}
+                  aria-expanded={socialOpen}
+                  className="flex w-full cursor-pointer items-center gap-[10px] border-0 bg-transparent p-[10px] text-left font-[inherit] text-ds-ink focus-ring-ds"
+                >
+                  <span aria-hidden="true" className="grid size-[36px] shrink-0 place-items-center rounded-[10px] bg-ds-primary-soft text-ds-primary-text">
+                    <Send size={18} strokeWidth={1.75} />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[14px] font-bold leading-[1.2]">Our community</span>
+                    <span className="block truncate text-[12px] text-ds-subtle">Telegram, Instagram</span>
+                  </span>
+                  <ChevronDown size={16} aria-hidden="true" className={cn("shrink-0 text-ds-subtle transition-transform", socialOpen && "rotate-180")} />
+                </button>
+                {socialOpen && (
+                  <div className="px-[10px] pb-[10px]">
+                    <p className="mb-[10px] text-[12.5px] leading-[1.45] text-ds-muted">Daily IELTS writing tips, band 7+ samples and product news.</p>
+                    <a
+                      href={TELEGRAM_CHANNEL_URL}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex h-[38px] items-center justify-center gap-[6px] rounded-[10px] bg-ds-primary text-[13px] font-bold text-white no-underline transition-opacity hover:opacity-90 hover:no-underline focus-ring-ds"
+                    >
+                      Join Telegram channel
+                      <ArrowUpRight size={15} strokeWidth={2} aria-hidden="true" />
+                    </a>
+                    <div className="mt-[8px] grid grid-cols-2 gap-[8px]">
+                      <a
+                        href={TELEGRAM_BOT_URL}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex h-[34px] items-center justify-center gap-[6px] rounded-[10px] bg-ds-panel text-[13px] font-semibold text-ds-ink-2 no-underline transition-colors hover:bg-ds-nav-hover hover:no-underline focus-ring-ds"
+                      >
+                        <Bot size={16} strokeWidth={1.75} aria-hidden="true" />
+                        Bot
+                      </a>
+                      <a
+                        href={INSTAGRAM_URL}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex h-[34px] items-center justify-center gap-[6px] rounded-[10px] bg-ds-panel text-[13px] font-semibold text-ds-ink-2 no-underline transition-colors hover:bg-ds-nav-hover hover:no-underline focus-ring-ds"
+                      >
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                          <rect x="3" y="3" width="18" height="18" rx="5" />
+                          <circle cx="12" cy="12" r="4" />
+                          <circle cx="17.5" cy="6.5" r="0.6" fill="currentColor" />
+                        </svg>
+                        Instagram
+                      </a>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Analyses left */}
+            {!collapsed && (
+              <Link
+                to="/account"
+                onClick={handleNavClick}
+                className="block rounded-[12px] bg-ds-panel px-[12px] py-[9px] text-ds-ink no-underline transition-colors hover:bg-ds-nav-hover hover:no-underline focus-ring-ds"
+              >
+                {paid ? (
+                  <>
+                    <div className="flex items-baseline justify-between gap-2 text-[13px]">
+                      <span className="whitespace-nowrap text-ds-muted"><span className="font-mono font-bold text-ds-ink">{left.toLocaleString()}</span> analyses left</span>
+                      {usage?.renewsAt && <span className="truncate text-[12px] text-ds-subtle">refills {renewDay.format(usage.renewsAt)}</span>}
+                    </div>
+                    <div aria-hidden="true" className="mt-[7px] h-[5px] overflow-hidden rounded-full bg-ds-plan-track">
+                      <div className={cn("h-full rounded-full", leftShare <= 15 ? "bg-ds-danger" : "bg-ds-primary")} style={{ width: `${leftShare}%` }} />
+                    </div>
+                  </>
+                ) : (
+                  <div className="flex items-baseline justify-between gap-2 text-[13px]">
+                    <span className={cn("font-semibold", freeLeft ? "text-ds-success-text" : "text-ds-muted")}>{freeLeft ? "Free analysis available" : "Free analysis used"}</span>
+                    <span className="truncate text-[12px] text-ds-subtle">1 every {FREE_EVERY_DAYS} days</span>
+                  </div>
+                )}
+                {bonus > 0 && <div className="mt-[6px] text-[12px] font-semibold text-ds-warning-text-2">+{bonus} bonus {bonus === 1 ? "analysis" : "analyses"}</div>}
+              </Link>
+            )}
+
+            {/* Streak: days in a row with an essay */}
+            <div
+              title={collapsed ? `${streak}-day streak` : undefined}
+              className={cn(
+                "flex items-center rounded-[12px] border border-ds-border-soft bg-ds-surface",
+                collapsed ? "size-[40px] flex-col justify-center" : "h-[40px] gap-[8px] px-[12px]",
+              )}
+            >
+              <Flame size={collapsed ? 16 : 18} strokeWidth={1.75} aria-hidden="true" className={cn("shrink-0", streak > 0 ? "text-ds-warning-text-2" : "text-ds-warning-text-2/70")} />
+              {collapsed ? (
+                <span className="font-mono text-[11px] font-bold leading-none tabular-nums text-ds-warning-text-2">{streak}</span>
+              ) : (
+                <>
+                  <span className="shrink-0 whitespace-nowrap font-mono text-[13px] font-bold text-ds-warning-text-2">{streak}-day streak</span>
+                  <span className="ml-auto truncate text-[11.5px] text-ds-subtle">
+                    {streak === 0 ? "Write today" : wroteToday ? "Done today" : "Keep going"}
+                  </span>
+                </>
+              )}
+            </div>
+
+            {/* Theme and Settings */}
+            <div className={cn("flex items-center", collapsed ? "flex-col gap-[4px]" : "justify-between gap-[4px]")}>
+              <button
+                type="button"
+                onClick={() => setTheme(dark ? "light" : "dark")}
+                title={dark ? "Switch to light mode" : "Switch to dark mode"}
+                aria-label={dark ? "Switch to light mode" : "Switch to dark mode"}
+                className={cn(
+                  "flex h-[34px] cursor-pointer items-center justify-center gap-[8px] rounded-[9px] border-0 bg-transparent font-[inherit] text-[13px] font-semibold text-ds-subtle transition-colors hover:bg-ds-nav-hover hover:text-ds-ink-2 focus-ring-ds",
+                  collapsed ? "w-[34px]" : "flex-1",
+                )}
+              >
+                {dark ? <Moon size={18} strokeWidth={1.75} aria-hidden="true" /> : <Sun size={18} strokeWidth={1.75} aria-hidden="true" />}
+                {!collapsed && "Theme"}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  handleNavClick();
+                  navigate("/account");
+                }}
+                title="Settings"
+                aria-label="Settings"
+                className={cn(
+                  "flex h-[34px] cursor-pointer items-center justify-center gap-[8px] rounded-[9px] border-0 bg-transparent font-[inherit] text-[13px] font-semibold text-ds-subtle transition-colors hover:bg-ds-nav-hover hover:text-ds-ink-2 focus-ring-ds",
+                  collapsed ? "w-[34px]" : "flex-1",
+                )}
+              >
+                <Settings size={18} strokeWidth={1.75} aria-hidden="true" />
+                {!collapsed && "Settings"}
+              </button>
+            </div>
+
+            {/* The student */}
             <Link
               to="/account"
               onClick={handleNavClick}
-              className="block rounded-[12px] border border-ds-border-soft bg-ds-panel p-[12px] text-ds-ink no-underline transition-colors hover:border-[#D9D6FB] hover:no-underline dark:hover:border-ds-border-hover"
+              title={collapsed ? name : undefined}
+              className={cn("flex items-center gap-[10px] rounded-[10px] text-ds-ink no-underline hover:no-underline focus-ring-ds", collapsed && "flex-col")}
             >
-              <div className="flex items-center justify-between gap-2 text-[12px]">
-                <span className={cn("rounded-full px-[8px] py-[2px] font-bold uppercase tracking-[0.04em]", planChip)}>
-                  {PLAN_INFO[plan].label}
-                </span>
-                <span className="truncate text-ds-subtle">
-                  {paid ? (usage?.renewsAt ? `refills ${renewDay.format(usage.renewsAt)}` : "") : `1 free every ${FREE_EVERY_DAYS} days`}
-                </span>
-              </div>
-              {paid ? (
-                <>
-                  <div aria-hidden="true" className="my-[10px] mb-[8px] h-[6px] overflow-hidden rounded-full bg-ds-plan-track">
-                    <div className={cn("h-full rounded-full", leftShare <= 15 ? "bg-ds-danger" : "bg-ds-primary")} style={{ width: `${leftShare}%` }} />
-                  </div>
-                  <div className="flex justify-between gap-2 text-[12px] text-ds-muted">
-                    <span><span className="font-mono font-semibold text-ds-ink">{left.toLocaleString()}</span> analyses left</span>
-                    {bonus > 0 && <span className="font-semibold text-ds-warning-text-2">+{bonus} bonus</span>}
-                  </div>
-                </>
+              {avatarUrl ? (
+                <img src={avatarUrl} alt="" width={36} height={36} className="size-[36px] shrink-0 rounded-full object-cover" />
               ) : (
-                <div className="mt-[10px] flex justify-between gap-2 text-[12px] text-ds-muted">
-                  <span className={freeLeft ? "font-semibold text-ds-success-text" : ""}>{freeLeft ? "Free analysis available" : "Free analysis used"}</span>
-                  {bonus > 0 && <span className="font-semibold text-ds-warning-text-2">+{bonus} bonus</span>}
-                </div>
+                <span aria-hidden="true" className="grid size-[36px] shrink-0 place-items-center rounded-full bg-ds-primary-soft text-[13px] font-bold text-ds-primary-text">
+                  {initials(name)}
+                </span>
+              )}
+              {!collapsed && (
+                <>
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-[14px] font-bold text-ds-ink">{name}</div>
+                    <div className="truncate text-[12px] text-ds-subtle">{PLAN_INFO[plan].label} plan</div>
+                  </div>
+                  <MoreVertical size={16} aria-hidden="true" className="shrink-0 text-ds-subtle" />
+                </>
               )}
             </Link>
-          )}
-          <div className={cn("flex items-center gap-[10px]", collapsed && "flex-col")}>
-            {avatarUrl ? (
-              <img src={avatarUrl} alt="" width={34} height={34} className="size-[34px] shrink-0 rounded-full object-cover" />
-            ) : (
-              <span aria-hidden="true" className="grid size-[34px] shrink-0 place-items-center rounded-full bg-ds-primary-soft text-[13px] font-bold text-ds-primary-text">
-                {initials(name)}
-              </span>
-            )}
-            {!collapsed && (
-              <div className="min-w-0 flex-1">
-                <div className="truncate text-[13px] font-bold text-ds-ink">{name}</div>
-                <div className="truncate text-[12px] text-ds-subtle">
-                  {latest?.band != null ? `Latest band ${latest.band.toFixed(1)}` : `${PLAN_INFO[plan].label} plan`}
-                </div>
-              </div>
-            )}
-            <button
-              type="button"
-              title="Settings"
-              aria-label="Settings"
-              onClick={() => {
-                handleNavClick();
-                navigate("/account");
-              }}
-              className="grid size-[32px] shrink-0 cursor-pointer place-items-center rounded-[8px] border-0 bg-transparent text-ds-subtle transition-colors hover:bg-ds-nav-hover focus-ring-ds"
-            >
-              <Settings size={20} strokeWidth={1.75} aria-hidden="true" />
-            </button>
-          </div>
-        </div>
-      )}
+          </>
+        )}
+      </div>
     </Sidebar>
   );
 }
