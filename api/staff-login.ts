@@ -184,8 +184,10 @@ async function handle(deps: LoginDeps, req: VercelRequest, res: VercelResponse) 
       return res.status(200).json({ role: 'admin', customToken });
     }
     if (passwordOk) {
+      // Not a guess, so it does not count towards the lockout: a real admin who forgot
+      // to sign in as owner first must not lock their own address out.
       console.warn('staff-login: the admin password was right but the owner session was missing');
-      return fail(401, 'Invalid admin credentials.');
+      return res.status(401).json({ error: 'Invalid admin credentials.' });
     }
     if (role === 'admin') return fail(401, 'Invalid admin credentials.');
   }

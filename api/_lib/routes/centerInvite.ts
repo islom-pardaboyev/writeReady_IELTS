@@ -61,9 +61,14 @@ const MESSAGES: Record<Block | 'unknown', string> = {
 const STAFF_UNPAID = 'Your payment has not been confirmed yet, so new students cannot join. Contact WriteReady once you have paid.';
 const STAFF_CONTRACT_ENDED = 'Your contract has ended, so a new student would get nothing. Contact WriteReady to renew it.';
 
-/** The secret claims are signed with: derived from the server's own key, so no new setting is needed. */
+/**
+ * The secret claims are signed with: derived from the server's own key, so no new setting is needed.
+ * Fails closed: without the key the secret would be a constant anyone can compute from this file.
+ */
 function claimSecret(): string {
-  return createHash('sha256').update(`writeready-invite-claim:${process.env.FIREBASE_PRIVATE_KEY ?? ''}`).digest('hex');
+  const key = process.env.FIREBASE_PRIVATE_KEY;
+  if (!key) throw new Error('FIREBASE_PRIVATE_KEY is not set, so invite claims cannot be signed.');
+  return createHash('sha256').update(`writeready-invite-claim:${key}`).digest('hex');
 }
 
 const ms = (v: unknown): number | null => {

@@ -2,7 +2,7 @@
 
 ## Is it up?
 
-`https://www.writeready.uz/api/health` answers `{"ok":true,"commit":"abc1234"}`.
+`https://www.writeready.uz/api/health` answers `{"ok":true}`. With `Authorization: Bearer <CRON_SECRET>` it also says which commit is live: `{"ok":true,"commit":"abc1234"}`.
 `503` means the database does not answer. Point a free uptime monitor at it, so
 you hear when the whole site is down (the error alerts cannot say that).
 

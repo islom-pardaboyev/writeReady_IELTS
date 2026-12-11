@@ -14,10 +14,11 @@ jobs:
       - name: Tell the admins which bots were updated
         env:
           SHA: ${{ github.event.deployment.sha }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
         run: |
           # The domain can take a few seconds to point at the new deployment (409 until then).
           for i in 1 2 3 4 5 6; do
-            code=$(curl -s -o out.json -w '%{http_code}' -X POST "https://www.writeready.uz/api/bot-update-notice?sha=$SHA")
+            code=$(curl -s -o out.json -w '%{http_code}' -X POST -H "Authorization: Bearer $CRON_SECRET" "https://www.writeready.uz/api/bot-update-notice?sha=$SHA")
             cat out.json; echo
             [ "$code" = 200 ] && exit 0
             sleep 15
