@@ -7,6 +7,7 @@ import { initFirebase, currentDayKey, getUid } from './_lib/shared.js';
 import { underGlobalCap } from './_lib/globalCap.js';
 import { recordAiUsage } from './_lib/aiUsage.js';
 import { withErrorTracking } from './_lib/errorTracking.js';
+import { countWords } from './_lib/wordCount.js';
 
 // Claude Haiku 5.5: fast and cheap (about $0.0045 a message), and it uses the
 // same Anthropic key and bill as the essay reports. The assistant ran on the
@@ -37,7 +38,6 @@ const MAX_HISTORY_CHARS = 6000;
 const ALL_VISITORS_DAILY_LIMIT = 200;
 const ALL_MESSAGES_DAILY_LIMIT = 2000;
 
-const countWords = (text: string) => text.trim().split(/\s+/).filter(Boolean).length;
 
 /** The signed-in student, or null for a visitor. A missing, bad or expired token is a visitor, never an error. */
 async function signedInUid(req: VercelRequest): Promise<string | null> {

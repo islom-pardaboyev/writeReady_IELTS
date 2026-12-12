@@ -50,6 +50,7 @@ import { PlanNotes } from "@/components/writing/PlanNotes";
 import { emptyPlans, hasPlan, readPlans, type Plans } from "@/lib/planNotes";
 import { examUi } from "@/components/writing/exam/examStyles";
 import { ExamSplitHandle } from "@/components/writing/exam/ExamSplitHandle";
+import { startRealTicker } from "@/lib/realTicker";
 
 interface Task1 {
   id: string;
@@ -159,8 +160,8 @@ function Practice() {
   // screen. It is not saved with the draft: a tick a second is not worth a save.
   useEffect(() => {
     if (loading || tourOpen) return;
-    const id = window.setInterval(() => setSpent((p) => ({ ...p, [activeTask]: p[activeTask] + 1 })), 1000);
-    return () => window.clearInterval(id);
+    // Real seconds, so a hidden tab does not slow the clock (src/lib/realTicker.ts).
+    return startRealTicker((n) => setSpent((p) => ({ ...p, [activeTask]: p[activeTask] + n })));
   }, [loading, activeTask, tourOpen]);
 
   // The essays as they stand, kept in this browser, so a page the browser
@@ -210,7 +211,7 @@ function Practice() {
     userText1.trim() && !userText2.trim() ? 2 : !userText1.trim() && userText2.trim() ? 1 : null;
   const writtenTask: 1 | 2 = emptyTask === 1 ? 2 : 1;
   const wordCount =
-    activeText.trim() === "" ? 0 : activeText.trim().split(/\s+/).length;
+    countWords(activeText);
   const minWords = activeTask === 1 ? 150 : 250;
 
   const overTarget = spent[activeTask] >= TARGET_MINUTES[activeTask] * 60;

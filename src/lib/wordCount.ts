@@ -2,8 +2,5 @@
 
 export const MIN_WORDS = { 1: 150, 2: 250 } as const;
 
-// Same rule the writing screens use for their live word count.
-export const countWords = (text: string) => {
-  const t = text.trim();
-  return t ? t.split(/\s+/).length : 0;
-};
+// One rule for the editor, the report, the PDF and the server (api/_lib/wordCount.ts).
+export { countWords } from "../../api/_lib/wordCount.js";

@@ -85,9 +85,21 @@ function clientKey(req: VercelRequest): string {
   return `ip_${createHash('sha256').update(ip || 'unknown').digest('hex').slice(0, 24)}`;
 }
 
-async function isLockedOut(db: Firestore, key: string): Promise<boolean> {
+/**
+ * Wrong passwords for one login, from any address. The per-address limit
+ * alone let someone with many addresses keep guessing one teacher's or
+ * center's password; this caps the guesses at the account, with room enough
+ * that a stranger cannot easily lock the real owner out.
+ */
+const MAX_FAILURES_PER_LOGIN = 20;
+
+function loginKey(login: string): string {
+  return `login_${createHash('sha256').update(login.toLowerCase()).digest('hex').slice(0, 24)}`;
+}
+
+async function isLockedOut(db: Firestore, key: string, max = MAX_FAILURES): Promise<boolean> {
   const d = (await db.collection('login_limits').doc(key).get()).data();
-  return !!d && Date.now() - Number(d.windowStart) < FAILURE_WINDOW_MS && Number(d.count) >= MAX_FAILURES;
+  return !!d && Date.now() - Number(d.windowStart) < FAILURE_WINDOW_MS && Number(d.count) >= max;
 }
 
 async function recordFailure(db: Firestore, key: string): Promise<void> {
@@ -156,8 +168,10 @@ async function handle(deps: LoginDeps, req: VercelRequest, res: VercelResponse) 
   const auth = deps.auth();
 
   const key = clientKey(req);
+  const accountKey = loginKey(trimmedLogin);
   try {
-    if (await isLockedOut(db, key)) {
+    const [byAddress, byLogin] = await Promise.all([isLockedOut(db, key), isLockedOut(db, accountKey, MAX_FAILURES_PER_LOGIN)]);
+    if (byAddress || byLogin) {
       return res.status(429).json({ error: 'Too many wrong passwords. Wait 15 minutes and try again.' });
     }
   } catch (e) {
@@ -165,7 +179,8 @@ async function handle(deps: LoginDeps, req: VercelRequest, res: VercelResponse) 
   }
 
   const fail = async (status: number, error: string) => {
-    await recordFailure(db, key).catch((e) => console.error('staff-login: could not record a failure:', e));
+    await Promise.all([recordFailure(db, key), recordFailure(db, accountKey)])
+      .catch((e) => console.error('staff-login: could not record a failure:', e));
     return res.status(status).json({ error });
   };
 

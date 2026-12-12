@@ -34,6 +34,7 @@ import { FreeReportCard, type ResultCompare } from '@/components/report/ScoreCar
 import type { WordCheck } from '@/components/report/PracticeTab';
 import { FOCUS, OUTLINE_BTN } from '@/components/report/ui';
 import { SampleConsentCard } from '@/components/feedback/SampleConsentCard';
+import { countWords } from '@/lib/wordCount';
 
 type TaskKey = 'task1' | 'task2';
 
@@ -218,7 +219,18 @@ function withStoredMeta(result: EnhancedFeedbackResult, stored: EnhancedFeedback
 
 
 
+/**
+ * One report page per report: moving from one /feedback/:id to another (the
+ * sidebar's latest report, the browser's back button) starts a fresh page, so
+ * nothing of the report before (its feedback, a report still being written)
+ * can show up under the new address.
+ */
 export function FeedbackPage() {
+  const { id } = useParams<{ id: string }>();
+  return <ReportForAddress key={id} />;
+}
+
+function ReportForAddress() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { user, profile, refreshProfile, loading: authLoading } = useAuth();
@@ -339,7 +351,7 @@ export function FeedbackPage() {
   useEffect(() => {
     if (!reportData) return;
     const essay = selectedTask === 'task1' ? reportData.userText1 : reportData.userText2;
-    const count = essay.trim().split(/\s+/).filter(Boolean).length;
+    const count = countWords(essay);
     const min = selectedTask === 'task1' ? 150 : 250;
     if (count > 0 && count < min) {
       setWordCountWarning(
@@ -367,6 +379,8 @@ export function FeedbackPage() {
   isProRef.current = isPro;
   // Reports on their way to the bot chat by themselves.
   const [autoSending, setAutoSending] = useState(0);
+  // The PDF did not reach the bot chat: said on the page, so the student knows to use the PDF button.
+  const [autoSendFailed, setAutoSendFailed] = useState(false);
   // Free-plan users get 1 AI feedback report every 30 days (or an admin-granted
   // bonus report) — they can request feedback just like paid users as long
   // as they haven't used it yet. pre-check.ts is the source of truth for
@@ -391,9 +405,12 @@ export function FeedbackPage() {
     // The report's own address: the student may have left the page while it was being written.
     const options = { ...pdfOptions(taskKey, withRealQuotes(result, essay), data, chart), reportUrl: `${window.location.origin}/feedback/${id}` };
     setAutoSending((n) => n + 1);
+    setAutoSendFailed(false);
     void autoSendPdf(result.reportId ?? `${id}_${taskKey}`, async () =>
       (await loadFeedbackPdf()).downloadFeedbackPdf(options),
-    ).finally(() => setAutoSending((n) => n - 1));
+    )
+      .then((r) => setAutoSendFailed(r === 'failed'))
+      .finally(() => setAutoSending((n) => n - 1));
   };
 
   // `task` is passed explicitly when the student chooses which essay to spend
@@ -764,7 +781,7 @@ export function FeedbackPage() {
   const taskName = selectedTask === 'task1' ? 'Task 1' : 'Task 2';
   // Counted the same way as the writing screens and the word warning, so the
   // page never shows two different numbers for one essay.
-  const essayWords = essayForTask.trim().split(/\s+/).filter(Boolean).length;
+  const essayWords = countWords(essayForTask);
   const questionText = (selectedTask === 'task1' ? reportData.task1?.report : reportData.task2?.report) ?? '';
   const shownQuestion = selectedTask === 'task2' ? layoutTask2(questionText) : questionText;
   const reportKey = `${id ?? 'report'}.${selectedTask}`;
@@ -829,6 +846,11 @@ export function FeedbackPage() {
     >
       <div className="bg-ds-bg leading-normal text-ds-ink">
         <div className="mx-auto flex max-w-[1200px] flex-col gap-5 px-6 pt-7 pb-16">
+          {autoSendFailed && (
+            <p role="alert" className="m-0 rounded-[12px] border border-ds-danger/40 bg-ds-danger-bg px-4 py-3 text-[14px] text-ds-danger-text">
+              The PDF could not be sent to your bot chat. Press the PDF button at the top to send it again.
+            </p>
+          )}
           {/* ── Title block ── */}
           <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
             <div className="flex flex-col gap-1.5">

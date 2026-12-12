@@ -32,21 +32,29 @@ function remember(reportKey: string): void {
   }
 }
 
+/** What became of one report: it arrived, it did not (the page says so), or it was sent before. */
+export type AutoSendResult = 'sent' | 'failed' | 'skipped';
+
 /** `send` builds the PDF and answers whether it reached the student. Resolves when this report's turn is over. */
-export function autoSendPdf(reportKey: string, send: () => Promise<boolean>): Promise<void> {
-  if (waiting.has(reportKey) || sent().includes(reportKey)) return Promise.resolve();
+export function autoSendPdf(reportKey: string, send: () => Promise<boolean>): Promise<AutoSendResult> {
+  if (waiting.has(reportKey) || sent().includes(reportKey)) return Promise.resolve('skipped');
   waiting.add(reportKey);
-  const turn = queue.then(async () => {
+  const turn = queue.then(async (): Promise<AutoSendResult> => {
     try {
       // The report gets on screen before the build holds the page.
       await new Promise((resolve) => setTimeout(resolve, 600));
-      if (await send()) remember(reportKey);
+      if (await send()) {
+        remember(reportKey);
+        return 'sent';
+      }
+      return 'failed';
     } catch (e) {
       console.error('auto PDF: could not send the report:', e);
+      return 'failed';
     } finally {
       waiting.delete(reportKey);
     }
   });
-  queue = turn;
+  queue = turn.then(() => undefined);
   return turn;
 }

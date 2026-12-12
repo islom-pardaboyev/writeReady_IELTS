@@ -21,6 +21,7 @@ import {
 } from './_lib/savedReports.js';
 import { withErrorTracking } from './_lib/errorTracking.js';
 import type { ReportMode } from '../src/lib/reportEncoding.js';
+import { countWords } from './_lib/wordCount.js';
 
 const ALLOWED_MODEL = 'claude-sonnet-5';
 // The full report now writes the scoring evidence before everything else,
@@ -180,7 +181,7 @@ async function handler(req: VercelRequest, res: VercelResponse) {
   if (taskType !== 'Task 1' && taskType !== 'Task 2') {
     return reject(400, 'taskType must be "Task 1" or "Task 2".');
   }
-  const wordCount = essayText.trim().split(/\s+/).filter(Boolean).length;
+  const wordCount = countWords(essayText);
   if (wordCount > LIMITS.essayWords || essayText.length > LIMITS.essayChars) {
     return reject(413, `Your essay is ${wordCount} words. The checker accepts up to ${LIMITS.essayWords} words (IELTS answers are usually 150–400). You were not charged.`);
   }
@@ -508,7 +509,7 @@ async function runScoreTest(req: VercelRequest, res: VercelResponse) {
   if (taskType !== 'Task 1' && taskType !== 'Task 2') {
     return res.status(400).json({ error: 'taskType must be "Task 1" or "Task 2".' });
   }
-  const wordCount = essayText.trim().split(/\s+/).filter(Boolean).length;
+  const wordCount = countWords(essayText);
   if (wordCount > LIMITS.essayWords || essayText.length > LIMITS.essayChars) {
     return res.status(413).json({ error: `This essay is ${wordCount} words. The checker accepts up to ${LIMITS.essayWords}.` });
   }

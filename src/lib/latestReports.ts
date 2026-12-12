@@ -95,12 +95,19 @@ export function hasLatestReport(uid: string): boolean {
 export async function syncLatestReport(uid: string): Promise<void> {
   try {
     if (sessionStorage.getItem(SYNCED) === uid) return;
-    sessionStorage.setItem(SYNCED, uid);
   } catch {
     /* no session storage: fetch anyway */
   }
   const remote = await call('GET');
-  if (!remote?.report) return;
+  // Marked done only once the server answered, so a failed read (offline, a
+  // server error) is tried again on the next page instead of never this session.
+  if (remote === null) return;
+  try {
+    sessionStorage.setItem(SYNCED, uid);
+  } catch {
+    /* nothing to remember it in */
+  }
+  if (!remote.report) return;
   const local = read(uid);
   if (!local || remote.report.at > local.at) write(uid, remote.report);
 }

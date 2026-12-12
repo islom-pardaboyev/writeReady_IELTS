@@ -25,8 +25,11 @@ service cloud.firestore {
     // made-up addresses: anyone can register `anything@writeready.student` for
     // themselves. Learning-centre students are made by api/center-student.ts,
     // which marks their email confirmed, so they pass like everyone else.
+    // Only the app's own ways in (api/_lib/emailGate.ts, SIGN_IN_PROVIDERS):
+    // anonymous or phone sign-in, if ever switched on, gets nothing here.
     function signedIn() {
       return request.auth != null
+        && request.auth.token.firebase.sign_in_provider in ['password', 'google.com', 'custom']
         && (request.auth.token.firebase.sign_in_provider != 'password'
           || request.auth.token.get('email_verified', false) == true);
     }

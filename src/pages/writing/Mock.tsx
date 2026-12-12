@@ -68,6 +68,7 @@ import { MockStartScreen } from "@/components/writing/mock/MockStartScreen";
 import { fetchReportsExam, REPORTS_SITE_URL, ReportsLoadError, type ReportsExam } from "@/lib/reportsQuestions";
 import { examUi } from "@/components/writing/exam/examStyles";
 import { ExamSplitHandle } from "@/components/writing/exam/ExamSplitHandle";
+import { startRealTicker } from "@/lib/realTicker";
 
 interface Task1 {
   id: string;
@@ -217,21 +218,39 @@ function Mock({ source = "bank" }: { source?: MockSource }) {
     fetchTasks();
   }, [user, fromReports, reportId]);
 
+  // The exam ends at a fixed moment on the wall clock, set when the clock
+  // starts (or restarts after a reload, from the time that was left). Counting
+  // timer ticks instead gave extra minutes to anyone who hid the tab or closed
+  // the laptop: browsers slow or stop timers then (src/lib/realTicker.ts).
+  const deadlineRef = useRef<number | null>(null);
+  const activeTaskRef = useRef(activeTask);
+  activeTaskRef.current = activeTask;
   useEffect(() => {
-    if (phase !== "running") return;
-    if (timeLeft <= 0) {
-      finishExam(true);
+    if (phase !== "running") {
+      deadlineRef.current = null;
       return;
     }
-    const interval = window.setInterval(() => {
-      setTimeLeft((prev) => Math.max(prev - 1, 0));
-      setSpent((prev) => ({ ...prev, [activeTask]: prev[activeTask] + 1 }));
-    }, 1000);
-    return () => window.clearInterval(interval);
-  // finishExam reads current answer/task state via closure and runs once
-  // (guarded by finishedRef) when the countdown hits zero.
+    if (deadlineRef.current === null) deadlineRef.current = Date.now() + timeLeft * 1000;
+    const update = () => {
+      if (deadlineRef.current === null) return;
+      setTimeLeft(Math.max(0, Math.ceil((deadlineRef.current - Date.now()) / 1000)));
+    };
+    const stop = startRealTicker((seconds) => {
+      const part = activeTaskRef.current;
+      setSpent((prev) => ({ ...prev, [part]: prev[part] + seconds }));
+      update();
+    }, 250);
+    return stop;
+  // Runs when the phase changes only: the deadline, not each second, drives the clock.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [phase, timeLeft, activeTask]);
+  }, [phase]);
+
+  useEffect(() => {
+    // finishExam reads current answer/task state via closure and runs once
+    // (guarded by finishedRef) when the countdown hits zero.
+    if (phase === "running" && timeLeft <= 0) finishExam(true);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase, timeLeft]);
 
   // The exam as it stands, kept in this browser, so a page the browser
   // reloads (a laptop waking from sleep) opens with it (src/hooks/useDraft.ts).

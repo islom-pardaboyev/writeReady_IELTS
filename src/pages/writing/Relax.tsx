@@ -58,6 +58,7 @@ import { PlanNotes } from "@/components/writing/PlanNotes";
 import { readPlans, type PlanLines } from "@/lib/planNotes";
 import { examUi } from "@/components/writing/exam/examStyles";
 import { ExamSplitHandle } from "@/components/writing/exam/ExamSplitHandle";
+import { countWords } from "@/lib/wordCount";
 
 /**
  * A question to open with:
@@ -143,7 +144,7 @@ function Relax() {
   const elapsed = useStopwatch(timerRunning && !tourOpen);
 
   const wordCount =
-    userText.trim() === "" ? 0 : userText.trim().split(/\s+/).length;
+    countWords(userText);
   const minWords = activeTask === 1 ? 150 : 250;
 
   // Start the timer as soon as the writing screen is shown, not on first keystroke

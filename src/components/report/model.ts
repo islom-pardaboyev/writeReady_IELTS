@@ -43,7 +43,8 @@ export interface ReportSentence {
   at: [number, number] | null;
 }
 
-export const wordCount = (t: string) => t.split(/\s+/).filter(Boolean).length;
+import { countWords } from '../../../api/_lib/wordCount.js';
+export const wordCount = countWords;
 
 /**
  * The essay sentence a quote comes from, as an index into `loose` (sentences

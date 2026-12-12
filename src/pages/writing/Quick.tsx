@@ -51,6 +51,8 @@ import { useWritingTrace } from "@/lib/writingTrace";
 import { fetchReportsQuestion, REPORTS_SITE_URL, ReportsLoadError, reportsDocId, reportsTypeLabel } from "@/lib/reportsQuestions";
 import { examUi } from "@/components/writing/exam/examStyles";
 import { ExamSplitHandle } from "@/components/writing/exam/ExamSplitHandle";
+import { startRealTicker } from "@/lib/realTicker";
+import { countWords } from "@/lib/wordCount";
 
 interface Task1 {
   id: string;
@@ -176,7 +178,7 @@ function Quick({ source = "bank" }: { source?: QuickSource }) {
   const { src: task1Chart, status: chartStatus, retry: retryChart } = useTask1ChartState(db, task1);
 
   const minWords = selectedTaskType === 1 ? 150 : 250;
-  const wordCount = userText.trim() === "" ? 0 : userText.trim().split(/\s+/).length;
+  const wordCount = countWords(userText);
 
   // Load both task lists on mount
   useEffect(() => {
@@ -239,8 +241,8 @@ function Quick({ source = "bank" }: { source?: QuickSource }) {
   // with the draft: a tick a second is not worth a save.
   useEffect(() => {
     if (selectedTaskType === null || tourOpen) return;
-    const id = window.setInterval(() => setElapsedSec((n) => n + 1), 1000);
-    return () => window.clearInterval(id);
+    // Real seconds, so a hidden tab does not slow the clock (src/lib/realTicker.ts).
+    return startRealTicker((n) => setElapsedSec((s) => s + n));
   }, [selectedTaskType, questionRun, tourOpen]);
 
   const startTask = (task: 1 | 2) => {

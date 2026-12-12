@@ -71,6 +71,13 @@ export function AccountPage() {
   const [savingName, setSavingName] = useState(false);
   const [nameError, setNameError] = useState<string | null>(null);
   const [nameSuccess, setNameSuccess] = useState(false);
+  // "Saved" is a moment's confirmation, not a lasting state.
+  useEffect(() => {
+    if (!nameSuccess) return;
+    const id = window.setTimeout(() => setNameSuccess(false), 3000);
+    return () => window.clearTimeout(id);
+  }, [nameSuccess]);
+
 
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');

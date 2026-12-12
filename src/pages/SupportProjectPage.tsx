@@ -1,4 +1,4 @@
-import { useEffect, useId, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { ArrowLeft, Check, Copy, Heart, PenLine, Server } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
@@ -143,6 +143,8 @@ export function SupportProjectPage() {
   const [message, setMessage] = useState('');
   const [honeypot, setHoneypot] = useState('');
   const [sending, setSending] = useState(false);
+  // Set at once, unlike `sending`, so a second tap before the next paint sends nothing.
+  const sendingRef = useRef(false);
   const [error, setError] = useState('');
   const [sent, setSent] = useState<{ firstName: string; amount: string; email: string } | null>(null);
 
@@ -183,7 +185,8 @@ export function SupportProjectPage() {
   };
 
   const submit = async () => {
-    if (!ready || sending) return;
+    if (!ready || sending || sendingRef.current) return;
+    sendingRef.current = true;
     setSending(true);
     setError('');
     try {
@@ -202,6 +205,7 @@ export function SupportProjectPage() {
     } catch {
       setError('We could not send this just now. Check your connection and press the button again.');
     } finally {
+      sendingRef.current = false;
       setSending(false);
     }
   };
