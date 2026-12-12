@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { signInWithCustomToken } from 'firebase/auth';
-import { Loader2, LogIn, LogOut, Megaphone, Link2, Share2, SmartphoneNfc } from 'lucide-react';
+import { Loader2, LogIn, LogOut, Link2, Share2, SmartphoneNfc } from 'lucide-react';
 import { auth } from '@/firebase/config';
 import { useAuth } from '@/hooks/useAuth';
 import { LogoLoader } from '@/components/ui/LogoLoader';
@@ -17,11 +17,12 @@ import { ProfileScreen, LoadingValue, type ProfileLink } from '@/components/mini
 import { TabBar, TAB_BAR_ROOM, type Tab } from '@/components/miniapp/TabBar';
 import { MistakesScreen } from '@/components/miniapp/MistakesScreen';
 import { OwnMistakes } from '@/components/miniapp/OwnMistakes';
+import { ChannelGate, type GateNotice } from '@/components/miniapp/ChannelGate';
 import { ExamCard } from '@/components/miniapp/ExamCard';
-import { call, ApiError, type TopicSummary } from '@/components/miniapp/api';
+import { call, ApiError, onJoinRequired, type JoinChannel, type TopicSummary } from '@/components/miniapp/api';
 import { readCache, seedVocab } from '@/components/miniapp/cache';
 import { answerHaptic, rightValueOf, type Answered, type AppState, type GoalView, type MistakeQuestion, type OwnMistakeCard, type Question } from '@/components/miniapp/practice';
-import { OutlineButton, PrimaryButton } from '@/components/miniapp/ui';
+import { PrimaryButton } from '@/components/miniapp/ui';
 import { PLAN_INFO, effectivePlan } from '@/lib/plans';
 import { targetBandValue } from '@/lib/studyGoal';
 import { freeReportBackOn, hasFreeReport } from '@/lib/freeAllowance';
@@ -107,6 +108,12 @@ export function TelegramAppPage() {
   const [pending, setPending] = useState<string | null>(null);
   const busy = pending !== null;
   const [checkingJoin, setCheckingJoin] = useState(false);
+  /** They tapped "I've joined" and the channel still does not list them. */
+  const [stillOut, setStillOut] = useState(false);
+  /** Just joined: the join screen says so for a moment before the app shows. */
+  const [welcome, setWelcome] = useState(false);
+  /** The channels the join screen is showing; null while it is not up. */
+  const gated = useRef<JoinChannel[] | null>(null);
   const [signInUid, setSignInUid] = useState<string | null>(null);
   const [signedOut, setSignedOut] = useState(false);
   /** The answer just given to the daily question, kept with its day and question so it never marks another one. */
@@ -135,7 +142,8 @@ export function TelegramAppPage() {
   /** The first open of a visit also asks for the Vocabulary data (index.html's early request does the same). */
   const bundled = useRef(false);
 
-  const open = useCallback(async (data: string) => {
+  /** Resolves true when this call was answered and the channel is still not joined. */
+  const open = useCallback(async (data: string): Promise<boolean | undefined> => {
     if (opening.current) return;
     opening.current = true;
     try {
@@ -143,8 +151,20 @@ export function TelegramAppPage() {
       const early = await takeEarlyOpen(data);
       if (early && !early.ok) throw new ApiError((early.data as { error?: string }).error ?? 'Something went wrong. Please try again.');
       const answer = early ? (early.data as AppState) : await call<AppState>({ action: 'open', initData: data, ...(bundled.current ? {} : { bundle: true }) });
-      bundled.current = true;
       const { vocab, ...s } = answer;
+      // Held at the channel gate, no Vocabulary data came: the next open asks again.
+      const held = !!s.joinFirst?.length;
+      if (!held) {
+        bundled.current = true;
+        setStillOut(false);
+        if (gated.current) {
+          // The gate stays up for the notice, so nothing flashes in between.
+          setWelcome(true);
+          window.setTimeout(() => { setWelcome(false); gated.current = null; }, 800);
+        }
+      } else {
+        gated.current = s.joinFirst!;
+      }
       if (vocab) {
         seedVocab(data, vocab);
         setVocabList({ topics: vocab.topics, continueId: vocab.continueId });
@@ -161,7 +181,7 @@ export function TelegramAppPage() {
         const outHere = !!uid && signedOutUid() === uid;
         setSignedOut(outHere);
         // Signed out on this phone: the account stays connected, but it is not signed in again until "Sign in again".
-        if (outHere) return;
+        if (outHere) return held;
         // The session this phone already keeps is read first: still signed in
         // as this account (every open after the first), nothing more to do.
         await auth.authStateReady();
@@ -172,6 +192,7 @@ export function TelegramAppPage() {
           });
         }
       }
+      return held;
     } catch (e) {
       setError(e instanceof ApiError ? e.message : 'Something went wrong. Please try again.');
       setPhase((p) => (p === 'ready' ? p : 'failed'));
@@ -206,6 +227,17 @@ export function TelegramAppPage() {
     });
     return () => { live = false; };
   }, [open]);
+
+  // Left the channel with the app open: the server refuses the next action and
+  // the join screen comes back. They return to Home, so no screen is left
+  // waiting on the request that was refused.
+  useEffect(() => onJoinRequired((joinFirst) => {
+    gated.current = joinFirst;
+    setState((s) => (s ? { ...s, joinFirst } : s));
+    setStillOut(false);
+    setView('home');
+    setTool(null);
+  }), []);
 
   // Back from the browser (after "Connect account"): look again, so a fresh connection signs in.
   useEffect(() => {
@@ -243,7 +275,8 @@ export function TelegramAppPage() {
   // to that page, like the browser's back. With nothing behind it, back
   // closes WriteReady, as Telegram's own close button does.
   useEffect(() => {
-    if (!app || phase !== 'ready' || view !== 'home') return;
+    // Never on the join screen: going back would be a way past it.
+    if (!app || phase !== 'ready' || view !== 'home' || state?.joinFirst?.length) return;
     const idx = (window.history.state as { idx?: number } | null)?.idx ?? 0;
     if (idx <= 0) return;
     const back = () => navigate(-1);
@@ -253,7 +286,7 @@ export function TelegramAppPage() {
       app.BackButton.offClick(back);
       app.BackButton.hide();
     };
-  }, [app, phase, view, navigate]);
+  }, [app, phase, view, navigate, state?.joinFirst?.length]);
 
   // Telegram's own top bar and bottom strip take the page's colours (Vocabulary paints its own).
   useEffect(() => {
@@ -274,7 +307,8 @@ export function TelegramAppPage() {
     try {
       return await fn();
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : 'Something went wrong. Please try again.');
+      // Refused at the channel gate: the join screen says it, no error line.
+      if (!gated.current) setError(e instanceof ApiError ? e.message : 'Something went wrong. Please try again.');
       return undefined;
     } finally {
       setPending(null);
@@ -321,7 +355,7 @@ export function TelegramAppPage() {
       setState((s) => (s && s.day === before.day ? { ...s, streak: before.streak, week: before.week, days: before.days } : s));
       // Refused rather than unreachable: the question may have changed, so ask what it is now.
       if (!failed.offline) await open(initData);
-      setError(failed.message);
+      if (!gated.current) setError(failed.message);
     });
   };
 
@@ -544,32 +578,31 @@ export function TelegramAppPage() {
     );
   }
 
-  if (state.joinFirst?.length) {
+  if (state.joinFirst?.length || welcome) {
     const checkAgain = async () => {
       if (!initData) return;
       setCheckingJoin(true);
-      await open(initData);
+      setStillOut(false);
+      setError(null);
+      const held = await open(initData);
+      setStillOut(held === true);
       setCheckingJoin(false);
     };
-    return shell(
-      <div className="flex min-h-[80dvh] flex-col items-center justify-center text-center">
-        <span className="flex size-14 items-center justify-center rounded-2xl bg-[var(--ma-soft)]">
-          <Megaphone className="size-7 text-[var(--ma-lilac)]" aria-hidden />
-        </span>
-        <h1 className="mt-4 text-xl font-extrabold">Join our channel first</h1>
-        <p className="mt-2 text-pretty leading-relaxed text-[var(--ma-muted)]">
-          To use WriteReady here, join our Telegram channel. New questions, tips and features come there first.
-        </p>
-        <div className="mt-6 flex w-full flex-col gap-2">
-          {state.joinFirst.map((c) => (
-            <PrimaryButton key={c.name} onClick={() => app?.openTelegramLink(c.url)}>Join {c.name}</PrimaryButton>
-          ))}
-          <OutlineButton loading={checkingJoin} onClick={checkAgain}>
-            {checkingJoin ? 'Checking…' : "I've joined"}
-          </OutlineButton>
-        </div>
-        {error && !checkingJoin && <p role="alert" className="mt-4 text-[14px] text-[var(--ma-err-text)]">{error}</p>}
-      </div>,
+    const notice: GateNotice = welcome
+      ? { tone: 'ok', text: "You're in. Opening WriteReady." }
+      : checkingJoin ? null
+        : stillOut ? { tone: 'warn', text: "We can't see you in the channel yet. Tap Join channel, then come back here." }
+          // A check that never got an answer (no connection) says why.
+          : error ? { tone: 'warn', text: error } : null;
+    return (
+      <ChannelGate
+        channels={state.joinFirst?.length ? state.joinFirst : gated.current ?? []}
+        checking={checkingJoin}
+        tried={stillOut}
+        notice={notice}
+        onJoin={(url) => app?.openTelegramLink(url)}
+        onCheck={checkAgain}
+      />
     );
   }
 

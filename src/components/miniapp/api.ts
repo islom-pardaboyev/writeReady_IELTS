@@ -8,6 +8,17 @@ export class ApiError extends Error {}
 
 const TIMEOUT_MS = 25_000;
 
+/** A channel the student has to join before the app works. */
+export interface JoinChannel { name: string; url: string }
+
+let joinRequired: ((channels: JoinChannel[]) => void) | null = null;
+
+/** Hears when the server refuses an action because a channel is not joined; returns the way to stop listening. */
+export function onJoinRequired(listener: (channels: JoinChannel[]) => void) {
+  joinRequired = listener;
+  return () => { joinRequired = null; };
+}
+
 export async function call<T>(body: Record<string, unknown>): Promise<T> {
   let res: Response;
   try {
@@ -26,7 +37,8 @@ export async function call<T>(body: Record<string, unknown>): Promise<T> {
         : 'No connection. Check your internet and try again.',
     );
   }
-  const data = (await res.json().catch(() => ({}))) as T & { error?: string };
+  const data = (await res.json().catch(() => ({}))) as T & { error?: string; joinFirst?: JoinChannel[] };
+  if (!res.ok && data.joinFirst?.length) joinRequired?.(data.joinFirst);
   if (!res.ok) throw new ApiError(data.error ?? 'Something went wrong. Please try again.');
   return data;
 }

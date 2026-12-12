@@ -47,3 +47,24 @@ export async function channelStatus(telegramId: string): Promise<{ missing: stri
 export async function missingChannels(telegramId: string): Promise<string[]> {
   return (await channelStatus(telegramId)).missing;
 }
+
+/** How long a "yes, joined" is trusted between taps inside the Mini App. */
+const JOINED_TRUST_MS = 5 * 60 * 1000;
+const joined = new Map<string, number>();
+
+/**
+ * missingChannels for every tap inside the Mini App: a "yes" is kept for a few
+ * minutes on a warm server, so an answer does not wait on Telegram each time.
+ * A "no" is never kept, so someone who has just joined is let in at once.
+ * `fresh` asks Telegram again (opening the app).
+ */
+export async function missingForApp(telegramId: string, fresh = false): Promise<string[]> {
+  if (!fresh && Date.now() - (joined.get(telegramId) ?? 0) < JOINED_TRUST_MS) return [];
+  const missing = await missingChannels(telegramId);
+  // "Telegram can't say" lets them in like a "yes", and is kept like one, so
+  // taps do not each wait on a check that is failing.
+  if (missing.length) joined.delete(telegramId);
+  else joined.set(telegramId, Date.now());
+  if (joined.size > 2000) joined.delete(joined.keys().next().value as string);
+  return missing;
+}
