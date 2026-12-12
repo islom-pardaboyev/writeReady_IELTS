@@ -301,6 +301,7 @@ function Practice() {
       {/* ── Top bar, as on the real test (IELTS mark, name, ☰ Options) ── */}
       <ExamHeader
         mode="practice"
+        onExit={draft.discard}
         confirmLeave={confirmLeave}
         status={
           // Time on this task, against the exam's suggestion. Nothing happens when it is passed.

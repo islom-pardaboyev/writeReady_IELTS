@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
-import { NavLink } from "react-router";
+import { useNavigate } from "react-router";
 import {
   Check,
   ChevronLeft,
@@ -12,7 +12,7 @@ import {
   WifiOff,
   X,
   ZoomIn,
-  ArrowRightLeft,
+  LogOut,
   type LucideIcon,
 } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
@@ -34,18 +34,11 @@ import {
  * (Inspera): the IELTS mark, the test taker's name, a connection icon, a
  * messages bell and the ☰ Options button. Options opens a full screen page as
  * on the test: "Go to submission page" in red, then Contrast and Text size,
- * plus WriteReady's own Font, Go to (the other modes) and the mode's actions.
+ * plus WriteReady's own Font, Exit (back to the dashboard, answers thrown away)
+ * and the mode's actions.
  */
 
 export type WritingMode = "mock" | "practice" | "quick" | "relax";
-
-const MODES: { mode?: WritingMode; to: string; label: string }[] = [
-  { mode: "mock", to: "/writing/mock", label: "Mock Exam" },
-  { mode: "practice", to: "/writing/practice", label: "Practice" },
-  { mode: "quick", to: "/writing/quick", label: "Quick Write" },
-  { mode: "relax", to: "/writing/relax", label: "Relax" },
-  { to: "/dashboard", label: "Dashboard" },
-];
 
 const FONT_LABELS: Record<WritingFont, string> = { exam: "Arial", sans: "Inter", serif: "Source Serif" };
 
@@ -111,13 +104,12 @@ function IeltsMark({ className = "" }: { className?: string }) {
 }
 
 export function ExamHeader({
-  mode,
   status,
   submitLabel,
   onSubmit,
   submitDisabled,
   actions = [],
-  confirmLeave,
+  onExit,
 }: {
   mode: WritingMode;
   /**
@@ -132,9 +124,12 @@ export function ExamHeader({
   submitDisabled?: boolean;
   /** The mode's own buttons (New question, Start over…), listed in Options. */
   actions?: ExamAction[];
-  /** Asks about unsaved work before going to another mode; calls preventDefault to stay. */
+  /** Called when the student confirms Exit: throw away this attempt's saved answers. The header then opens the dashboard. */
+  onExit: () => void;
+  /** Kept so pages can still pass it; Exit asks for itself. */
   confirmLeave?: (e: MouseEvent) => void;
 }) {
+  const navigate = useNavigate();
   const name = useTestTakerName();
   const online = useOnline();
   const [open, setOpen] = useState(false);
@@ -196,7 +191,6 @@ export function ExamHeader({
 
       {open && (
         <ExamOptions
-          mode={mode}
           submitLabel={submitLabel}
           submitDisabled={submitDisabled}
           onSubmit={() => {
@@ -210,7 +204,10 @@ export function ExamHeader({
               a.onClick();
             },
           }))}
-          confirmLeave={confirmLeave}
+          onExit={() => {
+            onExit();
+            navigate("/dashboard");
+          }}
           onClose={close}
         />
       )}
@@ -218,13 +215,12 @@ export function ExamHeader({
   );
 }
 
-type Page = "main" | "contrast" | "size" | "font" | "goto";
+type Page = "main" | "contrast" | "size" | "font";
 const PAGE_TITLES: Record<Page, string> = {
   main: "Options",
   contrast: "Contrast",
   size: "Text size",
   font: "Font",
-  goto: "Go to",
 };
 
 const group = "w-full overflow-hidden rounded-[5px] border border-[#c1c1c1] dark:border-neutral-600";
@@ -241,35 +237,34 @@ function Choice({ selected, label, onClick, style }: { selected: boolean; label:
   );
 }
 
-function Item({ icon: Icon, label, value, onClick }: { icon: LucideIcon; label: string; value?: string; onClick: () => void }) {
+function Item({ icon: Icon, label, value, onClick, hideChevron }: { icon: LucideIcon; label: string; value?: string; onClick: () => void; hideChevron?: boolean }) {
   return (
     <button type="button" onClick={onClick} className={row}>
       <Icon aria-hidden="true" className="size-5 shrink-0 text-[#c1c1c1] dark:text-neutral-500" />
       <span className="min-w-0 flex-1">{label}</span>
       {value && <span className="text-[15px] text-neutral-500 dark:text-neutral-400">{value}</span>}
-      <ChevronRight aria-hidden="true" className="size-5 shrink-0" strokeWidth={3} />
+      {!hideChevron && <ChevronRight aria-hidden="true" className="size-5 shrink-0" strokeWidth={3} />}
     </button>
   );
 }
 
 function ExamOptions({
-  mode,
   submitLabel,
   submitDisabled,
   onSubmit,
   actions,
-  confirmLeave,
+  onExit,
   onClose,
 }: {
-  mode: WritingMode;
   submitLabel: string;
   submitDisabled?: boolean;
   onSubmit: () => void;
   actions: ExamAction[];
-  confirmLeave?: (e: MouseEvent) => void;
+  onExit: () => void;
   onClose: () => void;
 }) {
   const [page, setPage] = useState<Page>("main");
+  const [confirmingExit, setConfirmingExit] = useState(false);
   const writing = useWritingSettings();
   const { resolvedTheme, setTheme } = useTheme();
   const titleId = useId();
@@ -282,12 +277,13 @@ function ExamOptions({
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
       e.preventDefault();
-      if (page === "main") onClose();
+      if (confirmingExit) setConfirmingExit(false);
+      else if (page === "main") onClose();
       else setPage("main");
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [page, onClose]);
+  }, [page, onClose, confirmingExit]);
 
   const contrast = resolvedTheme === "dark" ? (writing.yellow ? "yellow" : "dark") : "light";
   const setContrast = (c: "light" | "dark" | "yellow") => {
@@ -346,7 +342,7 @@ function ExamOptions({
               <Item icon={Contrast} label="Contrast" onClick={() => setPage("contrast")} />
               <Item icon={ZoomIn} label="Text size" onClick={() => setPage("size")} />
               <Item icon={Type} label="Font" value={FONT_LABELS[writing.font]} onClick={() => setPage("font")} />
-              <Item icon={ArrowRightLeft} label="Go to" onClick={() => setPage("goto")} />
+              <Item icon={LogOut} label="Exit" onClick={() => setConfirmingExit(true)} hideChevron />
             </div>
 
             {actions.length > 0 && (
@@ -401,32 +397,42 @@ function ExamOptions({
             ))}
           </div>
         )}
-
-        {page === "goto" && (
-          <nav aria-label="Go to" className={group}>
-            {MODES.map(({ mode: m, to, label }) => (
-              <NavLink
-                key={to}
-                to={to}
-                aria-current={m === mode ? "page" : undefined}
-                onClick={(e) => {
-                  if (m === mode) {
-                    e.preventDefault();
-                    onClose();
-                    return;
-                  }
-                  confirmLeave?.(e);
-                }}
-                className={row}
-              >
-                <span className="flex w-6 shrink-0 justify-center">{m === mode && <Check aria-hidden="true" className="size-5" strokeWidth={3.5} />}</span>
-                <span className="min-w-0 flex-1">{label}</span>
-                {m !== mode && <ChevronRight aria-hidden="true" className="size-5 shrink-0" strokeWidth={3} />}
-              </NavLink>
-            ))}
-          </nav>
-        )}
       </div>
+
+      {confirmingExit && (
+        <div
+          role="alertdialog"
+          aria-modal="true"
+          aria-labelledby={`${titleId}-exit`}
+          className="fixed inset-0 z-[210] flex items-center justify-center bg-black/60 p-4"
+        >
+          <div className="w-full max-w-[460px] rounded-[8px] bg-white p-7 text-black shadow-2xl dark:bg-neutral-800 dark:text-neutral-100">
+            <h3 id={`${titleId}-exit`} className="text-[22px] font-bold leading-tight">
+              Exit this test?
+            </h3>
+            <p className="mt-3 text-[16px] leading-snug">
+              You will go back to the dashboard and everything you wrote here will be deleted. This cannot be undone.
+            </p>
+            <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+              <button
+                type="button"
+                autoFocus
+                onClick={() => setConfirmingExit(false)}
+                className="h-12 rounded-[5px] border border-[#c1c1c1] px-6 text-[16px] hover:bg-[#e6e6e6] dark:border-neutral-600 dark:hover:bg-neutral-700"
+              >
+                Keep writing
+              </button>
+              <button
+                type="button"
+                onClick={onExit}
+                className="h-12 rounded-[5px] bg-[#e31837] px-6 text-[16px] font-semibold text-white hover:bg-[#c8102e]"
+              >
+                Exit and delete
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

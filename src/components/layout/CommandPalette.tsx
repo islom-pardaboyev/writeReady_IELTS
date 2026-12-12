@@ -1,3 +1,4 @@
+import { blockWritingEntry } from "@/lib/writingAssistants";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { Search } from "lucide-react";
@@ -70,7 +71,7 @@ export function CommandPalette() {
 
   const commands = useMemo<Command[]>(() => {
     const go = (to: string) => () => {
-      if (to !== pathname && confirmLeaveUnsavedWork()) {
+      if (to !== pathname && confirmLeaveUnsavedWork() && !blockWritingEntry(to)) {
         announceOpening(to);
         navigate(to);
       }

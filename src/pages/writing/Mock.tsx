@@ -265,7 +265,7 @@ function Mock({ source = "bank" }: { source?: MockSource }) {
     value: draftValue,
     ready: Boolean(user) && !loading && (!fromReports || exam !== null),
     isEmpty: (d) => !d.userText1?.trim() && !d.userText2?.trim(),
-    restore: (d) => {
+    restore: (d, savedAt) => {
       // Only answers written for this very exam come back.
       if (fromReports && (d.task1?.id !== exam?.task1.id || d.task2?.id !== exam?.task2.id)) {
         throw new Error("a different exam was asked for");
@@ -275,7 +275,9 @@ function Mock({ source = "bank" }: { source?: MockSource }) {
       setUserText1(typeof d.userText1 === "string" ? d.userText1 : "");
       setUserText2(typeof d.userText2 === "string" ? d.userText2 : "");
       setActiveTask(d.activeTask === 2 ? 2 : 1);
-      const left = typeof d.timeLeft === "number" ? Math.max(0, Math.min(EXAM_SECONDS, Math.floor(d.timeLeft))) : EXAM_SECONDS;
+      // As on the real test, the clock kept running while the student was away.
+      const away = d.finished === true ? 0 : Math.max(0, Math.floor((Date.now() - savedAt) / 1000));
+      const left = typeof d.timeLeft === "number" ? Math.max(0, Math.min(EXAM_SECONDS, Math.floor(d.timeLeft) - away)) : EXAM_SECONDS;
       // It was handed in before, by the student or by the clock: show it
       // ended and locked, without downloading it a second time.
       const over = d.finished === true || left === 0;
@@ -502,6 +504,7 @@ function Mock({ source = "bank" }: { source?: MockSource }) {
       {/* ── Top bar, as on the real test (IELTS mark, name, ☰ Options) ── */}
       <ExamHeader
         mode="mock"
+        onExit={draft.discard}
         confirmLeave={confirmLeave}
         status={
           <span

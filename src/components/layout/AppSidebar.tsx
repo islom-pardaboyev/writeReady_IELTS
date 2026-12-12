@@ -273,17 +273,14 @@ export function AppSidebar() {
             })}
           </div>
         ))}
-      </nav>
-
-      <div className={cn("flex flex-col gap-[10px] border-t border-ds-border-soft", collapsed ? "items-center px-[12px] py-[12px]" : "p-[14px]")}>
-        {/* Quiet, under the list: the gift page (pages/SupportProjectPage.tsx). Never a popup or a reminder. */}
+        {/* Quiet, last item at the end of the scrolling list: the gift page (pages/SupportProjectPage.tsx). Never a popup or a reminder. */}
         <Link
           to="/support-the-project"
           title={collapsed ? "Support the project" : undefined}
           onClick={handleNavClick}
           className={cn(
-            "flex shrink-0 items-center rounded-[12px] border border-ds-border-soft bg-ds-surface text-ds-ink no-underline transition-colors hover:bg-ds-nav-hover hover:no-underline focus-ring-ds",
-            collapsed ? "size-[40px] justify-center" : "h-[40px] gap-[10px] px-[12px] text-[14px] font-bold",
+            "mt-[12px] flex shrink-0 items-center rounded-[12px] border border-ds-border-soft bg-ds-surface text-ds-ink no-underline transition-colors hover:bg-ds-nav-hover hover:no-underline focus-ring-ds",
+            collapsed ? "size-[40px] self-center justify-center" : "h-[40px] gap-[10px] px-[12px] text-[14px] font-bold",
           )}
         >
           <Heart size={collapsed ? 18 : 17} strokeWidth={1.75} aria-hidden="true" className="shrink-0 text-ds-danger" fill="currentColor" />
@@ -296,7 +293,9 @@ export function AppSidebar() {
             </>
           )}
         </Link>
+      </nav>
 
+      <div className={cn("flex flex-col gap-[10px] border-t border-ds-border-soft", collapsed ? "items-center px-[12px] py-[12px]" : "p-[14px]")}>
         {user && (
           <>
             {/* Community */}

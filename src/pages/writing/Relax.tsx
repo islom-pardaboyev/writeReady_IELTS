@@ -1,3 +1,4 @@
+import type { MouseEvent } from "react";
 import {
   useState,
   useEffect,
@@ -19,6 +20,11 @@ import WritingTask2Preview from "@/components/writingTask2Preview/WritingTask2Pr
 import WritingTask1Preview from "@/components/writingTask1Preview/WritingTask1Preview";
 import { encodeReport } from "@/lib/reportEncoding";
 import {
+  ArrowRightIcon,
+  ChevronLeftIcon,
+  CoffeeIcon,
+  TimerIcon,
+  XIcon,
   CheckIcon,
   ClockIcon,
   UploadIcon,
@@ -28,7 +34,6 @@ import {
   Minimize,
   RotateCcw,
 } from "lucide-react";
-import { ModeBrand } from "@/components/writing/ModeBrand";
 import { ModeMenu } from "@/components/writing/ModeMenu";
 import { ExamHeader, useExamScreenProps } from "@/components/writing/exam/ExamHeader";
 import { ExamTour } from "@/components/writing/exam/ExamTour";
@@ -117,6 +122,12 @@ function Relax() {
   });
   const [detecting, setDetecting] = useState(false);
   const [detectNote, setDetectNote] = useState<string | null>(null);
+  // Setup screen: the question came from the image (until it is edited), the chart's file name, a file dragged over the drop area.
+  const [detected, setDetected] = useState(false);
+  const [imageName, setImageName] = useState<string | null>(null);
+  const [dragging, setDragging] = useState(false);
+  // Counts uploads and removals, so a reading that finishes after the image is gone is thrown away.
+  const detectRun = useRef(0);
   const [showFeedbackModal, setShowFeedbackModal] = useState(false);
   const [checkingAccess, setCheckingAccess] = useState(false);
   const writing = useWritingSettings();
@@ -234,7 +245,7 @@ function Relax() {
     setPrompt("");
     setTask2Prompt("");
     setUserText("");
-    setImageUrl(null);
+    removeImage();
     setStep("configure");
   };
 
@@ -243,38 +254,54 @@ function Relax() {
   // a phone photo straight off the camera would otherwise make a link megabytes
   // long, which browsers refuse to open.
   const handleImageUpload = async (file: File) => {
-    if (!file.type.startsWith("image/")) {
-      alert("Please upload an image (PNG or JPG).");
+    if (!/^image\/(png|jpe?g)$/.test(file.type)) {
+      setDetectNote("Please choose a PNG or JPG image.");
       return;
     }
+    const run = ++detectRun.current;
     setImageLoading(true);
     setDetectNote(null);
+    setDetected(false);
     try {
       const { full } = await compressChartFile(file, LINK_CHART_MAX_BYTES);
+      if (run !== detectRun.current) return;
       setImageUrl(full);
+      setImageName(file.name);
     } catch (err) {
       console.error("Failed to read image file:", err);
-      alert(err instanceof Error ? err.message : "Could not load that image. Please try a different file.");
+      if (run === detectRun.current) setDetectNote(err instanceof Error ? err.message : "Could not load that image. Please try a different file.");
       return;
     } finally {
-      setImageLoading(false);
+      if (run === detectRun.current) setImageLoading(false);
     }
-    if (!autoDetect) return;
+    // Never write over a question the student already typed.
+    if (!autoDetect || prompt.trim()) return;
     setDetecting(true);
     try {
       const found = await detectQuestion(file);
+      if (run !== detectRun.current) return;
       if (!found) {
-        setDetectNote("Could not find the question in that image. Type it in instead.");
+        setDetectNote("Couldn't read a question. Please type it.");
       } else {
         setPrompt(found);
-        setDetectNote("Question detected from your image. Check it before you start.");
+        setDetected(true);
       }
     } catch (err) {
       console.warn("Question detection failed:", err);
-      setDetectNote("Could not read the image. Type the question in instead.");
+      if (run === detectRun.current) setDetectNote("Couldn't read a question. Please type it.");
     } finally {
-      setDetecting(false);
+      if (run === detectRun.current) setDetecting(false);
     }
+  };
+
+  const removeImage = () => {
+    detectRun.current++;
+    setImageUrl(null);
+    setImageName(null);
+    setImageLoading(false);
+    setDetecting(false);
+    setDetected(false);
+    setDetectNote(null);
   };
 
   const confirmReset = () => {
@@ -289,7 +316,7 @@ function Relax() {
     setTask2Prompt("");
     setUserText("");
     setPlan(["", "", ""]);
-    setImageUrl(null);
+    removeImage();
     setShowFeedbackModal(false);
   };
 
@@ -369,64 +396,94 @@ function Relax() {
 
   /* ── Step 1: select ── */
   if (step === "select") {
+    const cards = [
+      { task: 1 as const, field: "bg-field-lilac", title: "Describe a visual", meta: "Chart, table, map or process" },
+      { task: 2 as const, field: "bg-field-mint", title: "Write an essay", meta: "Opinion, discussion or problem" },
+    ];
+    const goBack = (e: MouseEvent) => {
+      confirmLeave(e);
+      if (e.defaultPrevented) return;
+      navigate("/dashboard");
+    };
     return (
-      <div className="flex min-h-dvh flex-col bg-slate-100 font-sans text-slate-900 dark:bg-neutral-950 dark:text-neutral-100">
-        <div className="sticky top-0 z-30 border-b border-slate-200 bg-white dark:border-neutral-800 dark:bg-neutral-900">
-          <div className="flex items-center justify-between gap-4 px-5 py-2.5">
-            <ModeBrand label="Relax Mode" confirmLeave={confirmLeave} />
+      <div className="flex min-h-dvh flex-col bg-slate-50 font-sans text-slate-900 dark:bg-neutral-950 dark:text-neutral-100">
+        <div className="sticky top-0 z-30 h-[60px] border-b border-slate-200 bg-white dark:border-neutral-800 dark:bg-neutral-900">
+          <div className="mx-auto flex h-full w-full max-w-[1040px] items-center gap-2 px-6">
+            <nav aria-label="Breadcrumb" className="flex min-w-0 flex-1 items-center gap-2">
+              <button
+                type="button"
+                onClick={goBack}
+                className="inline-flex h-9 items-center gap-1 rounded-[10px] pl-2 pr-3 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
+              >
+                <ChevronLeftIcon aria-hidden="true" strokeWidth={2.25} className="size-4" />
+                Dashboard
+              </button>
+              <span aria-hidden="true" className="text-base text-slate-300 dark:text-neutral-700">/</span>
+              <span aria-current="page" className="text-sm font-semibold">Relax</span>
+            </nav>
             <ModeMenu current="relax" confirmLeave={confirmLeave} />
           </div>
         </div>
 
-        {/* One colour field for each task, as on the dashboard: lilac is Relax, indigo is the strong one. */}
-        <main className="mx-auto w-full max-w-[1040px] flex-1 px-4 py-10 sm:px-6 sm:py-14">
-          <h1 className="font-display text-5xl font-extrabold leading-[1.02] tracking-[-0.035em] sm:text-6xl">Choose your task</h1>
-          <p className="mt-3 max-w-[56ch] text-lg text-slate-600 dark:text-neutral-400">
-            No time pressure. Read this first, then pick a task.
-          </p>
-
-          <div className="mt-10 grid gap-5 md:grid-cols-2">
-            {([1, 2] as const).map((task) => {
-              const strong = task === 2;
-              return (
-                <section
-                  key={task}
-                  aria-labelledby={`relax-task-${task}`}
-                  className={`relative flex flex-col overflow-hidden rounded-3xl p-7 sm:p-9 ${strong ? "bg-brand-600 text-white" : "bg-field-lilac text-field-ink"}`}
-                >
-                  <span
-                    aria-hidden="true"
-                    className="pointer-events-none absolute -bottom-10 -right-2 select-none font-display text-[11rem] font-extrabold leading-none tracking-[-0.06em] opacity-[0.12]"
-                  >
-                    {task}
-                  </span>
-                  <p className={`text-sm font-bold ${strong ? "text-white/80" : "text-field-ink/70"}`}>At least {MIN_WORDS[task]} words</p>
-                  <h2 id={`relax-task-${task}`} className="mt-1 font-display text-5xl font-extrabold tracking-[-0.035em]">
-                    Task {task}
-                  </h2>
-                  <p className={`mt-3 max-w-[30ch] text-lg ${strong ? "text-white/85" : "text-field-ink/80"}`}>
-                    {task === 1
-                      ? "Describe a visual: chart, map or diagram."
-                      : "Write an academic essay on a given topic."}
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => handleSelectTask(task)}
-                    className={`relative mt-10 inline-flex h-12 w-fit items-center justify-center rounded-2xl px-7 text-base font-bold transition-[transform,background-color] duration-200 hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 motion-reduce:hover:translate-y-0 ${strong ? "bg-white text-brand-700 hover:bg-brand-50 focus-visible:ring-white focus-visible:ring-offset-brand-600" : "bg-field-ink text-white hover:opacity-90 focus-visible:ring-field-ink focus-visible:ring-offset-field-lilac dark:text-slate-950"}`}
-                  >
-                    Write Task {task}
-                  </button>
-                </section>
-              );
-            })}
+        <main className="mx-auto flex w-full max-w-[1040px] flex-1 flex-col gap-9 px-6 pb-16 pt-14">
+          <div className="flex items-center gap-4">
+            <span className="flex size-[52px] shrink-0 items-center justify-center rounded-[14px] bg-field-lilac text-[#7239d8] dark:text-[#c4b0ff]">
+              <CoffeeIcon aria-hidden="true" strokeWidth={2} className="size-6" />
+            </span>
+            <div>
+              <h1 className="font-display text-[clamp(28px,4vw,36px)] font-extrabold leading-[1.1] tracking-[-0.02em]">Which task today?</h1>
+              <p className="mt-1 text-[15px] text-slate-600 dark:text-neutral-400">Your own question, no time limit. Your draft saves as you write.</p>
+            </div>
           </div>
 
-          <ul className="mt-10 grid list-none gap-x-10 gap-y-3 p-0 text-[15px] leading-relaxed text-slate-600 md:grid-cols-2 dark:text-neutral-400">
-            <li>There is no time limit. The stopwatch counts up so you can see how long you take, and it never stops you.</li>
-            <li>You bring the question: type or paste it, and for Task 1 add a chart or diagram if you have one.</li>
-            <li>Task 1 needs at least {MIN_WORDS[1]} words and Task 2 at least {MIN_WORDS[2]}. Your draft is kept as you write, so a reload does not lose it.</li>
-            <li>When you finish, save a PDF and choose whether to get AI feedback.</li>
-          </ul>
+          <div className="grid gap-5 [grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr))]">
+            {cards.map(({ task, field, title, meta }) => (
+              <button
+                key={task}
+                type="button"
+                onClick={() => handleSelectTask(task)}
+                className={`group flex flex-col rounded-[22px] p-2 text-left transition-[transform,box-shadow] duration-200 ease-out hover:-translate-y-[3px] hover:shadow-[0_12px_32px_rgba(15,23,42,0.08)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 motion-reduce:hover:translate-y-0 ${field}`}
+              >
+                <span className="flex min-h-[136px] items-end justify-between px-5 pb-[22px] pt-5 text-field-ink">
+                  <span className="font-mono text-[104px] font-semibold leading-[0.8] tracking-[-0.04em]">{task}</span>
+                  {task === 1 ? (
+                    <span aria-hidden="true" className="flex h-[88px] w-[168px] rotate-2 items-end rounded-[14px] bg-white p-3 shadow-[0_1px_2px_rgba(15,23,42,0.08)]">
+                      <span className="flex h-16 w-full items-end gap-1.5 border-b border-slate-200">
+                        {[38, 55, 48, 76, 100, 66].map((h, i) => (
+                          <span key={i} style={{ height: `${h}%` }} className={`flex-1 rounded-t ${i === 4 ? "bg-brand-600" : "bg-[#dcd0ff]"}`} />
+                        ))}
+                      </span>
+                    </span>
+                  ) : (
+                    <span aria-hidden="true" className="flex h-[88px] w-[168px] -rotate-2 flex-col justify-center gap-2 rounded-[14px] bg-white p-3 shadow-[0_1px_2px_rgba(15,23,42,0.08)]">
+                      {[
+                        ["100%", "bg-brand-600"],
+                        ["86%", "bg-[#bdeedb]"],
+                        ["94%", "bg-slate-100"],
+                        ["78%", "bg-slate-100"],
+                        ["52%", "bg-slate-100"],
+                      ].map(([w, c], i) => (
+                        <span key={i} style={{ width: w }} className={`h-1.5 rounded-full ${c}`} />
+                      ))}
+                    </span>
+                  )}
+                </span>
+                <span className="flex items-center justify-between gap-4 rounded-[18px] bg-white px-6 py-[22px] dark:bg-neutral-900">
+                  <span>
+                    <span className="block font-display text-[22px] font-extrabold text-slate-900 dark:text-neutral-100">{title}</span>
+                    <span className="mt-1 block text-sm text-slate-600 dark:text-neutral-400">
+                      {meta} · <span className="whitespace-nowrap"><span className="font-mono font-semibold text-slate-900 dark:text-neutral-100">{MIN_WORDS[task]}+</span> words</span>
+                    </span>
+                  </span>
+                  <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-brand-600 text-white transition-colors group-hover:bg-brand-900">
+                    <ArrowRightIcon aria-hidden="true" strokeWidth={2.25} className="size-5" />
+                  </span>
+                </span>
+              </button>
+            ))}
+          </div>
+
+          <p className="text-center text-[13px] text-slate-600 dark:text-neutral-400">When you finish, save a PDF and choose whether to get AI feedback.</p>
         </main>
       </div>
     );
@@ -434,166 +491,213 @@ function Relax() {
 
   /* ── Step 2: configure ── */
   if (step === "configure" && activeTask) {
-    const field =
-      "w-full rounded-2xl border border-slate-300 bg-white px-4 py-3.5 text-base text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-brand-500 focus:ring-2 focus:ring-brand-500/30 dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-200 dark:placeholder:text-neutral-500";
-    const label = "mb-1.5 block text-sm font-bold text-slate-800 dark:text-neutral-200";
+    const n = activeTask;
+    const t1 = n === 1;
+    const question = t1 ? prompt : task2Prompt;
+    const setQuestion = (v: string) => {
+      setDetected(false);
+      setDetectNote(null);
+      if (t1) setPrompt(v);
+      else setTask2Prompt(v);
+    };
+    const busy = imageLoading || detecting;
+    const canStart = question.trim().split(/\s+/).filter(Boolean).length >= 5 && !busy;
+    const kb = imageUrl ? (imageUrl.length * 0.75) / 1024 : 0;
+    const sizeText = kb > 1024 ? `${(kb / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(kb))} KB`;
+    const crumb = "inline-flex h-9 items-center rounded-[10px] px-2 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-100";
+    const sep = <span aria-hidden="true" className="text-base text-slate-300 dark:text-neutral-700">/</span>;
     return (
-      <div className="flex min-h-screen flex-col bg-slate-100 font-sans dark:bg-neutral-950">
-        <div className="sticky top-0 z-30 border-b border-slate-200 bg-white text-slate-900 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-100">
-          <div className="flex items-center justify-between gap-4 px-5 py-2.5">
-            <ModeBrand
-              label="Relax Mode"
-              sub={`Task ${activeTask} setup`}
-              confirmLeave={confirmLeave}
-            />
-            <button
-              onClick={handleReset}
-              className="rounded-lg border border-slate-200 px-3 py-1.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 dark:border-neutral-700 dark:text-neutral-300 dark:hover:bg-neutral-800"
-            >
-              ← Back
-            </button>
+      <div className="flex min-h-dvh flex-col bg-slate-50 font-sans text-slate-900 dark:bg-neutral-950 dark:text-neutral-100">
+        <div className="sticky top-0 z-30 h-[60px] border-b border-slate-200 bg-white dark:border-neutral-800 dark:bg-neutral-900">
+          <div className="mx-auto flex h-full w-full max-w-[1040px] items-center gap-2 px-6">
+            <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-2">
+              <button
+                type="button"
+                onClick={(e) => {
+                  confirmLeave(e);
+                  if (!e.defaultPrevented) navigate("/dashboard");
+                }}
+                className={`${crumb} gap-1 pl-2 pr-3`}
+              >
+                <ChevronLeftIcon aria-hidden="true" strokeWidth={2.25} className="size-4" />
+                Dashboard
+              </button>
+              {sep}
+              <button type="button" onClick={handleReset} className={crumb}>Relax</button>
+              {sep}
+              <span aria-current="page" className="text-sm font-semibold">Task {n}</span>
+            </nav>
           </div>
         </div>
 
-        <main className="mx-auto w-full max-w-[680px] flex-1 px-4 py-10 sm:py-14">
-          <div className="rounded-3xl border border-slate-200 bg-white p-7 shadow-[0_1px_2px_rgb(0_0_0/0.06),0_16px_34px_-20px_rgb(20_19_43/0.3)] sm:p-10 dark:border-neutral-800 dark:bg-neutral-900 dark:shadow-none">
-            <span className="grid size-12 place-items-center rounded-2xl bg-field-lilac font-display text-xl font-extrabold text-field-ink" aria-hidden="true">{activeTask}</span>
-            <h1 className="mt-5 font-display text-4xl font-extrabold tracking-[-0.035em] text-slate-900 dark:text-neutral-100">
-              Set up your prompt
-            </h1>
-            <p className="mt-2 text-base text-slate-600 dark:text-neutral-400">
-              {activeTask === 1
-                ? "Enter the question and optionally upload a chart or diagram."
-                : "Type the essay question you'd like to respond to."}
-            </p>
-
-            <div className="mt-8 space-y-6">
-              {activeTask === 1 ? (
-                <>
-                  <div>
-                    <label htmlFor="relax-task-1-prompt" className={label}>Task 1 prompt</label>
-                    <textarea
-                      id="relax-task-1-prompt"
-                      name="task-1-prompt"
-                      autoComplete="off"
-                      value={prompt}
-                      onChange={(e) => setPrompt(e.target.value)}
-                      placeholder="The chart below shows… Summarise the information by selecting and reporting the main features…"
-                      className={`${field} h-32 resize-none`}
-                    />
-                  </div>
-
-                  <div>
-                    <label htmlFor="relax-chart" className={label}>
-                      Chart / diagram{" "}
-                      <span className="font-normal text-slate-500 dark:text-neutral-400">(optional)</span>
-                    </label>
-                    <label
-                      htmlFor="relax-chart"
-                      aria-busy={imageLoading || detecting}
-                      className={`flex h-32 cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed transition-colors ${imageLoading || detecting ? "pointer-events-none border-brand-400 bg-field-lilac/40 dark:border-brand-400 dark:bg-brand-950/30" : "border-slate-300 hover:border-brand-500 hover:bg-field-lilac/40 dark:border-neutral-700 dark:hover:border-brand-400 dark:hover:bg-brand-950/30"}`}
-                    >
-                      {imageLoading || detecting ? (
-                        <span className="size-6 animate-spin rounded-full border-[3px] border-brand-200 border-t-brand-600 motion-reduce:animate-none dark:border-brand-900 dark:border-t-brand-400" aria-hidden="true" />
-                      ) : (
-                        <UploadIcon className="h-5 w-5 text-slate-500 dark:text-neutral-400" />
-                      )}
-                      <span className="text-sm text-slate-600 dark:text-neutral-400" role="status" aria-live="polite">
-                        {imageLoading
-                          ? "Uploading your image…"
-                          : detecting
-                            ? "Image uploaded. Reading the question…"
-                            : imageUrl
-                              ? "Image added. Click to replace it"
-                              : "Click to upload an image (PNG or JPG)"}
-                      </span>
-                      <input
-                        id="relax-chart"
-                        type="file"
-                        accept="image/*"
-                        className="sr-only"
-                        disabled={imageLoading || detecting}
-                        onChange={(e) => {
-                          const f = e.target.files?.[0];
-                          e.target.value = "";
-                          if (f) handleImageUpload(f);
-                        }}
-                      />
-                    </label>
-                    <label className="group mt-3 flex cursor-pointer items-center gap-2.5 text-sm text-slate-700 select-none dark:text-neutral-300">
-                      <input
-                        type="checkbox"
-                        checked={autoDetect}
-                        onChange={(e) => {
-                          setAutoDetect(e.target.checked);
-                          try {
-                            localStorage.setItem("relax-auto-detect", e.target.checked ? "on" : "off");
-                          } catch {
-                            // Remembering the choice is a convenience only.
-                          }
-                        }}
-                        className="peer sr-only"
-                      />
-                      <span
-                        aria-hidden="true"
-                        className="grid size-5 shrink-0 place-items-center rounded-md border-2 border-slate-300 bg-white text-transparent transition-colors group-hover:border-brand-500 peer-checked:border-brand-600 peer-checked:bg-brand-600 peer-checked:text-white peer-focus-visible:ring-2 peer-focus-visible:ring-brand-500 peer-focus-visible:ring-offset-2 dark:border-neutral-600 dark:bg-neutral-900 dark:peer-checked:border-brand-500 dark:peer-checked:bg-brand-500"
-                      >
-                        <svg viewBox="0 0 16 16" className="size-3.5" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
-                          <path d="M3.5 8.5l3 3 6-7" />
-                        </svg>
-                      </span>
-                      <span>Detect the question from my image automatically</span>
-                    </label>
-                    <p className="mt-1 min-h-5 text-sm text-slate-500 dark:text-neutral-400" role="status" aria-live="polite">
-                      {detectNote}
-                    </p>
-                    {imageUrl && !imageLoading && (
-                      <div className="mt-3 overflow-hidden rounded-2xl border border-slate-200 dark:border-neutral-800">
-                        <img
-                          src={imageUrl}
-                          alt="Your Task 1 chart"
-                          width={1200}
-                          height={800}
-                          loading="lazy"
-                          className="max-h-64 w-full object-cover"
-                        />
-                      </div>
-                    )}
-                  </div>
-                </>
-              ) : (
-                <div>
-                  <label htmlFor="relax-task-2-prompt" className={label}>Task 2 prompt</label>
-                  <textarea
-                    id="relax-task-2-prompt"
-                    name="task-2-prompt"
-                    autoComplete="off"
-                    value={task2Prompt}
-                    onChange={(e) => setTask2Prompt(e.target.value)}
-                    placeholder="Some people believe that… To what extent do you agree or disagree?"
-                    className={`${field} h-40 resize-none`}
-                  />
-                </div>
-              )}
+        <main className="mx-auto w-full max-w-[720px] flex-1 px-6 pb-16 pt-12">
+          <div className={`flex flex-col rounded-[22px] p-2 ${t1 ? "bg-field-lilac" : "bg-field-mint"}`}>
+            <div className="flex items-center justify-between gap-3 px-3.5 pb-4 pt-3 text-field-ink">
+              <div className="flex min-w-0 items-center gap-3">
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-white font-mono text-lg font-semibold text-[#14132b]">{n}</span>
+                <span className="text-[15px] font-semibold">{t1 ? "Describe a visual" : "Write an essay"}</span>
+              </div>
+              <span className="flex h-[30px] items-center gap-1.5 whitespace-nowrap rounded-full bg-white px-3 text-[13px] font-medium text-[#14132b]">
+                <span className="font-mono font-semibold">{MIN_WORDS[n]}+</span>
+                <span>words</span>
+              </span>
             </div>
 
-            <div className="mt-8 flex gap-3">
-              <button
-                onClick={() => setStep("write")}
-                disabled={
-                  (activeTask === 1 && prompt.trim() === "") ||
-                  (activeTask === 2 && task2Prompt.trim() === "")
-                }
-                className="h-12 flex-1 rounded-2xl bg-brand-600 px-5 text-base font-bold text-white transition-colors hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-40 dark:bg-brand-400 dark:text-slate-950 dark:hover:bg-brand-300"
-              >
-                Start writing
-              </button>
-              <button
-                onClick={handleReset}
-                className="h-12 rounded-2xl border border-slate-300 bg-white px-6 text-base font-semibold text-slate-700 transition-colors hover:bg-slate-50 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-200 dark:hover:bg-neutral-800"
-              >
-                Back
-              </button>
+            <div className="flex flex-col gap-7 rounded-[18px] bg-white p-6 sm:p-8 dark:bg-neutral-900">
+              <div className="flex flex-col gap-1.5">
+                <h1 className="font-display text-[30px] font-extrabold leading-[1.15] tracking-[-0.02em]">Add your question</h1>
+                <p className="text-[15px] leading-normal text-slate-600 dark:text-neutral-400">
+                  {t1 ? "Add the chart or diagram if you have one, then the question." : "Type the essay question you want to answer."}
+                </p>
+              </div>
+
+              {t1 && (
+                <div className="flex flex-col gap-2.5">
+                  <div className="flex items-baseline gap-1.5">
+                    <span className="text-sm font-semibold">Chart or diagram</span>
+                    <span className="text-[13px] text-slate-600 dark:text-neutral-400">optional</span>
+                  </div>
+                  <input
+                    id="relax-chart"
+                    type="file"
+                    accept="image/png,image/jpeg"
+                    className="sr-only"
+                    tabIndex={-1}
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      e.target.value = "";
+                      if (f) handleImageUpload(f);
+                    }}
+                  />
+                  {!imageUrl && !imageLoading ? (
+                    <label
+                      htmlFor="relax-chart"
+                      onDragOver={(e) => {
+                        e.preventDefault();
+                        setDragging(true);
+                      }}
+                      onDragLeave={() => setDragging(false)}
+                      onDrop={(e) => {
+                        e.preventDefault();
+                        setDragging(false);
+                        const f = e.dataTransfer.files?.[0];
+                        if (f) handleImageUpload(f);
+                      }}
+                      className={`flex w-full cursor-pointer items-center gap-4 rounded-[14px] border-[1.5px] border-dashed p-5 text-left transition-colors hover:border-brand-600 hover:bg-brand-50 dark:hover:bg-brand-950/40 ${dragging ? "border-brand-600 bg-brand-50 dark:bg-brand-950/40" : "border-slate-300 bg-[#f5f5fb] dark:border-neutral-700 dark:bg-neutral-950"}`}
+                    >
+                      <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-field-lilac text-[#7239d8] dark:text-[#c4b0ff]">
+                        <UploadIcon aria-hidden="true" className="size-5" />
+                      </span>
+                      <span className="flex flex-col gap-0.5">
+                        <span className="text-[15px] font-semibold">Upload an image</span>
+                        <span className="text-[13px] text-slate-600 dark:text-neutral-400">Drag it here or click to choose. PNG or JPG.</span>
+                      </span>
+                    </label>
+                  ) : (
+                    <div className="flex items-center gap-3.5 rounded-[14px] border border-slate-200 p-3 dark:border-neutral-800">
+                      {imageUrl ? (
+                        <img src={imageUrl} alt="Your chart" className="h-16 w-[88px] shrink-0 rounded-[10px] bg-slate-100 object-cover" />
+                      ) : (
+                        <div className="h-16 w-[88px] shrink-0 rounded-[10px] bg-slate-100 dark:bg-neutral-800" aria-hidden="true" />
+                      )}
+                      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                        <span className="truncate text-sm font-semibold">{imageLoading ? "Uploading…" : (imageName ?? "Your chart")}</span>
+                        {!imageLoading && <span className="text-[13px] text-slate-600 dark:text-neutral-400">{sizeText}</span>}
+                      </div>
+                      <label
+                        htmlFor="relax-chart"
+                        className={`inline-flex h-9 cursor-pointer items-center rounded-[10px] border border-slate-200 px-3 text-[13px] font-medium transition-colors hover:bg-slate-100 dark:border-neutral-700 dark:hover:bg-neutral-800 ${imageLoading ? "pointer-events-none opacity-50" : ""}`}
+                      >
+                        Replace
+                      </label>
+                      <button
+                        type="button"
+                        onClick={removeImage}
+                        aria-label="Remove image"
+                        className="flex size-9 shrink-0 items-center justify-center rounded-[10px] text-slate-600 transition-colors hover:bg-red-100 hover:text-red-700 dark:text-neutral-400 dark:hover:bg-red-950 dark:hover:text-red-300"
+                      >
+                        <XIcon aria-hidden="true" className="size-4" />
+                      </button>
+                    </div>
+                  )}
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={autoDetect}
+                    onClick={() => {
+                      const next = !autoDetect;
+                      setAutoDetect(next);
+                      try {
+                        localStorage.setItem("relax-auto-detect", next ? "on" : "off");
+                      } catch {
+                        // Remembering the choice is a convenience only.
+                      }
+                    }}
+                    className="flex items-center gap-3 rounded-md py-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600"
+                  >
+                    <span className={`flex h-5 w-9 shrink-0 rounded-full p-0.5 transition-colors ${autoDetect ? "justify-end bg-brand-600" : "justify-start bg-slate-300 dark:bg-neutral-700"}`}>
+                      <span className="size-4 rounded-full bg-white shadow-[0_1px_2px_rgba(15,23,42,0.25)]" />
+                    </span>
+                    <span className="text-sm">Read the question from my image</span>
+                  </button>
+                </div>
+              )}
+
+              <div className="flex flex-col gap-2.5">
+                <div className="flex min-h-6 items-center justify-between gap-3">
+                  <label htmlFor="relax-question" className="text-sm font-semibold">Question</label>
+                  <span role="status" aria-live="polite">
+                    {detecting && (
+                      <span className="flex items-center gap-1.5 text-[13px] text-brand-700 dark:text-brand-300">
+                        <span aria-hidden="true" className="size-3 animate-spin rounded-full border-2 border-brand-100 border-t-brand-600 motion-reduce:animate-none dark:border-brand-900 dark:border-t-brand-400" />
+                        Reading your image
+                      </span>
+                    )}
+                    {detected && !detecting && (
+                      <span className="flex h-6 items-center rounded-full bg-emerald-100 px-2.5 text-xs font-semibold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+                        Taken from your image. Check it.
+                      </span>
+                    )}
+                  </span>
+                </div>
+                <textarea
+                  id="relax-question"
+                  name={`task-${n}-prompt`}
+                  autoComplete="off"
+                  rows={5}
+                  value={question}
+                  onChange={(e) => setQuestion(e.target.value)}
+                  placeholder={t1 ? "The chart below shows… Summarise the information by selecting and reporting the main features…" : "Some people believe that… To what extent do you agree or disagree?"}
+                  className="min-h-[148px] w-full resize-y rounded-[10px] border border-slate-300 bg-white px-4 py-3.5 text-[15px] leading-[1.6] outline-none placeholder:text-slate-400 focus:border-brand-600 focus:ring-[3px] focus:ring-brand-100 dark:border-neutral-700 dark:bg-neutral-950 dark:placeholder:text-neutral-500 dark:focus:ring-brand-900/60"
+                />
+                {detectNote ? (
+                  <span role="status" className="rounded-[10px] bg-amber-100 px-3 py-2 text-[13px] text-amber-900 dark:bg-amber-950 dark:text-amber-200">{detectNote}</span>
+                ) : (
+                  <span className="text-[13px] text-slate-600 dark:text-neutral-400">Type or paste the full question from your book or test.</span>
+                )}
+              </div>
+
+              <div className="flex flex-col gap-3 pt-1">
+                <button
+                  type="button"
+                  disabled={!canStart}
+                  onClick={() => setStep("write")}
+                  className={`flex h-[52px] w-full items-center justify-center gap-2 rounded-[10px] text-base font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 ${canStart ? "bg-brand-600 text-white hover:bg-brand-900" : "cursor-not-allowed bg-slate-100 text-slate-600 dark:bg-neutral-800 dark:text-neutral-400"}`}
+                >
+                  {canStart ? (
+                    <>
+                      Start writing
+                      <ArrowRightIcon aria-hidden="true" strokeWidth={2.25} className="size-4" />
+                    </>
+                  ) : (
+                    "Add your question to start"
+                  )}
+                </button>
+                <span className="flex items-center justify-center gap-1.5 text-[13px] text-slate-600 dark:text-neutral-400">
+                  <TimerIcon aria-hidden="true" className="size-3.5" />
+                  No time limit. The stopwatch only counts up.
+                </span>
+              </div>
             </div>
           </div>
         </main>
@@ -610,6 +714,7 @@ function Relax() {
       {/* ── Top bar, as on the real test (IELTS mark, name, ☰ Options) ── */}
       <ExamHeader
         mode="relax"
+        onExit={draft.discard}
         confirmLeave={confirmLeave}
         status={
           <span className="inline-flex items-center gap-[0.4em] whitespace-nowrap font-bold">

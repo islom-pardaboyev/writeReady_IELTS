@@ -19,6 +19,7 @@ import { TelegramChrome } from './components/layout/TelegramChrome';
 import { inTelegram } from './lib/telegramWebApp';
 import { HomeRoute } from './components/layout/HomeRoute';
 import { WritingGate } from './components/writing/WritingGate';
+import { AssistantEntryGuard } from './components/writing/AssistantEntryGuard';
 import { GoalRedirect } from './components/layout/GoalRedirect';
 import { loadedQuestionPages, loadQuestionPages } from './pages/questions/loadQuestionPages';
 import { LogoLoader } from '@/components/ui/LogoLoader';
@@ -96,6 +97,8 @@ export default function App() {
   return (
     <AuthProvider>
       <BrowserRouter>
+        {/* A writing mode never opens while Grammarly or a similar tool is on: the press shows a card instead. */}
+        <AssistantEntryGuard />
         {/* Admin -> Settings -> Season decoration. Skips the writing modes itself. */}
         <SeasonEffect />
         {/* Inside the router so a crashed page can still offer a way back,

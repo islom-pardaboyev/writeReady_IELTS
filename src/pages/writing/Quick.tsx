@@ -530,6 +530,7 @@ function Quick({ source = "bank" }: { source?: QuickSource }) {
       {/* ── Top bar, as on the real test (IELTS mark, name, ☰ Options) ── */}
       <ExamHeader
         mode="quick"
+        onExit={draft.discard}
         confirmLeave={confirmLeave}
         status={
           // A countdown when the student asked for one, else time spent.

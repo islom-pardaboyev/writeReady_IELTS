@@ -1572,3 +1572,33 @@ html.tg-fullscreen .min-h-screen {
     transition: opacity 0.25s ease-out;
   }
 }
+
+/* Writing-assistant alert (components/writing/AssistantNotice.tsx): the scrim
+   fades in, the card rises, the steps follow one after another, the status dot
+   pulses, and the card shakes when the tool is still found. */
+@keyframes ga-fade-in { from { opacity: 0; } }
+@keyframes ga-fade-out { to { opacity: 0; } }
+@keyframes ga-rise-in { from { opacity: 0; transform: translateY(8px); } }
+@keyframes ga-rise-out { to { opacity: 0; transform: translateY(8px); } }
+@keyframes ga-pulse {
+  0% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.45); }
+  70% { box-shadow: 0 0 0 6px rgba(245, 158, 11, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0); }
+}
+@keyframes ga-shake {
+  0%, 100% { transform: none; }
+  20% { transform: translateX(-6px); }
+  40% { transform: translateX(6px); }
+  60% { transform: translateX(-4px); }
+  80% { transform: translateX(4px); }
+}
+.ga-scrim { background: rgba(15, 23, 42, 0.48); animation: ga-fade-in 150ms ease-out both; }
+.ga-scrim-out { background: rgba(15, 23, 42, 0.48); animation: ga-fade-out 180ms ease-in both; }
+.ga-card { animation: ga-rise-in 200ms ease-out both; }
+.ga-card-out { animation: ga-rise-out 180ms ease-in both; }
+.ga-shake { animation: ga-shake 380ms ease-in-out; }
+.ga-step { animation: ga-rise-in 260ms ease-out both; animation-delay: calc(120ms + var(--i, 0) * 70ms); }
+.ga-dot { animation: ga-pulse 1.8s ease-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .ga-scrim, .ga-scrim-out, .ga-card, .ga-card-out, .ga-shake, .ga-step, .ga-dot { animation: none; }
+}

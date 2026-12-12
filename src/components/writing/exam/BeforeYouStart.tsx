@@ -153,7 +153,7 @@ function ModeBackdrop({ mode }: { mode: WritingMode }) {
       className="flex min-h-screen select-none flex-col bg-white md:h-dvh md:min-h-0 md:overflow-hidden dark:bg-neutral-900"
       {...examScreen}
     >
-      <ExamHeader mode={mode} status={copy.status} submitLabel="Go to submission page" onSubmit={() => {}} />
+      <ExamHeader mode={mode} status={copy.status} submitLabel="Go to submission page" onSubmit={() => {}} onExit={() => {}} />
 
       <div className={examUi.partNote}>
         <p className="font-bold">Part {copy.active}</p>

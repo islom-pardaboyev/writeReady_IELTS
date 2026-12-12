@@ -1,3 +1,4 @@
+import { blockWritingEntry } from "@/lib/writingAssistants";
 import { announceOpening } from "../layout/OpeningToast";
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
@@ -67,7 +68,7 @@ export function GlobalShortcuts() {
         // The dashboard is only for signed-in students. A visitor goes to sign
         // in instead, and signing in lands them on the dashboard.
         const to = action.id === "goDashboard" && !user ? "/auth" : action.path;
-        if (to !== pathname && confirmLeaveUnsavedWork()) {
+        if (to !== pathname && confirmLeaveUnsavedWork() && !blockWritingEntry(to)) {
           announceOpening(to);
           navigate(to);
         }

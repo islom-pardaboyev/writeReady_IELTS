@@ -26,6 +26,7 @@ import { downloadArchivedReport, listDownloadableReports } from '../lib/reportDo
 import { useSingleRun } from '../hooks/useSingleRun';
 import { ExamTour } from '../components/writing/exam/ExamTour';
 import { shouldShowTour } from '../lib/examTour';
+import { UnfinishedWorkModal } from '../components/dashboard/UnfinishedWorkModal';
 
 const todayLabel = new Intl.DateTimeFormat(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
 
@@ -287,6 +288,7 @@ export function DashboardPage() {
           ) : null}
         </div>
       </div>
+      {user && <UnfinishedWorkModal uid={user.uid} blocked={tourOpen} />}
       {tourOpen && !pending && !statsLoading && <ExamTour mode="dashboard" onDone={() => setTourOpen(false)} />}
     </AppShell>
   );
