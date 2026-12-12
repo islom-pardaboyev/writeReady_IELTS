@@ -6,7 +6,9 @@ import { saveBotReport } from '../botSave.js';
 
 /**
  * The Telegram bot's links (src/pages/TelegramLinkPage.tsx). A signed-in
- * student sends the link's code; this connects their Telegram to their site
+ * student sends the link's code; when opening it would connect a Telegram
+ * account, this first answers { kind: 'confirm', telegram } and changes
+ * nothing. Sent again with `confirm: true` (their tap on Connect), it connects their Telegram to their site
  * account and, for a "See full feedback" link, saves the check they got in
  * the bot to this account and returns the essay, which the site then opens
  * with that check already in place (openLink in api/_lib/studentBot.ts).
@@ -25,10 +27,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return res.status(401).json({ error: 'Please sign in again.' });
   }
 
-  const code = (req.body ?? {}).code;
+  const { code, confirm } = (req.body ?? {}) as { code?: unknown; confirm?: unknown };
   if (typeof code !== 'string') return res.status(400).json({ error: 'The link is incomplete.' });
   try {
-    const opened = await openLink(code, uid, saveBotReport);
+    const opened = await openLink(code, uid, saveBotReport, confirm === true);
     if (opened === 'not-ready') {
       return res.status(409).json({ error: 'Your account is still being set up. Wait a few seconds, then reload this page.' });
     }

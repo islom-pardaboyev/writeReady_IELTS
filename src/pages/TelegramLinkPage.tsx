@@ -9,7 +9,8 @@ import { FREE_EVERY_DAYS } from '@/lib/freeAllowance';
 
 type TaskType = 'Task 1' | 'Task 2';
 type Essay = { kind: 'essay'; taskType: TaskType; question: string; essay: string; chart: string };
-type Opened = Essay | { kind: 'connect' } | { error: string };
+type Telegram = { name: string; username: string };
+type Opened = Essay | { kind: 'connect' } | { kind: 'confirm'; telegram: Telegram } | { error: string };
 
 /**
  * One request per link. The server hands a link out once (and deletes it),
@@ -18,18 +19,20 @@ type Opened = Essay | { kind: 'connect' } | { error: string };
  */
 const opening = new Map<string, Promise<Opened>>();
 
-function openOnce(code: string, idToken: string): Promise<Opened> {
-  let request = opening.get(code);
+function openOnce(code: string, idToken: string, confirm: boolean): Promise<Opened> {
+  const key = `${code}:${confirm}`;
+  let request = opening.get(key);
   if (!request) {
     request = (async (): Promise<Opened> => {
       try {
         const res = await fetch('/api/bot-link', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${idToken}` },
-          body: JSON.stringify({ code }),
+          body: JSON.stringify({ code, confirm }),
         });
-        const data = (await res.json().catch(() => ({}))) as { kind?: string; taskType?: string; question?: string; essay?: string; chart?: string; error?: string };
+        const data = (await res.json().catch(() => ({}))) as { kind?: string; telegram?: Telegram; taskType?: string; question?: string; essay?: string; chart?: string; error?: string };
         if (res.ok && data.kind === 'connect') return { kind: 'connect' };
+        if (res.ok && data.kind === 'confirm' && data.telegram) return { kind: 'confirm', telegram: data.telegram };
         if (!res.ok || !data.question || !data.essay) return { error: data.error ?? 'Could not open the link. Please try again.' };
         const taskType: TaskType = data.taskType === 'Task 1' ? 'Task 1' : 'Task 2';
         return { kind: 'essay', taskType, question: data.question, essay: data.essay, chart: data.chart ?? '' };
@@ -37,7 +40,7 @@ function openOnce(code: string, idToken: string): Promise<Opened> {
         return { error: 'Could not open the link. Check your connection and try again.' };
       }
     })();
-    opening.set(code, request);
+    opening.set(key, request);
   }
   return request;
 }
@@ -46,7 +49,8 @@ function openOnce(code: string, idToken: string): Promise<Opened> {
  * Where the Telegram bot's links land (/tg/<code>).
  *
  * The student signs in (the sign-in page comes back here) and the server
- * connects their Telegram to this account (api/_lib/routes/botLink.ts). A
+ * asks before it connects their Telegram to this account (the Telegram
+ * account can then sign in to it) (api/_lib/routes/botLink.ts). A
  * "See full feedback" link also hands over its essay, which opens on the
  * feedback page like any other; a "Connect my account" link only connects.
  */
@@ -56,15 +60,22 @@ export function TelegramLinkPage() {
   const navigate = useNavigate();
   const [error, setError] = useState<string | null>(null);
   const [connected, setConnected] = useState(false);
+  /** The Telegram account asking to be connected, until the student says yes. */
+  const [asking, setAsking] = useState<Telegram | null>(null);
+  const [confirmed, setConfirmed] = useState(false);
 
   useEffect(() => {
     if (loading || !user) return;
     let cancelled = false;
     (async () => {
-      const opened = await openOnce(code, await user.getIdToken());
+      const opened = await openOnce(code, await user.getIdToken(), confirmed);
       if (cancelled) return;
       if ('error' in opened) {
         setError(opened.error);
+        return;
+      }
+      if (opened.kind === 'confirm') {
+        setAsking(opened.telegram);
         return;
       }
       if (opened.kind === 'connect') {
@@ -82,7 +93,7 @@ export function TelegramLinkPage() {
       navigate(`/feedback/${id}`, { replace: true });
     })();
     return () => { cancelled = true; };
-  }, [code, user, loading, navigate]);
+  }, [code, user, loading, navigate, confirmed]);
 
   if (!loading && !user) return <Navigate to={`/auth?next=${encodeURIComponent(`/tg/${code}`)}`} replace />;
 
@@ -123,6 +134,28 @@ export function TelegramLinkPage() {
               className="mt-8 inline-flex min-h-11 items-center rounded-full bg-[var(--ink-blue-solid)] px-6 font-semibold text-white no-underline transition-opacity hover:opacity-90 focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg-base)]"
             >
               Go to your dashboard
+            </Link>
+          </>
+        ) : asking && !confirmed ? (
+          <>
+            <h1 className="text-2xl font-bold">Connect this Telegram?</h1>
+            <p className="mt-4 text-lg font-semibold [overflow-wrap:anywhere]">
+              {asking.name || 'Telegram account'}
+              {asking.username && <span className="font-normal text-[var(--text-secondary)]"> @{asking.username}</span>}
+            </p>
+            <p className="mt-3 text-pretty leading-relaxed text-[var(--text-secondary)]">
+              It will be able to sign in to {user?.email || 'your account'} and see your essays and reports.
+              Connect it only if this is your own Telegram. If someone sent you this link, press Cancel.
+            </p>
+            <button
+              type="button"
+              onClick={() => setConfirmed(true)}
+              className="mt-8 inline-flex min-h-11 items-center rounded-full bg-[var(--ink-blue-solid)] px-6 font-semibold text-white transition-opacity hover:opacity-90 focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg-base)]"
+            >
+              Connect my Telegram
+            </button>
+            <Link to="/dashboard" className="mt-2 inline-flex min-h-11 items-center px-4 font-medium text-[var(--text-secondary)]">
+              Cancel
             </Link>
           </>
         ) : (
