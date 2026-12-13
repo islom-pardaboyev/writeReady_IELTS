@@ -39,12 +39,16 @@ import {
 import { ExamHeader, useExamScreenProps } from "@/components/writing/exam/ExamHeader";
 import { ScoreTestDialog, type ScoreTestTask } from "@/components/writing/ScoreTestDialog";
 import { useScoreTest } from "@/lib/scoreTest";
+import { useHumanCheck } from "@/hooks/useHumanCheck";
+import { HumanCheckDialogs } from "@/components/writing/HumanCheckDialogs";
+import { HumanCheckButton } from "@/components/writing/HumanCheckButton";
 import { answerTextStyle, useWritingSettings } from "@/lib/writingSettings";
 import { QuestionPicker, isNewQuestion } from "@/lib/questionPool";
 import { NewQuestionLabel } from "@/components/writing/NewQuestionLabel";
+import { RepeatedNote } from "@/components/writing/RepeatedNote";
 import { useTask1ChartState } from "@/lib/task1Chart";
 import { ModalCard, ModalTitle, ModalDescription } from "@/components/ui/ModalCard";
-import { hasAccess } from "@/lib/reportAccess";
+import { effectivePlan } from "@/lib/plans";
 import { allowFeedbackStart } from "@/lib/feedbackIntent";
 import { PromptSource } from "@/components/writing/PromptSource";
 import { useWritingTrace } from "@/lib/writingTrace";
@@ -75,6 +79,7 @@ interface Task1 {
   report: string;
   createdAt?: number;
   activatedAt?: number;
+  appearedAt?: number;
 }
 interface Task2 {
   /** Set for a WriteReady Reports question ("rq_<id>"); bank Task 2 prompts have none. */
@@ -82,6 +87,7 @@ interface Task2 {
   report: string;
   createdAt?: number;
   activatedAt?: number;
+  appearedAt?: number;
 }
 
 // "ready" is the start screen: no clock, no questions. "ended" is after the
@@ -159,6 +165,7 @@ function Mock({ source = "bank" }: { source?: MockSource }) {
   const examScreen = useExamScreenProps();
   // Admin -> Settings -> Score test: a scores-only check for the chosen account.
   const scoreTest = useScoreTest();
+  const humanCheck = useHumanCheck("mock");
   const [scoreTestOpen, setScoreTestOpen] = useState(false);
   const scoreTestTasks: ScoreTestTask[] = [
     ...(task1 && userText1.trim() ? [{ taskType: "Task 1" as const, question: task1.report, essay: userText1, chart: task1 }] : []),
@@ -399,7 +406,9 @@ function Mock({ source = "bank" }: { source?: MockSource }) {
       const snap = await getDoc(doc(db, "users", user.uid));
       if (
         !snap.exists() ||
-        !hasAccess(snap.data() as Record<string, unknown>)
+        // Mock exam is for paid plans (src/lib/modeAccess.ts); the gate
+        // checked when it opened, and a plan can end while they write.
+        effectivePlan(snap.data() as Parameters<typeof effectivePlan>[0]) === "free"
       ) {
         navigate("/pricing");
         return;
@@ -419,6 +428,24 @@ function Mock({ source = "bank" }: { source?: MockSource }) {
     }
   };
 
+
+  const handleHumanCheck = () => {
+    setShowFeedbackModal(false);
+    humanCheck.requestHumanCheck({
+      task1:
+        task1 && userText1.trim()
+          ? {
+              questionText: task1.report,
+              essayText: userText1,
+              imagePromptId: task1.id,
+            }
+          : undefined,
+      task2:
+        task2 && userText2.trim()
+          ? { questionText: task2.report, essayText: userText2 }
+          : undefined,
+    });
+  };
 
   /* ── Loading ── */
   if (loading) {
@@ -530,6 +557,7 @@ function Mock({ source = "bank" }: { source?: MockSource }) {
       {/* ── Part instructions ── */}
       <div className={examUi.partNote}>
         <p className="font-bold">Part {activeTask}{isNewQuestion(activeTask === 1 ? task1 : task2) && <NewQuestionLabel />}</p>
+        <RepeatedNote writtenAt={activeTask === 1 ? task1BagRef.current.returnedFrom(task1) : task2BagRef.current.returnedFrom(task2)} />
         <p className="mt-1">
           You should spend about {activeTask === 1 ? "20" : "40"} minutes on this task. Write at least {minWords} words.
         </p>
@@ -747,7 +775,7 @@ function Mock({ source = "bank" }: { source?: MockSource }) {
                   )}
                 </div>
               )}
-              <ReportAllowance />
+              <ReportAllowance tasks={userText1.trim() && userText2.trim() ? 2 : 1} />
 
               <div className="flex flex-col gap-2.5 mt-6">
                 <Button
@@ -773,6 +801,7 @@ function Mock({ source = "bank" }: { source?: MockSource }) {
                     Scores only (test)
                   </Button>
                 )}
+                <HumanCheckButton onClick={handleHumanCheck} />
                 <Button
                   variant="secondary"
                   onClick={() => setShowFeedbackModal(false)}
@@ -786,6 +815,7 @@ function Mock({ source = "bank" }: { source?: MockSource }) {
           </div>
         </ModalCard>
 
+      <HumanCheckDialogs humanCheck={humanCheck} />
       <ScoreTestDialog open={scoreTestOpen} onClose={() => setScoreTestOpen(false)} tasks={scoreTestTasks} />
 
       <DraftRestoredNotice savedAt={draft.restoredAt} onStartOver={startOver} onDismiss={draft.dismiss} />

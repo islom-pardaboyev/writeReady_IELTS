@@ -13,6 +13,7 @@ export const PROMPT_COLLECTION = { 1: "task1_reports", 2: "task2_reports" } as c
 export interface PoolFields {
   createdAt?: number;
   activatedAt?: number;
+  appearedAt?: number;
   archived?: boolean;
   locked?: boolean;
   /** How many essays students finished on it (question_stats). */
@@ -29,6 +30,7 @@ export function poolFieldsOf(d: QueryDocumentSnapshot): PoolFields {
   return {
     createdAt: ms(data.createdAt),
     activatedAt: ms(data.activatedAt),
+    appearedAt: ms(data.appearedAt),
     archived: data.archived === true,
     locked: data.locked === true,
   };
@@ -80,6 +82,17 @@ export async function setArchived(db: Firestore, task: 1 | 2, id: string, archiv
   await updateDoc(doc(db, PROMPT_COLLECTION[task], id), patch);
   await bumpPromptsVersion(db);
   return archived ? { archived: true } : { archived: false, activatedAt: Date.now() };
+}
+
+/**
+ * The question came up in an exam again today: it counts as recent, and an
+ * archived one is active again. The same as a repeat published from Telegram.
+ */
+export async function recordRepeat(db: Firestore, task: 1 | 2, id: string): Promise<PoolFields> {
+  const seen = new Date();
+  await updateDoc(doc(db, PROMPT_COLLECTION[task], id), { appearedAt: seen, archived: false });
+  await bumpPromptsVersion(db);
+  return { appearedAt: seen.getTime(), archived: false };
 }
 
 export async function setLocked(db: Firestore, task: 1 | 2, id: string, locked: boolean): Promise<void> {

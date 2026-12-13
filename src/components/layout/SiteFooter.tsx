@@ -83,6 +83,15 @@ export function SiteFooter() {
       ],
     },
     {
+      title: 'Check your writing',
+      links: [
+        { to: '/ielts-writing-task-2-checker', label: 'Task 2 essay checker' },
+        { to: '/ielts-writing-task-1-checker', label: 'Task 1 checker' },
+        { to: '/ielts-writing-uzbekistan', label: 'For students in Uzbekistan' },
+        { to: '/how-scoring-works', label: 'How scoring works' },
+      ],
+    },
+    {
       title: 'Company',
       links: [
         { to: '/#pricing', label: 'Pricing' },

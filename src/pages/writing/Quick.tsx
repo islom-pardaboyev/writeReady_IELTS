@@ -41,9 +41,13 @@ import { PromptSource } from "@/components/writing/PromptSource";
 import { ModalCard, ModalTitle, ModalDescription } from "@/components/ui/ModalCard";
 import { ScoreTestDialog, type ScoreTestTask } from "@/components/writing/ScoreTestDialog";
 import { useScoreTest } from "@/lib/scoreTest";
+import { useHumanCheck } from "@/hooks/useHumanCheck";
+import { HumanCheckDialogs } from "@/components/writing/HumanCheckDialogs";
+import { HumanCheckButton } from "@/components/writing/HumanCheckButton";
 import { answerTextStyle, useWritingSettings } from "@/lib/writingSettings";
 import { QuestionPicker, isNewQuestion } from "@/lib/questionPool";
 import { NewQuestionLabel } from "@/components/writing/NewQuestionLabel";
+import { RepeatedNote } from "@/components/writing/RepeatedNote";
 import { useTask1ChartState } from "@/lib/task1Chart";
 import { hasAccess } from "@/lib/reportAccess";
 import { allowFeedbackStart } from "@/lib/feedbackIntent";
@@ -53,18 +57,21 @@ import { examUi } from "@/components/writing/exam/examStyles";
 import { ExamSplitHandle } from "@/components/writing/exam/ExamSplitHandle";
 import { startRealTicker } from "@/lib/realTicker";
 import { countWords } from "@/lib/wordCount";
+import { WordCount } from "@/components/writing/exam/WordCount";
 
 interface Task1 {
   id: string;
   report: string;
   createdAt?: number;
   activatedAt?: number;
+  appearedAt?: number;
 }
 interface Task2 {
   id: string;
   report: string;
   createdAt?: number;
   activatedAt?: number;
+  appearedAt?: number;
 }
 
 /**
@@ -156,6 +163,7 @@ function Quick({ source = "bank" }: { source?: QuickSource }) {
   const { isFullscreen, toggle: toggleFullscreen } = useFullscreen();
   // Admin -> Settings -> Score test: a scores-only check for the chosen account.
   const scoreTest = useScoreTest();
+  const humanCheck = useHumanCheck("quick");
   const [scoreTestOpen, setScoreTestOpen] = useState(false);
   const scoreTestTasks: ScoreTestTask[] = !userText.trim()
     ? []
@@ -380,6 +388,16 @@ function Quick({ source = "bank" }: { source?: QuickSource }) {
   };
 
 
+  const handleHumanCheck = () => {
+    if (!selectedTaskType) return;
+    setShowFeedbackModal(false);
+    humanCheck.requestHumanCheck(
+      selectedTaskType === 1
+        ? { task1: task1 && userText.trim() ? { questionText: task1.report, essayText: userText, imagePromptId: task1.id } : undefined }
+        : { task2: task2 && userText.trim() ? { questionText: task2.report, essayText: userText } : undefined },
+    );
+  };
+
   /* ── Loading ── */
   if (loading) {
     return (
@@ -569,6 +587,7 @@ function Quick({ source = "bank" }: { source?: QuickSource }) {
       {/* ── Part instructions ── */}
       <div className={examUi.partNote}>
         <p className="font-bold">Part {selectedTaskType}{isNewQuestion(selectedTaskType === 1 ? task1 : task2) && <NewQuestionLabel />}</p>
+        <RepeatedNote writtenAt={selectedTaskType === 1 ? task1BagRef.current.returnedFrom(task1) : task2BagRef.current.returnedFrom(task2)} />
         <p className="mt-1">Write at least {minWords} words.{limit !== null && " When the clock reaches 0 you can keep writing."}</p>
       </div>
 
@@ -650,7 +669,7 @@ function Quick({ source = "bank" }: { source?: QuickSource }) {
             <span className="text-slate-600 dark:text-neutral-400">
               {draft.savedAt === false ? <DraftSavedStatus pending={draft.pending} savedAt={draft.savedAt} /> : null}
             </span>
-            <span data-tour="words">Words: {wordCount}</span>
+            <WordCount count={wordCount} min={minWords} />
           </div>
           <div className="hidden py-4 md:block" />
         </div>
@@ -738,6 +757,7 @@ function Quick({ source = "bank" }: { source?: QuickSource }) {
                     Scores only (test)
                   </Button>
                 )}
+                <HumanCheckButton onClick={handleHumanCheck} />
                 <Button
                   variant="secondary"
                   onClick={() => setShowFeedbackModal(false)}
@@ -751,6 +771,7 @@ function Quick({ source = "bank" }: { source?: QuickSource }) {
           </div>
         </ModalCard>
 
+      <HumanCheckDialogs humanCheck={humanCheck} accent="violet" />
       <ScoreTestDialog open={scoreTestOpen} onClose={() => setScoreTestOpen(false)} tasks={scoreTestTasks} />
 
       <DraftRestoredNotice savedAt={draft.restoredAt} onStartOver={startOver} onDismiss={draft.dismiss} />

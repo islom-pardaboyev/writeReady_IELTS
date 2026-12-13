@@ -70,4 +70,12 @@ export interface UserRow {
 }
 
 
+export interface PendingReview {
+  id: string;
+  requestedAt: Date | null;
+  teacherId: string;
+  teacherName: string;
+  studentName: string;
+}
+
 export type SetState<T> = Dispatch<SetStateAction<T>>;

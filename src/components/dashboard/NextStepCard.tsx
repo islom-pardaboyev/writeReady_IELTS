@@ -2,15 +2,17 @@ import { Link } from 'react-router';
 import { Play, Target } from 'lucide-react';
 import { useLatestReport } from '@/lib/latestReports';
 import { useAuth } from '@/hooks/useAuth';
+import { isPaidPlan } from '@/lib/plans';
 import type { Criterion } from '@shared/bandScore';
 import { nextHalfBand, type DashboardStats } from '../../lib/dashboardStats';
 import { criterionLabel } from './EstimatedBandCard';
 import { oneDecimal } from './ds';
 
 // "Your next best step": the one thing to do next, found from the student's
-// own reports. It names the lowest criterion and sends them to Practice, where
-// they plan first with no clock. It never picks a question for them, because
-// the site cannot know a good one: Practice does that.
+// own reports. It names the lowest criterion and sends them to write: a first
+// essay, and any essay on the free plan, goes to Quick write (one task, which
+// the free report covers); a paid plan goes on to Practice, where they plan
+// first with no clock (Practice is for paid plans).
 
 const TIPS: Record<Criterion, string> = {
   taskAchievement: 'Give every idea a specific example and say what happened because of it.',
@@ -30,13 +32,10 @@ function essaysThisWeek(stats: DashboardStats | null): number {
   return stats.days.filter((d) => d.date >= monday).reduce((n, d) => n + d.count, 0);
 }
 
-export function NextStepCard({ stats, loading, anyTask1 }: { stats: DashboardStats | null; loading: boolean; anyTask1: boolean }) {
-  const { user } = useAuth();
+export function NextStepCard({ stats, anyTask1 }: { stats: DashboardStats | null; anyTask1: boolean }) {
+  const { user, profile } = useAuth();
+  const paid = isPaidPlan(profile?.plan);
   const newest = useLatestReport(user?.uid);
-
-  if (loading) {
-    return <section aria-hidden="true" className="min-h-[320px] animate-pulse rounded-[16px] bg-ds-hero/80 motion-reduce:animate-none" />;
-  }
 
   const weakest = stats?.weakest ?? null;
   const band = stats?.currentBand ?? null;
@@ -45,7 +44,7 @@ export function NextStepCard({ stats, loading, anyTask1 }: { stats: DashboardSta
   let body: string;
   if (band === null) {
     title = 'Write your first essay';
-    body = 'You get a band estimate and the criterion to work on first. Practice mode lets you plan before you write, with no clock.';
+    body = 'Quick write gives you one IELTS task. Send it and you get your band and the criterion to work on first.';
   } else if (weakest) {
     // Up to the next overall band, or half a band if it is already there.
     const next = nextHalfBand(band)?.next ?? 9;
@@ -71,11 +70,11 @@ export function NextStepCard({ stats, loading, anyTask1 }: { stats: DashboardSta
       <p className="m-0 text-pretty text-[15px] leading-[1.55] text-[#E6E3FF]">{body}</p>
       <div className="mt-[4px] flex flex-wrap gap-[8px]">
         <Link
-          to="/writing/practice"
+          to={band !== null && paid ? '/writing/practice' : '/writing/quick'}
           className="inline-flex h-[42px] items-center gap-[6px] rounded-[10px] bg-ds-lime px-[16px] text-[14px] font-bold text-[#14142B] no-underline transition-colors hover:bg-ds-lime-hover hover:text-[#14142B] hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
         >
           <Play className="size-[18px] fill-current" aria-hidden="true" />
-          {band === null ? 'Start your first essay' : 'Start a Practice essay'}
+          {band === null ? 'Start your first essay' : paid ? 'Start a Practice essay' : 'Start a Quick write'}
         </Link>
         {newest && (
           <Link

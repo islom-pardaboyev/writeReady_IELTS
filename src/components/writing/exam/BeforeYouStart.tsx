@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { useLocation, useNavigate } from "react-router";
+import { Link, useLocation, useNavigate } from "react-router";
+import type { ModeLock, TwoTaskMode } from "@/lib/modeAccess";
 import { ArrowLeft, ArrowRight, Check as CheckIcon, Clock as ClockIcon } from "lucide-react";
 import { ModalCard, ModalDescription, ModalTitle } from "@/components/ui/ModalCard";
 import WritingTask1Preview from "@/components/writingTask1Preview/WritingTask1Preview";
@@ -275,8 +276,105 @@ export function BeforeYouStart({ mode }: { mode: WritingMode }) {
             </button>
           </div>
           <p className="m-0 mt-[14px] text-[13px] leading-[1.5] text-ds-subtle">
-            You make a free account first, then come straight back to this screen.
+            {mode === "mock"
+              ? "Mock exam is on paid plans: it marks both tasks, so it uses 2 reports. A free account starts with Quick write."
+              : mode === "practice"
+                ? "Practice is on paid plans. A free account starts with Quick write."
+                : "You make a free account first, then come straight back to this screen."}
           </p>
+        </div>
+      </ModalCard>
+    </>
+  );
+}
+
+const LOCKED: Record<TwoTaskMode, Record<ModeLock, { title: string; accent: string; lines: string[] }>> = {
+  mock: {
+    plan: {
+      title: "Mock exam is for",
+      accent: "paid plans",
+      lines: [
+        "A mock exam marks Task 1 and Task 2, so it uses 2 reports.",
+        "Your free report marks one task. Write it in Quick write or Relax.",
+        "Any paid plan opens the mock exam.",
+      ],
+    },
+    reports: {
+      title: "A mock exam needs",
+      accent: "2 reports",
+      lines: [
+        "It marks Task 1 and Task 2, one report each.",
+        "You do not have 2 reports left this month, so it would stop before both tasks were marked.",
+        "Quick write marks one task with one report.",
+      ],
+    },
+  },
+  practice: {
+    plan: {
+      title: "Practice is for",
+      accent: "paid plans",
+      lines: [
+        "Practice gives you both tasks, with a plan before each one.",
+        "Your free report marks one task. Write it in Quick write or Relax.",
+        "Any paid plan, or bonus reports from a promo code, opens Practice.",
+      ],
+    },
+    reports: { title: "", accent: "", lines: [] },
+  },
+};
+
+/**
+ * A signed-in student who cannot use this mode (src/lib/modeAccess.ts) sees
+ * the same exam screen behind a card that says why, before writing anything,
+ * with the way on: Quick write, or the plans.
+ */
+export function ModeLocked({ mode, lock }: { mode: TwoTaskMode; lock: ModeLock }) {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const copy = LOCKED[mode][lock];
+  const back = () => (location.key !== "default" ? navigate(-1) : navigate("/dashboard", { replace: true }));
+
+  return (
+    <>
+      <ModeBackdrop mode={mode} />
+      <ModalCard open onClose={back} overlayClassName="bg-[rgb(22_20_46/0.55)] backdrop-blur-[1.5px]">
+        <div className="w-full max-w-[480px] rounded-[24px] bg-ds-raised p-6 font-sans text-ds-ink shadow-[0_24px_64px_-24px_rgba(20,20,43,0.45)] sm:p-8 dark:border dark:border-ds-border">
+          <p className="m-0 text-[12px] font-extrabold uppercase tracking-[0.08em] text-ds-primary-text">{lock === "plan" ? "Paid plans" : "Not enough reports"}</p>
+          <ModalTitle className="m-0 mb-[18px] mt-[10px] font-display text-[clamp(1.5rem,5vw,1.75rem)] font-extrabold leading-[1.15] tracking-[-0.02em]">
+            {copy.title} <em className="font-accent">{copy.accent}</em>
+          </ModalTitle>
+          <ModalDescription asChild>
+            <ul className="m-0 mb-[26px] flex list-none flex-col gap-[12px] p-0">
+              {copy.lines.map((line, i) => (
+                <li key={line} className="flex gap-[12px] text-[15px] leading-[1.5] text-ds-ink-2">
+                  <span aria-hidden="true" className={`mt-[3px] size-[10px] flex-none rounded-full ${CHIPS[i]}`} />
+                  {line}
+                </li>
+              ))}
+            </ul>
+          </ModalDescription>
+          <div className="flex flex-wrap gap-[10px]">
+            <Link
+              to="/writing/quick"
+              replace
+              className="inline-flex min-h-[52px] flex-1 items-center justify-center rounded-[14px] bg-ds-hero px-[20px] text-[16px] font-bold text-white no-underline transition-colors hover:bg-ds-primary-hover hover:text-white hover:no-underline focus-ring-ds"
+            >
+              Start a Quick write
+            </Link>
+            <Link
+              to="/pricing"
+              className="inline-flex min-h-[52px] items-center justify-center rounded-[14px] border border-ds-border px-[20px] text-[16px] font-semibold text-ds-ink no-underline transition-colors hover:border-ds-border-hover hover:bg-ds-chip hover:text-ds-ink hover:no-underline focus-ring-ds"
+            >
+              {lock === "plan" ? "See plans" : "Get more reports"}
+            </Link>
+          </div>
+          <button
+            type="button"
+            onClick={back}
+            className="mt-[14px] cursor-pointer border-0 bg-transparent p-0 font-[inherit] text-[13px] text-ds-subtle underline-offset-2 hover:underline focus-ring-ds"
+          >
+            Go back
+          </button>
         </div>
       </ModalCard>
     </>

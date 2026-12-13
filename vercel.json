@@ -22,6 +22,7 @@
     { "source": "/api/question-bot", "destination": "/api/combined?route=question-bot" },
     { "source": "/api/vocab-admin", "destination": "/api/combined?route=vocab-admin" },
     { "source": "/api/bot-update-notice", "destination": "/api/combined?route=bot-update-notice" },
+    { "source": "/api/notify-teacher", "destination": "/api/combined?route=notify-teacher" },
     { "source": "/api/staff-setup", "destination": "/api/combined?route=staff-setup" },
     { "source": "/api/support", "destination": "/api/combined?route=support" },
     { "source": "/api/support-wall", "destination": "/api/combined?route=support" },
@@ -39,6 +40,7 @@
     { "source": "/questions", "destination": "/questions/index.html" },
     { "source": "/level-test", "destination": "/level-test/index.html" },
     { "source": "/band-calculator", "destination": "/band-calculator/index.html" },
+    { "source": "/(ielts-writing-task-1-checker|ielts-writing-task-2-checker|ielts-writing-uzbekistan|how-scoring-works)", "destination": "/$1/index.html" },
     { "source": "/questions/:task(task1|task2)/:slug([a-z0-9-]+)", "destination": "/questions/:task/:slug/index.html" },
 
     { "source": "/((?!api/|_vercel/|@|src/|node_modules/|.*\\.[a-zA-Z0-9]+$).*)", "destination": "/api/not-found" }

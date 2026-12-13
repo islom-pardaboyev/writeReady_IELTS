@@ -1,6 +1,6 @@
 import { useRef, useEffect, useState, useId } from "react";
 import { Link, Navigate } from "react-router";
-import { X, Copy, Send, Check, Gift, Infinity as InfinityIcon, TicketPercent } from "lucide-react";
+import { X, Copy, Send, Check, Gift, GraduationCap, Infinity as InfinityIcon, Sparkles, TicketPercent } from "lucide-react";
 import { Layout } from "../components/layout/Layout";
 import { AppShell } from "../components/layout/AppShell";
 import { Button } from "../components/ui/Button";
@@ -17,6 +17,8 @@ import { NOTIFICATIONS_CHANGED } from "@/lib/notificationEvents";
 const CARD_NUMBER = "9860 1666 5596 7700";
 const CARDHOLDER = "PI";
 const TELEGRAM_USERNAME = "writeready_admin";
+/** The smallest balance top-up (Human Check is paid from the balance). api/chat.ts says the same. */
+const MIN_TOPUP_UZS = 35000;
 
 type PlanId = "basic" | "standard" | "premium";
 
@@ -53,6 +55,7 @@ interface SelectedPlan {
 
 type PaymentTarget =
   | { kind: "plan"; plan: SelectedPlan }
+  | { kind: "balance"; amount: number }
   | { kind: "custom"; analyses: number; price: number }
   | { kind: "pack"; analyses: number; price: number };
 
@@ -114,6 +117,7 @@ export function PricingPage() {
   const [paymentTarget, setPaymentTarget] = useState<PaymentTarget | null>(null);
   const [copied, setCopied] = useState(false);
   const [customAnalyses, setCustomAnalyses] = useState(10);
+  const [topUpAmount, setTopUpAmount] = useState("");
   // How often the student means to write; "3 a week" until they pick (Standard fits it).
   const [freq, setFreq] = useState(2);
   const modalTitleId = useId();
@@ -175,11 +179,27 @@ export function PricingPage() {
     setPaymentTarget({ kind: "custom", analyses: customAnalyses, price: customPrice });
   };
 
-  // A promo code's discount comes off any plan or pack.
+  const balance = profile?.balanceUZS ?? 0;
+  const topUpValue = Number(topUpAmount);
+  const topUpTooLow = topUpAmount !== "" && topUpValue < MIN_TOPUP_UZS;
+  const openBalanceTopUp = () => {
+    if (!topUpValue || topUpValue < MIN_TOPUP_UZS) return;
+    setPaymentTarget({ kind: "balance", amount: topUpValue });
+  };
+
+  // A promo code's discount comes off any plan or pack, not off a balance top-up.
   const discount = profile?.promoDiscount ?? null;
 
   const baseReceipt: Receipt | null = !paymentTarget
     ? null
+    : paymentTarget.kind === "balance"
+    ? {
+        item: "Balance top-up",
+        detail: "For Human Check (a real teacher)",
+        amount: paymentTarget.amount,
+        billing: "One-time payment",
+        done: "We top up your balance",
+      }
     : paymentTarget.kind === "pack"
     ? {
         item: `${paymentTarget.analyses} report pack`,
@@ -191,20 +211,20 @@ export function PricingPage() {
     : paymentTarget.kind === "custom"
     ? {
         item: "Customizable plan",
-        detail: `${paymentTarget.analyses} AI analyses a month`,
+        detail: `${paymentTarget.analyses} reports a month`,
         amount: paymentTarget.price,
         billing: "One month · no auto-renewal",
         done: "We activate your Customizable plan",
       }
     : {
         item: `${paymentTarget.plan.name} plan`,
-        detail: `${PLAN_INFO[paymentTarget.plan.id].monthlyAnalyses} AI analyses a month`,
+        detail: `${PLAN_INFO[paymentTarget.plan.id].monthlyAnalyses} reports a month`,
         amount: PLAN_INFO[paymentTarget.plan.id].monthlyPriceUZS,
         billing: "One month · no auto-renewal",
         done: `We activate your ${paymentTarget.plan.name} plan`,
       };
 
-  const receipt: Receipt | null = baseReceipt && discount
+  const receipt: Receipt | null = baseReceipt && discount && paymentTarget?.kind !== "balance"
     ? { ...baseReceipt, fullAmount: baseReceipt.amount, amount: discounted(baseReceipt.amount, discount.percent) }
     : baseReceipt;
 
@@ -267,11 +287,29 @@ export function PricingPage() {
             </p>
           </header>
 
+          {/* Two separate things to pay for, so nobody tops up the balance hoping for reports. */}
+          <section aria-label="What you can pay for" className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,300px),1fr))] gap-[12px]">
+            <a href="#plans" className="flex gap-[12px] rounded-[16px] border border-ds-border bg-ds-surface p-[18px] text-ds-ink no-underline transition-colors hover:border-ds-border-hover hover:text-ds-ink hover:no-underline focus-ring-ds">
+              <span aria-hidden="true" className="grid size-[36px] shrink-0 place-items-center rounded-[10px] bg-ds-primary-soft text-ds-primary-text"><Sparkles className="size-[18px]" /></span>
+              <span>
+                <span className="block text-[15px] font-bold">A plan: AI reports</span>
+                <span className="mt-[2px] block text-[13px] leading-[1.5] text-ds-subtle">One report marks one essay. A plan also opens Mock exam (2 reports, both tasks) and Practice.</span>
+              </span>
+            </a>
+            <a href={user ? "#balance-title" : "/auth?mode=signup"} className="flex gap-[12px] rounded-[16px] border border-ds-border bg-ds-surface p-[18px] text-ds-ink no-underline transition-colors hover:border-ds-border-hover hover:text-ds-ink hover:no-underline focus-ring-ds">
+              <span aria-hidden="true" className="grid size-[36px] shrink-0 place-items-center rounded-[10px] bg-ds-chip text-ds-ink-2"><GraduationCap className="size-[18px]" /></span>
+              <span>
+                <span className="block text-[15px] font-bold">Balance: a real teacher</span>
+                <span className="mt-[2px] block text-[13px] leading-[1.5] text-ds-subtle">Human Check is paid from your balance, not from a plan. A plan does not add balance, and balance does not buy reports.</span>
+              </span>
+            </a>
+          </section>
+
           {lifetime && (
             <div className="flex items-center gap-[12px] rounded-[12px] border border-[#F7E3AE] bg-ds-warning-bg-2 px-[16px] py-[12px] text-[14px] text-[#6B4A00] dark:border-ds-warning-icon/30 dark:text-ds-warning-text">
               <InfinityIcon className="size-[20px] shrink-0 text-ds-warning-icon" aria-hidden="true" />
               <span className="flex-1">
-                You&rsquo;re on <b>Lifetime</b>: {formatSum(PLAN_INFO.forever.monthlyAnalyses)} analyses every month. You don&rsquo;t need to buy a plan.
+                You&rsquo;re on <b>Lifetime</b>: {formatSum(PLAN_INFO.forever.monthlyAnalyses)} reports every month. You don&rsquo;t need to buy a plan.
               </span>
               <Link to="/account" className="font-bold text-[#6B4A00] hover:text-[#6B4A00] dark:text-ds-warning-text">Manage</Link>
             </div>
@@ -303,7 +341,7 @@ export function PricingPage() {
             </div>
           </section>
 
-          <section aria-labelledby="all-plans">
+          <section id="plans" aria-labelledby="all-plans" className="scroll-mt-[24px]">
             <h2 id="all-plans" className="sr-only">Every plan</h2>
             <ul className="m-0 grid list-none grid-cols-[repeat(auto-fit,minmax(min(100%,240px),1fr))] items-stretch gap-[14px] p-0">
               {PLAN_ORDER.map((id) => {
@@ -337,7 +375,7 @@ export function PricingPage() {
                       <div className="mt-[6px] text-[13px] font-bold">
                         {id === "free" ? "1 full report every 30 days" : `About ${perWeek(id)} ${perWeek(id) === 1 ? "essay" : "essays"} a week`}
                       </div>
-                      {id !== "free" && <div className="text-[12px] opacity-70">{perAnalysisText(id)} UZS per analysis</div>}
+                      {id !== "free" && <div className="text-[12px] opacity-70">{perAnalysisText(id)} UZS per report</div>}
                     </div>
                     <ul className="m-0 flex flex-1 list-none flex-col gap-[8px] p-0 text-[14px]">
                       {FEATURES[id].map((f) => (
@@ -403,12 +441,12 @@ export function PricingPage() {
               <div>
                 <h2 id="custom-title" className="m-0 text-[16px] font-bold">Custom monthly plan</h2>
                 <p className="m-0 mt-[2px] text-[13px] text-ds-subtle">
-                  {ownCustom ? `You're on ${ownCustom} analyses a month.` : "Pick the exact number of analyses."}
+                  {ownCustom ? `You're on ${ownCustom} reports a month.` : "Pick the exact number of reports."}
                 </p>
               </div>
               <input
                 type="range"
-                aria-label="AI analyses a month"
+                aria-label="Reports a month"
                 min={0}
                 max={CUSTOM_PLAN_PRICES.length - 1}
                 step={1}
@@ -425,7 +463,7 @@ export function PricingPage() {
                 </span>
               </div>
               <div className="flex flex-wrap items-center justify-between gap-[12px]">
-                <span className="text-[12px] text-ds-subtle">{customPerAnalysisText(customPrice, customAnalyses)} UZS per analysis</span>
+                <span className="text-[12px] text-ds-subtle">{customPerAnalysisText(customPrice, customAnalyses)} UZS per report</span>
                 {!lifetime && (
                   <button
                     type="button"
@@ -439,6 +477,48 @@ export function PricingPage() {
               </div>
             </section>
           </div>
+
+          {user && (
+            <section aria-labelledby="balance-title" className="flex flex-wrap items-end justify-between gap-[16px] rounded-[16px] border border-ds-border bg-ds-surface p-[22px]">
+              <div className="flex-[1_1_260px]">
+                <h2 id="balance-title" className="m-0 scroll-mt-[24px] text-[16px] font-bold">Balance for Human Check</h2>
+                <p className="m-0 mt-[2px] text-[13px] text-ds-subtle">Only for Human Check: a real teacher marks your essay. It does not buy AI reports.</p>
+                <p className="m-0 mt-[10px] font-mono text-[26px] font-semibold tabular-nums">
+                  {formatSum(balance)} <span className="font-sans text-[12px] font-medium text-ds-subtle">UZS</span>
+                </p>
+              </div>
+              <form onSubmit={(e) => { e.preventDefault(); openBalanceTopUp(); }} className="flex flex-[1_1_300px] flex-col gap-[6px]">
+                <label htmlFor="top-up-amount" className="text-[13px] font-semibold">Top up</label>
+                <div className="flex gap-[8px]">
+                  <input
+                    id="top-up-amount"
+                    name="top-up-amount"
+                    autoComplete="off"
+                    type="number"
+                    inputMode="numeric"
+                    min={MIN_TOPUP_UZS}
+                    step="1000"
+                    placeholder="Amount in UZS"
+                    aria-describedby="top-up-hint"
+                    aria-invalid={topUpTooLow}
+                    value={topUpAmount}
+                    onChange={(e) => setTopUpAmount(e.target.value)}
+                    className="h-[36px] min-w-0 flex-1 rounded-[9px] border border-ds-input-border bg-ds-surface px-[12px] font-mono text-[14px] text-ds-ink focus-ring-ds"
+                  />
+                  <button
+                    type="submit"
+                    disabled={!topUpValue || topUpValue < MIN_TOPUP_UZS}
+                    className="h-[36px] shrink-0 cursor-pointer rounded-[9px] border border-ds-border bg-ds-surface px-[14px] font-[inherit] text-[13px] font-bold text-ds-ink hover:border-ds-border-hover disabled:cursor-default disabled:opacity-60 focus-ring-ds"
+                  >
+                    Top up
+                  </button>
+                </div>
+                <p id="top-up-hint" className={cn("m-0 text-[12px]", topUpTooLow ? "text-ds-danger-text" : "text-ds-subtle")}>
+                  The minimum is {formatSum(MIN_TOPUP_UZS)} UZS.
+                </p>
+              </form>
+            </section>
+          )}
 
           {user && (
             <section className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,320px),1fr))] gap-[24px] rounded-[16px] border border-ds-border bg-ds-surface p-[22px]">

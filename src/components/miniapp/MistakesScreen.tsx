@@ -21,11 +21,13 @@ interface Props {
   onRetry: (q: MistakeQuestion, option: number) => Promise<boolean>;
   /** "From your essays" (OwnMistakes), shown above the daily questions. */
   own?: ReactNode;
+  /** Nothing to fix yet: where to go to make some (the Write tab). */
+  onWrite?: () => void;
 }
 
 const ALL = 'All';
 
-export function MistakesScreen({ mistakes, loading, error, onReload, onRetry, own }: Props) {
+export function MistakesScreen({ mistakes, loading, error, onReload, onRetry, own, onWrite }: Props) {
   const [filter, setFilter] = useState(ALL);
   const [fixed, setFixed] = useState<ReadonlySet<string>>(new Set());
   /** Cards showing their options again, with the option picked so far (null: none yet). */
@@ -166,9 +168,20 @@ export function MistakesScreen({ mistakes, loading, error, onReload, onRetry, ow
           {cards.length === 0 && (
             <div className="flex flex-col items-center gap-1.5 px-4 py-7 text-center">
               <span className="text-[16px] font-bold text-[var(--ma-text)]">All clear here</span>
-              <span className="text-[14px] text-[var(--ma-muted)]">
-                {total ? 'No mistakes in this category.' : 'No mistakes to fix. Wrong answers show up here.'}
+              <span className="text-pretty text-[14px] text-[var(--ma-muted)]">
+                {total
+                  ? 'No mistakes in this category.'
+                  : 'Wrong answers to the daily questions come here, so you can try them again.'}
               </span>
+              {!total && onWrite && (
+                <button
+                  type="button"
+                  onClick={onWrite}
+                  className="mt-2 h-11 rounded-[12px] bg-[var(--ma-btn)] px-4 text-[14px] font-bold text-white focus-ring-ma"
+                >
+                  Write an essay
+                </button>
+              )}
             </div>
           )}
         </>

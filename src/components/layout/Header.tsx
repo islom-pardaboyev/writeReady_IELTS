@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router";
-import { Download, LayoutDashboard, LogOut, Menu, Star, User } from "lucide-react";
+import { Download, LayoutDashboard, LogOut, Menu, Star, User, Wallet } from "lucide-react";
 import { useAuth } from "../../hooks/useAuth";
 import { canInstall, getVersion, install, subscribe } from "@/lib/pwaInstall";
 // A file in public/: a plain address, so the build's Node render of the sample pages can load this header too.
@@ -17,6 +17,7 @@ import { Button } from "../ui/Button";
 import { LiquidGlassRefraction } from "../ui/LiquidGlassRefraction";
 // Loaded only for a signed-in student: it reads the database, which the build's Node render of the sample pages must not load.
 const NotificationBell = lazy(() => import("../ui/NotificationBell").then((m) => ({ default: m.NotificationBell })));
+import { formatUZS } from '@/lib/money';
 
 
 /** The shape every plan badge shares; each adds its own colours. */
@@ -403,6 +404,18 @@ export function Header({ onBrand = false }: { onBrand?: boolean } = {}) {
                   </div>
                 </div>
 
+
+                <Link
+                  to="/pricing"
+                  className="flex items-center justify-between gap-2 px-3 py-2.5 mx-1 mt-1 rounded-md no-underline cursor-pointer hover:bg-[var(--bg-subtle)] transition-colors"
+                >
+                  <span className="flex items-center gap-2.5 text-sm text-[var(--text-primary)]">
+                    <Wallet className="size-4 text-[var(--text-secondary)]" aria-hidden="true" /> Balance
+                  </span>
+                  <span className="text-sm font-bold font-mono text-emerald-600">
+                    {formatUZS(profile?.balanceUZS ?? 0)}
+                  </span>
+                </Link>
 
                 <DropdownMenuItem asChild>
                   <Link

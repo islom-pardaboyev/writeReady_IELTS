@@ -12,10 +12,10 @@ import type { WriteMode } from './HomeScreen';
 export type WriteModeKey = WriteMode | 'practice';
 
 const MODES: { mode: WriteModeKey; name: string; sub: string; meta: string; Icon: LucideIcon; tile: string }[] = [
-  { mode: 'mock', name: 'Mock exam', sub: 'Full IELTS writing test, Task 1 + Task 2', meta: '60 min', Icon: Timer, tile: 'bg-[var(--ma-warn-bg)] text-[var(--ma-warn-text)]' },
-  { mode: 'practice', name: 'Practice', sub: 'Pick Task 1 or Task 2 from the question bank', meta: 'Task 1+2', Icon: FileText, tile: 'bg-[var(--ma-soft)] text-[var(--ma-lilac)]' },
-  { mode: 'quick', name: 'Quick write', sub: 'One task with an instant band score', meta: '20 min', Icon: Zap, tile: 'bg-[var(--ma-ok-bg)] text-[var(--ma-ok-text)]' },
-  { mode: 'relax', name: 'Relax mode', sub: 'Write on your own question, no timer', meta: 'No timer', Icon: Coffee, tile: 'bg-[var(--ma-err-bg)] text-[var(--ma-err-text)]' },
+  { mode: 'mock', name: 'Mock exam', sub: 'Both tasks, 60 min, like test day. Uses 2 reports', meta: 'Paid plans', Icon: Timer, tile: 'bg-[var(--ma-warn-bg)] text-[var(--ma-warn-text)]' },
+  { mode: 'practice', name: 'Practice', sub: 'Both tasks, plan first, no clock', meta: 'Paid plans', Icon: FileText, tile: 'bg-[var(--ma-soft)] text-[var(--ma-lilac)]' },
+  { mode: 'quick', name: 'Quick write', sub: 'One task, timer if you want it. Your free report works here', meta: 'Start here', Icon: Zap, tile: 'bg-[var(--ma-ok-bg)] text-[var(--ma-ok-text)]' },
+  { mode: 'relax', name: 'Relax', sub: 'Your own question, no clock. Your free report works here', meta: 'No clock', Icon: Coffee, tile: 'bg-[var(--ma-err-bg)] text-[var(--ma-err-text)]' },
 ];
 
 export function WriteScreen({

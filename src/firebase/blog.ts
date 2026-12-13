@@ -214,6 +214,11 @@ export async function getNotifications(userId: string): Promise<Notification[]> 
   });
 }
 
+/** One row read: the panel marks it as the student opens it. */
+export async function markNotificationRead(userId: string, id: string): Promise<void> {
+  await updateDoc(doc(db, 'notifications', userId, 'items', id), { read: true });
+}
+
 export async function markNotificationsRead(userId: string): Promise<void> {
   const q = query(
     collection(db, 'notifications', userId, 'items'),

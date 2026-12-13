@@ -5,6 +5,7 @@ import { Layout } from '../../components/layout/Layout';
 import { getBlogPosts } from '../../firebase/blog';
 import type { BlogPost } from '../../types/blog';
 import { Skeleton } from '../../components/ui/Skeleton';
+import { SkeletonSwap } from '../../components/ui/SkeletonSwap';
 import { useAuth } from '../../hooks/useAuth';
 
 /** The colour field of a post's cover, by category: the same fields as the home page's band strip. */
@@ -79,7 +80,9 @@ function BlogIndexView({ posts, loading }: { posts: BlogPost[]; loading: boolean
       </header>
 
       <div className="mx-auto max-w-[1280px] px-4 pb-20 pt-12 sm:px-6 sm:pb-24 sm:pt-14">
-        {loading ? (
+        <SkeletonSwap
+          loading={loading}
+          skeleton={
           <div role="status" aria-label="Loading posts">
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:gap-12">
               <Skeleton className="h-[260px] rounded-[22px] sm:h-[340px] lg:h-[400px]" />
@@ -102,7 +105,9 @@ function BlogIndexView({ posts, loading }: { posts: BlogPost[]; loading: boolean
               ))}
             </div>
           </div>
-        ) : filtered.length === 0 ? (
+          }
+        >
+        {filtered.length === 0 ? (
           <div className="grid grid-cols-1 items-center gap-6 rounded-3xl bg-brand-700 px-6 py-12 text-white sm:px-12 sm:py-14 md:grid-cols-[minmax(0,1fr)_auto] dark:bg-brand-900">
             <div>
               <h2 className="font-display text-[clamp(1.75rem,3.4vw,2.25rem)] font-extrabold tracking-[-0.03em]">
@@ -229,6 +234,7 @@ function BlogIndexView({ posts, loading }: { posts: BlogPost[]; loading: boolean
             </div>
           </>
         )}
+        </SkeletonSwap>
       </div>
     </Layout>
   );

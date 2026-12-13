@@ -3,8 +3,8 @@ import { db } from '../db.js';
 import { timingSafeEqual } from 'crypto';
 import { botApi, esc, TelegramError } from '../telegramApi.js';
 import { drawChart, pictureToChart } from './chart.js';
-import { readKey, readPost, ReadError, type AskModel, type ReadPost, type Visual } from './read.js';
-import { overLimit, readActiveLimit } from '../questionPoolRules.js';
+import { peekPost, readKey, readPost, ReadError, type AskModel, type ReadPost, type Visual } from './read.js';
+import { overLimit, readActiveLimit, sameKey } from '../questionPoolRules.js';
 import { layoutTask2 } from '../questionLayout.js';
 import { publishToReportsSite, readExam, sourceOf, SOURCE_LABEL, type Exam, type Provider, type Source } from './reportsSite.js';
 
@@ -19,10 +19,13 @@ import { publishToReportsSite, readExam, sourceOf, SOURCE_LABEL, type Exam, type
  * For each post:
  *
  *   1. The AI reads it (./read.ts): the task, the question, and for a chart
- *      the numbers.
+ *      the numbers. A picture is first only looked at for its question, by the
+ *      cheap model; the numbers are read only when the bank does not have it.
  *   2. A chart is redrawn in WriteReady's style (./chart.ts), so the bank never
  *      holds another channel's picture with its name and watermark on it.
- *   3. A question already in the bank, or already waiting here, is skipped.
+ *   3. A question already waiting here is skipped. One already in the bank still
+ *      gets a preview: publishing marks it as appeared again (`appearedAt`), so
+ *      it is recent for students and back from the archive, without a copy.
  *      One that is only alike (other years, a word changed) still gets a
  *      preview, with the alike question shown above the buttons.
  *   4. It waits in question_inbox and a preview goes to the admin's chat
@@ -30,9 +33,7 @@ import { publishToReportsSite, readExam, sourceOf, SOURCE_LABEL, type Exam, type
  *
  * The preview's publish buttons say where the exam was taken (IDP, British
  * Council, both, not sure). One tap saves the question to the bank and to
- * reports.writeready.uz (./reportsSite.ts) with the post's date and city. A
- * question the bank already has still gets a preview when the post names an
- * exam day, and goes to the reports site only.
+ * reports.writeready.uz (./reportsSite.ts) with the post's date and city.
  *
  * Publish saves it to the bank the way Admin → Prompts does: task1_reports or
  * task2_reports (active, with `archived: false`; see questionPoolRules.ts), the chart in task1_images, and a new promptsVersion so
@@ -65,7 +66,7 @@ interface InboxItem {
   /** The chart as it will be saved: redrawn, or the admin's own picture. */
   chart?: string;
   thumb?: string;
-  chartSource?: 'redrawn' | 'admin';
+  chartSource?: 'redrawn' | 'admin' | 'bank';
   source: { chatId: string; messageId: number; link: string };
   review?: { chatId: string; buttonMessageId: number; buttonHtml: string };
   bankId?: string;
@@ -77,7 +78,7 @@ interface InboxItem {
   themes?: string[];
   /** Which channel the reports site credits; the preview's button changes it. */
   origin?: Source;
-  /** The bank already has it, so publishing only adds it to the reports site. */
+  /** The bank already has it (as bankId), so publishing records that it appeared again. */
   inBank?: boolean;
   /** Set once the reports site has it. */
   onSite?: boolean;
@@ -136,11 +137,6 @@ function inboxAllowed(chatId: number | string | undefined, fromId: number | stri
   if (!chat || chatId === undefined || fromId === undefined || !same(String(chatId), chat)) return false;
   const admins = (process.env.TELEGRAM_ADMIN_IDS ?? '').split(',').map((id) => id.trim()).filter(Boolean);
   return same(String(fromId), chat) || admins.includes(String(fromId));
-}
-
-/** For finding the same question again: letters and digits only, lower case. */
-function sameKey(text: string): string {
-  return text.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 }
 
 /** A link the admin can open: t.me/c/<id>/<post> for a private channel they are in. */
@@ -226,7 +222,7 @@ function likeness(a: Set<string>, b: Set<string>): number {
 /** From this likeness on, a question is shown to the admin as alike. */
 const ALIKE = 0.6;
 
-type Match = { where: 'bank' | 'inbox'; exact: boolean; question: string; score: number };
+type Match = { where: 'bank' | 'inbox'; exact: boolean; question: string; score: number; bankId?: string };
 
 /**
  * The question closest to this one in the bank or waiting in the inbox (not
@@ -239,8 +235,8 @@ async function findMatch(task: 'task1' | 'task2', question: string, except?: str
   const words = contentWords(question);
   const bank = await db().collection(task === 'task1' ? TASK1 : TASK2).select('report').get();
   const waiting = await db().collection(INBOX).where('status', 'in', ['pending', 'needs_image']).select('question', 'task').get();
-  const others: { where: 'bank' | 'inbox'; question: string }[] = [
-    ...bank.docs.map((d) => ({ where: 'bank' as const, question: String(d.get('report') ?? '') })),
+  const others: { where: 'bank' | 'inbox'; question: string; bankId?: string }[] = [
+    ...bank.docs.map((d) => ({ where: 'bank' as const, question: String(d.get('report') ?? ''), bankId: d.id })),
     ...waiting.docs
       .filter((d) => d.id !== except && d.get('task') === task)
       .map((d) => ({ where: 'inbox' as const, question: String(d.get('question') ?? '') })),
@@ -277,6 +273,28 @@ async function costLines(usd: unknown): Promise<string> {
   return `\n${lines.join('\n')}`;
 }
 
+/** The chart the bank holds for a Task 1, when it is a picture; '' for none, or a PDF. */
+async function bankChart(bankId: string): Promise<string> {
+  const data = String((await db().collection(CHARTS).doc(bankId).get()).get('data') ?? '');
+  return data.startsWith('data:image/') ? data : '';
+}
+
+/**
+ * Whether every question of the post is here already, so reading its chart
+ * would be money for nothing. A bank Task 1 counts only with a usable chart.
+ */
+async function alreadyHave(read: ReadPost): Promise<boolean> {
+  if (read.task === 'none' || !read.question) return false;
+  const asked: ['task1' | 'task2', string][] = [[read.task, read.question]];
+  if (read.alsoTask2) asked.push(['task2', read.alsoTask2]);
+  for (const [task, question] of asked) {
+    const match = await findMatch(task, question);
+    if (!match?.exact) return false;
+    if (task === 'task1' && match.bankId && !(await bankChart(match.bankId))) return false;
+  }
+  return true;
+}
+
 /**
  * Reads the post, or takes the answer kept from the last time this very post
  * came in (costUsd 0). Only answers that held a question are kept, so a post
@@ -288,12 +306,23 @@ async function readOnce(picture: ReturnType<typeof pictureOf>, text: string, ask
   const kept = ref ? (await ref.get().catch(() => null))?.get('read') : undefined;
   if (typeof kept === 'string') return { ...(JSON.parse(kept) as ReadPost), costUsd: 0 };
   const image = picture ? { data: await download(picture.fileId), mime: picture.mime } : undefined;
-  const read = await readPost({ image, text }, ask());
+  const model = ask();
+  let looked = 0;
+  if (image) {
+    // A failed first look only means the full read happens, as it always did.
+    const peek = await peekPost({ image, text }, model).catch((e) => {
+      console.error('inbox: the first look failed:', e);
+      return null;
+    });
+    looked = peek?.costUsd ?? 0;
+    if (peek && (await alreadyHave(peek))) return peek;
+  }
+  const read = await readPost({ image, text }, model);
   if (ref && read.task !== 'none' && read.question) {
     await ref.set({ read: JSON.stringify(read), at: FieldValue.serverTimestamp() })
       .catch((e) => console.error('inbox: could not keep the answer:', e));
   }
-  return read;
+  return typeof read.costUsd === 'number' ? { ...read, costUsd: read.costUsd + looked } : read;
 }
 
 // ── A post in the channel ────────────────────────────────────────────────────
@@ -358,13 +387,15 @@ async function handleChannelPost(post: TgPost, ask: () => AskModel): Promise<voi
 async function offerQuestion(id: string, source: InboxItem['source'], read: ReadPost, origin: Source): Promise<void> {
   if (read.task === 'none') return;
   const ref = db().collection(INBOX).doc(id);
-  const question = read.task === 'task2' ? layoutTask2(read.question) : read.question;
-  const match = await findMatch(read.task, question, id);
+  const asRead = read.task === 'task2' ? layoutTask2(read.question) : read.question;
+  const match = await findMatch(read.task, asRead, id);
   const exam = readExam(read.examDate, read.examCity);
   const inBank = Boolean(match?.exact && match.where === 'bank');
-  if (match?.exact && !(inBank && exam.dateFromPost)) {
+  // A repeat keeps the bank's wording, which the admin has already approved.
+  const question = inBank && match ? match.question : asRead;
+  if (match?.exact && !inBank) {
     await ref.set({ status: 'duplicate', task: read.task, question }, { merge: true });
-    await say(`♻️ Already ${match.where === 'bank' ? 'in the bank' : 'waiting for you above'}, so skipped:\n<i>${esc(question.slice(0, 300))}</i>`);
+    await say(`♻️ Already waiting for you above, so skipped:\n<i>${esc(question.slice(0, 300))}</i>`);
     return;
   }
 
@@ -380,10 +411,16 @@ async function offerQuestion(id: string, source: InboxItem['source'], read: Read
     essayType: read.essayType,
     themes: read.themes,
     inBank,
+    ...(inBank ? { bankId: match?.bankId } : {}),
     origin,
     costUsd: read.costUsd ?? null,
   };
-  if (read.task === 'task1' && read.canRedraw) {
+  // A repeat keeps the chart the bank already has. A PDF one can't be sent as a
+  // photo or redrawn for the reports site, so it is read from the post instead.
+  const kept = read.task === 'task1' && item.bankId ? await bankChart(item.bankId) : '';
+  if (kept) {
+    Object.assign(item, { chart: kept, chartSource: 'bank', status: 'pending' });
+  } else if (read.task === 'task1' && read.canRedraw) {
     try {
       const { full, thumb } = drawChart(read.panels);
       Object.assign(item, { chart: full, thumb, chartSource: 'redrawn', status: 'pending' });
@@ -412,14 +449,14 @@ const buttons = (id: string, canPublish: boolean, origin?: Source) => {
 function previewHtml(item: InboxItem): string {
   const lines: string[] = [];
   if (item.task === 'task2') {
-    lines.push('<b>📥 New Task 2 question</b>');
+    lines.push(`<b>📥 ${item.inBank ? 'Task 2 question again' : 'New Task 2 question'}</b>`);
   } else if (item.status === 'needs_image') {
     lines.push(`<b>🖼 New Task 1 question: it needs a picture</b>`);
     lines.push(item.visual === 'diagram' || item.visual === 'map' || item.visual === 'process'
       ? `A ${VISUAL_LABEL[item.visual]} can't be redrawn automatically.`
       : 'The chart could not be read well enough to redraw.');
   } else {
-    lines.push(`<b>📥 New Task 1 question</b> · ${VISUAL_LABEL[item.visual]} · ${item.chartSource === 'admin' ? 'your picture' : 'redrawn above'}`);
+    lines.push(`<b>📥 ${item.inBank ? 'Task 1 question again' : 'New Task 1 question'}</b> · ${VISUAL_LABEL[item.visual]} · ${item.chartSource === 'admin' ? 'your picture' : item.chartSource === 'bank' ? 'the chart in the bank' : 'redrawn above'}`);
   }
   lines.push('', esc(item.question));
   if (item.note) lines.push('', `⚠️ <i>${esc(item.note)}</i>`);
@@ -432,14 +469,16 @@ function previewHtml(item: InboxItem): string {
     lines.push('', `📅 ${item.exam.date}${item.exam.dateFromPost ? '' : ' (no date in the post, today is used)'} · 📍 ${esc(item.exam.city || 'city not said')}`);
   }
   if (item.origin) lines.push(`🔗 Source: ${SOURCE_LABEL[item.origin]}`);
-  if (item.inBank) lines.push('♻️ Already in the bank: publishing adds it to the reports site only.');
+  if (item.inBank) lines.push('♻️ Already in the bank: publishing marks it as appeared again for students and adds it to the reports site.');
   if (item.status === 'pending') lines.push('<b>Where was this exam?</b> A tap publishes it.');
   lines.push('', `<a href="${item.source.link}">Original post</a>`);
   if (item.status === 'needs_image') {
     lines.push('↩️ Reply to this message with your own picture of it to publish it.');
   } else {
     lines.push(item.task === 'task1'
-      ? '↩️ Reply with a picture to use it as the chart, or with text to change the question.'
+      ? item.inBank
+        ? '↩️ Reply with text to change the question. A new picture would go to the reports site only.'
+        : '↩️ Reply with a picture to use it as the chart, or with text to change the question.'
       : '↩️ Reply with text to change the question.');
   }
   return lines.join('\n');
@@ -457,7 +496,7 @@ async function sendPreview(id: string, item: InboxItem): Promise<void> {
     if (m) {
       const sent = await tgUpload<{ message_id: number }>(
         'sendPhoto',
-        { chat_id: chatId, caption: item.chartSource === 'admin' ? 'Your picture' : 'Redrawn chart — check the numbers against the original' },
+        { chat_id: chatId, caption: item.chartSource === 'admin' ? 'Your picture' : item.chartSource === 'bank' ? 'The chart in the bank' : 'Redrawn chart — check the numbers against the original' },
         { field: 'photo', name: `chart-${id}.${m[1] === 'image/png' ? 'png' : 'jpg'}`, type: m[1], data: Buffer.from(m[2], 'base64') },
       );
       replyTo = sent.message_id;
@@ -526,9 +565,20 @@ function readInboxPress(data: string | undefined): { action: 'publish' | 'skip' 
 
 type Outcome = { label: string; publishedTo?: string };
 
+const millis = (v: unknown) => (v && typeof v === 'object' && 'toMillis' in v && typeof v.toMillis === 'function' ? (v.toMillis() as number) : undefined);
+
+/** The day a repeat appeared: the exam's (Tashkent), or now for an item without one. */
+const appearedOn = (exam: Exam | undefined) => (exam ? new Date(`${exam.date}T00:00:00+05:00`) : new Date());
+
 async function applyPress(action: 'publish' | 'skip', id: string): Promise<Outcome> {
   const store = db();
   const ref = store.collection(INBOX).doc(id);
+  // A preview sent before bankId was kept: find the bank's copy the way the post
+  // was matched, since its spacing may differ from this item's.
+  const early = action === 'publish' ? ((await ref.get()).data() as InboxItem | undefined) : undefined;
+  const match = early?.inBank && !early.bankId && early.task !== 'none' ? await findMatch(early.task, early.question, id) : null;
+  // Only the same question: an alike one is not a repeat.
+  const older = match?.exact ? match.bankId : undefined;
   return store.runTransaction(async (tx): Promise<Outcome> => {
     const snap = await tx.get(ref);
     if (!snap.exists) return { label: '⚠️ This question is no longer in the inbox' };
@@ -544,19 +594,26 @@ async function applyPress(action: 'publish' | 'skip', id: string): Promise<Outco
     }
     if (item.status !== 'pending' || (item.task === 'task1' && !item.chart)) return { label: '🖼 Reply with a picture first' };
 
-    if (item.inBank) {
-      tx.set(ref, { status: 'duplicate', updatedAt: now }, { merge: true });
-      return { label: '♻️ Already in the bank' };
-    }
-
     const collection = item.task === 'task1' ? TASK1 : TASK2;
     // A preview made before questions were set out in paragraphs is set out here.
     const wording = item.task === 'task2' ? layoutTask2(item.question) : item.question;
-    // The same check Admin → Prompts makes, in case it was added there meanwhile.
-    const same = await tx.get(store.collection(collection).where('report', '==', wording).limit(1));
-    if (!same.empty) {
-      tx.set(ref, { status: 'duplicate', updatedAt: now }, { merge: true });
-      return { label: '♻️ Already in the bank, so not added again' };
+    // In the bank already, found when the post was read or added there since:
+    // the one copy is marked as appeared again instead of adding a second.
+    const knownId = item.inBank ? item.bankId ?? older : undefined;
+    const known = knownId ? await tx.get(store.collection(collection).doc(knownId)) : null;
+    const found = known?.exists ? known : (await tx.get(store.collection(collection).where('report', '==', wording).limit(1))).docs[0];
+    if (found) {
+      const seen = appearedOn(item.exam);
+      const last = millis(found.get('appearedAt'));
+      const archived = found.get('archived') === true;
+      tx.update(found.ref, { appearedAt: last !== undefined && last > seen.getTime() ? new Date(last) : seen, archived: false });
+      tx.set(store.collection('config').doc('featureFlags'), { promptsVersion: String(Date.now()) }, { merge: true });
+      tx.set(ref, { status: 'duplicate', bankId: found.id, updatedAt: now }, { merge: true });
+      return {
+        label: `♻️ Already in the bank · marked as appeared again${archived ? ', back from the archive' : ''}`,
+        // Back from the archive, it counts towards the active limit again.
+        ...(archived ? { publishedTo: collection } : {}),
+      };
     }
     const bankRef = store.collection(collection).doc();
     tx.create(bankRef, item.task === 'task1'
@@ -582,8 +639,7 @@ async function keepToActiveLimit(collection: string): Promise<void> {
   const limit = readActiveLimit(flags);
   if (!limit) return;
   const snap = await store.collection(collection).where('archived', '==', false).get();
-  const ms = (v: unknown) => (v && typeof v === 'object' && 'toMillis' in v && typeof v.toMillis === 'function' ? (v.toMillis() as number) : undefined);
-  const active = snap.docs.map((d) => ({ id: d.id, createdAt: ms(d.get('createdAt')), activatedAt: ms(d.get('activatedAt')), locked: d.get('locked') === true }));
+  const active = snap.docs.map((d) => ({ id: d.id, createdAt: millis(d.get('createdAt')), activatedAt: millis(d.get('activatedAt')), appearedAt: millis(d.get('appearedAt')), locked: d.get('locked') === true }));
   const extra = overLimit(active, limit);
   if (extra.length === 0) return;
   const batch = store.batch();

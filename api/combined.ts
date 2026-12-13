@@ -37,6 +37,7 @@ const ROUTES: Record<string, () => Promise<{ default: Handler }>> = {
   'story-card': () => import('./_lib/routes/storyCard.js'),
   'vocab-admin': () => import('./_lib/routes/vocabAdmin.js'),
   'bot-update-notice': () => import('./_lib/routes/botUpdateNotice.js'),
+  'notify-teacher': () => import('./_lib/routes/notifyTeacher.js'),
   'staff-setup': () => import('./_lib/routes/staffSetup.js'),
   'client-error': () => import('./_lib/routes/clientError.js'),
   health: () => import('./_lib/routes/health.js'),

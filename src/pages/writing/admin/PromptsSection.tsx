@@ -21,7 +21,8 @@ import type { SectionProps, SetState } from "./types";
 import { Segmented, Tag } from "@/components/staff/kit";
 import { isNewQuestion } from "@/lib/questionPool";
 import { layoutTask2 } from "@shared/questionLayout";
-import { applyActiveLimit, loadActiveLimit, saveActiveLimit, setArchived, setLocked, type PoolFields } from "./promptPool";
+import { sameKey } from "@shared/questionPoolRules";
+import { applyActiveLimit, loadActiveLimit, recordRepeat, saveActiveLimit, setArchived, setLocked, type PoolFields } from "./promptPool";
 
 export interface Prompt extends PoolFields { id: string; report: string; thumb?: string; /** Full chart, fetched when the prompt is opened. Not stored here. */ chart?: string }
 
@@ -163,6 +164,35 @@ export function PromptsSection({
 
   const dirty = !!selected && (draftReport !== selected.report || (hasImage && draftImage !== (selected.chart ?? "")));
 
+  /** Adding a question that is already there: offer to record that it appeared again. */
+  const markRepeat = async (id: string) => {
+    if (!(await confirm("This question is already in the list. Mark it as appeared again today? Students get it as a recent question.", { title: "Already in the list", confirmLabel: "Mark it" }))) return;
+    const patch = await recordRepeat(db, task, id);
+    const next = list.map((p) => (p.id === id ? { ...p, ...patch } : p));
+    setList(next);
+    setView("active");
+    const limited = await keepToLimit(next).catch((e) => {
+      console.error("Could not apply the active limit:", e);
+      return "";
+    });
+    setNewImage("");
+    setNewThumb("");
+    setNewReport("");
+    const known = next.find((p) => p.id === id);
+    setSelectedId(id);
+    setDraftImage(known?.chart ?? "");
+    setDraftThumb(known?.thumb ?? "");
+    setDraftReport(known?.report ?? "");
+    setNotice({ tone: "success", text: `Marked as appeared again.${limited}` });
+    if (hasImage && known && !known.chart) {
+      const full = await loadTask1Chart(db, known);
+      if (full) {
+        setList((prev) => prev.map((x) => (x.id === id ? { ...x, chart: full } : x)));
+        setDraftImage(full);
+      }
+    }
+  };
+
   const add = async () => {
     if (hasImage ? !newImage || !newReport.trim() : !newReport.trim()) {
       setNewError(hasImage ? "Add both an image and the question." : "Write the question first.");
@@ -172,9 +202,13 @@ export function PromptsSection({
     setNewError("");
     const report = wordingOf(newReport.trim());
     try {
-      const dup = await getDocs(query(collection(db, copy.collection), where("report", "==", report)));
-      if (!dup.empty) {
-        setNewError("This question is already in the list.");
+      // The list catches a different spacing or punctuation, as the Telegram bot
+      // does; the query catches one added since the list was loaded.
+      const key = sameKey(report);
+      const listed = key ? list.find((p) => sameKey(p.report) === key)?.id : undefined;
+      const repeat = listed ?? (await getDocs(query(collection(db, copy.collection), where("report", "==", report)))).docs[0]?.id;
+      if (repeat) {
+        await markRepeat(repeat);
         return;
       }
       const data = hasImage
@@ -493,6 +527,7 @@ export function PromptsSection({
           meta={[
             selected.createdAt ? `Added ${dateText(selected.createdAt)}` : `Number ${index + 1} of ${list.length}, newest first`,
             selected.activatedAt ? `back from the archive ${dateText(selected.activatedAt)}` : "",
+            selected.appearedAt ? `appeared again ${dateText(selected.appearedAt)}` : "",
             `written ${selected.written ?? 0} ${selected.written === 1 ? "time" : "times"}`,
           ].filter(Boolean).join(" · ")}
           actions={

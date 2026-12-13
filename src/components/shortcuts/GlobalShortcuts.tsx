@@ -58,7 +58,7 @@ export function GlobalShortcuts() {
 
       if (action.id === "toggleTheme") {
         const next = resolvedTheme === "dark" ? "light" : "dark";
-        setTheme(next);
+        setTheme(next, { from: "center" });
         showNotice(next === "dark" ? "Dark mode on" : "Light mode on");
       } else if (action.id === "toggleSidebar") {
         toggleSidebar();

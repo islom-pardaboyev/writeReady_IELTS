@@ -139,6 +139,12 @@ export function TelegramAppPage() {
   /** What Telegram signed: from the address at once, or from Telegram's script once it loads. */
   const [initData, setInitData] = useState(() => (inTelegram() ? initDataFromAddress() : ''));
   const opening = useRef(false);
+  /**
+   * Not in the channel yet: Home shows first, so a new student sees what
+   * WriteReady is; the join screen opens on their first tap of anything, or
+   * when the server refuses an action (api/_lib/routes/tgApp.ts).
+   */
+  const [gateOpen, setGateOpen] = useState(false);
   /** The first open of a visit also asks for the Vocabulary data (index.html's early request does the same). */
   const bundled = useRef(false);
 
@@ -234,6 +240,7 @@ export function TelegramAppPage() {
   useEffect(() => onJoinRequired((joinFirst) => {
     gated.current = joinFirst;
     setState((s) => (s ? { ...s, joinFirst } : s));
+    setGateOpen(true);
     setStillOut(false);
     setView('home');
     setTool(null);
@@ -578,7 +585,7 @@ export function TelegramAppPage() {
     );
   }
 
-  if (state.joinFirst?.length || welcome) {
+  if ((state.joinFirst?.length && gateOpen) || welcome) {
     const checkAgain = async () => {
       if (!initData) return;
       setCheckingJoin(true);
@@ -602,6 +609,7 @@ export function TelegramAppPage() {
         notice={notice}
         onJoin={(url) => app?.openTelegramLink(url)}
         onCheck={checkAgain}
+        onClose={welcome ? undefined : () => setGateOpen(false)}
       />
     );
   }
@@ -756,6 +764,7 @@ export function TelegramAppPage() {
         onReload={loadMistakes}
         onRetry={retryMistake}
         own={<OwnMistakes cards={state.connected ? ownCards : []} connected={state.connected} onAnswer={answerOwn} />}
+        onWrite={() => pickTab('write')}
       />
     );
   } else if (view === 'write') {
@@ -838,9 +847,32 @@ export function TelegramAppPage() {
     );
   }
 
+  const outOfChannel = !!state.joinFirst?.length;
   return (
-    <div data-miniapp className="min-h-dvh bg-[var(--ma-bg)] text-[var(--ma-text)]">
+    <div
+      data-miniapp
+      className="min-h-dvh bg-[var(--ma-bg)] text-[var(--ma-text)]"
+      // Not in the channel: any tap on a button or link opens the join screen instead.
+      onClickCapture={outOfChannel ? (e) => {
+        if (!(e.target as HTMLElement).closest('button, a, [role="button"], input, label')) return;
+        e.preventDefault();
+        e.stopPropagation();
+        setGateOpen(true);
+      } : undefined}
+    >
       <main key={view} className={cn('mx-screen mx-auto w-full max-w-[480px] px-4', view === 'home' ? 'pt-[18px]' : 'pt-5', TAB_BAR_ROOM)}>
+        {outOfChannel && (
+          <button
+            type="button"
+            className="mb-3.5 flex w-full items-center gap-3 rounded-[16px] bg-[#4f46e5] px-4 py-3 text-left text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+          >
+            <span className="flex-1">
+              <span className="block text-[15px] font-bold">Join our channel to start</span>
+              <span className="block text-[13px] text-[#e0e7ff]">One tap in Telegram, then everything here opens.</span>
+            </span>
+            <span className="rounded-[10px] bg-[#c8f03c] px-3 py-1.5 text-[13px] font-bold text-[#14142b]">Join</span>
+          </button>
+        )}
         {body}
       </main>
       <TabBar active={view} mistakes={state.mistakes + (state.ownMistakes ?? 0)} onPick={pickTab} />

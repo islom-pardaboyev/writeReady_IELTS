@@ -670,6 +670,17 @@ function ReportForAddress() {
     return () => { cancelled = true; };
   }, [reportData, user, savedChecked, id]);
 
+  // A paid two-task report (Mock exam, Practice) marks both essays, one
+  // report each: the second starts once the first is in, so the student never
+  // has to find the other tab to get it marked.
+  useEffect(() => {
+    if (!isPro || !hasBothTasks || !reportData || !user || !savedChecked || !startOk) return;
+    const other: TaskKey = selectedTask === 'task1' ? 'task2' : 'task1';
+    if (!feedbacks[selectedTask] || feedbacks[other] || loadings[other] || feedbackErrors[other]) return;
+    loadFeedback(other);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isPro, hasBothTasks, reportData, user, savedChecked, startOk, selectedTask, feedbacks, loadings, feedbackErrors]);
+
   // Auto-load feedback when ready (per task)
   useEffect(() => {
     if (reportData && user && savedChecked && canGetFeedback && !mustChooseTask && startOk && !feedback && !loading && !feedbackError) {
@@ -961,7 +972,7 @@ function ReportForAddress() {
 
           {/* ── Error ── */}
           {feedbackError && (() => {
-            const isQuotaError = /free essay check|analysis limit reached/i.test(feedbackError);
+            const isQuotaError = /free essay check|(analysis|report) limit reached/i.test(feedbackError);
             return (
               <div className="rounded-[16px] border border-ds-danger/40 bg-ds-danger-bg px-6 py-5" role="alert" aria-live="polite">
                 <p className="m-0 mb-1 font-semibold text-ds-danger-text">Error: {feedbackError}</p>

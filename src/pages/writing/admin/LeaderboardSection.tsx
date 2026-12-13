@@ -129,7 +129,7 @@ export function LeaderboardSection() {
         });
       }));
       const count = selected.size;
-      setNotice({ tone: "success", text: `Gave ${n} free ${n === 1 ? "analysis" : "analyses"} to ${count} ${count === 1 ? "student" : "students"}. They were notified on the site.` });
+      setNotice({ tone: "success", text: `Gave ${n} free ${n === 1 ? "report" : "reports"} to ${count} ${count === 1 ? "student" : "students"}. They were notified on the site.` });
       setSelected(new Set());
       await load();
     } catch (e) {
@@ -218,7 +218,7 @@ export function LeaderboardSection() {
       {notice && <Notice tone={notice.tone} className="mt-5">{notice.text}</Notice>}
       {chosen.length === 0 ? (
         <p className="mt-8 rounded-xl border border-dashed border-[var(--border-strong)] px-5 py-8 text-center text-sm text-[var(--text-secondary)]">
-          Tick students in the list to choose who gets the free analyses.
+          Tick students in the list to choose who gets the free reports.
         </p>
       ) : (
         <div className="mt-8 flex flex-col gap-5">

@@ -73,7 +73,8 @@ const MODES = [
     time: '60 min',
     field: 'bg-ds-primary-soft',
     shot: 'mock',
-    desc: 'Task 1 and Task 2 back to back, timed exactly like test day.',
+    desc: 'Task 1 and Task 2 back to back, timed exactly like test day. Both tasks are marked, so it uses 2 reports.',
+    badge: 'Paid plans',
     cta: 'Start mock',
     href: '/writing/mock',
   },
@@ -82,7 +83,8 @@ const MODES = [
     time: 'no timer',
     field: 'bg-field-mint',
     shot: 'practice',
-    desc: 'Both tasks at your own pace, with a new question whenever you want one.',
+    desc: 'Both tasks at your own pace, with a plan before each one and a new question whenever you want one.',
+    badge: 'Paid plans',
     cta: 'Start practising',
     href: '/writing/practice',
   },
@@ -91,7 +93,8 @@ const MODES = [
     time: 'one task',
     field: 'bg-field-amber',
     shot: 'quick',
-    desc: 'One Task 1 or Task 2 question for a short session, with a timer or without.',
+    desc: 'One Task 1 or Task 2 question for a short session, with a timer or without. Your free report works here.',
+    badge: 'Start here',
     cta: 'Quick write',
     href: '/writing/quick',
   },
@@ -100,7 +103,8 @@ const MODES = [
     time: 'any question',
     field: 'bg-field-lilac',
     shot: 'relax',
-    desc: 'Paste any question you like, add its chart, and write with no countdown.',
+    desc: 'Paste any question you like, add its chart, and write with no countdown. Your free report works here.',
+    badge: null,
     cta: 'Write relaxed',
     href: '/writing/relax',
   },
@@ -631,6 +635,9 @@ export function LandingPage() {
                         <span className="font-display text-[19px] font-extrabold">{m.name}</span>
                         <span className="font-mono text-[13px] font-bold text-ds-subtle">{m.time}</span>
                       </h3>
+                      {m.badge && (
+                        <span className={`w-fit rounded-full px-2.5 py-0.5 text-[12px] font-bold ${m.badge === 'Start here' ? 'bg-[var(--lime)] text-[#14132b]' : 'bg-ds-chip text-ds-subtle'}`}>{m.badge}</span>
+                      )}
                       <p className="m-0 flex-1 text-sm leading-[1.55] text-ds-muted">{m.desc}</p>
                       <span className="text-sm font-bold text-ds-primary-text">{m.cta} →</span>
                     </div>
@@ -724,7 +731,7 @@ export function LandingPage() {
                   title: 'Human check',
                   text: 'A real IELTS teacher marks your essay. You see the price before you pay.',
                   field: 'bg-field-amber',
-                  action: { href: TELEGRAM_CONTACT_URL, label: 'Request' },
+                  action: { href: '/writing/quick', label: 'Write an essay' },
                 },
                 ...(botShown
                   ? [
@@ -744,11 +751,11 @@ export function LandingPage() {
                   </div>
                   <a
                     href={c.action.href}
-                    {...external}
+                    {...(c.action.href.startsWith('http') ? external : {})}
                     className="rounded-full bg-field-ink px-4 py-2.5 text-sm font-bold whitespace-nowrap text-ds-inverse-text no-underline transition-opacity hover:text-ds-inverse-text hover:no-underline hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-field-ink focus-visible:ring-offset-2"
                   >
                     {c.action.label}
-                    {NEW_TAB}
+                    {c.action.href.startsWith('http') && NEW_TAB}
                   </a>
                 </li>
               ))}

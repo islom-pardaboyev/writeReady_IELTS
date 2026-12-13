@@ -16,9 +16,9 @@ export interface PageSeo {
   tool?: boolean;
 }
 
-export const HOME_TITLE = 'WriteReady IELTS: AI Writing Coach for Uzbek Students';
+export const HOME_TITLE = 'WriteReady: IELTS Writing Checker with AI Feedback for Uzbek Students';
 export const HOME_DESCRIPTION =
-  'Stuck on the same IELTS Writing band? Get AI feedback in Uzbek and English: band scores, grammar corrections and vocabulary for Task 1 and Task 2.';
+  'Check your IELTS Writing Task 1 and Task 2 online: a band for each of the four criteria, sentence corrections and vocabulary with Uzbek meanings. One free report every 30 days.';
 
 export const PUBLIC_PAGES: PageSeo[] = [
   { path: '/', title: HOME_TITLE, description: HOME_DESCRIPTION },
@@ -58,6 +58,27 @@ export const PUBLIC_PAGES: PageSeo[] = [
     path: '/results',
     title: "Our Students' IELTS Results",
     description: 'Real IELTS certificates from WriteReady students, newest first, with personal details hidden.',
+  },
+  // The guide pages (src/lib/guidePages.ts holds their words).
+  {
+    path: '/ielts-writing-task-1-checker',
+    title: 'IELTS Writing Task 1 Checker with Band Score',
+    description: 'Check your IELTS Academic Task 1 report or General Training letter online: an estimated band for each criterion, overview and key-feature checks, and sentence corrections.',
+  },
+  {
+    path: '/ielts-writing-task-2-checker',
+    title: 'IELTS Writing Task 2 Essay Checker with Band Score',
+    description: 'Check your IELTS Task 2 essay online: an estimated band for Task Response and the other three criteria, checks for every part of the question, sentence corrections and a band 8 answer.',
+  },
+  {
+    path: '/ielts-writing-uzbekistan',
+    title: 'IELTS Writing Checker for Students in Uzbekistan',
+    description: 'An IELTS Writing checker built in Uzbekistan: band scores for Task 1 and Task 2, vocabulary with Uzbek meanings, prices in UZS and a Telegram bot.',
+  },
+  {
+    path: '/how-scoring-works',
+    title: 'How WriteReady Scores IELTS Writing',
+    description: 'How the WriteReady AI marks IELTS Writing: the public band descriptors, best-fit marking, evidence for every band, how it was tested against real IELTS results, and its limits.',
   },
   {
     path: '/privacy',

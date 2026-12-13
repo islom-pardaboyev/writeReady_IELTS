@@ -96,7 +96,7 @@ export function CommandPalette() {
         label: "Switch light / dark",
         shortcut: "toggleTheme",
         words: "theme mode appearance",
-        run: () => setTheme(resolvedTheme === "dark" ? "light" : "dark"),
+        run: () => setTheme(resolvedTheme === "dark" ? "light" : "dark", { from: "center" }),
       },
       { id: "assistant", label: "Ask AI", shortcut: "toggleAssistant", words: "assistant chat help", run: () => toggleAssistant() },
       { id: "sidebar", label: "Collapse or expand sidebar", shortcut: "toggleSidebar", words: "menu navigation", run: () => toggleSidebar() },

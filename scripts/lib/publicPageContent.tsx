@@ -13,12 +13,30 @@ import { FREE_EVERY_DAYS } from '../../api/_lib/freeReport';
 import { LEGAL, TELEGRAM_CONTACT_URL } from '../../src/lib/legal';
 import { INSTAGRAM_URL, TELEGRAM_BOT_URL, TELEGRAM_CHANNEL_URL } from '../../src/lib/links';
 import { SITE_URL } from '../../src/lib/questionData';
+import { SAMPLE_ESSAY, SAMPLE_FEEDBACK, SAMPLE_QUESTION } from '../../src/components/report/sampleReport';
+import { formatTestDate } from '../../src/lib/studentResults';
+import { guidePageFor } from '../../src/lib/guidePages';
 
 /** A blog post as the blog list shows it. */
 export interface PostLink {
   slug: string;
   title: string;
   excerpt: string;
+}
+
+/** A student result as /results shows it, without the student's name. */
+export interface ResultLine {
+  band: string;
+  skill: string;
+  test: string;
+  /** YYYY-MM-DD */
+  testDate: string;
+}
+
+/** What the build read from the database for the public pages. */
+export interface PageData {
+  posts?: PostLink[];
+  results?: ResultLine[];
 }
 
 export interface PageExtras {
@@ -149,13 +167,144 @@ function blogExtras(posts: PostLink[]): PageExtras | null {
   };
 }
 
+/** A guide page (src/lib/guidePages.ts) in words, with its questions as FAQPage data. */
+function guideExtras(path: string): PageExtras | null {
+  const page = guidePageFor(path);
+  if (!page) return null;
+  return {
+    body: (
+      <>
+        <p className={P}>{page.lead}</p>
+        {page.sections.map((s) => (
+          <section key={s.heading} lang={s.uz ? 'uz' : undefined}>
+            <h2 className={H2}>{s.heading}</h2>
+            {s.paragraphs?.map((x) => <p key={x} className={P}>{x}</p>)}
+            {s.bullets ? <ul className="mt-3 list-disc pl-5">{s.bullets.map((b) => <li key={b} className="mt-1.5">{b}</li>)}</ul> : null}
+          </section>
+        ))}
+        <h2 className={H2}>Questions</h2>
+        {page.faqs.map((f) => (
+          <div key={f.q}>
+            <h3 className="mt-5 text-base font-bold">{f.q}</h3>
+            <p className="mt-1.5 text-base leading-relaxed">{f.a}</p>
+          </div>
+        ))}
+        <p className={P}><a href={page.cta.to}>{page.cta.label}</a> · <a href="/sample-report">See a sample report</a></p>
+      </>
+    ),
+    jsonLd: [{
+      '@context': 'https://schema.org',
+      '@type': 'FAQPage',
+      mainEntity: page.faqs.map((f) => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })),
+    }],
+  };
+}
+
+const CRITERION_NAMES = {
+  taskAchievement: 'Task Response',
+  coherenceCohesion: 'Coherence and Cohesion',
+  lexicalResource: 'Lexical Resource',
+  grammaticalRangeAccuracy: 'Grammatical Range and Accuracy',
+} as const;
+
+/** The made-up essay and its whole report, as words (src/components/report/sampleReport.ts). */
+function sampleReportExtras(): PageExtras {
+  const f = SAMPLE_FEEDBACK;
+  const fixes = f.sentenceAnalysis.filter((s) => s.improved);
+  return {
+    body: (
+      <>
+        <p className={P}>
+          This essay and its bands are made up to show what a WriteReady report contains. Nothing here comes from a real student. Your own
+          report has the same parts, written about your essay.
+        </p>
+        <h2 className={H2}>The question (IELTS Writing Task 2)</h2>
+        <p className={P}>{SAMPLE_QUESTION}</p>
+        <h2 className={H2}>The essay ({f.wordCount} words)</h2>
+        {SAMPLE_ESSAY.split('\n\n').map((para, i) => <p key={i} className={P}>{para}</p>)}
+
+        <h2 className={H2}>Band scores: overall {f.scores.overall.toFixed(1)}</h2>
+        <ul className="mt-3 list-disc pl-5">
+          {(Object.keys(CRITERION_NAMES) as (keyof typeof CRITERION_NAMES)[]).map((k) => (
+            <li key={k} className="mt-1.5">
+              {CRITERION_NAMES[k]}: Band {f.scores[k].toFixed(1)}. Done well: {f.feedback[k].strengths.join(' ')} Next: {f.feedback[k].issues.join(' ')}
+            </li>
+          ))}
+        </ul>
+        {f.bandGapAnalysis ? <p className={P}>What stands between this essay and the next band: {f.bandGapAnalysis}</p> : null}
+
+        <h2 className={H2}>Fix these first</h2>
+        <ol className="mt-3 list-decimal pl-5">{f.priorityFixes.map((x) => <li key={x} className="mt-1.5">{x}</li>)}</ol>
+
+        <h2 className={H2}>Sentence by sentence</h2>
+        <p className={P}>Every sentence gets a note. These are the ones with a better version:</p>
+        <ul className="mt-3 list-disc pl-5">
+          {fixes.map((s) => (
+            <li key={s.sentence} className="mt-3">
+              Wrote: “{s.sentence}” Better: “{s.improved}” Why: {s.feedback}
+            </li>
+          ))}
+        </ul>
+
+        <h2 className={H2}>Grammar points</h2>
+        <ul className="mt-3 list-disc pl-5">
+          {f.grammar.map((g) => <li key={g.point} className="mt-1.5">{g.point}: {g.explanation} Correct: “{g.example}”</li>)}
+        </ul>
+
+        <h2 className={H2}>Vocabulary, with Uzbek meanings</h2>
+        <ul className="mt-3 list-disc pl-5">
+          {f.vocabulary.map((v) => <li key={v.word} className="mt-1.5">{v.word} (<span lang="uz">{v.uzbek}</span>): {v.english}</li>)}
+          {f.topicCollocations.map((c) => <li key={c.collocation} className="mt-1.5">{c.collocation} (<span lang="uz">{c.uzbek}</span>): {c.english}. {c.example}</li>)}
+        </ul>
+
+        <h2 className={H2}>A band 8 answer to the same question</h2>
+        {f.sampleResponse.split('\n\n').map((para, i) => <p key={i} className={P}>{para}</p>)}
+
+        <p className={P}><a href="/writing/quick">Write your own essay and get a report like this</a>. One full report every {FREE_EVERY_DAYS} days is free.</p>
+      </>
+    ),
+    jsonLd: [],
+  };
+}
+
+const halfBand = (b: string) => Number.parseFloat(b);
+
+/** Every result the admin has switched on, without names: the page keeps personal details out. */
+function resultsExtras(results: ResultLine[]): PageExtras | null {
+  if (!results.length) return null;
+  const sevenPlus = results.filter((r) => halfBand(r.band) >= 7).length;
+  return {
+    body: (
+      <>
+        <p className={P}>
+          {results.length} IELTS result{results.length === 1 ? '' : 's'} from students who practised with WriteReady
+          {sevenPlus ? `, ${sevenPlus} of them Band 7 or higher` : ''}. Each one is a real test report form; the page shows the certificate
+          with the student’s personal details hidden.
+        </p>
+        <ul className="mt-3 list-disc pl-5">
+          {results.map((r, i) => (
+            <li key={i} className="mt-1.5">
+              {r.skill} Band {r.band}, {r.test}{r.testDate ? `, ${formatTestDate(r.testDate)}` : ''}
+            </li>
+          ))}
+        </ul>
+      </>
+    ),
+    jsonLd: [],
+  };
+}
+
 /** Extra words and structured data for a public page, or null when its title and description say enough. */
-export function pageExtras(path: string, posts: PostLink[] = []): PageExtras | null {
+export function pageExtras(path: string, data: PageData = {}): PageExtras | null {
+  const guide = guideExtras(path);
+  if (guide) return guide;
   switch (path) {
     case '/faq': return faqExtras();
     case '/pricing': return pricingExtras();
     case '/band-calculator': return bandCalculatorExtras();
-    case '/blog': return blogExtras(posts);
+    case '/blog': return blogExtras(data.posts ?? []);
+    case '/sample-report': return sampleReportExtras();
+    case '/results': return resultsExtras(data.results ?? []);
     default: return null;
   }
 }
@@ -213,6 +362,10 @@ export function homeSummary(): ReactNode {
 
       <h2 className={H2}>More</h2>
       <ul className="mt-3 list-disc pl-5">
+        <li><a href="/ielts-writing-task-2-checker">IELTS Writing Task 2 essay checker</a></li>
+        <li><a href="/ielts-writing-task-1-checker">IELTS Writing Task 1 checker</a></li>
+        <li><a href="/ielts-writing-uzbekistan">IELTS Writing practice for students in Uzbekistan</a></li>
+        <li><a href="/how-scoring-works">How the band score is worked out</a></li>
         <li><a href="/questions">Band 7+ IELTS Writing sample answers</a></li>
         <li><a href="/sample-report">A sample feedback report</a></li>
         <li><a href="/band-calculator">IELTS band score calculator</a></li>

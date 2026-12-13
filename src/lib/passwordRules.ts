@@ -8,8 +8,11 @@
  * people away at sign-up (owner's call, 2026-12-05). The server keeps its own
  * floor of 6 to 128 characters (api/_lib/emailCode.ts).
  */
+/** Keep in step with the pattern below. */
+export const PASSWORD_MIN_LENGTH = 8;
+
 export const PASSWORD_RULES = [
-  { id: 'length', label: '8 or more characters', pattern: /^.{8,}$/s },
+  { id: 'length', label: `${PASSWORD_MIN_LENGTH} or more characters`, pattern: /^.{8,}$/s },
 ] as const;
 
 type PasswordRule = (typeof PASSWORD_RULES)[number];

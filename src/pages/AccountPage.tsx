@@ -13,6 +13,7 @@ import { PreferencesCard } from '../components/account/PreferencesCard';
 import { ProfileAvatar } from '../components/profile/parts';
 import { forgetLatestReports } from '../lib/latestReports';
 import { PHOTO_UPLOAD_ID, PhotoSection } from '../components/profile/PhotoEditor';
+import { TelegramCard } from '../components/profile/TelegramCard';
 import { PLAN_INFO, isPaidPlan } from '../lib/plans';
 import { FREE_EVERY_DAYS, freeReportBackOn, hasFreeReport } from '../lib/freeAllowance';
 import { joinedDate, profileName } from '../lib/profileInfo';
@@ -248,7 +249,7 @@ export function AccountPage() {
             </button>
           </header>
 
-          <section aria-label="Your plan and AI analyses" className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,240px),1fr))] gap-[14px]">
+          <section aria-label="Your plan and reports" className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,240px),1fr))] gap-[14px]">
             <div className="flex flex-col rounded-[14px] border border-ds-border bg-ds-surface p-[18px]">
               <h2 className="m-0 text-[13px] font-semibold text-ds-subtle">Plan</h2>
               <p className="m-0 mt-[4px] text-[20px] font-extrabold">{planTitle}</p>
@@ -271,7 +272,7 @@ export function AccountPage() {
             </div>
 
             <div className="flex flex-col rounded-[14px] border border-ds-border bg-ds-surface p-[18px]">
-              <h2 className="m-0 text-[13px] font-semibold text-ds-subtle">{isPro || isForever ? 'AI analyses this month' : 'Free report'}</h2>
+              <h2 className="m-0 text-[13px] font-semibold text-ds-subtle">{isPro || isForever ? 'Reports this month' : 'Free report'}</h2>
               {(isPro || isForever) && usageLimit > 0 ? (
                 <>
                   <p className="m-0 mt-[4px]">
@@ -281,7 +282,7 @@ export function AccountPage() {
                   <div
                     className="mb-[6px] mt-[10px] h-[6px] overflow-hidden rounded-full bg-ds-track"
                     role="meter"
-                    aria-label="AI analyses used this month"
+                    aria-label="Reports used this month"
                     aria-valuemin={0}
                     aria-valuemax={usageLimit}
                     aria-valuenow={usedCount}
@@ -304,6 +305,13 @@ export function AccountPage() {
               )}
             </div>
 
+            <div className="flex flex-col rounded-[14px] border border-ds-border bg-ds-surface p-[18px]">
+              <h2 className="m-0 text-[13px] font-semibold text-ds-subtle">Balance</h2>
+              <p className="m-0 mt-[4px] font-mono text-[20px] font-semibold tabular-nums">{whole.format(profile.balanceUZS ?? 0)} UZS</p>
+              <p className="m-0 mt-[2px] text-[13px] text-ds-subtle">
+                For Human Check · <Link to="/pricing" className="text-ds-primary-text">Top up</Link>
+              </p>
+            </div>
           </section>
 
           <div className="flex flex-wrap items-start gap-[20px]">
@@ -363,6 +371,15 @@ export function AccountPage() {
                       </div>
                     </form>
                   </section>
+                  <TelegramCard
+                    user={user}
+                    confirm={confirm}
+                    onDisconnected={async () => {
+                      forgetLatestReports();
+                      await logOut();
+                      navigate('/auth?next=%2Faccount');
+                    }}
+                  />
                   <VerifiedCards className="rounded-[16px]" />
                 </>
               )}
@@ -390,12 +407,13 @@ export function AccountPage() {
                           autoComplete="new-password"
                           aria-describedby="new-password-rules"
                         />
+                        {/* Right under the field it measures: its bar fills as they type. */}
+                        <PasswordRequirements id="new-password-rules" password={newPassword} showUnmet={showUnmetRules} />
                       </div>
                       <div>
                         <Label htmlFor="confirmPassword" className="text-[13px] font-semibold">Repeat password</Label>
                         <PasswordInput id="confirmPassword" name="confirmPassword" className="mt-[6px]" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} autoComplete="new-password" />
                       </div>
-                      <PasswordRequirements id="new-password-rules" password={newPassword} showUnmet={showUnmetRules} />
                       <div aria-live="polite">
                         {passwordError && <p className="m-0 text-[13px] text-ds-danger-text">{passwordError}</p>}
                         {passwordSuccess && <p className="m-0 text-[13px] text-ds-success-text">Password updated.</p>}

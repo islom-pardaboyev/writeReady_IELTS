@@ -3,8 +3,9 @@ import type { JoinChannel } from '@/components/miniapp/api';
 import Logo from '/logo.svg';
 
 /**
- * "Join the channel to start": the whole Mini App until the student is in the
- * channel (handoff "design_handoff_channel_gate"). There is no way past it.
+ * "Join the channel to start" (handoff "design_handoff_channel_gate"). Home
+ * shows behind it until the student is in the channel, and every tap there
+ * brings this screen back, so there is still no way past it.
  * The checking itself is TelegramAppPage's; the rule is the server's
  * (api/_lib/channelGate.ts).
  */
@@ -25,6 +26,7 @@ export function ChannelGate({
   notice,
   onJoin,
   onCheck,
+  onClose,
 }: {
   channels: JoinChannel[];
   checking: boolean;
@@ -33,6 +35,8 @@ export function ChannelGate({
   notice: GateNotice;
   onJoin: (url: string) => void;
   onCheck: () => void;
+  /** Back to Home, which shows behind until they join. */
+  onClose?: () => void;
 }) {
   return (
     <div data-miniapp className="min-h-dvh">
@@ -95,6 +99,11 @@ export function ChannelGate({
             {checking ? 'Checking…' : tried ? 'Check again' : "I've joined"}
           </button>
           <p className="mt-0.5 text-center text-[13px] text-[var(--ma-muted)]">You can mute the channel any time.</p>
+          {onClose && (
+            <button type="button" onClick={onClose} className="mx-auto h-10 px-4 text-[14px] font-semibold text-[var(--ma-muted)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ma-btn)]">
+              Back to home
+            </button>
+          )}
         </div>
       </main>
     </div>

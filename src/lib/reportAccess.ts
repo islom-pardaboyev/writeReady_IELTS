@@ -2,10 +2,9 @@ import { effectivePlan } from "./plans";
 import { hasFreeReport } from "./freeAllowance";
 import type { UserProfile } from "@/types";
 
-// Shared by Mock, Quick, and Relax modes: an active paid plan, an
-// admin-granted bonus analysis, or an unused free report grants access
-// to AI feedback. Practice mode takes a paid plan or a bonus report (no free
-// path) and keeps its own local check.
+// Shared by Quick and Relax: an active paid plan, an admin-granted bonus
+// report, or an unused free report grants access to AI feedback. Mock exam
+// and Practice mark two tasks and have their own rule (src/lib/modeAccess.ts).
 //
 // A learning-center student holds their center's plan and their center's
 // contract end date, so effectivePlan() covers them: full access while the

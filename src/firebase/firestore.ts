@@ -65,6 +65,7 @@ export async function getUserProfile(uid: string): Promise<UserProfile | null> {
     centerId,
     centerName: typeof d.centerName === 'string' ? d.centerName : undefined,
     studentLogin: typeof d.studentLogin === 'string' ? d.studentLogin : undefined,
+    balanceUZS: typeof d.balanceUZS === 'number' ? d.balanceUZS : 0,
     photoVersion: typeof d.photoVersion === 'number' ? d.photoVersion : undefined,
     promoDiscount: readDiscount(d.promoDiscount) ?? undefined,
     goal: readGoal(d.goal),
@@ -115,7 +116,7 @@ export async function createUserProfile(uid: string, email: string): Promise<voi
 // its own isolated Firebase app/auth session, see adminConfig.ts) can pass its
 // own `adminDb` instead of the main site's `db`.
 export async function deleteUserAccount(uid: string, dbInstance: Firestore = db): Promise<void> {
-  const uidFilteredCollections = ['feedback_reports', 'saved_reports', 'report_archive', 'score_verifications', 'submissions'];
+  const uidFilteredCollections = ['feedback_reports', 'saved_reports', 'report_archive', 'score_verifications', 'submissions', 'humanReviews'];
   for (const col of uidFilteredCollections) {
     const snap = await getDocs(query(collection(dbInstance, col), where('uid', '==', uid)));
     await Promise.all(snap.docs.map((d) => deleteDoc(d.ref)));

@@ -1,5 +1,7 @@
 import { Link } from 'react-router';
-import { Coffee, PenLine, Timer, Zap } from 'lucide-react';
+import { Coffee, Lock, PenLine, Timer, Zap } from 'lucide-react';
+import { useAuth } from '@/hooks/useAuth';
+import { modeLock } from '@/lib/modeAccess';
 import { announceOpening } from '../layout/OpeningToast';
 import { compactShortcut, useShortcutBindings, useShortcutHints, type ShortcutId } from '../../lib/shortcuts';
 import { DS_H3, Kbd } from './ds';
@@ -8,15 +10,16 @@ import { DS_H3, Kbd } from './ds';
 // border to the mode colour.
 
 const MODES: { id: string; shortcut: ShortcutId; Icon: typeof Timer; tile: string; hover: string; title: string; desc: string }[] = [
-  { id: 'mock', shortcut: 'openMock', Icon: Timer, tile: 'bg-[#4B3CF0] text-white', hover: 'hover:border-ds-primary hover:shadow-[0_4px_14px_rgba(75,60,240,0.08)]', title: 'Mock exam', desc: '60 min · both tasks' },
-  { id: 'practice', shortcut: 'openPractice', Icon: PenLine, tile: 'bg-ds-mode-practice-bg text-ds-mode-practice-fg', hover: 'hover:border-ds-success hover:shadow-[0_4px_14px_rgba(14,159,110,0.08)]', title: 'Practice', desc: 'Plan first · no clock' },
-  { id: 'quick', shortcut: 'openQuick', Icon: Zap, tile: 'bg-ds-mode-quick-bg text-ds-mode-quick-fg', hover: 'hover:border-ds-warning-icon hover:shadow-[0_4px_14px_rgba(224,161,0,0.1)]', title: 'Quick write', desc: 'One task · optional timer' },
-  { id: 'relax', shortcut: 'openRelax', Icon: Coffee, tile: 'bg-ds-mode-relax-bg text-ds-mode-relax-fg', hover: 'hover:border-ds-relax hover:shadow-[0_4px_14px_rgba(124,92,230,0.08)]', title: 'Relax', desc: 'Your own question · no limit' },
+  { id: 'mock', shortcut: 'openMock', Icon: Timer, tile: 'bg-[#4B3CF0] text-white', hover: 'hover:border-ds-primary hover:shadow-[0_4px_14px_rgba(75,60,240,0.08)]', title: 'Mock exam', desc: 'Both tasks · 60 min, like test day' },
+  { id: 'practice', shortcut: 'openPractice', Icon: PenLine, tile: 'bg-ds-mode-practice-bg text-ds-mode-practice-fg', hover: 'hover:border-ds-success hover:shadow-[0_4px_14px_rgba(14,159,110,0.08)]', title: 'Practice', desc: 'Both tasks · plan first, no clock' },
+  { id: 'quick', shortcut: 'openQuick', Icon: Zap, tile: 'bg-ds-mode-quick-bg text-ds-mode-quick-fg', hover: 'hover:border-ds-warning-icon hover:shadow-[0_4px_14px_rgba(224,161,0,0.1)]', title: 'Quick write', desc: 'One task · timer if you want it' },
+  { id: 'relax', shortcut: 'openRelax', Icon: Coffee, tile: 'bg-ds-mode-relax-bg text-ds-mode-relax-fg', hover: 'hover:border-ds-relax hover:shadow-[0_4px_14px_rgba(124,92,230,0.08)]', title: 'Relax', desc: 'Your own question · no clock' },
 ];
 
 export function ModeCards() {
   const bindings = useShortcutBindings();
   const showHints = useShortcutHints();
+  const { profile } = useAuth();
 
   return (
     <section data-tour="modes" aria-labelledby="modes-title" className="flex flex-col gap-[12px]">
@@ -40,7 +43,17 @@ export function ModeCards() {
                 <m.Icon className="size-[22px]" strokeWidth={2} />
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block text-[15px] font-bold text-ds-ink">{m.title}</span>
+                <span className="flex flex-wrap items-center gap-x-[8px] gap-y-[2px] text-[15px] font-bold text-ds-ink">
+                  {m.title}
+                  {m.id === 'quick' && (
+                    <span className="rounded-full bg-ds-lime px-[7px] py-[1px] text-[11px] font-extrabold text-[#14142B]">Start here</span>
+                  )}
+                  {(m.id === 'mock' || m.id === 'practice') && profile && modeLock(m.id, profile) === 'plan' && (
+                    <span className="inline-flex items-center gap-[3px] rounded-full bg-ds-chip px-[7px] py-[1px] text-[11px] font-semibold text-ds-subtle">
+                      <Lock className="size-[10px]" aria-hidden="true" />Paid plans
+                    </span>
+                  )}
+                </span>
                 <span className="mt-[2px] block text-[13px] text-ds-subtle">{m.desc}</span>
               </span>
               {key && showHints && (

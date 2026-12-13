@@ -6,7 +6,7 @@ export type Tab = 'home' | 'write' | 'words' | 'mistakes' | 'profile';
 const TABS: { id: Tab; label: string; Icon: LucideIcon }[] = [
   { id: 'home', label: 'Home', Icon: House },
   { id: 'write', label: 'Write', Icon: PenLine },
-  { id: 'words', label: 'Words', Icon: ALargeSmall },
+  { id: 'words', label: 'Vocabulary', Icon: ALargeSmall },
   { id: 'mistakes', label: 'Mistakes', Icon: RotateCcw },
   { id: 'profile', label: 'Profile', Icon: CircleUser },
 ];

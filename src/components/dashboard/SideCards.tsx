@@ -1,6 +1,7 @@
 import { Flame, School } from 'lucide-react';
 import type { DashboardStats } from '../../lib/dashboardStats';
 import { dayMonth, DS_CARD, DS_H3, DsSkeleton } from './ds';
+import { SkeletonSwap } from '../ui/SkeletonSwap';
 
 // The side column of the dashboard: activity, teacher reviews and, for a
 // learning-center student, their center.
@@ -16,7 +17,9 @@ function cellTone(n: number): string {
 function Stat({ value, label, loading }: { value: number; label: string; loading: boolean }) {
   return (
     <div className="rounded-[10px] bg-ds-panel px-[12px] py-[10px]">
-      {loading ? <DsSkeleton className="h-[26px] w-[28px]" /> : <div className="font-mono text-[20px] font-semibold tabular-nums text-ds-ink">{value}</div>}
+      <SkeletonSwap loading={loading} skeleton={<DsSkeleton className="h-[26px] w-[28px]" />}>
+        <div className="font-mono text-[20px] font-semibold tabular-nums text-ds-ink">{value}</div>
+      </SkeletonSwap>
       <div className="text-[12px] text-ds-subtle">{label}</div>
     </div>
   );
@@ -111,7 +114,7 @@ export function CenterCard({
         <div className={`h-full rounded-full ${pct >= 85 ? 'bg-ds-danger' : 'bg-ds-primary'}`} style={{ width: `${pct}%` }} />
       </div>
       <p className="m-0 text-[12px] leading-[1.5] text-ds-faint">
-        {ended ? "Your center's plan has ended. You're on the free plan until it renews." : `${planName} plan · ${Math.max(0, limit - used)} analyses left this month`}
+        {ended ? "Your center's plan has ended. You're on the free plan until it renews." : `${planName} plan · ${Math.max(0, limit - used)} reports left this month`}
         {expiresAt && ` · ${ended ? 'ended' : 'access until'} ${new Date(expiresAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}`}
       </p>
     </section>

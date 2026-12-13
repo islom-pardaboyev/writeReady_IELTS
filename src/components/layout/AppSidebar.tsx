@@ -18,7 +18,6 @@ import {
   LifeBuoy,
   Settings,
   Flame,
-  MoreVertical,
   Sun,
   Moon,
   Send,
@@ -41,6 +40,8 @@ import { IS_MAC, TOGGLE_SIDEBAR_EVENT, compactShortcut, openCommandPalette, useS
 import { announceOpening } from "./OpeningToast";
 import { syncLatestReport, useLatestReport } from "@/lib/latestReports";
 import { useTheme } from "@/hooks/useTheme";
+import { centerOf } from "@/contexts/themeContextDef";
+import { NotificationBell } from "@/components/ui/NotificationBell";
 import { getActivityDays } from "@/firebase/firestore";
 import { readProgressCache } from "@/lib/progressCache";
 import { dashboardStats } from "@/lib/dashboardStats";
@@ -378,7 +379,7 @@ export function AppSidebar() {
                 {paid ? (
                   <>
                     <div className="flex items-baseline justify-between gap-2 text-[13px]">
-                      <span className="whitespace-nowrap text-ds-muted"><span className="font-mono font-bold text-ds-ink">{left.toLocaleString()}</span> analyses left</span>
+                      <span className="whitespace-nowrap text-ds-muted"><span className="font-mono font-bold text-ds-ink">{left.toLocaleString()}</span> reports left</span>
                       {usage?.renewsAt && <span className="truncate text-[12px] text-ds-subtle">refills {renewDay.format(usage.renewsAt)}</span>}
                     </div>
                     <div aria-hidden="true" className="mt-[7px] h-[5px] overflow-hidden rounded-full bg-ds-plan-track">
@@ -387,11 +388,11 @@ export function AppSidebar() {
                   </>
                 ) : (
                   <div className="flex items-baseline justify-between gap-2 text-[13px]">
-                    <span className={cn("font-semibold", freeLeft ? "text-ds-success-text" : "text-ds-muted")}>{freeLeft ? "Free analysis available" : "Free analysis used"}</span>
+                    <span className={cn("font-semibold", freeLeft ? "text-ds-success-text" : "text-ds-muted")}>{freeLeft ? "Free report available" : "Free report used"}</span>
                     <span className="truncate text-[12px] text-ds-subtle">1 every {FREE_EVERY_DAYS} days</span>
                   </div>
                 )}
-                {bonus > 0 && <div className="mt-[6px] text-[12px] font-semibold text-ds-warning-text-2">+{bonus} bonus {bonus === 1 ? "analysis" : "analyses"}</div>}
+                {bonus > 0 && <div className="mt-[6px] text-[12px] font-semibold text-ds-warning-text-2">+{bonus} bonus {bonus === 1 ? "report" : "reports"}</div>}
               </Link>
             )}
 
@@ -420,7 +421,7 @@ export function AppSidebar() {
             <div className={cn("flex items-center", collapsed ? "flex-col gap-[4px]" : "justify-between gap-[4px]")}>
               <button
                 type="button"
-                onClick={() => setTheme(dark ? "light" : "dark")}
+                onClick={(e) => setTheme(dark ? "light" : "dark", { from: centerOf(e.currentTarget) })}
                 title={dark ? "Switch to light mode" : "Switch to dark mode"}
                 aria-label={dark ? "Switch to light mode" : "Switch to dark mode"}
                 className={cn(
@@ -449,30 +450,30 @@ export function AppSidebar() {
               </button>
             </div>
 
-            {/* The student */}
-            <Link
-              to="/account"
-              onClick={handleNavClick}
-              title={collapsed ? name : undefined}
-              className={cn("flex items-center gap-[10px] rounded-[10px] text-ds-ink no-underline hover:no-underline focus-ring-ds", collapsed && "flex-col")}
-            >
-              {avatarUrl ? (
-                <img src={avatarUrl} alt="" width={36} height={36} className="size-[36px] shrink-0 rounded-full object-cover" />
-              ) : (
-                <span aria-hidden="true" className="grid size-[36px] shrink-0 place-items-center rounded-full bg-ds-primary-soft text-[13px] font-bold text-ds-primary-text">
-                  {initials(name)}
-                </span>
-              )}
-              {!collapsed && (
-                <>
+            {/* The student, and their notifications */}
+            <div className={cn("flex items-center gap-[6px]", collapsed && "flex-col")}>
+              <Link
+                to="/account"
+                onClick={handleNavClick}
+                title={collapsed ? name : undefined}
+                className={cn("flex min-w-0 items-center gap-[10px] rounded-[10px] text-ds-ink no-underline hover:no-underline focus-ring-ds", collapsed ? "flex-col" : "flex-1")}
+              >
+                {avatarUrl ? (
+                  <img src={avatarUrl} alt="" width={36} height={36} className="size-[36px] shrink-0 rounded-full object-cover" />
+                ) : (
+                  <span aria-hidden="true" className="grid size-[36px] shrink-0 place-items-center rounded-full bg-ds-primary-soft text-[13px] font-bold text-ds-primary-text">
+                    {initials(name)}
+                  </span>
+                )}
+                {!collapsed && (
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-[14px] font-bold text-ds-ink">{name}</div>
                     <div className="truncate text-[12px] text-ds-subtle">{PLAN_INFO[plan].label} plan</div>
                   </div>
-                  <MoreVertical size={16} aria-hidden="true" className="shrink-0 text-ds-subtle" />
-                </>
-              )}
-            </Link>
+                )}
+              </Link>
+              <NotificationBell variant="sidebar" side={isMobile ? "top" : "right"} align="end" />
+            </div>
           </>
         )}
       </div>

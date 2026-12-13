@@ -1,3 +1,5 @@
+import type { UserProfile } from "@/types";
+import { reportsLeft } from "@/lib/modeAccess";
 import { Sparkles } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { PLAN_INFO } from "@/lib/plans";
@@ -10,9 +12,10 @@ import { formatUZS } from "@/lib/money";
  * same rule as hasAccess() (src/lib/reportAccess.ts): a paid plan's monthly
  * reports, then admin-granted bonus reports, then the free one.
  */
-export function ReportAllowance() {
+export function ReportAllowance({ tasks = 1 }: { tasks?: 1 | 2 }) {
   const { profile } = useAuth();
   if (!profile) return null;
+  if (tasks === 2) return <TwoReports profile={profile} />;
 
   const bonus = profile.bonusAnalyses ?? 0;
   const paid = profile.plan !== "free";
@@ -35,6 +38,22 @@ export function ReportAllowance() {
       : `Your free report is used, and the next one is ready on ${freeReportBackOn(profile.freeUsage)}. Plans start at ${formatUZS(PLAN_INFO.basic.monthlyPriceUZS)} a month, and your essay stays saved.`;
   }
 
+  return <Note text={text} empty={empty} />;
+}
+
+/**
+ * Mock exam and Practice with both tasks written: one report per task, so two
+ * (src/lib/modeAccess.ts). The report page marks both one after the other.
+ */
+function TwoReports({ profile }: { profile: UserProfile }) {
+  const left = reportsLeft(profile);
+  if (profile.plan === "forever") return <Note text="Marks both tasks, so it uses 2 reports from your Lifetime plan." />;
+  if (left >= 2) return <Note text={`Marks both tasks, so it uses 2 reports. You will have ${left - 2} left.`} />;
+  if (left === 1) return <Note empty text="You have 1 report left, so only Task 2 can be marked now. Your essay stays saved." />;
+  return <Note empty text="You have no reports left. Your essay stays saved while you look at plans." />;
+}
+
+function Note({ text, empty = false }: { text: string; empty?: boolean }) {
   return (
     <p
       className={`mt-4 mb-0 flex items-start justify-center gap-1.5 rounded-lg px-3 py-2 text-center text-xs leading-5 ${

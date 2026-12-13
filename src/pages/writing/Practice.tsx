@@ -39,9 +39,13 @@ import { PromptSource } from "@/components/writing/PromptSource";
 import { ModalCard, ModalTitle, ModalDescription } from "@/components/ui/ModalCard";
 import { ScoreTestDialog, type ScoreTestTask } from "@/components/writing/ScoreTestDialog";
 import { useScoreTest } from "@/lib/scoreTest";
+import { useHumanCheck } from "@/hooks/useHumanCheck";
+import { HumanCheckDialogs } from "@/components/writing/HumanCheckDialogs";
+import { HumanCheckButton } from "@/components/writing/HumanCheckButton";
 import { answerTextStyle, useWritingSettings } from "@/lib/writingSettings";
 import { QuestionPicker, isNewQuestion } from "@/lib/questionPool";
 import { NewQuestionLabel } from "@/components/writing/NewQuestionLabel";
+import { RepeatedNote } from "@/components/writing/RepeatedNote";
 import { useTask1ChartState } from "@/lib/task1Chart";
 import { allowFeedbackStart } from "@/lib/feedbackIntent";
 import { useWritingTrace } from "@/lib/writingTrace";
@@ -51,18 +55,21 @@ import { emptyPlans, hasPlan, readPlans, type Plans } from "@/lib/planNotes";
 import { examUi } from "@/components/writing/exam/examStyles";
 import { ExamSplitHandle } from "@/components/writing/exam/ExamSplitHandle";
 import { startRealTicker } from "@/lib/realTicker";
+import { WordCount } from "@/components/writing/exam/WordCount";
 
 interface Task1 {
   id: string;
   report: string;
   createdAt?: number;
   activatedAt?: number;
+  appearedAt?: number;
 }
 interface Task2 {
   id: string;
   report: string;
   createdAt?: number;
   activatedAt?: number;
+  appearedAt?: number;
 }
 
 function hasAccess(data: Record<string, unknown>): boolean {
@@ -114,6 +121,7 @@ function Practice() {
   const { isFullscreen, toggle: toggleFullscreen } = useFullscreen();
   // Admin -> Settings -> Score test: a scores-only check for the chosen account.
   const scoreTest = useScoreTest();
+  const humanCheck = useHumanCheck("practice");
   const [scoreTestOpen, setScoreTestOpen] = useState(false);
   const scoreTestTasks: ScoreTestTask[] = [
     ...(task1 && userText1.trim() ? [{ taskType: "Task 1" as const, question: task1.report, essay: userText1, chart: task1 }] : []),
@@ -280,6 +288,14 @@ function Practice() {
   };
 
 
+  const handleHumanCheck = () => {
+    setShowFeedbackModal(false);
+    humanCheck.requestHumanCheck({
+      task1: task1 && userText1.trim() ? { questionText: task1.report, essayText: userText1, imagePromptId: task1.id } : undefined,
+      task2: task2 && userText2.trim() ? { questionText: task2.report, essayText: userText2 } : undefined,
+    });
+  };
+
   if (loading) {
     return (
       <div className="flex items-center justify-center min-h-screen bg-slate-50 dark:bg-neutral-950">
@@ -329,6 +345,7 @@ function Practice() {
       {/* ── Part instructions ── */}
       <div className={examUi.partNote}>
         <p className="font-bold">Part {activeTask}{isNewQuestion(activeTask === 1 ? task1 : task2) && <NewQuestionLabel />}</p>
+        <RepeatedNote writtenAt={activeTask === 1 ? task1BagRef.current.returnedFrom(task1) : task2BagRef.current.returnedFrom(task2)} />
         <p className="mt-1">You should spend about {TARGET_MINUTES[activeTask]} minutes on this task. Write at least {minWords} words.</p>
       </div>
 
@@ -407,7 +424,7 @@ function Practice() {
             <span className="text-slate-600 dark:text-neutral-400">
               {draft.savedAt === false ? <DraftSavedStatus pending={draft.pending} savedAt={draft.savedAt} /> : null}
             </span>
-            <span data-tour="words">Words: {wordCount}</span>
+            <WordCount count={wordCount} min={minWords} />
           </div>
 
           {/* Previous / next part */}
@@ -509,8 +526,8 @@ function Practice() {
                 {emptyTask ? (
                   <>
                     You left <strong className="text-slate-700 dark:text-neutral-200">Task {emptyTask}</strong> empty,
-                    so the report can only mark Task {writtenTask}. It costs one report either way, and there is no
-                    timer here.
+                    so the report can only mark Task {writtenTask}, with 1 report. Write Task {emptyTask} too and both
+                    are marked, with 2 reports. There is no timer here.
                   </>
                 ) : (
                   <>
@@ -520,7 +537,7 @@ function Practice() {
                 )}
               </ModalDescription>
               <PdfAgainButton busy={savingAgain} onClick={savePdfAgain} />
-              <ReportAllowance />
+              <ReportAllowance tasks={userText1.trim() && userText2.trim() ? 2 : 1} />
               <div className="flex flex-col gap-2.5 mt-6">
                 {emptyTask && (
                   <Button
@@ -555,6 +572,7 @@ function Practice() {
                     Scores only (test)
                   </Button>
                 )}
+                <HumanCheckButton onClick={handleHumanCheck} />
                 <Button
                   variant="secondary"
                   onClick={() => setShowFeedbackModal(false)}
@@ -568,6 +586,7 @@ function Practice() {
           </div>
         </ModalCard>
 
+      <HumanCheckDialogs humanCheck={humanCheck} />
       <ScoreTestDialog open={scoreTestOpen} onClose={() => setScoreTestOpen(false)} tasks={scoreTestTasks} />
 
       <DraftRestoredNotice savedAt={draft.restoredAt} onStartOver={startOver} onDismiss={draft.dismiss} />

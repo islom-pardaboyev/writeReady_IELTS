@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import { PLAN_INFO } from "@/lib/plans";
 import { LEGAL, TELEGRAM_CONTACT_URL } from "@/lib/legal";
 import { FREE_EVERY_DAYS } from "@/lib/freeAllowance";
+import { CALIBRATION } from "@/lib/calibration";
 
 /**
  * Every question the site answers, in one place, so the short list on the home
@@ -47,21 +48,41 @@ export const GROUPS: Group[] = [
         q: "Why use this instead of asking ChatGPT?",
         home: true,
         plain:
-          "You write on a screen set up like the computer-based test, with a timer and a word count, using real exam questions. Your essay is marked against the official IELTS band descriptors, and every report has the same parts: a note on each sentence, better words with Uzbek meanings, grammar fixes and a band 8 to 9 answer. We tested the scoring on 18 essays with known bands, and 17 landed within half a band. Your reports are saved, so after your next essay you can put the two side by side and see whether you improved. One full report every 30 days is free.",
+          `ChatGPT will give you a band, but you can't tell how close it is. We tested ours on ${CALIBRATION.essays} essays that already had real IELTS bands: ${CALIBRATION.exact} got exactly the same band, and ${CALIBRATION.withinHalf} were within half a band. Without writing a prompt you also get: an exam-style screen with a timer, a word count and exam questions; a full report with the four IELTS criteria, a note on each sentence, grammar and spelling fixes and better words with Uzbek meanings; a real IELTS teacher to mark the same essay when you want one (Human Check, paid separately); a band 8 to 9 answer to the same question and your own essay with the fixes applied; a short quiz built from your report, and your own sentences to practise again in our Telegram app; and your progress from one essay to the next. One full report every ${FREE_EVERY_DAYS} days is free.`,
         a: (
           <>
             <p>
-              You write on a screen set up like the computer-based test, with a timer and a word count, using real exam
-              questions.
+              ChatGPT will give you a band, but you can&apos;t tell how close it is. We tested ours on {CALIBRATION.essays} essays that
+              already had real IELTS bands: <strong>{CALIBRATION.exact} got exactly the same band, and {CALIBRATION.withinHalf} were within half a band.</strong>
             </p>
+            <p>Without writing a prompt, you also get:</p>
+            <ul>
+              <li>
+                <strong>An exam-style screen</strong> with a timer, a word count and exam questions.
+              </li>
+              <li>
+                <strong>A full report</strong>: the four IELTS criteria, a note on each sentence, grammar and spelling
+                fixes and better words with Uzbek meanings.
+              </li>
+              <li>
+                <strong>A real teacher</strong> when you want one: Human Check sends the same essay to an IELTS teacher
+                (paid separately).
+              </li>
+              <li>
+                <strong>Something to compare with</strong>: a band 8 to 9 answer to the same question, and your own essay
+                with the fixes applied.
+              </li>
+              <li>
+                <strong>Practice from your mistakes</strong>: a short quiz built from your report, and your own sentences
+                again in our Telegram app.
+              </li>
+              <li>
+                <strong>Your progress</strong>: see how your band moves from one essay to the next.
+              </li>
+            </ul>
             <p>
-              Your essay is marked against the official IELTS band descriptors, and every report has the same parts: a
-              note on each sentence, better words with Uzbek meanings, grammar fixes and a band 8 to 9 answer. We tested
-              the scoring on 18 essays with known bands, and 17 landed within half a band.
-            </p>
-            <p>
-              Your reports are saved, so after your next essay you can put the two side by side and see whether you
-              improved. One full report every 30 days is free.
+              One full report every {FREE_EVERY_DAYS} days is free.{" "}
+              <Link to="/sample-report">See a sample report</Link>.
             </p>
           </>
         ),
@@ -81,13 +102,14 @@ export const GROUPS: Group[] = [
       {
         q: "Do I need to pay to try it?",
         home: true,
-        plain: `No. Every account gets 1 free AI feedback report every ${FREE_EVERY_DAYS} days, with no card needed. It is the same full report a paid plan gives: the band scores, a note on every sentence, vocabulary, grammar points and a sample answer. One report covers one essay, so if you sit a full mock exam you choose whether to mark Task 1 or Task 2. The next free report is ready ${FREE_EVERY_DAYS} days after you use one. Paid plans give more reports a month, and AI checks on your own practice sentences.`,
+        plain: `No. Every account gets 1 free AI feedback report every ${FREE_EVERY_DAYS} days, with no card needed. It is the same full report a paid plan gives: the band scores, a note on every sentence, vocabulary, grammar points and a sample answer. One report covers one essay, so write your free one in Quick Write or Relax. Mock Exam and Practice mark both tasks and come with a paid plan. The next free report is ready ${FREE_EVERY_DAYS} days after you use one. Paid plans give more reports a month, and AI checks on your own practice sentences.`,
         a: (
           <>
             No. Every account gets <strong>1 free AI feedback report every {FREE_EVERY_DAYS} days</strong>, with no card
             needed. It is the <strong>same full report</strong> a paid plan gives: the band scores, a note on every
-            sentence, vocabulary, grammar points and a sample answer. One report covers <strong>one essay</strong>, so if
-            you sit a full mock exam you choose whether to mark Task 1 or Task 2. The next free report is ready{" "}
+            sentence, vocabulary, grammar points and a sample answer. One report covers <strong>one essay</strong>, so
+            write your free one in Quick Write or Relax. Mock Exam and Practice mark both tasks and come with a paid
+            plan. The next free report is ready{" "}
             {FREE_EVERY_DAYS} days after you use one. Paid plans give more reports a month, and AI checks on your own
             practice sentences.
           </>
@@ -97,20 +119,20 @@ export const GROUPS: Group[] = [
         q: "What are the four practice modes?",
         home: true,
         plain:
-          "Mock Exam runs a 60-minute timer over both tasks, like the real test. Practice has no timer, so you can work at your own pace. Quick Write gives you one random task for a short daily session. Relax lets you paste your own prompt and upload your own chart.",
+          "Quick Write gives you one task, with a timer if you want it: start here, your free report works in it. Relax lets you paste your own question and chart, with no clock. Mock Exam runs a 60-minute timer over both tasks, like the real test, and uses 2 reports. Practice gives you both tasks with a plan first and no clock. Mock Exam and Practice come with a paid plan.",
         a: (
           <ul>
             <li>
-              <strong>Mock Exam</strong>: a 60-minute timer over both tasks, like the real test.
+              <strong>Quick Write</strong>: one task, with a timer if you want it. Start here: your free report works in it.
             </li>
             <li>
-              <strong>Practice</strong>: no timer, work at your own pace.
+              <strong>Relax</strong>: paste your own question and chart, with no clock. Free report works here too.
             </li>
             <li>
-              <strong>Quick Write</strong>: one random task, good for a short daily session.
+              <strong>Mock Exam</strong>: a 60-minute timer over both tasks, like the real test. Uses 2 reports, paid plans.
             </li>
             <li>
-              <strong>Relax</strong>: paste your own prompt and upload your own chart.
+              <strong>Practice</strong>: both tasks with a plan first and no clock. Paid plans.
             </li>
           </ul>
         ),

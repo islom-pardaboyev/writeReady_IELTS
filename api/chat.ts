@@ -113,7 +113,7 @@ A web app for IELTS Academic Writing practice: exam-style prompts, a place to wr
 
 ## One report covers ONE essay (important)
 An AI feedback report marks a single essay. A mock exam produces two essays, so marking both costs two reports.
-A free user gets one report every 30 days, so after a mock exam the site asks which essay to mark: Task 1 or Task 2. The essay they do not choose stays saved and unmarked until their next free report is ready, 30 days later. Paid plans have enough reports to mark both.
+Mock Exam and Practice are for paid plans only. A mock exam marks both tasks, so it uses 2 reports, and it opens only when the student has at least 2 reports left. Practice opens with a paid plan or bonus reports. A free user writes their free report in Quick Write (the place to start) or Relax.
 
 ## What the free report contains (important)
 The free report is the **same full report a paid plan gives**, made by the same AI with the same instructions: the four criterion bands and the overall band, every sentence reviewed in order with an improved rewrite, three priority fixes, band gap analysis, up to 15 vocabulary items with Uzbek meanings and up to 10 grammar points (both built from the student's own essay), a band 8 to 9 model answer for that exact question, a spelling checker, the practice exercises and a PDF download.
@@ -131,7 +131,7 @@ If an AI report fails or comes back cut off, the site puts that report back on t
 Unused reports do NOT carry over to the next month. To upgrade, go to the Pricing page.
 
 ## Downloading reports as PDFs
-Paid plans keep a history of PDFs on the student's Dashboard, under Recent analyses. How many of the newest reports stay downloadable depends on the plan: Basic 3, Standard 3, Premium 10 (Lifetime 10). Each new report replaces the oldest one, and the replaced PDF is deleted, so a student who wants to keep a report should download it before then. On the free plan the latest report stays downloadable.
+Paid plans keep a history of PDFs on the student's Dashboard, under Recent reports. How many of the newest reports stay downloadable depends on the plan: Basic 3, Standard 3, Premium 10 (Lifetime 10). Each new report replaces the oldest one, and the replaced PDF is deleted, so a student who wants to keep a report should download it before then. On the free plan the latest report stays downloadable.
 
 ## Bonus reports from an admin (important)
 An admin can reward students who improved the most with bonus reports. A bonus report is the full report, exactly what a paid plan gives, Check with AI included. Bonus reports are used before the free monthly one, and the student sees them on the dashboard as bonus reports available.

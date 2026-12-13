@@ -7,7 +7,11 @@
 - [Home](https://www.writeready.uz/): what WriteReady does and how to start a free mock exam.
 - [Pricing](https://www.writeready.uz/pricing): Free (1 full report every 30 days), Basic 19,000 UZS a month for 5 full reports, Standard 29,000 UZS for 12, Premium 39,000 UZS for 20. Paid one month at a time; nothing renews automatically.
 - [FAQ](https://www.writeready.uz/faq): how the AI band scores work, what the feedback covers, plans and payment, Human Check, privacy.
-- [Sample feedback report](https://www.writeready.uz/sample-report): a full report on a sample Task 2 essay.
+- [IELTS Writing Task 2 essay checker](https://www.writeready.uz/ielts-writing-task-2-checker): how a Task 2 essay is checked, part by part of the question, and what the report gives.
+- [IELTS Writing Task 1 checker](https://www.writeready.uz/ielts-writing-task-1-checker): Academic reports (overview, key features, data) and General Training letters.
+- [IELTS Writing practice in Uzbekistan](https://www.writeready.uz/ielts-writing-uzbekistan): what WriteReady offers Uzbek students, with a summary in Uzbek.
+- [How scoring works](https://www.writeready.uz/how-scoring-works): the band descriptors, best-fit marking, the accuracy test (18 essays with real IELTS bands: 10 the same band, 17 within half a band) and the limits.
+- [Sample feedback report](https://www.writeready.uz/sample-report): a full report on a made-up Task 2 essay: bands, sentence fixes, Uzbek vocabulary and a model answer.
 - [Sample answers](https://www.writeready.uz/questions): Band 7+ Task 1 and Task 2 answers to real exam questions, with outlines, vocabulary in Uzbek and grammar notes.
 - [IELTS band score calculator](https://www.writeready.uz/band-calculator): enter four section bands and see the overall band, rounded the IELTS way.
 - [English level check](https://www.writeready.uz/level-test): a free A1 to C2 test, 40 questions, about 20 minutes. No account needed.
@@ -31,4 +35,5 @@
 - Practice modes: Mock exam (Task 1 and Task 2, 60 minutes), Practice (no timer), Quick write (one task) and Relax (any question the student pastes).
 - Human Check: a student can pay for a teacher to check an essay and upload a feedback document.
 - Learning centres can enrol their students through an invite link and see those students' scores.
+- WriteReady is an IELTS Writing checker built in Uzbekistan: Task 1 (Academic and General Training) and Task 2, explanations in English with Uzbek meanings for vocabulary, prices in UZS.
 - Support: Telegram @writeready_admin.

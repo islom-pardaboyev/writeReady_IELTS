@@ -52,6 +52,9 @@ import { DraftRestoredNotice } from "@/components/ui/DraftRestoredNotice";
 import { ModalCard, ModalTitle, ModalDescription } from "@/components/ui/ModalCard";
 import { ScoreTestDialog, type ScoreTestTask } from "@/components/writing/ScoreTestDialog";
 import { useScoreTest } from "@/lib/scoreTest";
+import { useHumanCheck } from "@/hooks/useHumanCheck";
+import { HumanCheckDialogs } from "@/components/writing/HumanCheckDialogs";
+import { HumanCheckButton } from "@/components/writing/HumanCheckButton";
 import { answerTextStyle, useWritingSettings } from "@/lib/writingSettings";
 import { detectQuestion } from "@/lib/detectQuestion";
 import { compressChartFile, LINK_CHART_MAX_BYTES } from "@/lib/task1Chart";
@@ -64,6 +67,7 @@ import { readPlans, type PlanLines } from "@/lib/planNotes";
 import { examUi } from "@/components/writing/exam/examStyles";
 import { ExamSplitHandle } from "@/components/writing/exam/ExamSplitHandle";
 import { countWords } from "@/lib/wordCount";
+import { WordCount } from "@/components/writing/exam/WordCount";
 
 /**
  * A question to open with:
@@ -138,6 +142,7 @@ function Relax() {
   const { isFullscreen, toggle: toggleFullscreen } = useFullscreen();
   // Admin -> Settings -> Score test: a scores-only check for the chosen account.
   const scoreTest = useScoreTest();
+  const humanCheck = useHumanCheck("relax");
   const [scoreTestOpen, setScoreTestOpen] = useState(false);
   const scoreTestTasks: ScoreTestTask[] = !userText.trim()
     ? []
@@ -393,6 +398,27 @@ function Relax() {
     }
   };
 
+
+  const handleHumanCheck = () => {
+    setShowFeedbackModal(false);
+    humanCheck.requestHumanCheck(
+      activeTask === 1
+        ? {
+            task1: userText.trim()
+              ? {
+                  questionText: prompt,
+                  essayText: userText,
+                  imageBase64: imageUrl ?? undefined,
+                }
+              : undefined,
+          }
+        : {
+            task2: userText.trim()
+              ? { questionText: task2Prompt, essayText: userText }
+              : undefined,
+          },
+    );
+  };
 
   /* ── Step 1: select ── */
   if (step === "select") {
@@ -810,7 +836,7 @@ function Relax() {
             <span className="text-slate-600 dark:text-neutral-400">
               {draft.savedAt === false ? <DraftSavedStatus pending={draft.pending} savedAt={draft.savedAt} /> : null}
             </span>
-            <span data-tour="words">Words: {wordCount}</span>
+            <WordCount count={wordCount} min={minWords} />
           </div>
           <div className="hidden py-4 md:block" />
         </div>
@@ -899,6 +925,7 @@ function Relax() {
                     Scores only (test)
                   </Button>
                 )}
+                <HumanCheckButton onClick={handleHumanCheck} />
                 <Button
                   variant="secondary"
                   onClick={() => setShowFeedbackModal(false)}
@@ -912,6 +939,7 @@ function Relax() {
           </div>
         </ModalCard>
 
+      <HumanCheckDialogs humanCheck={humanCheck} />
       <ScoreTestDialog open={scoreTestOpen} onClose={() => setScoreTestOpen(false)} tasks={scoreTestTasks} />
 
       <DraftRestoredNotice

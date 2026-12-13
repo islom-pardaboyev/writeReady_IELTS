@@ -1110,6 +1110,36 @@ html.dark [data-exam-look][data-contrast="yellow"] .exam-answer {
   }
 }
 
+/* Theme switch (src/contexts/ThemeContext.tsx): the new theme is revealed
+   through a growing circle, so the browser's own cross-fade is turned off.
+   Colour transitions are off too while it runs, or every button would fade
+   its colours inside the circle. */
+html.theme-spread::view-transition-old(root),
+html.theme-spread::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+html.theme-spread *,
+html.theme-spread *::before,
+html.theme-spread *::after {
+  transition: none !important;
+}
+
+/* SkeletonSwap (src/components/ui/SkeletonSwap.tsx): the grey placeholder
+   fades out while the real content fades in, in the same place. */
+@media (prefers-reduced-motion: no-preference) {
+  .skeleton-swap-out { animation: skeleton-swap-out 220ms ease-out forwards; }
+  .skeleton-swap-in { animation: skeleton-swap-in 280ms cubic-bezier(0.2, 0, 0, 1) both; }
+}
+@keyframes skeleton-swap-out { to { opacity: 0; } }
+@keyframes skeleton-swap-in { from { opacity: 0; } }
+
+/* A tick that pops in when a rule is met (password rules). */
+@media (prefers-reduced-motion: no-preference) {
+  .tick-pop { animation: tick-pop 320ms cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+}
+@keyframes tick-pop { from { opacity: 0; transform: scale(0.4); } }
+
 /* Words to learn (feedback report): the cards rise in one after another.
    Each card sets --delay inline. Off for people who ask for less motion. */
 @media (prefers-reduced-motion: no-preference) {

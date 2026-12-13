@@ -1322,6 +1322,76 @@ export async function signUpWithTelegram(who: { id: string; firstName: string; u
   });
 }
 
+// ── Disconnecting (the Account page) ─────────────────────────────────────────
+
+export interface ConnectedTelegram {
+  id: string;
+  name: string;
+  username: string;
+  /** This Telegram is how the account is signed in to, so it stays. */
+  locked: boolean;
+}
+
+/**
+ * Every Telegram connected to this site account. More than one is possible,
+ * and one the student does not know is exactly what they need to see.
+ */
+export async function connectedTelegrams(uid: string): Promise<ConnectedTelegram[]> {
+  const snap = await db().collection(BOT_USERS).where('uid', '==', uid).get();
+  const ids = snap.docs.map((d) => d.id);
+  // An account made with "Continue with Telegram" has no email: its own
+  // Telegram stays, and so does the last one if its own has moved elsewhere.
+  const telegramOnly = uid.startsWith('tg_');
+  const hasOwn = ids.some((id) => uid === `tg_${id}`);
+  return snap.docs.map((d) => {
+    const bot = d.data() as BotUser;
+    return {
+      id: d.id,
+      name: bot.firstName ?? '',
+      username: bot.username ?? '',
+      locked: telegramOnly && (uid === `tg_${d.id}` || (!hasOwn && ids.length === 1)),
+    };
+  });
+}
+
+/**
+ * Disconnects one Telegram from this account and signs the account out
+ * everywhere, so a session it already opened ends too. A free report spent on
+ * the account stays spent for that Telegram: without this, connecting and
+ * disconnecting would hand out one free report after another.
+ */
+export async function disconnectTelegram(uid: string, telegramId: string): Promise<'not-connected' | 'locked' | { othersSignedOut: boolean }> {
+  const found = (await connectedTelegrams(uid)).find((t) => t.id === telegramId);
+  if (!found) return 'not-connected';
+  if (found.locked) return 'locked';
+  const store = db();
+  const botRef = userRef(telegramId);
+  const accountRef = store.collection('users').doc(uid);
+  const done = await store.runTransaction(async (tx) => {
+    const botSnap = await tx.get(botRef);
+    const accountSnap = await tx.get(accountRef);
+    const bot = botSnap.exists ? (botSnap.data() as BotUser) : null;
+    if (bot?.uid !== uid) return false;
+    const spentAt = Math.max(bot.freeReportAt ?? 0, lastFreeAt(accountSnap.data()?.freeUsage));
+    const next = nextFreeReportAt({ at: spentAt });
+    tx.set(botRef, {
+      uid: '',
+      freeReportAt: spentAt,
+      remindAt: next && !bot.remindersOff ? next : null,
+      // The band of the account's latest report does not leave with the Telegram.
+      lastBand: FieldValue.delete(),
+    }, { merge: true });
+    return true;
+  });
+  if (!done) return 'not-connected';
+  // After the unlink, so nothing can sign in again in between.
+  const othersSignedOut = await getAuth().revokeRefreshTokens(uid).then(() => true, (e) => {
+    console.error('bot: could not sign the account out after disconnecting:', e);
+    return false;
+  });
+  return { othersSignedOut };
+}
+
 // ── Admin ────────────────────────────────────────────────────────────────────
 
 /** One student in the admin panel's list (src/pages/writing/admin/TelegramBotSection.tsx). */

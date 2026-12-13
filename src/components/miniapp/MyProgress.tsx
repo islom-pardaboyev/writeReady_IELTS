@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { reportBand } from '@shared/bandScore';
 import { getProgressReports, type FeedbackReport } from '@/firebase/firestore';
+import { SkeletonSwap } from '@/components/ui/SkeletonSwap';
 
 /**
  * "My progress" on the Profile tab: the band of every scored report as a line,
@@ -35,7 +36,6 @@ export function MyProgress({ uid, target, onOpen, onAll }: { uid: string; /** Th
   );
 
   if (failed) return null;
-  if (reports === null) return <div aria-busy="true" aria-label="Loading progress" className="h-[168px] animate-pulse rounded-[20px] bg-[var(--ma-raised)] motion-reduce:animate-none" />;
 
   const bands = scored.map((s) => s.band);
   const avg = bands.length ? bands.reduce((a, b) => a + b, 0) / bands.length : null;
@@ -43,6 +43,10 @@ export function MyProgress({ uid, target, onOpen, onAll }: { uid: string; /** Th
   const recent = [...scored].reverse().slice(0, 5);
 
   return (
+    <SkeletonSwap
+      loading={reports === null}
+      skeleton={<div aria-busy="true" aria-label="Loading progress" className="h-[168px] animate-pulse rounded-[20px] bg-[var(--ma-raised)] motion-reduce:animate-none" />}
+    >
     <section aria-labelledby="my-progress" className="flex flex-col gap-2">
       <h2 id="my-progress" className="px-1 text-[15px] font-semibold text-[var(--ma-text)]">My progress</h2>
       <div className="overflow-hidden ma-card">
@@ -85,6 +89,7 @@ export function MyProgress({ uid, target, onOpen, onAll }: { uid: string; /** Th
         )}
       </div>
     </section>
+    </SkeletonSwap>
   );
 }
 

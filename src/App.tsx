@@ -50,6 +50,8 @@ const Relax = lazy(() => import('./pages/writing/Relax'));
 const Quick = lazy(() => import('./pages/writing/Quick'));
 const Admin = lazy(() => import('./pages/writing/AdminPage'));
 const CenterAdminPage = lazy(() => import('./pages/CenterAdminPage'));
+const TeacherPortalPage = lazy(() => import('./pages/TeacherPortalPage'));
+const HumanReviewPage = lazy(() => import('./pages/HumanReviewPage').then(m => ({ default: m.HumanReviewPage })));
 const BlogIndexPage = lazy(() => import('./pages/blog/BlogIndexPage').then(m => ({ default: m.BlogIndexPage })));
 const BlogPostPage = lazy(() => import('./pages/blog/BlogPostPage').then(m => ({ default: m.BlogPostPage })));
 const PrivacyPolicyPage = lazy(() => import('./pages/legal/PrivacyPolicyPage').then(m => ({ default: m.PrivacyPolicyPage })));
@@ -64,6 +66,7 @@ const SupportPage = lazy(() => import('./pages/SupportPage').then(m => ({ defaul
 const BandCalculatorPage = lazy(() => import('./pages/BandCalculatorPage').then(m => ({ default: m.BandCalculatorPage })));
 const SupportProjectPage = lazy(() => import('./pages/SupportProjectPage').then(m => ({ default: m.SupportProjectPage })));
 const TelegramAppPage = lazy(() => loadTelegramApp().then(m => ({ default: m.TelegramAppPage })));
+const GuideRoute = lazy(() => import('./pages/GuidePage').then(m => ({ default: m.GuideRoute })));
 const LevelTestPage = lazy(() => import('./pages/LevelTestPage').then(m => ({ default: m.LevelTestPage })));
 
 const LazyQuestionPages = {
@@ -135,6 +138,11 @@ export default function App() {
             <Route path="/setup/:token" element={withSuspense(<StaffSetupPage />)} />
             <Route path="/level-test" element={withSuspense(<LevelTestPage />)} />
             <Route path="/band-calculator" element={withSuspense(<BandCalculatorPage />)} />
+            {/* The guide pages (src/lib/guidePages.ts). vercel.json, pageSeo and the sitemap list the same addresses. */}
+            <Route path="/ielts-writing-task-1-checker" element={withSuspense(<GuideRoute />)} />
+            <Route path="/ielts-writing-task-2-checker" element={withSuspense(<GuideRoute />)} />
+            <Route path="/ielts-writing-uzbekistan" element={withSuspense(<GuideRoute />)} />
+            <Route path="/how-scoring-works" element={withSuspense(<GuideRoute />)} />
             <Route path="/pricing" element={withSuspense(<PricingPage />)} />
             <Route path="/account" element={withSuspense(<AccountPage />)} />
             <Route path="/admin" element={withSuspense(<Admin />)} />
@@ -142,6 +150,8 @@ export default function App() {
             {/* Admin -> Vocabulary -> one topic's editor. vercel.json sends this address to the app too. */}
             <Route path="/admin/vocabulary/:topicId" element={withSuspense(<Admin />)} />
             <Route path="/center-admin" element={withSuspense(<CenterAdminPage />)} />
+            <Route path="/teacher-portal" element={withSuspense(<TeacherPortalPage />)} />
+            <Route path="/human-review/:id" element={withSuspense(<HumanReviewPage />)} />
             <Route path="/writing/mock" element={withSuspense(<WritingGate mode="mock"><Mock /></WritingGate>)} />
             <Route path="/writing/practice" element={withSuspense(<WritingGate mode="practice"><Practice /></WritingGate>)} />
             <Route path="/writing/relax" element={withSuspense(<WritingGate mode="relax"><Relax /></WritingGate>)} />
