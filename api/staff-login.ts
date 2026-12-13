@@ -175,7 +175,10 @@ async function handle(deps: LoginDeps, req: VercelRequest, res: VercelResponse) 
       return res.status(429).json({ error: 'Too many wrong passwords. Wait 15 minutes and try again.' });
     }
   } catch (e) {
-    console.error('staff-login: rate-limit check failed, letting it through:', e);
+    // Fail closed: if the limit cannot be read, a password guesser must not get
+    // unlimited tries. Staff wait a minute instead.
+    console.error('staff-login: rate-limit check failed, refusing:', e);
+    return res.status(503).json({ error: 'Sign-in is busy right now. Please try again in a minute.' });
   }
 
   const fail = async (status: number, error: string) => {

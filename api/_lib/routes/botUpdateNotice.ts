@@ -18,7 +18,8 @@ import { cronAllowed } from '../cronAuth.js';
  * a transaction), so calling it again sends nothing.
  *
  * What changed comes from GitHub's compare API (the repository is public),
- * from the commit the last notice was about to this one.
+ * from the commit the last notice was about to this one. A private repository
+ * needs GITHUB_TOKEN in Vercel (see github() below).
  */
 
 const REPO = 'islom-pardaboyev/writeReady_IELTS';
@@ -63,8 +64,16 @@ interface Compare {
 }
 
 async function github<T>(path: string): Promise<T> {
+  // GITHUB_TOKEN (a fine-grained token with read access to Contents on this one
+  // repository) lets this work once the repository is private. Without it, only
+  // a public repository can be read.
+  const token = process.env.GITHUB_TOKEN;
   const res = await fetch(`https://api.github.com/repos/${REPO}/${path}`, {
-    headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'writeready-deploy-notice' },
+    headers: {
+      Accept: 'application/vnd.github+json',
+      'User-Agent': 'writeready-deploy-notice',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
   });
   if (!res.ok) throw new Error(`GitHub ${path}: ${res.status}`);
   return (await res.json()) as T;
