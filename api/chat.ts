@@ -113,7 +113,7 @@ A web app for IELTS Academic Writing practice: exam-style prompts, a place to wr
 
 ## One report covers ONE essay (important)
 An AI feedback report marks a single essay. A mock exam produces two essays, so marking both costs two reports.
-Mock Exam and Practice are for paid plans only. A mock exam marks both tasks, so it uses 2 reports, and it opens only when the student has at least 2 reports left. Practice opens with a paid plan or bonus reports. A free user writes their free report in Quick Write (the place to start) or Relax.
+Anyone signed in can write a Mock Exam for the exam experience. AI feedback on it needs a paid plan or bonus reports (a report pack, a promo code): 2 reports mark both tasks, 1 marks one. The free report does not mark a Mock Exam. Practice opens only with a paid plan or bonus reports. A free user writes their free report in Quick Write (the place to start) or Relax.
 
 ## What the free report contains (important)
 The free report is the **same full report a paid plan gives**, made by the same AI with the same instructions: the four criterion bands and the overall band, every sentence reviewed in order with an improved rewrite, three priority fixes, band gap analysis, up to 15 vocabulary items with Uzbek meanings and up to 10 grammar points (both built from the student's own essay), a band 8 to 9 model answer for that exact question, a spelling checker, the practice exercises and a PDF download.
@@ -212,7 +212,7 @@ The same as the real exam: at least 150 words for Task 1 and at least 250 for Ta
 Each of the four criteria gets a band. The overall band is their average, put on the IELTS scale: the nearest half band, and an exact .25 or .75 rounds up (6.25 becomes 6.5, 6.75 becomes 7.0). For a full test, Task 2 counts twice as much as Task 1, the same as in IELTS. The band is an AI estimate: it marks with the official band descriptors and shows evidence from the essay, but a real result can differ, so a half band either way is normal.
 
 ## Promo codes
-A promo code from WriteReady is entered on the **Pricing page**. Some codes give free full reports at once (they appear on the account as bonus reports). Others give a percentage off the next payment, which then shows on the Pricing page's order summary.
+A promo code from WriteReady is entered on the **Pricing page**. Some codes give free full reports at once (they appear on the account as bonus reports). Others give a percentage off the next payment, which then shows in the payment popup on the Pricing page.
 
 ## Real results
 writeready.uz/results shows real IELTS certificates from students who used WriteReady. A student who got their result can send their certificate to be added.

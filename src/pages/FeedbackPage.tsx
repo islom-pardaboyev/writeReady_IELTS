@@ -21,6 +21,7 @@ import { toFeedbackResult, withRealQuotes } from '../lib/feedbackResult';
 import { FREE_EVERY_DAYS, freeReportBackOn, hasFreeReport } from '../lib/freeAllowance';
 import { canCheckPractice } from '../lib/reportAccess';
 import { isPaidPlan } from '../lib/plans';
+import { reportsLeft } from '../lib/modeAccess';
 import { loadFeedbackPdf } from '../lib/pdfLoad';
 import { autoSendPdf } from '../lib/autoSendPdf';
 import { inTelegram } from '../lib/telegramWebApp';
@@ -388,14 +389,17 @@ function ReportForAddress() {
   const hasFreeCredit = (profile?.bonusAnalyses ?? 0) > 0 || hasFreeReport(profile?.freeUsage);
   const canGetFeedback = isPro || hasFreeCredit;
 
-  // A mock exam is two essays; a free plan is one report a month. Loading
-  // automatically would spend that report on whichever task happened to be
-  // selected, so free plans choose the essay themselves and the other one
-  // stays unmarked. Paid plans have reports to spare, so they load straight in.
+  // Two essays are both marked for a paid plan, or for a student who came with
+  // 2 or more bonus reports. Read once: the number drops as the first one is
+  // marked. Anyone else has one report, so they choose the essay themselves and
+  // the other one stays unmarked.
+  const reportsAtStart = useRef<number | null>(null);
+  if (profile && reportsAtStart.current === null) reportsAtStart.current = reportsLeft(profile);
+  const marksBoth = isPro || (reportsAtStart.current ?? 0) >= 2;
   const markedTask: TaskKey | null =
     (['task1', 'task2'] as const).find((t) => feedbacks[t]) ?? null;
   const hasAnyFeedback = markedTask !== null;
-  const mustChooseTask = !isPro && hasBothTasks;
+  const mustChooseTask = !marksBoth && hasBothTasks;
 
   // Inside the Telegram Mini App a paid student's full report goes to their bot
   // chat as a PDF by itself, without the Download PDF button.
@@ -670,16 +674,16 @@ function ReportForAddress() {
     return () => { cancelled = true; };
   }, [reportData, user, savedChecked, id]);
 
-  // A paid two-task report (Mock exam, Practice) marks both essays, one
+  // A two-task report (Mock exam, Practice) marks both essays, one
   // report each: the second starts once the first is in, so the student never
   // has to find the other tab to get it marked.
   useEffect(() => {
-    if (!isPro || !hasBothTasks || !reportData || !user || !savedChecked || !startOk) return;
+    if (!marksBoth || !hasBothTasks || !reportData || !user || !savedChecked || !startOk) return;
     const other: TaskKey = selectedTask === 'task1' ? 'task2' : 'task1';
     if (!feedbacks[selectedTask] || feedbacks[other] || loadings[other] || feedbackErrors[other]) return;
     loadFeedback(other);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isPro, hasBothTasks, reportData, user, savedChecked, startOk, selectedTask, feedbacks, loadings, feedbackErrors]);
+  }, [marksBoth, hasBothTasks, reportData, user, savedChecked, startOk, selectedTask, feedbacks, loadings, feedbackErrors]);
 
   // Auto-load feedback when ready (per task)
   useEffect(() => {

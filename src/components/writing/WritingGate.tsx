@@ -2,12 +2,12 @@ import { lazy, Suspense, useRef, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router";
 import { useAuth } from "@/hooks/useAuth";
 import { useWritingAssistants } from "@/lib/writingAssistants";
-import { modeLock, type ModeLock, type TwoTaskMode } from "@/lib/modeAccess";
+import { practiceLocked } from "@/lib/modeAccess";
 import type { WritingMode } from "@/components/writing/exam/ExamHeader";
 
 // Only visitors who are not signed in need it, so it is its own download.
 const BeforeYouStart = lazy(() => import("@/components/writing/exam/BeforeYouStart").then((m) => ({ default: m.BeforeYouStart })));
-// A student whose plan does not open Mock or Practice (src/lib/modeAccess.ts).
+// A student whose plan does not open Practice (src/lib/modeAccess.ts).
 const ModeLocked = lazy(() => import("@/components/writing/exam/BeforeYouStart").then((m) => ({ default: m.ModeLocked })));
 // Only students with a writing assistant installed ever see it.
 const AssistantNotice = lazy(() => import("@/components/writing/AssistantNotice").then((m) => ({ default: m.AssistantNotice })));
@@ -28,7 +28,7 @@ const AssistantNotice = lazy(() => import("@/components/writing/AssistantNotice"
  */
 export function WritingGate({ mode, children }: { mode: WritingMode; children: ReactNode }) {
   const { user, profile, loading } = useAuth();
-  const lockRef = useRef<ModeLock | null | undefined>(undefined);
+  const lockRef = useRef<boolean | undefined>(undefined);
   const assistants = useWritingAssistants();
   const navigate = useNavigate();
   const entered = useRef(false);
@@ -47,18 +47,18 @@ export function WritingGate({ mode, children }: { mode: WritingMode; children: R
   }
   // Decided once, when the mode opens: reports spent while writing must not
   // pull the page away from the essay.
-  if (!loading && user && profile && (mode === "mock" || mode === "practice") && lockRef.current === undefined) {
-    lockRef.current = modeLock(mode, profile);
+  if (!loading && user && profile && mode === "practice" && lockRef.current === undefined) {
+    lockRef.current = practiceLocked(profile);
   }
   if (lockRef.current) {
     return (
       <Suspense fallback={null}>
-        <ModeLocked mode={mode as TwoTaskMode} lock={lockRef.current} />
+        <ModeLocked />
       </Suspense>
     );
   }
   // The profile is still loading: wait, so a locked mode never flashes open.
-  if ((mode === "mock" || mode === "practice") && user && !profile) return null;
+  if (mode === "practice" && user && !profile) return null;
   return (
     <>
       {entered.current && children}

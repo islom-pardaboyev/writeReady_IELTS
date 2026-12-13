@@ -5,7 +5,7 @@ import {
   useRef,
 } from "react";
 import { auth, db } from "@/firebase/firebase";
-import { doc, getDoc } from "firebase/firestore";
+import { getUserProfile } from "@/firebase/firestore";
 import { loadPrompts } from "@/lib/promptCache";
 import type { EssayPdfTask } from "@/lib/essayPdf";
 import { loadEssayPdf, warmEssayPdf } from "@/lib/pdfLoad";
@@ -48,7 +48,7 @@ import { NewQuestionLabel } from "@/components/writing/NewQuestionLabel";
 import { RepeatedNote } from "@/components/writing/RepeatedNote";
 import { useTask1ChartState } from "@/lib/task1Chart";
 import { ModalCard, ModalTitle, ModalDescription } from "@/components/ui/ModalCard";
-import { effectivePlan } from "@/lib/plans";
+import { reportsLeft } from "@/lib/modeAccess";
 import { allowFeedbackStart } from "@/lib/feedbackIntent";
 import { PromptSource } from "@/components/writing/PromptSource";
 import { useWritingTrace } from "@/lib/writingTrace";
@@ -115,7 +115,9 @@ function Mock({ source = "bank" }: { source?: MockSource }) {
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams] = useSearchParams();
-  const { user, loading: authLoading } = useAuth();
+  const { user, profile, loading: authLoading } = useAuth();
+  // Anyone can write a mock exam; marking it takes a plan or bonus report (src/lib/modeAccess.ts).
+  const canMark = reportsLeft(profile) > 0;
   // Read once: the report asked for when the page opened.
   const reportId = useRef(fromReports ? (searchParams.get("report") ?? "") : "").current;
   const [exam, setExam] = useState<ReportsExam | null>(null);
@@ -403,13 +405,10 @@ function Mock({ source = "bank" }: { source?: MockSource }) {
         return;
       }
 
-      const snap = await getDoc(doc(db, "users", user.uid));
-      if (
-        !snap.exists() ||
-        // Mock exam is for paid plans (src/lib/modeAccess.ts); the gate
-        // checked when it opened, and a plan can end while they write.
-        effectivePlan(snap.data() as Parameters<typeof effectivePlan>[0]) === "free"
-      ) {
+      // Read fresh: a plan can end, or reports be spent, while they write.
+      // The draft is kept, so the exam is still here when they come back.
+      const fresh = await getUserProfile(user.uid);
+      if (reportsLeft(fresh) < 1) {
         navigate("/pricing");
         return;
       }
@@ -510,6 +509,13 @@ function Mock({ source = "bank" }: { source?: MockSource }) {
           onRetryChart={retryChart}
           task2={task2?.report ?? null}
           confirmLeave={confirmLeave}
+          feedbackNote={
+            !profile || canMark
+              ? undefined
+              : profile.plan === "free"
+                ? "AI feedback on a mock exam needs a paid plan or a report pack. You can still write the whole exam and keep it as a PDF."
+                : "You have no reports left this month, so this exam cannot be marked now. You can still write it and keep it as a PDF."
+          }
         />
       </div>
     );
@@ -740,7 +746,7 @@ function Mock({ source = "bank" }: { source?: MockSource }) {
               </ModalTitle>
               <ModalDescription className={examUi.modalText}>
                 {inTelegram() ? "Your answers are locked and sent to your chat with the bot as a PDF." : "Your answers are locked and saved as a PDF."}{" "}
-                {emptyTask ? (
+                {emptyTask && canMark ? (
                   <>
                     You left <strong className="text-slate-700 dark:text-neutral-200">Part {emptyTask}</strong> empty,
                     so the report can only mark Part {writtenTask}. It costs one report either way.
@@ -775,7 +781,15 @@ function Mock({ source = "bank" }: { source?: MockSource }) {
                   )}
                 </div>
               )}
-              <ReportAllowance tasks={userText1.trim() && userText2.trim() ? 2 : 1} />
+              {canMark ? (
+                <ReportAllowance tasks={userText1.trim() && userText2.trim() ? 2 : 1} />
+              ) : (
+                <p className="mt-4 mb-0 rounded-lg bg-amber-50 px-3 py-2 text-center text-xs leading-5 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
+                  {profile && profile.plan !== "free"
+                    ? "You have no reports left this month. Your answers stay saved while you look at plans."
+                    : "AI feedback on a mock exam needs a paid plan or a report pack. Your answers stay saved while you look at plans."}
+                </p>
+              )}
 
               <div className="flex flex-col gap-2.5 mt-6">
                 <Button
@@ -786,9 +800,11 @@ function Mock({ source = "bank" }: { source?: MockSource }) {
                   <Bot aria-hidden="true" className="w-4 h-4 mr-1.5" />
                   {checkingAccess
                     ? "Checking…"
-                    : emptyTask
-                      ? `Get feedback for Part ${writtenTask} only`
-                      : "Get AI feedback"}
+                    : !canMark
+                      ? "See plans for AI feedback"
+                      : emptyTask
+                        ? `Get feedback for Part ${writtenTask} only`
+                        : "Get AI feedback"}
                 </Button>
                 {scoreTest && scoreTestTasks.length > 0 && (
                   <Button

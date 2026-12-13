@@ -104,7 +104,7 @@ export function ProfileScreen({
 const FAQ: { q: string; a: string }[] = [
   {
     q: 'How do I get an AI report for free?',
-    a: 'Every 30 days you get one full AI report at no cost. Write in Quick Write or Relax (Mock Exam and Practice mark two tasks and are for paid plans), submit your essay, and the report opens when it is ready. The "Free AI report" row above shows when your next one is back.',
+    a: 'Every 30 days you get one full AI report at no cost. Write in Quick Write or Relax (a Mock Exam is free to write, but AI feedback on it needs a paid plan or a report pack, and Practice is for paid plans), submit your essay, and the report opens when it is ready. The "Free AI report" row above shows when your next one is back.',
   },
   {
     q: 'Is the free report the full report?',

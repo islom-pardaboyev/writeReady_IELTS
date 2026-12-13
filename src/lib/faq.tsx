@@ -108,8 +108,8 @@ export const GROUPS: Group[] = [
             No. Every account gets <strong>1 free AI feedback report every {FREE_EVERY_DAYS} days</strong>, with no card
             needed. It is the <strong>same full report</strong> a paid plan gives: the band scores, a note on every
             sentence, vocabulary, grammar points and a sample answer. One report covers <strong>one essay</strong>, so
-            write your free one in Quick Write or Relax. Mock Exam and Practice mark both tasks and come with a paid
-            plan. The next free report is ready{" "}
+            write your free one in Quick Write or Relax. AI feedback on a Mock Exam needs a paid plan or a report
+            pack, and Practice comes with a paid plan. The next free report is ready{" "}
             {FREE_EVERY_DAYS} days after you use one. Paid plans give more reports a month, and AI checks on your own
             practice sentences.
           </>
@@ -119,7 +119,7 @@ export const GROUPS: Group[] = [
         q: "What are the four practice modes?",
         home: true,
         plain:
-          "Quick Write gives you one task, with a timer if you want it: start here, your free report works in it. Relax lets you paste your own question and chart, with no clock. Mock Exam runs a 60-minute timer over both tasks, like the real test, and uses 2 reports. Practice gives you both tasks with a plan first and no clock. Mock Exam and Practice come with a paid plan.",
+          "Quick Write gives you one task, with a timer if you want it: start here, your free report works in it. Relax lets you paste your own question and chart, with no clock. Mock Exam runs a 60-minute timer over both tasks, like the real test; its AI feedback uses 2 reports. Practice gives you both tasks with a plan first and no clock. A Mock Exam is free to write, but AI feedback on it needs a paid plan or a report pack. Practice comes with a paid plan.",
         a: (
           <ul>
             <li>
@@ -129,7 +129,7 @@ export const GROUPS: Group[] = [
               <strong>Relax</strong>: paste your own question and chart, with no clock. Free report works here too.
             </li>
             <li>
-              <strong>Mock Exam</strong>: a 60-minute timer over both tasks, like the real test. Uses 2 reports, paid plans.
+              <strong>Mock Exam</strong>: a 60-minute timer over both tasks, like the real test. Free to write; AI feedback uses 2 reports from a paid plan or a report pack.
             </li>
             <li>
               <strong>Practice</strong>: both tasks with a plan first and no clock. Paid plans.

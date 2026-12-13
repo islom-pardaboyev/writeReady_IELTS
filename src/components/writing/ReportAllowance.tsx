@@ -49,7 +49,7 @@ function TwoReports({ profile }: { profile: UserProfile }) {
   const left = reportsLeft(profile);
   if (profile.plan === "forever") return <Note text="Marks both tasks, so it uses 2 reports from your Lifetime plan." />;
   if (left >= 2) return <Note text={`Marks both tasks, so it uses 2 reports. You will have ${left - 2} left.`} />;
-  if (left === 1) return <Note empty text="You have 1 report left, so only Task 2 can be marked now. Your essay stays saved." />;
+  if (left === 1) return <Note empty text="You have 1 report left, so only one task can be marked now. Your essay stays saved." />;
   return <Note empty text="You have no reports left. Your essay stays saved while you look at plans." />;
 }
 

@@ -320,7 +320,7 @@ function Shortcuts({ mistakes, onMistakes, onCheckEssay }: { mistakes: number; o
 
 /** The modes' colours in the design: Mock amber, Quick write green, Relax indigo. Icons are the site's (dashboard ModeCards). */
 const HOME_MODES: { mode: WriteMode; name: string; sub: string; meta: string; Icon: LucideIcon; tile: string }[] = [
-  { mode: 'mock', name: 'Mock exam', sub: 'Both tasks, uses 2 reports', meta: 'Paid plans', Icon: Timer, tile: 'bg-[var(--ma-warn-bg)] text-[var(--ma-warn-text)]' },
+  { mode: 'mock', name: 'Mock exam', sub: 'Both tasks, like test day', meta: 'Free to write', Icon: Timer, tile: 'bg-[var(--ma-warn-bg)] text-[var(--ma-warn-text)]' },
   { mode: 'quick', name: 'Quick write', sub: 'One task. Start here', meta: 'Free', Icon: Zap, tile: 'bg-[var(--ma-ok-bg)] text-[var(--ma-ok-text)]' },
   { mode: 'relax', name: 'Relax', sub: 'Your own question, no clock', meta: 'Free', Icon: Coffee, tile: 'bg-[var(--ma-soft)] text-[var(--ma-lilac)]' },
 ];
