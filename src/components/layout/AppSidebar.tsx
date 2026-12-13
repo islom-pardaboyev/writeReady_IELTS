@@ -32,7 +32,7 @@ import Logo from "/logo.svg";
 import { useAuth } from "../../hooks/useAuth";
 import { isPaidPlan, PLAN_INFO } from "@/lib/plans";
 import { useUsage } from "../../hooks/useUsage";
-import { FREE_EVERY_DAYS, hasFreeReport } from "@/lib/freeAllowance";
+import { FREE_EVERY_DAYS, freeReportBackOn, hasFreeReport } from "@/lib/freeAllowance";
 import { cn } from "@/lib/utils";
 import { Sidebar } from "@/components/ui/sidebar";
 import { useSidebar } from "@/components/ui/sidebar-context";
@@ -95,6 +95,16 @@ const NAV_GROUPS: { label: string | null; items: NavItem[] }[] = [
 
 const renewDay = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short" });
 
+// One line of the sidebar's reports card.
+function ReportRow({ label, value, divided }: { label: string; value: number | string; divided?: boolean }) {
+  return (
+    <div className={cn("flex items-baseline justify-between gap-2 text-[12px]", divided && "mt-[7px] border-t border-ds-border-soft pt-[7px]")}>
+      <span className="text-ds-subtle">{label}</span>
+      <span className="whitespace-nowrap font-mono font-semibold text-ds-ink tabular-nums">{value}</span>
+    </div>
+  );
+}
+
 function initials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
   return ((parts[0]?.[0] ?? "") + (parts.length > 1 ? parts[parts.length - 1][0] : "")).toUpperCase() || "?";
@@ -139,6 +149,9 @@ export function AppSidebar() {
   const freeLeft = hasFreeReport(profile?.freeUsage);
   // Full reports from a promo code, a pack or an admin's gift (api/_lib/credits.ts).
   const bonus = profile?.bonusAnalyses ?? 0;
+
+  const freeTotal = bonus + (freeLeft ? 1 : 0);
+  const freeBackOn = freeReportBackOn(profile?.freeUsage);
 
   const name = profile?.studentLogin ?? user?.displayName ?? user?.email?.split("@")[0] ?? "";
 
@@ -385,14 +398,28 @@ export function AppSidebar() {
                     <div aria-hidden="true" className="mt-[7px] h-[5px] overflow-hidden rounded-full bg-ds-plan-track">
                       <div className={cn("h-full rounded-full", leftShare <= 15 ? "bg-ds-danger" : "bg-ds-primary")} style={{ width: `${leftShare}%` }} />
                     </div>
+                    {bonus > 0 && <ReportRow label="Extra bonus reports" value={bonus} divided />}
                   </>
                 ) : (
-                  <div className="flex items-baseline justify-between gap-2 text-[13px]">
-                    <span className={cn("font-semibold", freeLeft ? "text-ds-success-text" : "text-ds-muted")}>{freeLeft ? "Free report available" : "Free report used"}</span>
-                    <span className="truncate text-[12px] text-ds-subtle">1 every {FREE_EVERY_DAYS} days</span>
-                  </div>
+                  // One total first, then where it comes from, in the order it is spent.
+                  <>
+                    <div className="text-[13px]">
+                      {freeTotal > 0 ? (
+                        <span className="text-ds-muted"><span className="font-mono font-bold text-ds-ink">{freeTotal}</span> {freeTotal === 1 ? "report" : "reports"} left</span>
+                      ) : (
+                        <span className="font-semibold text-ds-muted">No reports left</span>
+                      )}
+                    </div>
+                    <div className="mt-[7px] flex flex-col gap-[3px] border-t border-ds-border-soft pt-[7px]">
+                      {bonus > 0 && <ReportRow label="Bonus" value={bonus} />}
+                      {freeLeft ? (
+                        <ReportRow label={`Free, every ${FREE_EVERY_DAYS} days`} value={1} />
+                      ) : (
+                        <ReportRow label="Next free report" value={freeBackOn} />
+                      )}
+                    </div>
+                  </>
                 )}
-                {bonus > 0 && <div className="mt-[6px] text-[12px] font-semibold text-ds-warning-text-2">+{bonus} bonus {bonus === 1 ? "report" : "reports"}</div>}
               </Link>
             )}
 

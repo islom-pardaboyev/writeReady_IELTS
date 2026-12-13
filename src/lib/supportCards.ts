@@ -3,8 +3,8 @@
  * shown to everyone on purpose: they only receive money. Never add a card's
  * expiry date or CVV.
  *
- * The Humo card is the same one /pricing asks students to pay to (CARD_NUMBER in
- * PricingPage.tsx); change both together.
+ * The Humo card is also the one the payment popup on /pricing asks students to
+ * pay to (components/pricing/PaymentModal.tsx).
  */
 export interface SupportCard {
   /** Grouped in fours, as it is printed. */
