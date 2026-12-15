@@ -26,9 +26,13 @@ import {
   ChevronDown,
   ChevronLeft,
   Menu,
+  ALargeSmall,
   type LucideIcon,
 } from "lucide-react";
 import Logo from "/logo.svg";
+import { useAvatarPicker } from "../../contexts/avatarPickerContext";
+import { LoadingImg } from "../avatar/LoadingImg";
+import WrAvatar from "../avatar/WrAvatar";
 import { useAuth } from "../../hooks/useAuth";
 import { isPaidPlan, PLAN_INFO } from "@/lib/plans";
 import { useUsage } from "../../hooks/useUsage";
@@ -77,6 +81,7 @@ const NAV_GROUPS: { label: string | null; items: NavItem[] }[] = [
   {
     label: "Learn",
     items: [
+      { to: "/vocabulary", label: "Vocabulary", icon: ALargeSmall },
       { to: "/level-test", label: "Level test", icon: Gauge },
       { to: "/band-calculator", label: "Calculator", icon: Calculator },
       { to: "/questions", label: "Sample answers", icon: BookOpen },
@@ -131,6 +136,7 @@ function useStreak(uid: string | undefined): { streak: number; wroteToday: boole
 
 export function AppSidebar() {
   const { user, profile, avatarUrl } = useAuth();
+  const openAvatarPicker = useAvatarPicker();
   const location = useLocation();
   const navigate = useNavigate();
   const { open, isMobile, mobileOpen, setMobileOpen, toggle } = useSidebar();
@@ -479,19 +485,34 @@ export function AppSidebar() {
 
             {/* The student, and their notifications */}
             <div className={cn("flex items-center gap-[6px]", collapsed && "flex-col")}>
+              <div className={cn("flex min-w-0 items-center gap-[10px]", collapsed ? "flex-col" : "flex-1")}>
+              <button
+                type="button"
+                onClick={() => {
+                  // Closes the phone drawer first, so two modals never stack.
+                  handleNavClick();
+                  openAvatarPicker();
+                }}
+                title="Change avatar"
+                aria-label="Change avatar"
+                className="shrink-0 cursor-pointer rounded-full border-0 bg-transparent p-0 font-[inherit] focus-ring-ds"
+              >
+                {avatarUrl && profile?.borderId ? (
+                  <WrAvatar src={avatarUrl} size={36} border={profile.borderId} />
+                ) : avatarUrl ? (
+                  <LoadingImg src={avatarUrl} alt="" width={36} height={36} referrerPolicy="no-referrer" className="block size-[36px] rounded-full object-cover" />
+                ) : (
+                  <span aria-hidden="true" className="grid size-[36px] place-items-center rounded-full bg-ds-primary-soft text-[13px] font-bold text-ds-primary-text">
+                    {initials(name)}
+                  </span>
+                )}
+              </button>
               <Link
                 to="/account"
                 onClick={handleNavClick}
                 title={collapsed ? name : undefined}
-                className={cn("flex min-w-0 items-center gap-[10px] rounded-[10px] text-ds-ink no-underline hover:no-underline focus-ring-ds", collapsed ? "flex-col" : "flex-1")}
+                className={cn("min-w-0 rounded-[10px] text-ds-ink no-underline hover:no-underline focus-ring-ds", collapsed ? "sr-only" : "flex-1")}
               >
-                {avatarUrl ? (
-                  <img src={avatarUrl} alt="" width={36} height={36} className="size-[36px] shrink-0 rounded-full object-cover" />
-                ) : (
-                  <span aria-hidden="true" className="grid size-[36px] shrink-0 place-items-center rounded-full bg-ds-primary-soft text-[13px] font-bold text-ds-primary-text">
-                    {initials(name)}
-                  </span>
-                )}
                 {!collapsed && (
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-[14px] font-bold text-ds-ink">{name}</div>
@@ -499,6 +520,7 @@ export function AppSidebar() {
                   </div>
                 )}
               </Link>
+              </div>
               <NotificationBell variant="sidebar" side={isMobile ? "top" : "right"} align="end" />
             </div>
           </>

@@ -1,23 +1,25 @@
 import { useEffect, useState } from 'react';
+import { LoadingImg } from '../avatar/LoadingImg';
 
-// Pieces My Account and the photo editor share: the student's picture (or
+// Pieces of My Account: the student's picture (or
 // initials) and the thin progress meter.
 
 
 const AVATAR_SIZE = {
   lg: 'size-24 sm:size-28 text-3xl',
   md: 'size-[4.5rem] text-2xl',
+  sm: 'size-16 text-xl',
 } as const;
 
 /** The student's photo, or their initials when there is none (or it fails to load). */
 export function ProfileAvatar({ src, name, size = 'lg' }: { src: string | null; name: string; size?: keyof typeof AVATAR_SIZE }) {
   const [broken, setBroken] = useState<string | null>(null);
   const initials = name.split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase();
-  const frame = `relative shrink-0 overflow-hidden rounded-[18px] ring-4 ring-[var(--bg-card)] shadow-[var(--shadow-md)] ${AVATAR_SIZE[size]}`;
+  const frame = `relative shrink-0 overflow-hidden rounded-full ring-4 ring-[var(--bg-card)] shadow-[var(--shadow-md)] ${AVATAR_SIZE[size]}`;
 
   if (src && broken !== src) {
     return (
-      <img
+      <LoadingImg
         src={src}
         alt=""
         width={112}

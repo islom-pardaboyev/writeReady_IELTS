@@ -73,8 +73,8 @@ const MODES = [
     time: '60 min',
     field: 'bg-ds-primary-soft',
     shot: 'mock',
-    desc: 'Task 1 and Task 2 back to back, timed exactly like test day. Both tasks are marked, so it uses 2 reports.',
-    badge: 'Paid plans',
+    desc: 'Task 1 and Task 2 back to back, timed exactly like test day. Free to write; AI feedback on it uses 2 reports.',
+    badges: ['Free to write'],
     cta: 'Start mock',
     href: '/writing/mock',
   },
@@ -84,7 +84,7 @@ const MODES = [
     field: 'bg-field-mint',
     shot: 'practice',
     desc: 'Both tasks at your own pace, with a plan before each one and a new question whenever you want one.',
-    badge: 'Paid plans',
+    badges: ['Paid plans'],
     cta: 'Start practising',
     href: '/writing/practice',
   },
@@ -94,7 +94,7 @@ const MODES = [
     field: 'bg-field-amber',
     shot: 'quick',
     desc: 'One Task 1 or Task 2 question for a short session, with a timer or without. Your free report works here.',
-    badge: 'Start here',
+    badges: ['Start here', 'Free to write'],
     cta: 'Quick write',
     href: '/writing/quick',
   },
@@ -104,7 +104,7 @@ const MODES = [
     field: 'bg-field-lilac',
     shot: 'relax',
     desc: 'Paste any question you like, add its chart, and write with no countdown. Your free report works here.',
-    badge: null,
+    badges: ['Free to write'],
     cta: 'Write relaxed',
     href: '/writing/relax',
   },
@@ -635,8 +635,12 @@ export function LandingPage() {
                         <span className="font-display text-[19px] font-extrabold">{m.name}</span>
                         <span className="font-mono text-[13px] font-bold text-ds-subtle">{m.time}</span>
                       </h3>
-                      {m.badge && (
-                        <span className={`w-fit rounded-full px-2.5 py-0.5 text-[12px] font-bold ${m.badge === 'Start here' ? 'bg-[var(--lime)] text-[#14132b]' : 'bg-ds-chip text-ds-subtle'}`}>{m.badge}</span>
+                      {m.badges.length > 0 && (
+                        <span className="flex flex-wrap gap-1.5">
+                          {m.badges.map((badge) => (
+                            <span key={badge} className={`w-fit rounded-full px-2.5 py-0.5 text-[12px] font-bold ${badge === 'Start here' ? 'bg-[var(--lime)] text-[#14132b]' : 'bg-ds-chip text-ds-subtle'}`}>{badge}</span>
+                          ))}
+                        </span>
                       )}
                       <p className="m-0 flex-1 text-sm leading-[1.55] text-ds-muted">{m.desc}</p>
                       <span className="text-sm font-bold text-ds-primary-text">{m.cta} →</span>

@@ -1,4 +1,5 @@
 import type { StudyGoal } from '../../api/_lib/studyGoal.js';
+import type { BorderId } from '../../api/_lib/avatarUnlock.js';
 export type Plan = 'free' | 'basic' | 'standard' | 'premium' | 'custom' | 'forever';
 
 export interface UserProfile {
@@ -20,8 +21,10 @@ export interface UserProfile {
   centerName?: string;
   studentLogin?: string;
   balanceUZS?: number;
-  /** Set while the student has their own photo (profile_photos/{uid}); changes with each new one. */
-  photoVersion?: number;
+  /** Such as "animals/owl" (src/lib/avatars.ts); '' once they chose their Google photo or initials. */
+  avatarId?: string;
+  /** An animated border around the picture (api/_lib/avatarUnlock.ts); only api/_lib/routes/avatar.ts writes it. */
+  borderId?: BorderId;
   /** A promo code's discount, waiting for their next card payment (api/_lib/promo.ts). */
   promoDiscount?: { code: string; percent: number; at: number };
   /** The band they need and their exam date, from the welcome steps (src/lib/studyGoal.ts). */

@@ -1,7 +1,8 @@
 import { useEffect, useState, type KeyboardEvent, type MouseEvent } from 'react';
+import { CefrBadge } from './CefrBadge';
 import { Send } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { articleWords, grammarSentence, isForm, pieces, type Piece } from '@shared/vocab/article';
+import { articleWords, formulaParts, grammarSentence, isForm, pieces, type Piece } from '@shared/vocab/article';
 import { inTelegram } from '@/lib/telegramWebApp';
 import { loadArticlePdf } from '@/lib/pdfLoad';
 import type { Article, TopicView } from './api';
@@ -19,9 +20,58 @@ type Mark = Exclude<Piece, { kind: 'text' }>;
 
 const MARK_STYLE: Record<Mark['kind'], string> = {
   word: 'rounded-[5px] bg-[var(--ma-soft)] px-1 font-bold text-[var(--ma-lilac)]',
-  colloc: 'underline decoration-[var(--ma-ok)] decoration-2 underline-offset-[3px]',
-  grammar: 'rounded-[4px] bg-[var(--ma-warn-bg)] px-0.5',
+  colloc: 'rounded-[5px] border-b-[3px] border-[var(--ma-ok)] bg-[var(--ma-ok-bg)] px-1 font-bold text-[var(--ma-ok-text)]',
+  grammar: 'rounded-[5px] border border-dashed border-[var(--ma-warn)] bg-[var(--ma-warn-bg)] px-1 font-bold text-[var(--ma-warn-text)]',
 };
+
+type Grammar = Article['grammar'][number];
+
+/** The pattern as chips: what stays the same is amber, what the writer fills in is lilac. An old note without [brackets] stays plain text. */
+function Pattern({ formula }: { formula: string }) {
+  if (!formula.includes('[')) return <div className="mx-mono w-fit max-w-full rounded-lg bg-[var(--ma-soft)] px-2 py-1 text-[11.5px] text-[var(--ma-lilac)]">{formula}</div>;
+  return (
+    <div className="flex flex-wrap items-center gap-1 text-[12.5px] font-bold">
+      {formulaParts(formula).map((x, i) => (
+        <span key={i} className={cn('rounded-md px-1.5 py-0.5', x.slot ? 'bg-[var(--ma-soft)] text-[var(--ma-lilac)]' : 'bg-[var(--ma-warn-bg)] text-[var(--ma-warn-text)]')}>{x.text}</span>
+      ))}
+    </div>
+  );
+}
+
+const SmallLabel = ({ children }: { children: string }) => <div className="text-[11px] font-extrabold uppercase tracking-wide text-[var(--ma-muted)]">{children}</div>;
+
+/** One grammar note: what it does, when to use it, the pattern, the article's sentence, a common mistake and where it helps. */
+function GrammarBody({ g, here }: { g: Grammar; here: string | null }) {
+  return (
+    <div className="flex flex-col gap-2.5">
+      {g.gist && <div className="text-[13.5px] leading-snug text-[var(--ma-muted)]">{g.gist}</div>}
+      <div className="flex flex-col gap-1">
+        <SmallLabel>When to use it</SmallLabel>
+        <div className="text-[14px] leading-normal">{g.explanation}</div>
+      </div>
+      {g.formula && (
+        <div className="flex flex-col gap-1">
+          <SmallLabel>Pattern</SmallLabel>
+          <Pattern formula={g.formula} />
+        </div>
+      )}
+      {(here || g.example) && (
+        <div className="flex flex-col gap-1">
+          <SmallLabel>Example</SmallLabel>
+          {here && <div className="text-[13px] italic leading-normal text-[var(--ma-text-2)]">In the article: “{here}”</div>}
+          {g.example && <div className="text-[13px] italic leading-normal text-[var(--ma-muted)]">Another: “{g.example}”</div>}
+        </div>
+      )}
+      {g.wrong && g.right && (
+        <div className="flex flex-col gap-1.5 text-[12.5px] leading-snug">
+          <div className="rounded-lg bg-[var(--ma-err-bg)] px-2.5 py-1.5 text-[var(--ma-err-text)]"><b className="block">Mistake</b>{g.wrong}</div>
+          <div className="rounded-lg bg-[var(--ma-ok-bg)] px-2.5 py-1.5 text-[var(--ma-ok-text)]"><b className="block">Correct</b>{g.right}</div>
+        </div>
+      )}
+      {g.tip && <div className="text-[12.5px] leading-normal text-[var(--ma-muted)]"><b className="text-[var(--ma-text)]">In your essay: </b>{g.tip}</div>}
+    </div>
+  );
+}
 
 /** What the card under a paragraph says about the mark that was tapped. */
 function Detail({ mark, topic, article }: { mark: Mark; topic: TopicView; article: Article }) {
@@ -32,6 +82,7 @@ function Detail({ mark, topic, article }: { mark: Mark; topic: TopicView; articl
         <div className="flex flex-wrap items-baseline gap-2">
           <span className="text-[16px] font-extrabold">{w?.word ?? mark.text}</span>
           {w && <span className="mx-mono text-[11px] text-[var(--ma-faint)]">{w.pos}</span>}
+          {w?.cefr && <CefrBadge level={w.cefr} />}
         </div>
         {w ? (
           <>
@@ -46,7 +97,7 @@ function Detail({ mark, topic, article }: { mark: Mark; topic: TopicView; articl
     const c = article.collocations.find((x) => isForm(mark.text, x.phrase));
     return (
       <div className="flex flex-col gap-1.5">
-        <div className="text-[16px] font-extrabold">{c?.phrase ?? mark.text}</div>
+        <div className="flex flex-wrap items-center gap-2 text-[16px] font-extrabold">{c?.phrase ?? mark.text}{c?.cefr && <CefrBadge level={c.cefr} />}</div>
         <div className="text-[14px] leading-normal">{c ? c.meaning : 'A useful collocation: words that often go together.'}</div>
         {c?.example && <div className="text-[13px] italic leading-normal text-[var(--ma-text-2)]">“{c.example}”</div>}
       </div>
@@ -56,8 +107,7 @@ function Detail({ mark, topic, article }: { mark: Mark; topic: TopicView; articl
   return (
     <div className="flex flex-col gap-1.5">
       <div className="text-[16px] font-extrabold">{g?.name ?? 'Grammar'}</div>
-      {g && <div className="mx-mono w-fit max-w-full rounded-lg bg-[var(--ma-soft)] px-2 py-1 text-[11.5px] text-[var(--ma-lilac)]">{g.formula}</div>}
-      {g && <div className="text-[14px] leading-normal">{g.explanation}</div>}
+      {g && <GrammarBody g={g} here={grammarSentence(article, mark.n)} />}
     </div>
   );
 }
@@ -217,10 +267,7 @@ export function ArticleBody({ topic, article }: { topic: TopicView; article: Art
               <span aria-hidden className="mt-0.5 flex size-[22px] shrink-0 items-center justify-center rounded-full bg-[var(--ma-warn)] text-[12px] font-extrabold text-white">{i + 1}</span>
               <div className="flex min-w-0 flex-col gap-1.5">
                 <div className="text-[15px] font-extrabold">{g.name}</div>
-                <div className="mx-mono w-fit max-w-full rounded-lg bg-[var(--ma-soft)] px-2 py-1 text-[11.5px] text-[var(--ma-lilac)]">{g.formula}</div>
-                <div className="text-[13.5px] leading-normal text-[var(--ma-text-2)]">{g.explanation}</div>
-                {grammarSentence(article, i + 1) && <div className="text-[13px] italic leading-normal">In the article: “{grammarSentence(article, i + 1)}”</div>}
-                {g.example && <div className="text-[13px] italic leading-normal text-[var(--ma-muted)]">Another: “{g.example}”</div>}
+                <GrammarBody g={g} here={grammarSentence(article, i + 1)} />
               </div>
             </div>
           ))}
@@ -233,7 +280,7 @@ export function ArticleBody({ topic, article }: { topic: TopicView; article: Art
           <ul className="flex flex-col gap-2">
             {article.collocations.map((c, i) => (
               <li key={i} className="flex flex-col gap-1 rounded-2xl border-[1.5px] border-[var(--ma-line)] bg-[var(--ma-surface)] px-3.5 py-3">
-                <div className="text-[15px] font-extrabold"><span className={MARK_STYLE.colloc}>{c.phrase}</span></div>
+                <div className="flex flex-wrap items-center gap-2 text-[15px] font-extrabold"><span className={MARK_STYLE.colloc}>{c.phrase}</span>{c.cefr && <CefrBadge level={c.cefr} />}</div>
                 <div className="text-[13.5px] leading-normal text-[var(--ma-text-2)]">{c.meaning}</div>
                 {c.example && <div className="text-[13px] italic leading-normal text-[var(--ma-muted)]">“{c.example}”</div>}
               </li>

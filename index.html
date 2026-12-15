@@ -80,6 +80,11 @@
          headline (.font-accent). -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <!-- The sign-in and profile requests go to these three. Opening the connections now, while the bundle downloads,
+         saves a round trip on the first one for a signed-in student. -->
+    <link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin />
+    <link rel="preconnect" href="https://securetoken.googleapis.com" crossorigin />
+    <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin />
     <!-- Loaded without blocking the first paint: the text shows in the fallback face at once and the
          web fonts swap in when they arrive (display=swap). The noscript link is for no-JavaScript visitors. -->
     <link

@@ -1,4 +1,4 @@
-import type { ComponentProps, ReactNode } from "react";
+import { useState, type ComponentProps, type ReactNode } from "react";
 import { Loader2, Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
@@ -22,6 +22,33 @@ const FIELD =
 
 export function TextInput({ className, ...props }: ComponentProps<typeof Input>) {
   return <Input autoComplete="off" className={cn(FIELD, "h-11 px-3", className)} {...props} />;
+}
+
+/**
+ * A short list typed as "a, b, c". The field keeps what is typed (a trailing
+ * comma must not vanish while typing) and gives the parent the clean list on
+ * every key; on leaving it shows the clean list. Give it a `key` that changes
+ * with the item it edits.
+ */
+export function ListInput({ value, onChange, max, itemMax, ...props }: Omit<ComponentProps<typeof Input>, "value" | "onChange"> & {
+  value: string[];
+  onChange: (list: string[]) => void;
+  max: number;
+  itemMax: number;
+}) {
+  const [text, setText] = useState(value.join(", "));
+  const clean = (t: string) => [...new Set(t.split(",").map((x) => x.trim().slice(0, itemMax)).filter(Boolean))].slice(0, max);
+  return (
+    <TextInput
+      {...props}
+      value={text}
+      onChange={(e) => {
+        setText(e.target.value);
+        onChange(clean(e.target.value));
+      }}
+      onBlur={() => setText(clean(text).join(", "))}
+    />
+  );
 }
 
 export function TextArea({ className, ...props }: ComponentProps<typeof Textarea>) {

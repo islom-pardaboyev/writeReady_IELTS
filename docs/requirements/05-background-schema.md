@@ -42,6 +42,7 @@ Access: Browser read own or the centre of the student; create own (free plan onl
 | `centerId` | string | Present for centre students |
 | `centerJoinedAt` | timestamp | Set when a student joins by invite link |
 | `displayName`, `photoURL` | string | Name and picture (Google picture or none) |
+| `avatarId` | string | Chosen picture, `folder/name` from `src/assets/avatars`; `''` means the Google picture or initials; absent gets a random one at the next sign-in |
 
 #### `teachers/{teacherId}`
 Access: Browser read for any signed-in user (students pick a teacher). Admin writes.

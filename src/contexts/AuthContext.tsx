@@ -13,7 +13,11 @@ import {
 } from 'firebase/auth';
 import { mustConfirmEmail } from '@shared/emailGate';
 import { auth, googlePopup } from '../firebase/config';
-import { createUserProfile, getUserProfile } from '../firebase/firestore';
+import { createUserProfile, getUserProfile, saveAvatarId } from '../firebase/firestore';
+import { avatarSrc } from '../lib/avatars';
+import { randomAvatarId } from '../../api/_lib/avatarIds.js';
+import type { BorderId } from '@shared/avatarUnlock';
+import { saveReward } from '../lib/avatarApi';
 import { markSeen, watchSeen } from '../lib/seen';
 import type { UserProfile } from '../types';
 import { AuthContext } from './authContextDef';
@@ -21,7 +25,6 @@ import { clearAllDrafts } from '../hooks/useDraft';
 import { forgetProgressCache } from '../lib/progressCache';
 import { clearAssistantHistory } from '../lib/assistantHistory';
 import { clearWritingTraces } from '../lib/writingTrace';
-import { fetchProfilePhoto, rememberProfilePhoto } from '../lib/profilePhoto';
 
 /**
  * A password account whose email nobody confirmed (made before sign-up asked
@@ -47,6 +50,11 @@ async function requestWelcomeEmail(u: User): Promise<void> {
   }
 }
 
+/** The Google photo. The provider's own copy comes first: it follows a photo changed on the Google account. */
+function accountPhotoOf(u: User | null): string | null {
+  return u?.providerData?.find((p) => p.providerId === 'google.com')?.photoURL ?? u?.photoURL ?? null;
+}
+
 async function mustConfirm(u: User): Promise<boolean> {
   // Most accounts never need the token read below.
   if (u.emailVerified || !u.providerData.some((p) => p.providerId === 'password')) return false;
@@ -59,30 +67,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
-  // The student's own photo, tagged with the uid and version it belongs to,
-  // so a stale one is never shown after a change or a different sign-in.
-  const [ownPhoto, setOwnPhoto] = useState<{ key: string; photo: string | null } | null>(null);
-  const photoKey = user && profile?.photoVersion ? `${user.uid}:${profile.photoVersion}` : null;
-
-  useEffect(() => {
-    if (!user || !profile?.photoVersion) return;
-    const key = `${user.uid}:${profile.photoVersion}`;
-    let live = true;
-    fetchProfilePhoto(user.uid, profile.photoVersion).then((photo) => {
-      if (live) setOwnPhoto({ key, photo });
-    });
-    return () => { live = false; };
-  }, [user, profile?.photoVersion]);
-
-  const avatarUrl = (photoKey && ownPhoto?.key === photoKey ? ownPhoto.photo : null) ?? user?.photoURL ?? null;
-
-  const photoChanged = (version: number | null, photo: string | null) => {
-    if (user && version && photo) {
-      rememberProfilePhoto(user.uid, version, photo);
-      setOwnPhoto({ key: `${user.uid}:${version}`, photo });
-    }
-    setProfile((p) => (p ? { ...p, photoVersion: version ?? undefined } : p));
-  };
+  // The picture in the header and sidebar: the chosen avatar, else the Google
+  // photo, else initials.
+  const accountPhoto = accountPhotoOf(user);
+  const avatarUrl = avatarSrc(profile?.avatarId) ?? accountPhoto;
 
   const loadProfile = async (u: User) => {
     let p = await getUserProfile(u.uid);
@@ -90,6 +78,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       await createUserProfile(u.uid, u.email ?? '');
       p = await getUserProfile(u.uid);
       if (u.email) void requestWelcomeEmail(u);
+    }
+    // An account that never had an avatar, new or old, gets a random one,
+    // unless it has a Google photo. If the save fails the sign-in goes on.
+    if (p && p.avatarId === undefined && !accountPhotoOf(u)) {
+      const id = randomAvatarId();
+      if (await saveAvatarId(u.uid, id).then(() => true, (e) => { console.error('first avatar failed:', e); return false; })) p = { ...p, avatarId: id };
     }
     setProfile(p);
   };
@@ -163,6 +157,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser({ ...auth.currentUser });
   };
 
+  const setLook = async (look: { avatar?: string | null; border?: BorderId | null }) => {
+    if (!user) throw new Error('Not signed in.');
+    const { avatar, border } = look;
+    // The animated stickers and the borders are earned, so the server saves
+    // them (and says no to a student who has not earned one), in one request.
+    // The plain avatars go straight through, at the same time.
+    const sticker = typeof avatar === 'string' && avatar.startsWith('animated/');
+    const earned = { ...(sticker ? { avatarId: avatar } : {}), ...(border !== undefined ? { borderId: border } : {}) };
+    await Promise.all([
+      avatar !== undefined && !sticker ? saveAvatarId(user.uid, avatar) : null,
+      Object.keys(earned).length ? saveReward(user, earned) : null,
+    ]);
+    setProfile((p) => {
+      if (!p) return p;
+      const next = { ...p };
+      if (avatar !== undefined) next.avatarId = avatar ?? '';
+      if (border !== undefined) next.borderId = border ?? undefined;
+      return next;
+    });
+  };
+  const setAvatar = (id: string | null) => setLook({ avatar: id });
+
   const changePassword = async (currentPassword: string, newPassword: string) => {
     if (!auth.currentUser || !auth.currentUser.email) throw new Error('Not signed in.');
     const credential = EmailAuthProvider.credential(auth.currentUser.email, currentPassword);
@@ -171,7 +187,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, profile, loading, signIn, signInWithGoogle, logOut, refreshProfile, updateDisplayName, changePassword, avatarUrl, photoChanged }}>
+    <AuthContext.Provider value={{ user, profile, loading, signIn, signInWithGoogle, logOut, refreshProfile, updateDisplayName, changePassword, avatarUrl, accountPhoto, setAvatar, setLook }}>
       {children}
     </AuthContext.Provider>
   );

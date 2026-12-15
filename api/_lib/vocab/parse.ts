@@ -1,5 +1,5 @@
 import {
-  LEVELS, PARTS_OF_SPEECH, STATUSES, TASK_TYPES, TOPIC_ID,
+  CEFR, LEVELS, PARTS_OF_SPEECH, RESERVED_SLUGS, STATUSES, TASK_TYPES, TOPIC_ID, WORD_LIST_MAX,
   type AbcQuestionDoc, type ExamQuestionDoc, type Level, type StoryBlank, type StoryDoc, type TopicDoc, type WordDoc,
 } from './model.js';
 
@@ -121,6 +121,8 @@ export function parseNewTopic(raw: unknown): { id: string; fields: Omit<TopicFie
   };
   const id = has(r, 'slug') ? text(r.slug, 'Slug', 60) : slugify(fields.name);
   if (!TOPIC_ID.test(id)) throw bad('Slug may use only a–z, 0–9 and "-" (at most 60).');
+  // /vocabulary/review and /vocabulary/notebook are pages of their own, not topics.
+  if ((RESERVED_SLUGS as readonly string[]).includes(id)) throw bad(`"${id}" is the address of a Vocabulary page. Give the topic another name or slug.`);
   return { id, fields };
 }
 
@@ -146,7 +148,14 @@ export function parseWord(raw: unknown): NoOrder<WordDoc> {
     part_of_speech: oneOf(r.part_of_speech, PARTS_OF_SPEECH, 'Part of speech'),
     meaning: text(r.meaning, 'Meaning', 400),
     example: text(r.example, 'Example sentence', 400),
+    pattern: optionalText(r.pattern, 'Grammar pattern', 200),
+    cefr: r.cefr ? oneOf(r.cefr, CEFR, 'CEFR level') : null,
     warning: optionalText(r.warning, 'Warning', 400),
+    uz: optionalText(r.uz, 'Uzbek translation', 200),
+    synonyms: textList(r.synonyms, 'Synonyms', WORD_LIST_MAX, 60),
+    antonyms: textList(r.antonyms, 'Antonyms', WORD_LIST_MAX, 60),
+    family: textList(r.family, 'Word family', WORD_LIST_MAX, 60),
+    collocations: textList(r.collocations, 'Collocations', WORD_LIST_MAX, 80),
     order: order(r),
   };
 }
@@ -191,9 +200,7 @@ export function parseExam(raw: unknown): NoOrder<ExamQuestionDoc> {
   return {
     task_type: oneOf(r.task_type, TASK_TYPES, 'Task type'),
     prompt: text(r.prompt, 'Prompt', 2000),
-    mock_enabled: bool(r.mock_enabled, 'Mock mode'),
-    time_limit_min: int(r.time_limit_min ?? 0, 'Time limit', 0, 180),
-    practice_enabled: bool(r.practice_enabled, 'Practice mode'),
+    practice_enabled: bool(r.practice_enabled, 'Relax mode'),
     hint: optionalText(r.hint, 'Hint', 300),
     target_words: textList(r.target_words, 'Target words', 20, 60),
     order: order(r),

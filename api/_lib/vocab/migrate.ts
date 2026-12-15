@@ -65,6 +65,8 @@ export function migrateTopic(id: string, d: Raw, newId: () => string): MigratedT
       part_of_speech: pos,
       meaning: str(w.meaning),
       example: example(w.example),
+      pattern: null,
+      cefr: null,
       warning: warning || null,
       order: i + 1,
     };
@@ -110,8 +112,6 @@ export function migrateTopic(id: string, d: Raw, newId: () => string): MigratedT
     return {
       task_type: task1 ? 'task1' : 'task2',
       prompt: str(e.text),
-      mock_enabled: true,
-      time_limit_min: task1 ? 20 : 40,
       practice_enabled: true,
       hint: null,
       target_words: [],

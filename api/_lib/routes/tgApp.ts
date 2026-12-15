@@ -13,6 +13,7 @@ import {
   goalOf, goalView, parseGoal, saveGoalFor, ownMistakes, ownMistakeCount, answerOwnMistake, storyCardFor, storyCardUrl,
 } from '../miniAppExtras.js';
 import { vocabHome, vocabTopic, vocabBundle, setLearned, markExamOpened } from '../vocab/store.js';
+import { whoIs } from '../vocab/progress.js';
 
 /**
  * POST /api/tg-app: the Telegram Mini App (src/pages/TelegramAppPage.tsx)
@@ -181,7 +182,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
     if (action === 'open') {
       // The Vocabulary part is optional: if it cannot be read, the home screen still opens and Vocabulary asks for itself.
-      const vocab = body.bundle === true ? vocabBundle(user).catch((e) => { console.error('tg-app: vocab bundle failed:', e); return null; }) : null;
+      const vocab = body.bundle === true ? vocabBundle(whoIs(user)).catch((e) => { console.error('tg-app: vocab bundle failed:', e); return null; }) : null;
       // The goal and the count of the student's own report sentences come with
       // "open" only (the app keeps them), so an answer costs no extra reads.
       const goal = goalOf(user).then((g) => goalView(g)).catch((e) => { console.error('tg-app: goal read failed:', e); return null; });
@@ -292,23 +293,23 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
 
     if (action === 'vocab') {
-      return res.status(200).json(await vocabHome(user));
+      return res.status(200).json(await vocabHome(whoIs(user)));
     }
 
     if (action === 'vocab-topic') {
-      const topic = await vocabTopic(user, String(body.topic ?? ''));
+      const topic = await vocabTopic(whoIs(user), String(body.topic ?? ''));
       if (!topic) throw new AppError(404, 'This topic is no longer here. Go back and pick another.');
       return res.status(200).json({ topic });
     }
 
     if (action === 'vocab-learn') {
-      const learned = await setLearned(user, String(body.topic ?? ''), String(body.word ?? ''), body.learned === true);
+      const learned = await setLearned(whoIs(user), String(body.topic ?? ''), String(body.word ?? ''), body.learned === true);
       if (!learned) throw new AppError(404, 'This word is no longer in the topic. Please reload.');
       return res.status(200).json({ learned });
     }
 
     if (action === 'vocab-exam') {
-      await markExamOpened(user, String(body.topic ?? ''), String(body.exam ?? ''));
+      await markExamOpened(whoIs(user), String(body.topic ?? ''), String(body.exam ?? ''));
       return res.status(200).json({ ok: true });
     }
 

@@ -21,7 +21,7 @@ export function SampleReportPage() {
     <div className="min-h-screen bg-ds-bg text-ds-ink">
       <Header />
 
-      <main className="mx-auto flex max-w-[1200px] flex-col gap-6 px-4 pb-16 pt-28 sm:px-6">
+      <main className="mx-auto flex max-w-[1200px] flex-col gap-6 px-4 pb-16 pt-6 sm:px-6">
         <div className="flex flex-col gap-4 rounded-2xl border border-ds-border bg-ds-surface p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
           <div className="flex min-w-0 flex-col gap-1">
             <p className="m-0 text-xs font-semibold uppercase tracking-wider text-ds-muted">Example report</p>

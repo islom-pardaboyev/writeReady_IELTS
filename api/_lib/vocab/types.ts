@@ -14,8 +14,19 @@ export interface VocabWord {
   /** Part of speech, as shown: "verb", "adj", "noun · plural". */
   pos: string;
   meaning: string;
+  /** The Uzbek translation. Optional, like the lists below: a block with nothing in it is not shown. */
+  uz?: string;
+  synonyms?: string[];
+  antonyms?: string[];
+  /** "vulnerability (noun)" */
+  family?: string[];
+  collocations?: string[];
   /** The example sentence, with the word as it appears there in square brackets: "Overfishing has [depleted] stocks." */
   example: string;
+  /** The grammar pattern: "contribute to + noun / -ing". Optional. */
+  pattern?: string;
+  /** CEFR level: "B2", "C1". Optional. */
+  cefr?: string;
   /** A common mistake with the word. Optional. */
   warning?: string;
 }
@@ -36,21 +47,21 @@ export interface VocabStory {
   blanks: { options: string[]; answer: number }[];
 }
 
-/** An exam question on this topic, opened in Mock mode (timed) or Practice mode. */
+/** An exam question on this topic, opened in Relax mode. */
 export interface VocabExam {
   id: string;
   task: 1 | 2;
   text: string;
-  mock: boolean;
   practice: boolean;
-  /** Mock mode's time limit, in minutes. */
-  minutes: number;
   hint?: string;
 }
 
 export interface VocabTopic {
   id: string;
   name: string;
+  /** One line on what the topic covers, and its level (B1, B2–C1, C1+). Optional: the starter topics have neither. */
+  description?: string;
+  level?: string;
   /** Sort order on the topics screen, smallest first. */
   order: number;
   /** Background behind the picture, and the whole tile when there is no picture. */

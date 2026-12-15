@@ -43,6 +43,13 @@ export type TopicStatus = (typeof STATUSES)[number];
 export const PARTS_OF_SPEECH = ['verb', 'noun', 'adj', 'adverb', 'phrase', 'collocation'] as const;
 export type PartOfSpeech = (typeof PARTS_OF_SPEECH)[number];
 
+/** A word's or collocation's own level (a topic's overall level is LEVELS). */
+export const CEFR = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'] as const;
+export type Cefr = (typeof CEFR)[number];
+
+/** How the AI is told to choose it. */
+export const CEFR_RUBRIC = 'cefr: the CEFR level (A1, A2, B1, B2, C1 or C2) at which a learner of English typically learns this word or phrase in the meaning given, graded as strictly as the Cambridge English Vocabulary Profile. Judge the meaning used, not only how common the spelling is.';
+
 export const TASK_TYPES = ['task1', 'task2'] as const;
 export type TaskType = (typeof TASK_TYPES)[number];
 
@@ -51,6 +58,12 @@ export const PUBLISH_MINIMUMS = { words: 10, abc: 5, stories: 1, exam: 1 } as co
 
 /** A topic id is a short slug, fixed once the topic exists: students' progress is keyed by it. */
 export const TOPIC_ID = /^[a-z0-9-]{1,60}$/;
+
+/** Addresses of the website's own Vocabulary pages (/vocabulary/review, /vocabulary/notebook): no topic may use them as its slug. */
+export const RESERVED_SLUGS = ['review', 'notebook'] as const;
+
+/** The most entries in each of a word's synonyms, antonyms, family and collocations lists. */
+export const WORD_LIST_MAX = 6;
 
 export interface TopicCounts {
   words: number;
@@ -89,7 +102,23 @@ export interface WordDoc {
   meaning: string;
   /** The target word wrapped in *asterisks*, exactly once: "Overfishing has *depleted* stocks." */
   example: string;
+  /** How the word sits in a sentence: "contribute to + noun / -ing". Words written before it have none. */
+  pattern: string | null;
+  /** Words written before levels have none. */
+  cefr: Cefr | null;
   warning: string | null;
+  /**
+   * Extra teaching fields, all optional: words written before them have none, and the
+   * website hides a block whose field is empty. `uz` is the Uzbek translation, the
+   * lists are short phrases (at most WORD_LIST_MAX each).
+   */
+  uz?: string | null;
+  synonyms?: string[];
+  antonyms?: string[];
+  /** Other forms of the word with their part of speech: "vulnerability (noun)". */
+  family?: string[];
+  /** Phrases the word starts or sits in: "highly vulnerable". Build collocations (phase 2) uses their first word. */
+  collocations?: string[];
   order: number;
 }
 
@@ -126,9 +155,6 @@ export interface StoryDoc {
 export interface ExamQuestionDoc {
   task_type: TaskType;
   prompt: string;
-  mock_enabled: boolean;
-  /** Minutes. Must be above 0 while mock_enabled. */
-  time_limit_min: number;
   practice_enabled: boolean;
   hint: string | null;
   /** The words the AI looks for in the student's answer. */

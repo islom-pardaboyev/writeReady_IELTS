@@ -83,6 +83,8 @@ export function CommandPalette() {
       { id: "quick", label: "Open Quick Write", shortcut: "openQuick", words: "write timer", run: go("/writing/quick") },
       { id: "relax", label: "Open Relax", shortcut: "openRelax", words: "write own question", run: go("/writing/relax") },
       ...(latest ? [{ id: "report", label: "Latest report", words: "feedback result score", run: go(`/feedback/${latest.id}?latest=1`) }] : []),
+      { id: "vocabulary", label: "Vocabulary", words: "words topics learn collocations", run: go("/vocabulary") },
+      { id: "vocab-review", label: "Smart review", words: "vocabulary words repeat revise flashcards", run: go("/vocabulary/review") },
       { id: "level", label: "Level test", words: "english a1 c2 cefr", run: go("/level-test") },
       { id: "calculator", label: "Band calculator", words: "ielts overall score average rounding", run: go("/band-calculator") },
       { id: "samples", label: "Sample answers", words: "questions model", run: go("/questions") },

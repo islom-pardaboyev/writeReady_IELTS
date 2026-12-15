@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { CircleCheck, Clock, Info, ListChecks, Tag, Timer, X } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
@@ -24,6 +24,9 @@ const RUNGS = LEVEL_SCALE.map((s) => s.code);
 
 
 
+/** An entrance class's start time (.lt-rise and .lt-step in index.css). */
+const after = (ms: number) => ({ '--delay': `${ms}ms` }) as CSSProperties;
+
 type View = 'start' | 'question' | 'result';
 
 const BTN_PRIMARY =
@@ -43,15 +46,15 @@ function Note() {
 /** The ladder in the indigo field: seven steps, taller as the level rises. */
 function Ladder({ marked }: { marked?: number }) {
   return (
-    <ol className="m-0 mt-[28px] grid h-[140px] list-none grid-cols-7 items-end gap-[6px] p-0" aria-label={`Levels ${RUNGS[0]} to ${RUNGS[RUNGS.length - 1]}`}>
+    <ol className="m-0 mt-[28px] grid h-[140px] list-none grid-cols-7 items-end gap-[6px] overflow-hidden p-0" aria-label={`Levels ${RUNGS[0]} to ${RUNGS[RUNGS.length - 1]}`}>
       {RUNGS.map((code, i) => {
         const me = marked === i;
         return (
           <li
             key={code}
             aria-current={me ? 'step' : undefined}
-            className={`rounded-t-[10px] px-[4px] py-[10px] text-center ${me ? 'bg-ds-lime text-[#14142B]' : 'bg-white/[0.16]'}`}
-            style={{ height: `${34 + i * 11}%` }}
+            className={`lt-step rounded-t-[10px] px-[4px] py-[10px] text-center ${me ? 'bg-ds-lime text-[#14142B]' : 'bg-white/[0.16]'}`}
+            style={{ height: `${34 + i * 11}%`, ...after(300 + i * 70) }}
           >
             <div className="font-mono text-[13px] font-semibold">{code}</div>
             <div className={`mt-[2px] text-[11px] max-sm:hidden ${me ? 'text-[#14142B]/75' : 'text-[#D9D5FF]'}`}>IELTS {IELTS_RANGE[code]}</div>
@@ -189,27 +192,27 @@ export function LevelTestPage() {
       <div className="min-h-screen bg-ds-bg px-4 pb-[48px] pt-[24px] leading-[normal] text-ds-ink sm:p-[32px]">
         <div className="mx-auto max-w-[880px]">
           {view === 'start' && (
-            <section className="overflow-hidden rounded-[20px] border border-ds-border bg-ds-surface">
+            <section className="lt-rise overflow-hidden rounded-[20px] border border-ds-border bg-ds-surface">
               <div className="bg-ds-hero px-[36px] pt-[36px] text-white max-sm:px-[20px] max-sm:pt-[28px]">
-                <p className="m-0 text-[13px] font-bold uppercase tracking-[0.06em] text-ds-lime">Free level test</p>
-                <h1 ref={titleRef} tabIndex={-1} className="m-0 mt-[10px] font-display text-[40px] font-extrabold leading-[1.05] tracking-[-0.035em] outline-none max-sm:text-[32px]">
+                <p className="lt-rise m-0 text-[13px] font-bold uppercase tracking-[0.06em] text-ds-lime" style={after(80)}>Free level test</p>
+                <h1 ref={titleRef} tabIndex={-1} style={after(150)} className="lt-rise m-0 mt-[10px] font-display text-[40px] font-extrabold leading-[1.05] tracking-[-0.035em] outline-none max-sm:text-[32px]">
                   Find your English level in <em className="font-accent font-normal tracking-normal text-ds-lime">{TEST_MINUTES} minutes</em>
                 </h1>
-                <p className="m-0 mt-[12px] max-w-[560px] text-[16px] leading-[1.55] text-[#E6E3FF]">
+                <p style={after(220)} className="lt-rise m-0 mt-[12px] max-w-[560px] text-[16px] leading-[1.55] text-[#E6E3FF]">
                   Questions start easy and get harder. You get your CEFR level and what it usually means for IELTS Writing.
                 </p>
                 <Ladder />
               </div>
               <div className="flex flex-col gap-[18px] px-[36px] pb-[32px] pt-[28px] max-sm:px-[20px] max-sm:pb-[24px]">
-                <ul className="m-0 flex list-none flex-wrap gap-[8px] p-0">
+                <ul className="lt-rise m-0 flex list-none flex-wrap gap-[8px] p-0" style={after(650)}>
                   <Pill icon={<Tag className="size-[17px]" aria-hidden="true" />}>Free</Pill>
                   <Pill icon={<ListChecks className="size-[17px]" aria-hidden="true" />}>{TEST_LENGTH} questions</Pill>
                   <Pill icon={<Clock className="size-[17px]" aria-hidden="true" />}>About {TEST_MINUTES} minutes</Pill>
                 </ul>
-                <p lang="uz" className="m-0 text-[14px] text-ds-muted">
+                <p lang="uz" className="lt-rise m-0 text-[14px] text-ds-muted" style={after(720)}>
                   Ingliz tili darajangizni bepul aniqlang: {TEST_LENGTH} ta savol, taxminan {TEST_MINUTES} daqiqa.
                 </p>
-                <div className="flex flex-wrap items-center gap-[14px]">
+                <div className="lt-rise flex flex-wrap items-center gap-[14px]" style={after(790)}>
                   {savedCount > 0 ? (
                     <>
                       <button type="button" className={`${BTN_PRIMARY} h-[48px] px-[28px]`} onClick={() => begin(false)}>
@@ -266,7 +269,7 @@ export function LevelTestPage() {
                 <div className="h-full rounded-full bg-ds-primary transition-[width]" style={{ width: `${(answered / TEST_LENGTH) * 100}%` }} />
               </div>
 
-              <fieldset className="m-0 flex min-w-0 flex-col gap-[14px] rounded-[16px] border border-ds-border bg-ds-surface p-[24px] max-sm:p-[18px]">
+              <fieldset key={question.id} className="lt-rise m-0 flex min-w-0 flex-col gap-[14px] rounded-[16px] border border-ds-border bg-ds-surface p-[24px] max-sm:p-[18px]">
                 <legend className="sr-only">Question {index + 1}</legend>
                 <p className="m-0 text-[13px] font-semibold text-ds-subtle">Choose the correct answer.</p>
                 <h1 ref={titleRef} tabIndex={-1} className="m-0 font-display text-[24px] font-extrabold leading-[1.3] tracking-[-0.02em] outline-none max-sm:text-[20px]">
@@ -307,7 +310,7 @@ export function LevelTestPage() {
           )}
 
           {view === 'result' && (
-            <section className="mx-auto flex max-w-[720px] flex-col gap-[20px] rounded-[20px] border border-ds-border bg-ds-surface p-[32px] max-sm:p-[20px]">
+            <section className="lt-rise mx-auto flex max-w-[720px] flex-col gap-[20px] rounded-[20px] border border-ds-border bg-ds-surface p-[32px] max-sm:p-[20px]">
               <p className="m-0 flex items-center gap-[6px] text-[13px] font-bold text-ds-success-text">
                 <CircleCheck className="size-[18px]" aria-hidden="true" />
                 Test complete

@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router';
 import { signInWithCustomToken } from 'firebase/auth';
 import { Loader2, LogIn, LogOut, Link2, Share2, SmartphoneNfc } from 'lucide-react';
 import { auth } from '@/firebase/config';
+import { background } from '@/lib/background';
 import { useAuth } from '@/hooks/useAuth';
 import { LogoLoader } from '@/components/ui/LogoLoader';
 import { useTheme } from '@/hooks/useTheme';
@@ -393,19 +394,17 @@ export function TelegramAppPage() {
   const fixedOwn = useRef(new Set<string>());
 
   /** "Which is better?" on one of the student's own sentences: right takes it off the list on the server. */
-  const answerOwn = async (c: OwnMistakeCard, option: number): Promise<boolean> => {
+  const answerOwn = (c: OwnMistakeCard, option: number): Promise<boolean> => {
     setError(null);
-    try {
-      const r = await call<{ right: boolean; left: number }>({ action: 'own-mistake', initData, id: c.id, option });
-      if (r.right) fixedOwn.current.add(c.id);
-      setState((s) => (s ? { ...s, ownMistakes: r.left } : s));
-      return true;
-    } catch (e) {
-      setError(e instanceof ApiError ? `Not saved. ${e.message}` : 'Not saved. Please try again.');
-      return false;
-    }
+    // The screen has already marked the pick from the card; the server hears it in the background, in order, with retries.
+    return background('miniapp:own', () => call<{ right: boolean; left: number }>({ action: 'own-mistake', initData, id: c.id, option }), {
+      onSaved: (r) => {
+        if (r.right) fixedOwn.current.add(c.id);
+        setState((s) => (s ? { ...s, ownMistakes: r.left } : s));
+      },
+      onFail: (e) => setError(e instanceof ApiError ? `Not saved. ${e.message}` : 'Not saved. Please try again.'),
+    });
   };
-
 
   /** The exam card's Save: an error message to show, or null once saved. */
   const saveGoal = async (goal: { band: GoalView['band']; examDate: string | null }): Promise<string | null> => {
@@ -443,19 +442,31 @@ export function TelegramAppPage() {
   const fixedHere = useRef(new Set<string>());
 
   /** "Try again" on a mistake: saved on the server, which sends back how many are left for the tab's badge. */
-  const retryMistake = async (q: MistakeQuestion, option: number): Promise<boolean> => {
+  const retryMistake = (q: MistakeQuestion, option: number): Promise<boolean> => {
     setError(null);
-    try {
-      await saving.current;
-      const r = await call<{ right: boolean; mistakes: number }>({ action: 'retry', initData, id: q.id, option });
-      if (r.right) fixedHere.current.add(q.id);
-      else fixedHere.current.delete(q.id);
-      setState((s) => (s ? { ...s, mistakes: r.mistakes } : s));
-      return true;
-    } catch (e) {
-      setError(e instanceof ApiError ? `Not saved. ${e.message}` : 'Not saved. Please try again.');
-      return false;
-    }
+    // The screen has already marked the pick from the question; the badge count follows at once and the server's count replaces it.
+    const right = rightValueOf(q) === option;
+    const wasFixed = fixedHere.current.has(q.id);
+    const delta = right && !wasFixed ? -1 : !right && wasFixed ? 1 : 0;
+    if (right) fixedHere.current.add(q.id);
+    else fixedHere.current.delete(q.id);
+    if (delta) setState((s) => (s ? { ...s, mistakes: Math.max(0, s.mistakes + delta) } : s));
+    return background(
+      'miniapp:retry',
+      async () => {
+        await saving.current;
+        return call<{ right: boolean; mistakes: number }>({ action: 'retry', initData, id: q.id, option });
+      },
+      {
+        onSaved: (r) => setState((s) => (s ? { ...s, mistakes: r.mistakes } : s)),
+        onFail: (e) => {
+          if (wasFixed) fixedHere.current.add(q.id);
+          else fixedHere.current.delete(q.id);
+          if (delta) setState((s) => (s ? { ...s, mistakes: Math.max(0, s.mistakes - delta) } : s));
+          setError(e instanceof ApiError ? `Not saved. ${e.message}` : 'Not saved. Please try again.');
+        },
+      },
+    );
   };
 
   const pickTab = (tab: Tab) => {

@@ -6,7 +6,8 @@ import { Notice } from "@/components/staff/parts";
 import { ARTICLE_LIMITS, ArticleError, articleWords, cleanArticle, grammarExample, pieces, type Article } from "@shared/vocab/article";
 import { useVocabApi } from "./api";
 import type { TopicEditorConfirm } from "./TopicEditor";
-import { AddButton, Card, CardTitle, Code, DeleteLink, Labeled, PreviewLabel, TextArea, TextInput, TINT } from "./ui";
+import { AddButton, Card, CardTitle, Code, DeleteLink, Labeled, PreviewLabel, Select, TextArea, TextInput, TINT } from "./ui";
+import { CEFR, type Cefr } from "@shared/vocab/model";
 
 /**
  * Admin -> Vocabulary -> a topic -> Article: the reading text that uses the
@@ -214,12 +215,18 @@ export function ArticleTab({
                 </div>
                 <div className="grid grid-cols-2 gap-2.5">
                   <Labeled label="Name"><TextInput value={g.name} onChange={(e) => setGrammar(i, { name: e.target.value })} maxLength={80} /></Labeled>
-                  <Labeled label="Formula"><TextInput value={g.formula} onChange={(e) => setGrammar(i, { formula: e.target.value })} maxLength={120} /></Labeled>
+                  <Labeled label="Formula" hint="Put the parts the writer fills in [in brackets]"><TextInput value={g.formula} onChange={(e) => setGrammar(i, { formula: e.target.value })} maxLength={160} /></Labeled>
                 </div>
-                <Labeled label="Explanation"><TextArea rows={2} value={g.explanation} onChange={(e) => setGrammar(i, { explanation: e.target.value })} maxLength={400} /></Labeled>
+                <Labeled label="In one line"><TextInput value={g.gist ?? ""} onChange={(e) => setGrammar(i, { gist: e.target.value })} maxLength={100} /></Labeled>
+                <Labeled label="When to use it"><TextArea rows={2} value={g.explanation} onChange={(e) => setGrammar(i, { explanation: e.target.value })} maxLength={400} /></Labeled>
                 <Labeled label="Another example" hint={grammarExample(draft, i + 1) ? <>In the article: “{grammarExample(draft, i + 1)}”</> : "This note is not marked in the text yet: it will be left out when you save."}>
                   <TextInput value={g.example} onChange={(e) => setGrammar(i, { example: e.target.value })} maxLength={300} />
                 </Labeled>
+                <div className="grid grid-cols-2 gap-2.5">
+                  <Labeled label="Common mistake"><TextInput value={g.wrong ?? ""} onChange={(e) => setGrammar(i, { wrong: e.target.value })} maxLength={200} /></Labeled>
+                  <Labeled label="Corrected"><TextInput value={g.right ?? ""} onChange={(e) => setGrammar(i, { right: e.target.value })} maxLength={200} /></Labeled>
+                </div>
+                <Labeled label="In your essay"><TextInput value={g.tip ?? ""} onChange={(e) => setGrammar(i, { tip: e.target.value })} maxLength={200} /></Labeled>
               </div>
             ))}
             {draft.grammar.length < ARTICLE_LIMITS.grammar && (
@@ -233,9 +240,16 @@ export function ArticleTab({
               <div key={i} className="flex flex-col gap-2.5 rounded-[14px] border border-[var(--border-color)] p-3.5">
                 <div className="flex items-end gap-3">
                   <Labeled label="Phrase" className="flex-1"><TextInput value={c.phrase} onChange={(e) => setColloc(i, { phrase: e.target.value })} maxLength={80} /></Labeled>
+                  <Labeled label="Level" className="w-[100px]">
+                    <Select value={c.cefr ?? ""} onChange={(e) => setColloc(i, { cefr: (e.target.value || undefined) as Cefr | undefined })}>
+                      <option value="">Auto</option>
+                      {CEFR.map((l) => <option key={l} value={l}>{l}</option>)}
+                    </Select>
+                  </Labeled>
                   <div className="pb-3"><DeleteLink onClick={() => set((a) => ({ ...a, collocations: a.collocations.filter((_, j) => j !== i) }))} /></div>
                 </div>
                 <Labeled label="Meaning"><TextInput value={c.meaning} onChange={(e) => setColloc(i, { meaning: e.target.value })} maxLength={200} /></Labeled>
+                <Labeled label="Uzbek translation" note="optional"><TextInput lang="uz" value={c.uz ?? ""} onChange={(e) => setColloc(i, { uz: e.target.value || undefined })} maxLength={200} /></Labeled>
                 <Labeled label="Example"><TextInput value={c.example} onChange={(e) => setColloc(i, { example: e.target.value })} maxLength={300} /></Labeled>
               </div>
             ))}

@@ -1,6 +1,7 @@
 import { lazy, Suspense, useState } from 'react';
-import { BrowserRouter, Routes, Route } from 'react-router';
+import { BrowserRouter, Navigate, Routes, Route } from 'react-router';
 import { AuthProvider } from './contexts/AuthContext';
+import { AvatarPickerProvider } from './components/avatar/AvatarPickerProvider';
 import { MaintenanceGate } from './components/layout/MaintenanceGate';
 import { ErrorBoundary } from './components/layout/ErrorBoundary';
 import { RouteTitle } from './components/layout/RouteTitle';
@@ -67,6 +68,9 @@ const BandCalculatorPage = lazy(() => import('./pages/BandCalculatorPage').then(
 const SupportProjectPage = lazy(() => import('./pages/SupportProjectPage').then(m => ({ default: m.SupportProjectPage })));
 const TelegramAppPage = lazy(() => loadTelegramApp().then(m => ({ default: m.TelegramAppPage })));
 const GuideRoute = lazy(() => import('./pages/GuidePage').then(m => ({ default: m.GuideRoute })));
+const VocabularyPage = lazy(() => import('./pages/vocabulary/VocabularyPage').then(m => ({ default: m.VocabularyPage })));
+const VocabularyReviewPage = lazy(() => import('./pages/vocabulary/ReviewPage').then(m => ({ default: m.ReviewPage })));
+const VocabularyTopicPage = lazy(() => import('./pages/vocabulary/TopicPage').then(m => ({ default: m.TopicPage })));
 const LevelTestPage = lazy(() => import('./pages/LevelTestPage').then(m => ({ default: m.LevelTestPage })));
 
 const LazyQuestionPages = {
@@ -108,6 +112,7 @@ export default function App() {
             and so the report carries the route the user was actually on. */}
         <ErrorBoundary>
         <MaintenanceGate>
+        <AvatarPickerProvider>
           <RouteTitle />
           <RouteFocus />
           <RouteScroll />
@@ -136,6 +141,12 @@ export default function App() {
             <Route path="/tg/:code" element={withSuspense(<TelegramLinkPage />)} />
             <Route path="/join/:token" element={withSuspense(<JoinPage />)} />
             <Route path="/setup/:token" element={withSuspense(<StaffSetupPage />)} />
+            {/* Vocabulary: review (and, later, notebook) come before :topicId, and parse.ts refuses them as slugs. */}
+            <Route path="/vocabulary" element={withSuspense(<VocabularyPage />)} />
+            <Route path="/vocabulary/review" element={withSuspense(<VocabularyReviewPage />)} />
+            <Route path="/vocabulary/notebook" element={<Navigate to="/vocabulary" replace />} />
+            <Route path="/vocabulary/:topicId" element={withSuspense(<VocabularyTopicPage />)} />
+            <Route path="/vocabulary/:topicId/:tab" element={withSuspense(<VocabularyTopicPage />)} />
             <Route path="/level-test" element={withSuspense(<LevelTestPage />)} />
             <Route path="/band-calculator" element={withSuspense(<BandCalculatorPage />)} />
             {/* The guide pages (src/lib/guidePages.ts). vercel.json, pageSeo and the sitemap list the same addresses. */}
@@ -174,6 +185,7 @@ export default function App() {
             <Route path="/questions/:taskType/:slug" element={<QuestionRoute key="question" name="QuestionPage" />} />
             <Route path="*" element={withSuspense(<NotFoundPage />)} />
           </Routes>
+        </AvatarPickerProvider>
         </MaintenanceGate>
         </ErrorBoundary>
       </BrowserRouter>

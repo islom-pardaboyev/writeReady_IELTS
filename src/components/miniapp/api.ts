@@ -49,6 +49,8 @@ export const errorText = (e: unknown) => (e instanceof ApiError ? e.message : 'S
 export interface TopicSummary {
   id: string;
   name: string;
+  description?: string;
+  level?: string;
   tint: string;
   image?: string;
   words: number;
@@ -62,19 +64,27 @@ export interface VocabWord {
   meaning: string;
   /** The Uzbek translation, when the topic has one; the server sends it only with the field in the admin data. */
   uz?: string;
+  synonyms?: string[];
+  antonyms?: string[];
+  family?: string[];
+  collocations?: string[];
   example: string;
+  pattern?: string;
+  cefr?: string;
   warning?: string;
 }
 
 export interface TopicView {
   id: string;
   name: string;
+  description?: string;
+  level?: string;
   tint: string;
   image?: string;
   words: VocabWord[];
   abc: { sentence: string; options: string[]; answer: number; explain: string }[];
   stories: { title: string; text: string; blanks: { options: string[]; answer: number }[] }[];
-  exam: { id: string; task: 1 | 2; text: string; mock: boolean; practice: boolean; minutes: number; hint?: string; opened: boolean }[];
+  exam: { id: string; task: 1 | 2; text: string; practice: boolean; hint?: string; opened: boolean }[];
   /** Absent for a topic without an article: the Article tab is then not shown. */
   article?: Article;
   learned: string[];

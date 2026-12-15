@@ -1,4 +1,5 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
+import { randomAvatarId } from './_lib/avatarIds.js';
 import { setCors } from './_lib/cors.js';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import { getAuth } from 'firebase-admin/auth';
@@ -182,6 +183,7 @@ async function handler(req: VercelRequest, res: VercelResponse) {
           email: `${newLogin}@${STUDENT_EMAIL_DOMAIN}`,
           studentLogin: newLogin,
           fullName: name,
+          avatarId: randomAvatarId(),
           plan: studentPlan,
           expiresAt: studentExpiry(c),
           subscriptionExpiresAt: endsAt || null,

@@ -1,6 +1,8 @@
 import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router";
 import { Download, LayoutDashboard, LogOut, Menu, Star, User, Wallet } from "lucide-react";
+import { LoadingImg } from '../avatar/LoadingImg';
+import WrAvatar from '../avatar/WrAvatar';
 import { useAuth } from "../../hooks/useAuth";
 import { canInstall, getVersion, install, subscribe } from "@/lib/pwaInstall";
 // A file in public/: a plain address, so the build's Node render of the sample pages can load this header too.
@@ -345,8 +347,10 @@ export function Header({ onBrand = false }: { onBrand?: boolean } = {}) {
                 {/* Avatar only on a phone; the name and chevron need room the
                     row does not have next to the menu button. */}
                 <Button variant="secondary" className="px-2 md:px-4">
-                  {avatarUrl ? (
-                    <img
+                  {avatarUrl && profile?.borderId ? (
+                    <WrAvatar src={avatarUrl} size={30} border={profile.borderId} alt={firstName} still />
+                  ) : avatarUrl ? (
+                    <LoadingImg
                       src={avatarUrl}
                       alt={firstName}
                       width={30}

@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router';
 import { Popover } from 'radix-ui';
-import { Bell } from 'lucide-react';
+import { Bell, CircleCheck } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
 import { getUnreadNotificationCount, getNotifications, markNotificationRead, markNotificationsRead } from '../../firebase/blog';
 import type { Announcement } from '../../firebase/firestore';
@@ -43,6 +44,24 @@ export function NotificationBell({ side = 'bottom', align = 'end', variant = 'de
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const [sideOffset, setSideOffset] = useState(8);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  // The green "Downloaded" pill. The browser may first ask where to save the
+  // file, and that window covers the page, so the pill's time starts only when
+  // the student is back: the first pointer move, tap or key press.
+  const [toast, setToast] = useState(false);
+  useEffect(() => {
+    if (!toast) return;
+    let id: number | undefined;
+    const events = ['pointermove', 'pointerdown', 'keydown'] as const;
+    const start = () => {
+      events.forEach((e) => window.removeEventListener(e, start));
+      id = window.setTimeout(() => setToast(false), 4000);
+    };
+    events.forEach((e) => window.addEventListener(e, start));
+    return () => {
+      events.forEach((e) => window.removeEventListener(e, start));
+      window.clearTimeout(id);
+    };
+  }, [toast]);
 
   // Counted once per page view, like the rest of the site's status checks,
   // and again when this page changes one (a promo code, a row marked read).
@@ -128,6 +147,7 @@ export function NotificationBell({ side = 'bottom', align = 'end', variant = 'de
       );
       downloadBlob(blob, review.feedbackFileName || 'feedback.docx');
       setDownloaded((s) => new Set(s).add(n.id));
+      setToast(true);
     } catch (e) {
       console.error(e);
       setOpen(false);
@@ -154,6 +174,19 @@ export function NotificationBell({ side = 'bottom', align = 'end', variant = 'de
         load();
       }}
     >
+      {/* On the body, so the sidebar cannot clip it. The status box is always
+          there, or a screen reader may not announce what appears in it. */}
+      {createPortal(
+        <div role="status" className="pointer-events-none fixed inset-x-0 bottom-6 z-[310] flex justify-center px-4">
+          {toast && (
+            <span className="flex items-center gap-2 rounded-full bg-[#0b7a55] px-5 py-2.5 text-sm font-bold text-white shadow-lg motion-safe:animate-[rise-in_0.25s_ease-out] [--rise:12px]">
+              <CircleCheck size={16} aria-hidden="true" />
+              Downloaded
+            </span>
+          )}
+        </div>,
+        document.body,
+      )}
       <Popover.Trigger asChild>
         <button
           ref={triggerRef}

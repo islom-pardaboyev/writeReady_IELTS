@@ -1,4 +1,5 @@
 import { readDiscount } from '@shared/promoRules';
+import { isBorderId } from '@shared/avatarUnlock';
 import {
   doc,
   getDoc,
@@ -13,7 +14,7 @@ import {
   where,
   serverTimestamp,
   Timestamp,
-  type Firestore,
+  type Firestore, updateDoc,
 } from 'firebase/firestore';
 import { db } from './config';
 import { customAnalysesOf, effectivePlan, monthlyLimitOf } from '../lib/plans';
@@ -66,9 +67,10 @@ export async function getUserProfile(uid: string): Promise<UserProfile | null> {
     centerName: typeof d.centerName === 'string' ? d.centerName : undefined,
     studentLogin: typeof d.studentLogin === 'string' ? d.studentLogin : undefined,
     balanceUZS: typeof d.balanceUZS === 'number' ? d.balanceUZS : 0,
-    photoVersion: typeof d.photoVersion === 'number' ? d.photoVersion : undefined,
     promoDiscount: readDiscount(d.promoDiscount) ?? undefined,
     goal: readGoal(d.goal),
+    avatarId: typeof d.avatarId === 'string' ? d.avatarId : undefined,
+    borderId: isBorderId(d.borderId) ? d.borderId : undefined,
     usage: usageOf(uid, d),
   };
 }
@@ -105,6 +107,14 @@ export async function createUserProfile(uid: string, email: string): Promise<voi
   });
 }
 
+/**
+ * The avatar a student picked (src/lib/avatars.ts). Null, their Google photo or
+ * initials, is saved as '' so that signing in does not give them a random one.
+ */
+export async function saveAvatarId(uid: string, id: string | null): Promise<void> {
+  await updateDoc(doc(db, 'users', uid), { avatarId: id ?? '' });
+}
+
 // Wipes every Firestore record tied to a user (profile, feedback reports,
 // saved reports, score-card verifications, submissions,
 // notifications). A deleted verification makes its QR code read "not found".
@@ -122,6 +132,7 @@ export async function deleteUserAccount(uid: string, dbInstance: Firestore = db)
     await Promise.all(snap.docs.map((d) => deleteDoc(d.ref)));
   }
 
+  // Photos students uploaded before the upload was removed; kept so they go with the account.
   await deleteDoc(doc(dbInstance, 'profile_photos', uid));
 
   const notifSnap = await getDocs(collection(dbInstance, 'notifications', uid, 'items'));
