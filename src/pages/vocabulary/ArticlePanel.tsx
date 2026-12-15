@@ -212,16 +212,18 @@ export function ArticlePanel({ topic, article, onNext }: { topic: TopicView; art
                   if (p.kind === 'text') return p.text;
                   const id = `${si}:${pi}`;
                   return (
-                    <button
+                    <span
                       key={pi}
-                      type="button"
+                      role="button"
+                      tabIndex={0}
                       aria-pressed={active === id}
                       onClick={() => setActive(active === id ? null : id)}
-                      className={cn('inline cursor-pointer border-0 bg-transparent p-0 font-[inherit] text-[inherit] leading-[inherit] text-inherit', MARK_STYLE[p.kind], active === id && 'ring-2 ring-ds-primary', FOCUS)}
+                      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setActive(active === id ? null : id); } }}
+                      className={cn('cursor-pointer box-decoration-clone', MARK_STYLE[p.kind], active === id && 'ring-2 ring-ds-primary', FOCUS)}
                     >
                       {p.text}
                       {p.kind === 'grammar' && <sup className="ml-1 inline-flex size-[18px] items-center justify-center rounded-full bg-ds-warning-icon align-super text-[11px] font-extrabold leading-none text-white"><span className="sr-only">grammar note </span>{p.n}</sup>}
-                    </button>
+                    </span>
                   );
                 })}
               </p>
