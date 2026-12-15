@@ -28,7 +28,7 @@ import { Button } from "@/components/ui/Button";
 import WritingTask2Preview from "@/components/writingTask2Preview/WritingTask2Preview";
 import { encodeReport } from "@/lib/reportEncoding";
 import { CheckIcon, ClockIcon, ArrowLeft, ArrowRight, Bot, FlaskConical, Maximize, Minimize, Shuffle } from "lucide-react";
-import { ExamHeader, useExamScreenProps } from "@/components/writing/exam/ExamHeader";
+import { ExamHeader, useExamLight, useExamScreenProps } from "@/components/writing/exam/ExamHeader";
 import { ExamTour } from "@/components/writing/exam/ExamTour";
 import { ExamReview } from "@/components/writing/exam/ExamReview";
 import { Highlightable } from "@/components/writing/exam/Highlightable";
@@ -114,6 +114,7 @@ function Practice() {
   const [showFeedbackModal, setShowFeedbackModal] = useState(false);
   const [checkingAccess, setCheckingAccess] = useState(false);
   const writing = useWritingSettings();
+  useExamLight();
   const examScreen = useExamScreenProps();
   // First visit: a short guide over the writing screen; the clock waits for it.
   const [tourOpen, setTourOpen] = useState(() => shouldShowTour("practice"));

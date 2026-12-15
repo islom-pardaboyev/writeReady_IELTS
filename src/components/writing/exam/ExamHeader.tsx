@@ -76,6 +76,19 @@ function useOnline(): boolean {
 }
 
 /**
+ * Every writing mode opens on a white screen, whatever the site or Mini App
+ * theme is. Options -> Contrast changes it for this visit only; the site's own
+ * theme is left as it was and comes back when the student leaves the mode.
+ */
+export function useExamLight() {
+  const { setExamTheme } = useTheme();
+  useEffect(() => {
+    setExamTheme("light");
+    return () => setExamTheme(null);
+  }, [setExamTheme]);
+}
+
+/**
  * Props for a writing screen's root element: the exam look, the chosen font,
  * the contrast and the text size, so every mode applies them the same way.
  */
@@ -266,7 +279,7 @@ function ExamOptions({
   const [page, setPage] = useState<Page>("main");
   const [confirmingExit, setConfirmingExit] = useState(false);
   const writing = useWritingSettings();
-  const { resolvedTheme, setTheme } = useTheme();
+  const { resolvedTheme, setExamTheme } = useTheme();
   const titleId = useId();
   const titleRef = useRef<HTMLHeadingElement>(null);
 
@@ -287,7 +300,7 @@ function ExamOptions({
 
   const contrast = resolvedTheme === "dark" ? (writing.yellow ? "yellow" : "dark") : "light";
   const setContrast = (c: "light" | "dark" | "yellow") => {
-    setTheme(c === "light" ? "light" : "dark");
+    setExamTheme(c === "light" ? "light" : "dark");
     updateWritingSettings({ yellow: c === "yellow" });
   };
 

@@ -30,7 +30,8 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 
   const resolve = (t: Theme): 'light' | 'dark' =>
     t === 'system' ? (tgScheme ?? (systemDark ? 'dark' : 'light')) : t;
-  const resolvedTheme = resolve(theme);
+  const [examTheme, setExamTheme] = useState<'light' | 'dark' | null>(null);
+  const resolvedTheme = examTheme ?? resolve(theme);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -81,7 +82,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <ThemeContext.Provider value={{ theme, setTheme, resolvedTheme }}>
+    <ThemeContext.Provider value={{ theme, setTheme, resolvedTheme, examTheme, setExamTheme }}>
       {children}
     </ThemeContext.Provider>
   );

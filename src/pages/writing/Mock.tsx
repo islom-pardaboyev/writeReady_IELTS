@@ -36,7 +36,7 @@ import {
   Minimize,
   RotateCcw,
 } from "lucide-react";
-import { ExamHeader, useExamScreenProps } from "@/components/writing/exam/ExamHeader";
+import { ExamHeader, useExamLight, useExamScreenProps } from "@/components/writing/exam/ExamHeader";
 import { ScoreTestDialog, type ScoreTestTask } from "@/components/writing/ScoreTestDialog";
 import { useScoreTest } from "@/lib/scoreTest";
 import { useHumanCheck } from "@/hooks/useHumanCheck";
@@ -164,6 +164,7 @@ function Mock({ source = "bank" }: { source?: MockSource }) {
   const finishedRef = useRef(false);
   const { isFullscreen, toggle: toggleFullscreen } = useFullscreen();
   const writing = useWritingSettings();
+  useExamLight();
   const examScreen = useExamScreenProps();
   // Admin -> Settings -> Score test: a scores-only check for the chosen account.
   const scoreTest = useScoreTest();

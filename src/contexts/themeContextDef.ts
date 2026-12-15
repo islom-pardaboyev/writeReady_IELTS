@@ -13,12 +13,21 @@ interface ThemeContextValue {
   theme: Theme;
   setTheme: (t: Theme, opts?: { from?: ThemeOrigin }) => void;
   resolvedTheme: 'light' | 'dark';
+  /**
+   * Inside a writing mode the screen starts light whatever the site theme is.
+   * `examTheme` is null outside a mode; Options -> Contrast changes it with
+   * `setExamTheme` and the site's own theme is left alone.
+   */
+  examTheme: 'light' | 'dark' | null;
+  setExamTheme: (t: 'light' | 'dark' | null) => void;
 }
 
 export const ThemeContext = createContext<ThemeContextValue>({
   theme: 'system',
   setTheme: () => {},
   resolvedTheme: 'light',
+  examTheme: null,
+  setExamTheme: () => {},
 });
 
 /** The middle of an element on screen, for `setTheme(t, { from })`. */

@@ -35,7 +35,7 @@ import {
   RotateCcw,
 } from "lucide-react";
 import { ModeMenu } from "@/components/writing/ModeMenu";
-import { ExamHeader, useExamScreenProps } from "@/components/writing/exam/ExamHeader";
+import { ExamHeader, useExamLight, useExamScreenProps } from "@/components/writing/exam/ExamHeader";
 import { ExamTour } from "@/components/writing/exam/ExamTour";
 import { ExamReview } from "@/components/writing/exam/ExamReview";
 import { Highlightable } from "@/components/writing/exam/Highlightable";
@@ -135,6 +135,7 @@ function Relax() {
   const [showFeedbackModal, setShowFeedbackModal] = useState(false);
   const [checkingAccess, setCheckingAccess] = useState(false);
   const writing = useWritingSettings();
+  useExamLight();
   const examScreen = useExamScreenProps();
   // First visit: a short guide over the writing screen; the clock waits for it.
   const [tourOpen, setTourOpen] = useState(() => shouldShowTour("relax"));
