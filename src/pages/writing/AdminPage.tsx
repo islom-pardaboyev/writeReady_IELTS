@@ -53,6 +53,7 @@ import { pilotOverview } from "./admin/pilotOverview";
 import { usePilotReports } from "./admin/usePilotReports";
 import type { AdminSection, Intent, RegisterRefresh, UserRow } from "./admin/types";
 import { pilotOf } from "./admin/pilot";
+import { readVisits } from "@shared/visits";
 
 /**
  * How many recent essay checks the user list looks through to guess when
@@ -203,6 +204,7 @@ function AdminPanel() {
               createdAt: data.createdAt?.toDate?.()?.toISOString() ?? "",
               balanceUZS: typeof data.balanceUZS === "number" ? data.balanceUZS : 0,
               lastActiveAt: latest(data.lastActiveAt?.toDate?.()?.toISOString(), lastReport[d.id]),
+              visits: readVisits(data.visits),
               usage: data.usage ?? undefined,
               bonusAnalyses: typeof data.bonusAnalyses === "number" ? data.bonusAnalyses : 0,
               customAnalyses: typeof data.customAnalyses === "number" ? data.customAnalyses : undefined,

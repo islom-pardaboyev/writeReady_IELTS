@@ -1,5 +1,6 @@
 import type { Dispatch, SetStateAction } from "react";
 import type { Pilot } from "./pilot";
+import type { Visits } from "@shared/visits";
 
 export type AdminSection =
   | "home"
@@ -49,6 +50,8 @@ export interface UserRow {
   balanceUZS?: number;
   /** When they were last on the site, as an ISO string. Empty if never seen. */
   lastActiveAt?: string;
+  /** Days they were on the site, up to 90 (api/_lib/visits.ts). */
+  visits?: Visits;
   /** This month's AI feedback usage against the plan's quota — see api/pre-check.ts. */
   usage?: { monthKey: string; count: number };
   /** Admin-granted full reports, spent after the plan's monthly quota runs out. */

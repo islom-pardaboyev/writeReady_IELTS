@@ -1,10 +1,12 @@
 import { auth } from '@/firebase/firebase';
+import { visitDay } from '@shared/visits';
 
 // Two stamps a few minutes apart say the same thing, so a refresh, a second
 // tab or a quick run of page changes only writes once per window. The API
 // routes students use most (reports, practice checks) also stamp on the
 // server, at no extra cost. Kept per person, so someone else signing
-// in on this computer is still stamped.
+// in on this computer is still stamped. The window never spans midnight, so the
+// first visit of a new day is always recorded.
 const QUIET_MS = 10 * 60_000;
 const keyFor = (uid: string) => `lastSeenPing:${uid}`;
 
@@ -45,7 +47,8 @@ export async function markSeen(): Promise<void> {
   if (!user) return;
 
   const key = keyFor(user.uid);
-  if (Date.now() - lastPing(key) < QUIET_MS) return;
+  const last = lastPing(key);
+  if (Date.now() - last < QUIET_MS && visitDay(last) === visitDay(Date.now())) return;
 
   sending = true;
   try {

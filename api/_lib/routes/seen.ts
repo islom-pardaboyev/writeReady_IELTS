@@ -4,6 +4,7 @@ import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import { initFirebase, getUid } from '../shared.js';
 import { sweepStaleCharges } from '../charges.js';
 import { poolRefundWrites } from '../centerPool.js';
+import { visitUpdate } from '../visits.js';
 
 /**
  * Records that a signed-in person is on the site, so the admin panel can show
@@ -13,7 +14,8 @@ import { poolRefundWrites } from '../centerPool.js';
  * another page, and when a tab comes back into view (src/lib/seen.ts), at
  * most once per ten minutes and never on a timer. api/pre-check.ts and
  * api/check-practice.ts stamp the same field while they save anyway. The
- * body carries nothing and the only thing written is the clock.
+ * body carries nothing and the only thing written is the clock: `lastActiveAt`,
+ * and today's entry in `visits` (../visits.ts).
  *
  * Firestore rules let a student change almost nothing on their own profile, so
  * the stamp is written here with the Admin SDK instead of from the browser.
@@ -54,7 +56,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       // merge, not update(): update() would replace the whole pendingCharges
       // map instead of deleting the given entries. The profile exists (read
       // above, in this transaction), so nothing is created.
-      tx.set(ref, { ...fields, lastActiveAt: FieldValue.serverTimestamp() }, { merge: true });
+      const { set, drop } = visitUpdate(snap.data()!.visits, Date.now());
+      const visits = { ...set, ...Object.fromEntries(drop.map((day) => [day, FieldValue.delete()])) };
+      tx.set(ref, { ...fields, visits, lastActiveAt: FieldValue.serverTimestamp() }, { merge: true });
     });
   } catch (e: unknown) {
     // Still nothing worth showing a visitor an error over, but a stamp that
