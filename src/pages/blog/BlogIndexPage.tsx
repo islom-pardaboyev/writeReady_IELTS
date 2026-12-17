@@ -1,3 +1,4 @@
+import { useRevealAfterLoading } from '../../hooks/useRevealAfterLoading';
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router';
 import { ArrowRight } from 'lucide-react';
@@ -44,6 +45,7 @@ export function BlogIndexPage() {
 /** The blog list for the posts it is given (the page above fetches them; a design preview can pass its own). */
 function BlogIndexView({ posts, loading }: { posts: BlogPost[]; loading: boolean }) {
   const { user } = useAuth();
+  const sweep = useRevealAfterLoading(loading);
   const [activeCategory, setActiveCategory] = useState<string>('All');
 
   const filtered = activeCategory === 'All'
@@ -78,7 +80,7 @@ function BlogIndexView({ posts, loading }: { posts: BlogPost[]; loading: boolean
         </div>
       </header>
 
-      <div className="mx-auto max-w-[1280px] px-4 pb-20 pt-12 sm:px-6 sm:pb-24 sm:pt-14">
+      <div className={`mx-auto max-w-[1280px] px-4 pb-20 pt-12 sm:px-6 sm:pb-24 sm:pt-14 ${sweep}`}>
         {loading ? (
           <div role="status" aria-label="Loading posts">
             <div className="grid gap-6 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:gap-12">

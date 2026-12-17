@@ -303,13 +303,16 @@ export function LoadError({ what, onRetry, className }: { what: string; onRetry:
 }
 
 // ── Loading placeholders shaped like list rows ──────────────────────────────
-export function RowSkeletons({ rows = 6 }: { rows?: number }) {
+export function RowSkeletons({ rows = 6, avatar }: { rows?: number; /** The avatar's size in px, when the loaded rows have one. */ avatar?: number }) {
   return (
     <div aria-hidden="true" className="flex flex-col gap-1 p-2">
       {Array.from({ length: rows }, (_, i) => (
-        <div key={i} className="rounded-lg px-3 py-3">
-          <div className="h-3.5 w-3/5 animate-pulse rounded bg-[var(--bg-subtle)] motion-reduce:animate-none" />
-          <div className="mt-2 h-3 w-2/5 animate-pulse rounded bg-[var(--bg-subtle)] motion-reduce:animate-none" />
+        <div key={i} className="flex items-center gap-3 rounded-lg px-3 py-3">
+          {avatar && <div className="shrink-0 animate-pulse rounded-full bg-[var(--bg-subtle)] motion-reduce:animate-none" style={{ width: avatar, height: avatar }} />}
+          <div className="min-w-0 flex-1">
+            <div className="h-3.5 w-3/5 animate-pulse rounded bg-[var(--bg-subtle)] motion-reduce:animate-none" />
+            <div className="mt-2 h-3 w-2/5 animate-pulse rounded bg-[var(--bg-subtle)] motion-reduce:animate-none" />
+          </div>
         </div>
       ))}
     </div>

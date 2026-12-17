@@ -1,3 +1,4 @@
+import { Reveal } from "@/components/ui/Reveal";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { collection, getDocs, limit, orderBy, query } from "firebase/firestore";
 import { ArrowDownWideNarrow, ArrowUpNarrowWide, Download, FileText, History, RefreshCw, Send, Settings2, Trash2, Wallet, type LucideIcon } from "lucide-react";
@@ -203,7 +204,7 @@ function ActivityLogView({
 
       {failed && <LoadError what="the activity log" onRetry={onRefresh} className="mb-4" />}
 
-      {loading && entries.length === 0 ? (
+      <Reveal loading={loading && entries.length === 0}>{loading && entries.length === 0 ? (
         <RowSkeletons rows={6} />
       ) : shown.length === 0 ? (
         entries.length ? (
@@ -250,7 +251,7 @@ function ActivityLogView({
             ))}
           </div>
         </>
-      )}
+      )}</Reveal>
     </div>
   );
 }

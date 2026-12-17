@@ -1,3 +1,4 @@
+import { Reveal } from "@/components/ui/Reveal";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { addDoc, collection, deleteField, doc, increment, serverTimestamp, updateDoc } from "firebase/firestore";
 import { Download, RefreshCw, Trash2, Users } from "lucide-react";
@@ -21,6 +22,8 @@ import { DirectMessageForm } from "./DirectMessage";
 import { useUserReports } from "./userReports";
 import { PilotBlock } from "./PilotBlock";
 import { PilotRowSignals, PilotRowSkeleton } from "./PilotRowSignals";
+import { DayPicker, VisitList, visitTimes } from "./visits";
+import { visitDay } from "@shared/visits";
 import { usePilotReports } from "./usePilotReports";
 import { pilotSummary, type Pilot } from "./pilot";
 import { logAdminAction, type AdminLogInput } from "./adminLog";
@@ -29,7 +32,7 @@ import { PLANS, formatDate, isExpiredPaid, isPaying, joinedToday, lastActiveLabe
 import type { SectionProps, SetState, UserRow } from "./types";
 import { NumberInput } from "@/components/ui/number-input";
 
-type Filter = "all" | "today" | "paying" | "custom" | "expired" | "pilot";
+type Filter = "all" | "visited" | "today" | "paying" | "custom" | "expired" | "pilot";
 
 const DEFAULT_CUSTOM_ANALYSES = 10;
 
@@ -95,6 +98,8 @@ export function UsersSection({
   const searchRef = useRef<HTMLInputElement>(null);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
+  // The day the "Visited" filter shows, in Tashkent.
+  const [day, setDay] = useState(() => visitDay(Date.now()));
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ tone: "success" | "error"; text: string } | null>(null);
@@ -130,18 +135,20 @@ export function UsersSection({
 
   const counts = useMemo(() => ({
     all: users.length,
+    visited: users.filter((u) => u.visits?.[day]).length,
     today: users.filter(joinedToday).length,
     paying: users.filter(isPaying).length,
     custom: users.filter((u) => planOf(u) === "custom").length,
     expired: users.filter(isExpiredPaid).length,
     pilot: users.filter((u) => u.pilot?.active === true).length,
-  }), [users]);
+  }), [users, day]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return users
       .filter((u) =>
-        filter === "today" ? joinedToday(u)
+        filter === "visited" ? !!u.visits?.[day]
+        : filter === "today" ? joinedToday(u)
         : filter === "paying" ? isPaying(u)
         : filter === "custom" ? planOf(u) === "custom"
         : filter === "expired" ? isExpiredPaid(u)
@@ -150,8 +157,9 @@ export function UsersSection({
       .filter((u) => !q || u.email.toLowerCase().includes(q))
       // Most recently active first, so the people using the site right now
       // are at the top; join date breaks ties and orders those never seen.
-      .sort((a, b) => (b.lastActiveAt ?? "").localeCompare(a.lastActiveAt ?? "") || (b.createdAt ?? "").localeCompare(a.createdAt ?? ""));
-  }, [users, filter, search]);
+      // A picked day is ordered by that day's last visit.
+      .sort((a, b) => (filter === "visited" ? b.visits![day][1] - a.visits![day][1] : 0) || (b.lastActiveAt ?? "").localeCompare(a.lastActiveAt ?? "") || (b.createdAt ?? "").localeCompare(a.createdAt ?? ""));
+  }, [users, filter, search, day]);
 
   // Row signals read each pilot user's reports, only while the Pilot filter is on.
   const pilotReports = usePilotReports(filter === "pilot" ? filtered.map((u) => u.id) : []);
@@ -396,6 +404,7 @@ export function UsersSection({
             onChange={setFilter}
             options={[
               { id: "all", label: "All", count: counts.all },
+              { id: "visited", label: "Visited", count: counts.visited },
               { id: "today", label: "Joined today", count: counts.today },
               { id: "paying", label: "Paying", count: counts.paying },
               { id: "custom", label: "Customizable", count: counts.custom },
@@ -403,10 +412,11 @@ export function UsersSection({
               { id: "pilot", label: "Pilot", count: counts.pilot },
             ]}
           />
+          {filter === "visited" && <DayPicker day={day} onChange={setDay} />}
         </>
       }
     >
-      {loading && users.length === 0 ? (
+      <Reveal loading={loading && users.length === 0}>{loading && users.length === 0 ? (
         <RowSkeletons />
       ) : failed && users.length === 0 ? (
         <LoadError what="users" onRetry={reload} />
@@ -416,7 +426,8 @@ export function UsersSection({
           title={search || filter !== "all" ? "No users match" : "No users yet"}
           action={(search || filter !== "all") && <Button variant="outline" size="sm" onClick={() => { setSearch(""); setFilter("all"); }}>Show all users</Button>}
         >
-          {search || filter !== "all" ? "Try another search or filter." : "People appear here after they sign up."}
+          {filter === "visited" && !search ? "Nobody was recorded on this day. Visits are kept for 90 days, starting from when this was added."
+            : search || filter !== "all" ? "Try another search or filter." : "People appear here after they sign up."}
         </EmptyState>
       ) : (
         <RowList label="Users">
@@ -431,7 +442,7 @@ export function UsersSection({
                   {joinedToday(u) ? "Joined today" : u.createdAt ? `Joined ${formatDate(u.createdAt)}` : "Join date unknown"}
                   {(u.bonusAnalyses ?? 0) > 0 && <> · <span className="tabular-nums">{u.bonusAnalyses} bonus</span></>}
                 </p>
-                <p className="mt-0.5 truncate text-xs text-[var(--text-secondary)]">{lastActiveLabel(u)}</p>
+                <p className="mt-0.5 truncate text-xs text-[var(--text-secondary)]">{filter === "visited" ? visitTimes(u.visits![day]) : lastActiveLabel(u)}</p>
                 {filter === "pilot" && u.pilot && (
                   pilotReports.status === "loading" ? <PilotRowSkeleton />
                   : <PilotRowSignals pilot={u.pilot} reports={pilotReports.byUid[u.id] ?? null} now={pilotNow} />
@@ -440,7 +451,7 @@ export function UsersSection({
             </ListRow>
           ))}
         </RowList>
-      )}
+      )}</Reveal>
     </ListPane>
   );
 
@@ -704,6 +715,10 @@ export function UsersSection({
               { label: "User ID", value: <span className="font-mono text-xs">{selected.id}</span> },
             ]}
           />
+        </DetailSection>
+
+        <DetailSection title="Visits" description="The days they opened the site in the last 90, with the first and last time seen (Tashkent time).">
+          <VisitList visits={selected.visits} />
         </DetailSection>
 
         <PilotBlock key={selected.id} user={selected} busy={busy} onSave={(p) => savePilot(selected, p)} />

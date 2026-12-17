@@ -1,3 +1,4 @@
+import { Reveal, Figure } from "@/components/ui/Reveal";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { collection, doc, getDoc, getDocs, query, where } from "firebase/firestore";
 import { onAuthStateChanged, signInWithCustomToken, signOut as fbSignOut } from "firebase/auth";
@@ -537,14 +538,14 @@ export default function CenterAdminPage() {
       )}
       <StatStrip
         items={[
-          { label: "Students", value: students.length, onClick: () => setSection("students") },
-          { label: "Places used", value: `${students.length} of ${limit}`, hint: full ? "All places are used" : `${limit - students.length} left` },
+          { label: "Students", value: <Figure loading={studentsLoading && students.length === 0}>{students.length}</Figure>, onClick: () => setSection("students") },
+          { label: "Places used", value: <Figure loading={studentsLoading && students.length === 0}>{`${students.length} of ${limit}`}</Figure>, hint: studentsLoading && students.length === 0 ? undefined : full ? "All places are used" : `${limit - students.length} left` },
           {
             label: "Need attention",
-            value: analyticsLoaded && !analyticsFailed ? attention.length : "…",
+            value: analyticsFailed ? "…" : <Figure loading={!analyticsLoaded}>{attention.length}</Figure>,
             hint: analyticsLoaded && !analyticsFailed ? (attention.length === 0 ? "Everyone is on track" : "See the list below") : undefined,
           },
-          { label: "AI reports today", value: analyticsFailed && analytics.length === 0 ? "…" : reportsToday ?? "…", hint: analyticsFailed && analytics.length === 0 ? "Could not load. Reload the page to retry." : undefined, onClick: () => setSection("analytics") },
+          { label: "AI reports today", value: analyticsFailed && analytics.length === 0 ? "…" : <Figure loading={reportsToday === null}>{reportsToday}</Figure>, hint: analyticsFailed && analytics.length === 0 ? "Could not load. Reload the page to retry." : undefined, onClick: () => setSection("analytics") },
           { label: "Contract ends", value: <span className="text-xl">{formatDate(centerData?.expiresAt) ?? "Not set"}</span> },
           {
             label: boughtPlans.length > 1 ? "Plans" : "Student plan",
@@ -581,10 +582,10 @@ export default function CenterAdminPage() {
         ) : undefined}
       >
         <div id="needs-attention" className="scroll-mt-6">
-          {analyticsFailed && analytics.length === 0 ? (
+          <Reveal loading={!analyticsLoaded}>{analyticsFailed && analytics.length === 0 ? (
             <LoadError what="your students' results" onRetry={loadAnalytics} className="py-8" />
           ) : !analyticsLoaded ? (
-            <RowSkeletons rows={3} />
+            <RowSkeletons rows={3} avatar={36} />
           ) : students.length === 0 ? (
             <p className="text-sm text-[var(--text-secondary)]">Invite your students and the ones who need a nudge show up here.</p>
           ) : attention.length === 0 ? (
@@ -616,7 +617,7 @@ export default function CenterAdminPage() {
                 );
               })}
             </ul>
-          )}
+          )}</Reveal>
         </div>
       </Panel>
 
@@ -625,13 +626,13 @@ export default function CenterAdminPage() {
         description="The average band of every report your students got, month by month."
         className="mt-6"
       >
-        {!analyticsLoaded ? (
+        <Reveal loading={!analyticsLoaded}>{!analyticsLoaded ? (
           <RowSkeletons rows={2} />
         ) : summary.withReports === 0 ? (
           <p className="text-sm text-[var(--text-secondary)]">Progress shows here once your students get their first AI reports.</p>
         ) : (
           <ClassProgress summary={summary} trend={trend} />
-        )}
+        )}</Reveal>
       </Panel>
 
       <Panel title="Contract" className="mt-6">
@@ -670,8 +671,8 @@ export default function CenterAdminPage() {
         </>
       }
     >
-      {studentsLoading && students.length === 0 ? (
-        <RowSkeletons />
+      <Reveal loading={studentsLoading && students.length === 0}>{studentsLoading && students.length === 0 ? (
+        <RowSkeletons avatar={32} />
       ) : studentsFailed && students.length === 0 ? (
         <LoadError what="your students" onRetry={() => loadStudents(centerId)} />
       ) : filteredStudents.length === 0 ? (
@@ -693,7 +694,7 @@ export default function CenterAdminPage() {
             </ListRow>
           ))}
         </RowList>
-      )}
+      )}</Reveal>
     </ListPane>
   );
 
@@ -811,7 +812,7 @@ export default function CenterAdminPage() {
       }
       toolbar={<p className="text-sm text-[var(--text-secondary)]">Students ranked by average band score, with this month's usage.</p>}
     >
-      {analyticsLoading && analytics.length === 0 ? (
+      <Reveal loading={analyticsLoading && analytics.length === 0}>{analyticsLoading && analytics.length === 0 ? (
         <RowSkeletons />
       ) : analyticsFailed && analytics.length === 0 ? (
         <LoadError what="results" onRetry={loadAnalytics} />
@@ -849,7 +850,7 @@ export default function CenterAdminPage() {
             </ListRow>
           ))}
         </RowList>
-      )}
+      )}</Reveal>
     </ListPane>
   );
 

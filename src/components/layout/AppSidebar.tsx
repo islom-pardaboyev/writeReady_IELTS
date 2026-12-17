@@ -19,6 +19,7 @@ import {
   Settings,
   ChevronLeft,
   Menu,
+  Trophy,
   type LucideIcon,
 } from "lucide-react";
 import Logo from "/logo.svg";
@@ -47,10 +48,19 @@ interface NavItem {
   /** A small line of extra detail at the right, such as a band. */
   meta?: string;
   hint?: string;
+  /** Shown but not clickable yet, with this small tag (e.g. "Beta"). */
+  comingSoon?: string;
 }
 
 const NAV_GROUPS: { label: string | null; items: NavItem[] }[] = [
-  { label: null, items: [{ to: "/dashboard", label: "Dashboard", icon: LayoutDashboard, shortcut: "goDashboard" }] },
+  {
+    label: null,
+    items: [
+      { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard, shortcut: "goDashboard" },
+      // Not built yet: on show so students know it is coming.
+      { to: "/league", label: "Writing League", icon: Trophy, comingSoon: "Beta", hint: "Coming soon" },
+    ],
+  },
   {
     label: "Write",
     items: [
@@ -137,7 +147,8 @@ export function AppSidebar() {
       hint: latest.topic,
     };
     const [first, ...rest] = NAV_GROUPS;
-    return [{ ...first, items: [...first.items, item] }, ...rest];
+    const [dashboard, ...others] = first.items;
+    return [{ ...first, items: [dashboard, item, ...others] }, ...rest];
   }, [latest]);
 
   const planChip =
@@ -212,6 +223,31 @@ export function AppSidebar() {
               const isActive = location.pathname === item.to.split("?")[0] || location.pathname.startsWith(item.to + "/");
               const Icon = item.icon;
               const code = item.shortcut && showHints ? bindings[item.shortcut] : null;
+              if (item.comingSoon) {
+                return (
+                  <div
+                    key={item.to}
+                    aria-disabled="true"
+                    title={collapsed ? `${item.label} (coming soon)` : item.hint}
+                    className={cn(
+                      "flex h-[36px] shrink-0 cursor-not-allowed select-none items-center gap-[10px] rounded-[9px] px-[10px] text-[14px] font-medium text-ds-faint",
+                      collapsed && "justify-center px-0",
+                    )}
+                  >
+                    <Icon size={20} strokeWidth={1.75} aria-hidden="true" className="shrink-0 text-ds-faint" />
+                    {collapsed ? (
+                      <span className="sr-only">{item.label}, coming soon</span>
+                    ) : (
+                      <>
+                        <span className="flex-1 truncate">{item.label}</span>
+                        <span className="rounded-full bg-ds-primary-soft px-[7px] py-[1px] text-[10px] font-bold uppercase tracking-[0.06em] text-ds-primary-text">
+                          {item.comingSoon}
+                        </span>
+                      </>
+                    )}
+                  </div>
+                );
+              }
               return (
                 <Link
                   key={item.to}

@@ -1,3 +1,4 @@
+import { Figure } from "@/components/ui/Reveal";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Field, Notice } from "@/components/staff/parts";
@@ -54,10 +55,10 @@ export function SiteStatsControl() {
   return (
     <section className="overflow-hidden rounded-xl border border-[var(--border-color)] bg-[var(--bg-card)]">
       <div className="grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-4 px-5 py-4">
-        <Field label="Students signed up" htmlFor="stat-students" hint={data ? `Leave empty to show the real count (${data.real.students.toLocaleString("en-US")})` : "Loading…"}>
+        <Field label="Students signed up" htmlFor="stat-students" hint={<Figure loading={!data}>{data && `Leave empty to show the real count (${data.real.students.toLocaleString("en-US")})`}</Figure>}>
           <NumberInput id="stat-students" name="stat-students" autoComplete="off" placeholder={data ? String(data.real.students) : ""} value={students} onValueChange={(n) => setStudents(n === null ? "" : String(n))} />
         </Field>
-        <Field label="Real exam questions" htmlFor="stat-questions" hint={data ? `Leave empty to show the real count (${data.real.questions.toLocaleString("en-US")})` : "Loading…"}>
+        <Field label="Real exam questions" htmlFor="stat-questions" hint={<Figure loading={!data}>{data && `Leave empty to show the real count (${data.real.questions.toLocaleString("en-US")})`}</Figure>}>
           <NumberInput id="stat-questions" name="stat-questions" autoComplete="off" placeholder={data ? String(data.real.questions) : ""} value={questions} onValueChange={(n) => setQuestions(n === null ? "" : String(n))} />
         </Field>
       </div>

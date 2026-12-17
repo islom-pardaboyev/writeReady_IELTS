@@ -1,3 +1,4 @@
+import { Reveal } from "@/components/ui/Reveal";
 import { markdownToHtml } from "@/lib/markdownToHtml";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { addDoc, collection, getDocs } from "firebase/firestore";
@@ -296,7 +297,7 @@ export function BlogSection({ intent, clearIntent }: SectionProps) {
         </>
       }
     >
-      {loading && posts.length === 0 ? (
+      <Reveal loading={loading && posts.length === 0}>{loading && posts.length === 0 ? (
         <RowSkeletons />
       ) : loadError ? (
         <EmptyState icon={Newspaper} title="Could not load posts" action={<Button variant="outline" size="sm" onClick={load}>Try again</Button>}>
@@ -324,7 +325,7 @@ export function BlogSection({ intent, clearIntent }: SectionProps) {
             );
           })}
         </RowList>
-      )}
+      )}</Reveal>
     </ListPane>
   );
 
@@ -510,7 +511,7 @@ export function BlogSection({ intent, clearIntent }: SectionProps) {
       <ListDetail
         label="Blog posts"
         list={listPane}
-        detail={detail}
+        detail={<Reveal loading={editorLoading} className="h-full">{detail}</Reveal>}
         detailOpen={selectedId !== null}
         onBack={() => open(null)}
         backLabel="All posts"

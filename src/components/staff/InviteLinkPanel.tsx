@@ -1,3 +1,4 @@
+import { useRevealAfterLoading } from "@/hooks/useRevealAfterLoading";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Copy, CircleCheck, CircleStop, Link2, Maximize2, Send } from "lucide-react";
 import { Button } from "@/components/ui/Button";
@@ -48,6 +49,7 @@ export function InviteLinkPanel({ centerId, centerName, confirm, onJoined }: Pro
   const [skew, setSkew] = useState(0);
   const [now, setNow] = useState(() => Date.now());
   const [loading, setLoading] = useState(true);
+  const sweep = useRevealAfterLoading(loading && !status);
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState<"create" | "terminate" | null>(null);
   const [error, setError] = useState("");
@@ -355,7 +357,7 @@ export function InviteLinkPanel({ centerId, centerName, confirm, onJoined }: Pro
   }
 
   return (
-    <>
+    <div className={sweep || undefined}>
       {error && <Notice tone="error" className="mt-5">{error}</Notice>}
       {failed && status && (
         <Notice tone="warning" className="mt-5">Could not refresh the link just now. It keeps trying.</Notice>
@@ -409,6 +411,6 @@ export function InviteLinkPanel({ centerId, centerName, confirm, onJoined }: Pro
           </div>
         </DialogContent>
       </Dialog>
-    </>
+    </div>
   );
 }

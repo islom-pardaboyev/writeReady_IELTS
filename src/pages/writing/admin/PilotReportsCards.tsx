@@ -1,3 +1,4 @@
+import { Reveal, Figure } from "@/components/ui/Reveal";
 // The two report cards of the Pilot users page: reports a day (counted or not)
 // and the newest reports of the pilot students. Same look as AiReportCards.tsx.
 import { useMemo } from "react";
@@ -57,7 +58,7 @@ export function PilotChartCard({ items, loading, failed, onRetry, className }: {
               <li key={k.label} className="flex items-center gap-1.5">
                 <span aria-hidden="true" className={cn("size-2.5 rounded-[3px]", k.color)} />
                 <span className="text-[var(--text-secondary)]">{k.label}</span>
-                <b className="font-mono font-medium">{loading ? "…" : n}</b>
+                <b className="font-mono font-medium">{<Figure loading={loading}>{n}</Figure>}</b>
               </li>
             ))}
           </ul>
@@ -105,7 +106,7 @@ export function PilotLatestCard({ items, loading, failed, onRetry, onStudent, cl
       <div className={cn(COLUMNS, "border-y border-[var(--ad-divider)] bg-[var(--ad-surface)] px-5 py-2 text-xs text-[var(--ad-faint)]")}>
         <span>Student</span><span>Task</span><span>Mode</span><span className="text-right">Words</span><span className="text-right">Band</span><span className="text-right">Counted?</span>
       </div>
-      {loading ? (
+      <Reveal loading={loading}>{loading ? (
         <Skeleton rows={4} />
       ) : failed ? (
         <LoadError what="the latest reports" onRetry={onRetry} className="py-8" />
@@ -130,7 +131,7 @@ export function PilotLatestCard({ items, loading, failed, onRetry, onStudent, cl
             <span className="text-right"><Tag tone={isCounted(r) ? "success" : "neutral"}>{isCounted(r) ? "Counted" : "Not counted"}</Tag></span>
           </button>
         ))
-      )}
+      )}</Reveal>
     </Card>
   );
 }

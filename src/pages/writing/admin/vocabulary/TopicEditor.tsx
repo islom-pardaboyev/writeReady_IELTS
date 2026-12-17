@@ -1,3 +1,4 @@
+import { useRevealAfterLoading } from "@/hooks/useRevealAfterLoading";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { ImagePlus, Loader2 } from "lucide-react";
@@ -126,6 +127,7 @@ export function TopicEditor({ topicId }: { topicId: string }) {
 
   // Ctrl/Cmd+S saves, while this editor is the section on screen (hidden sections stay mounted).
   const rootRef = useRef<HTMLDivElement>(null);
+  const sweep = useRevealAfterLoading(!copies);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s" && rootRef.current?.offsetParent) {
@@ -201,7 +203,7 @@ export function TopicEditor({ topicId }: { topicId: string }) {
   const ready = CHECKLIST.filter((c) => counts[c.kind] >= PUBLISH_MINIMUMS[c.kind]).length;
 
   return (
-    <div ref={rootRef} className="mx-auto w-full max-w-[1180px] px-4 py-8 sm:px-6 lg:px-11">
+    <div ref={rootRef} className={`mx-auto w-full max-w-[1180px] px-4 py-8 sm:px-6 lg:px-11 ${sweep}`}>
       {dialog}
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div className="flex min-w-0 flex-col gap-2">

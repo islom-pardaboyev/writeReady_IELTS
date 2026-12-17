@@ -1,3 +1,4 @@
+import { Reveal } from "@/components/ui/Reveal";
 import { useCallback, useEffect, useState } from "react";
 import { addDoc, collection, deleteDoc, doc, getDocs, updateDoc } from "firebase/firestore";
 import { ExternalLink, ImagePlus, Pencil, Plus, Trash2, Trophy } from "lucide-react";
@@ -196,7 +197,7 @@ export function ResultsSection({ intent, clearIntent }: SectionProps) {
         </p>
       }
     >
-      {loading && items.length === 0 ? (
+      <Reveal loading={loading && items.length === 0}>{loading && items.length === 0 ? (
         <RowSkeletons />
       ) : loadFailed && items.length === 0 ? (
         <LoadError what="results" onRetry={load} />
@@ -216,7 +217,7 @@ export function ResultsSection({ intent, clearIntent }: SectionProps) {
             </ListRow>
           ))}
         </RowList>
-      )}
+      )}</Reveal>
     </ListPane>
   );
 

@@ -1,3 +1,4 @@
+import { Reveal } from "@/components/ui/Reveal";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { collection, getDocs } from "firebase/firestore";
 import { Heart, RefreshCw } from "lucide-react";
@@ -194,7 +195,7 @@ export function SupportersSection({ source = liveSupporters }: { source?: Suppor
       )}
 
       <section className="rounded-xl border border-[var(--border-color)] bg-[var(--bg-card)]">
-        {loading && gifts.length === 0 ? (
+        <Reveal loading={loading && gifts.length === 0}>{loading && gifts.length === 0 ? (
           <RowSkeletons rows={4} />
         ) : failed ? (
           <LoadError what="supporters" onRetry={() => void load()} />
@@ -264,7 +265,7 @@ export function SupportersSection({ source = liveSupporters }: { source?: Suppor
               </li>
             ))}
           </ul>
-        )}
+        )}</Reveal>
       </section>
     </div>
   );

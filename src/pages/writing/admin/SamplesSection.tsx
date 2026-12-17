@@ -1,3 +1,4 @@
+import { Reveal } from "@/components/ui/Reveal";
 import { useCallback, useEffect, useState } from "react";
 import { collection, getDocs, query, where } from "firebase/firestore";
 import { Quote, RefreshCw, Send } from "lucide-react";
@@ -108,7 +109,7 @@ export function SamplesSection() {
       )}
       {failed && <LoadError what="sample answers" onRetry={load} className="mb-4" />}
 
-      {loading && samples.length === 0 ? (
+      <Reveal loading={loading && samples.length === 0}>{loading && samples.length === 0 ? (
         <RowSkeletons rows={3} />
       ) : samples.length === 0 ? (
         <EmptyState icon={Quote} title="Nothing waiting">Every shared essay has been approved or rejected.</EmptyState>
@@ -143,7 +144,7 @@ export function SamplesSection() {
             </div>
           ))}
         </Panel>
-      )}
+      )}</Reveal>
     </div>
   );
 }

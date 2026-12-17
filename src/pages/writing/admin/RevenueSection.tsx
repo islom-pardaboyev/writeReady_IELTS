@@ -1,3 +1,4 @@
+import { Reveal, Figure } from "@/components/ui/Reveal";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { collection, collectionGroup, documentId, getDocs, query, where } from "firebase/firestore";
 import { Download, RefreshCw, Wallet } from "lucide-react";
@@ -202,7 +203,7 @@ function RevenueView({
 
       {failed && <LoadError what="revenue" onRetry={onRefresh} className="mt-4" />}
 
-      {loading && items.length === 0 ? (
+      <Reveal loading={loading && items.length === 0}>{loading && items.length === 0 ? (
         <div className="mt-5"><RowSkeletons rows={4} /></div>
       ) : (
         <div className="mt-5 flex flex-col gap-5">
@@ -210,8 +211,8 @@ function RevenueView({
             items={[
               { label: "Came in", value: num(totals.total), hint: `UZS · ${monthLabel(month)}` },
               { label: "Teachers earned", value: num(hc.teacherUZS), hint: `UZS · ${hc.checked} Human ${hc.checked === 1 ? "Check" : "Checks"} done` },
-              { label: "AI cost", value: ai === undefined ? "…" : ai === "failed" ? "–" : `$${ai.toFixed(2)}`, hint: aiKnown ? `≈ ${uzs(Math.round(ai * rate))}` : ai === "failed" ? "Could not load" : "Claude, from the token counts" },
-              { label: "Left over", value: net === null ? "…" : num(net), hint: "UZS · came in − teachers − AI" },
+              { label: "AI cost", value: <Figure loading={ai === undefined}>{typeof ai === "number" ? `$${ai.toFixed(2)}` : "–"}</Figure>, hint: aiKnown ? `≈ ${uzs(Math.round(ai * rate))}` : ai === "failed" ? "Could not load" : "Claude, from the token counts" },
+              { label: "Left over", value: <Figure loading={ai === undefined}>{net === null ? "…" : num(net)}</Figure>, hint: "UZS · came in − teachers − AI" },
             ]}
           />
 
@@ -314,7 +315,7 @@ function RevenueView({
             </div>
           </Panel>
         </div>
-      )}
+      )}</Reveal>
     </div>
   );
 }

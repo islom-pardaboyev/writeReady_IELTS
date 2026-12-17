@@ -1,3 +1,4 @@
+import { Figure } from "@/components/ui/Reveal";
 import { useEffect, useState } from "react";
 import { adminDb } from "@/firebase/adminConfig";
 import { getMaintenanceStatus, setSeasonVibe, type SeasonVibe } from "@/hooks/useFeatureFlag";
@@ -52,7 +53,7 @@ export function SeasonVibeControl() {
             <code className="rounded bg-[var(--ad-row)] px-1 py-px font-mono text-xs">?preview=winter</code>
           </>
         }
-        meta={vibe === null && !error ? "Checking the current setting…" : "Visitors see a change the next time they open the site. Never shown to visitors whose device asks for less motion."}
+        meta={vibe === null && !error ? <Figure loading>{null}</Figure> : "Visitors see a change the next time they open the site. Never shown to visitors whose device asks for less motion."}
         // Locked until the current setting is known, so it is never changed blind.
         control={<Segmented<SeasonVibe> label="Season decoration" value={vibe ?? "off"} onChange={choose} disabled={vibe === null || saving} options={OPTIONS} />}
       />

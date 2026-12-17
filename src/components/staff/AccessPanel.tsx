@@ -1,3 +1,4 @@
+import { Reveal } from "@/components/ui/Reveal";
 import { useState } from "react";
 import { Check, Copy, Link2 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
@@ -96,7 +97,7 @@ export function AccessPanel({
   return (
     <div className="rounded-lg border border-[var(--border-color)] px-4 py-3">
       {dialog}
-      {loadFailed && !access ? (
+      <Reveal loading={!access}>{loadFailed && !access ? (
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="text-sm text-[var(--text-secondary)]">Could not load the access state.</p>
           <Button variant="outline" size="sm" onClick={onRetry}>Retry</Button>
@@ -110,7 +111,7 @@ export function AccessPanel({
             <Link2 aria-hidden="true" /> {access.state === "none" ? "Make setup link" : "Make a new link"}
           </Button>
         </div>
-      )}
+      )}</Reveal>
       {shown && (
         <div className="mt-3 border-t border-[var(--border-color)] pt-3">
           <label htmlFor={`setup-link-${targetId}`} className="text-xs font-medium text-[var(--text-secondary)]">

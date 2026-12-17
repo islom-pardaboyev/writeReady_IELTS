@@ -1,3 +1,4 @@
+import { Reveal } from "@/components/ui/Reveal";
 import { overallFromTaskAverages, toHalfBand, writingBand } from "@shared/bandScore";
 import { isTask1 } from "@/lib/dashboardStats";
 import { cn } from "@/lib/utils";
@@ -65,7 +66,7 @@ export function StudentBands({ reports }: { reports: UserReports }) {
       title="Average band"
       description="Average of the AI-scored reports this student has written. Compare it with the band they report from a real exam."
     >
-      {failed ? (
+      <Reveal loading={!bands}>{failed ? (
         <Notice tone="error">Could not load this student's reports. Select them again to retry.</Notice>
       ) : !bands ? (
         <div className="grid gap-3 sm:grid-cols-3" aria-busy="true">
@@ -84,7 +85,7 @@ export function StudentBands({ reports }: { reports: UserReports }) {
             </p>
           )}
         </>
-      )}
+      )}</Reveal>
     </DetailSection>
   );
 }

@@ -1,3 +1,4 @@
+import { Reveal } from "@/components/ui/Reveal";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { collection, documentId, getDocs, limit, orderBy, query, where } from "firebase/firestore";
 import { Activity, RefreshCw } from "lucide-react";
@@ -154,7 +155,7 @@ function UsageView({ days, calls, loading, failed, onRefresh }: { days: AiUsageD
 
       {failed && <LoadError what="AI usage" onRetry={onRefresh} className="mb-4" />}
 
-      {loading && days.length === 0 ? (
+      <Reveal loading={loading && days.length === 0}>{loading && days.length === 0 ? (
         <RowSkeletons rows={4} />
       ) : !hasData ? (
         <EmptyState icon={Activity} title="No AI calls recorded yet">Numbers appear here after the first report runs on the new logging.</EmptyState>
@@ -228,7 +229,7 @@ function UsageView({ days, calls, loading, failed, onRefresh }: { days: AiUsageD
             usually means reports were too far apart for the cache to be reused, not that it is broken.
           </p>
         </div>
-      )}
+      )}</Reveal>
     </div>
   );
 }

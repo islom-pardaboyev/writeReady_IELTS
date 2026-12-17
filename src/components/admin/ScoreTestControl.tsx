@@ -1,3 +1,4 @@
+import { Figure } from "@/components/ui/Reveal";
 import { useEffect, useState } from "react";
 import { collection, doc, getDoc, getDocs, limit, query, where } from "firebase/firestore";
 import { adminDb as db } from "@/firebase/adminConfig";
@@ -112,7 +113,7 @@ export function ScoreTestControl() {
               Account: <b className="font-medium text-[var(--text-primary)]">{account.email || "an account with no email"}</b> ·{" "}
               <LinkButton onClick={() => setEditing((v) => !v)}>{editing ? "Cancel" : "Change"}</LinkButton>
             </>
-          ) : loading ? "Checking the current setting…" : "No account set yet. Only that account sees the button."
+          ) : loading ? <Figure loading>{null}</Figure> : "No account set yet. Only that account sees the button."
         }
         control={
           <Switch

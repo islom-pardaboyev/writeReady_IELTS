@@ -1,3 +1,4 @@
+import { useRevealAfterLoading } from '../../hooks/useRevealAfterLoading';
 import { useState, useEffect, useMemo } from 'react';
 import { useParams, Link } from 'react-router';
 import { Layout } from '../../components/layout/Layout';
@@ -20,6 +21,7 @@ export function BlogPostPage() {
   const [liked, setLiked] = useState(false);
   const [likeCount, setLikeCount] = useState(0);
   const [likeLoading, setLikeLoading] = useState(false);
+  const sweep = useRevealAfterLoading(loading);
   const outline = useMemo(() => (post ? articleOutline(post.content) : []), [post]);
   useEffect(() => {
     if (!slug) return;
@@ -105,7 +107,7 @@ export function BlogPostPage() {
 
   return (
     <Layout>
-      <div className="mx-auto grid max-w-[1080px] grid-cols-1 gap-x-14 px-4 py-10 xl:grid-cols-[minmax(0,680px)_280px] xl:justify-center">
+      <div className={`mx-auto grid max-w-[1080px] grid-cols-1 gap-x-14 px-4 py-10 xl:grid-cols-[minmax(0,680px)_280px] xl:justify-center ${sweep}`}>
         <div className="mx-auto w-full max-w-[680px] min-w-0">
         <ArticleBody post={post} />
 

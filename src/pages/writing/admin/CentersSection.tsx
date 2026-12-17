@@ -1,3 +1,4 @@
+import { Reveal } from "@/components/ui/Reveal";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { addDoc, collection, deleteDoc, doc, getCountFromServer, getDocs, query, serverTimestamp, updateDoc, where, writeBatch } from "firebase/firestore";
 import { Building2, Loader2, Pencil, Plus, RefreshCw, Trash2, UserPlus } from "lucide-react";
@@ -586,7 +587,7 @@ export function CentersSection({ intent, clearIntent }: SectionProps) {
         </>
       }
     >
-      {loading && centers.length === 0 ? (
+      <Reveal loading={loading && centers.length === 0}>{loading && centers.length === 0 ? (
         <RowSkeletons />
       ) : loadFailed && centers.length === 0 ? (
         <LoadError what="learning centers" onRetry={load} />
@@ -620,7 +621,7 @@ export function CentersSection({ intent, clearIntent }: SectionProps) {
             );
           })}
         </RowList>
-      )}
+      )}</Reveal>
     </ListPane>
   );
 
@@ -1005,8 +1006,8 @@ export function CentersSection({ intent, clearIntent }: SectionProps) {
             {studentError && <Notice tone="error" className="sm:col-span-3">{studentError}</Notice>}
           </form>
 
-          {studentsLoading ? (
-            <RowSkeletons rows={3} />
+          <Reveal loading={studentsLoading}>{studentsLoading ? (
+            <RowSkeletons rows={3} avatar={32} />
           ) : studentsFailed ? (
             <LoadError what="this center's students" onRetry={() => loadStudents(selected.id)} className="py-8" />
           ) : students.length === 0 ? (
@@ -1070,7 +1071,7 @@ export function CentersSection({ intent, clearIntent }: SectionProps) {
                 </li>
               ))}
             </ul>
-          )}
+          )}</Reveal>
         </DetailSection>
 
         <DetailSection

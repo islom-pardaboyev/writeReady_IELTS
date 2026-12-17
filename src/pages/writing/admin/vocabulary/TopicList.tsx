@@ -1,3 +1,4 @@
+import { Reveal } from "@/components/ui/Reveal";
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from "react";
 import { useNavigate } from "react-router";
 import { BookOpen, Check, ChevronRight, ExternalLink, GripVertical, Loader2, Plus } from "lucide-react";
@@ -160,7 +161,7 @@ export function TopicList() {
           </p>
         </div>
 
-        {failed ? (
+        <Reveal loading={loading && !data}>{failed ? (
           <LoadError what="the topics" onRetry={load} />
         ) : loading && !data ? (
           <RowSkeletons rows={5} />
@@ -229,7 +230,7 @@ export function TopicList() {
               </div>
             ))}
           </div>
-        )}
+        )}</Reveal>
         {!failed && rows.length > 0 && <Pager page={Math.min(page, lastPage)} pageSize={PAGE_SIZE} total={rows.length} onPage={goToPage} />}
       </Card>
 

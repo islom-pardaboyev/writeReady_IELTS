@@ -1,3 +1,4 @@
+import { Reveal } from "@/components/ui/Reveal";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { addDoc, collection, deleteDoc, doc, getDocs, orderBy, query, updateDoc } from "firebase/firestore";
 import { ArrowRight, ExternalLink, Megaphone, Pencil, Plus, Trash2 } from "lucide-react";
@@ -202,7 +203,7 @@ export function AnnouncementsSection({ intent, clearIntent }: SectionProps) {
         </>
       }
     >
-      {loading && items.length === 0 ? (
+      <Reveal loading={loading && items.length === 0}>{loading && items.length === 0 ? (
         <RowSkeletons />
       ) : loadFailed && items.length === 0 ? (
         <LoadError what="announcements" onRetry={load} />
@@ -226,7 +227,7 @@ export function AnnouncementsSection({ intent, clearIntent }: SectionProps) {
             </ListRow>
           ))}
         </RowList>
-      )}
+      )}</Reveal>
     </ListPane>
   );
 

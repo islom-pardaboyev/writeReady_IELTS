@@ -1,3 +1,4 @@
+import { Reveal, Figure } from "@/components/ui/Reveal";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { addDoc, collection, deleteDoc, doc, getDocs, query, updateDoc, where } from "firebase/firestore";
 import { Archive, ArchiveRestore, FileText, ImagePlus, Loader2, Lock, LockOpen, Plus, Trash2, Upload } from "lucide-react";
@@ -372,13 +373,13 @@ export function PromptsSection({
         <div className="flex items-center justify-between gap-3 text-[12.5px] text-[var(--text-secondary)]">
           <span>
             Active limit:{" "}
-            <span className="font-medium text-[var(--text-primary)]">{limit === null ? "…" : limit > 0 ? `${limit}, oldest archived first` : "Off"}</span>
+            <span className="font-medium text-[var(--text-primary)]"><Figure loading={limit === null}>{limit !== null && limit > 0 ? `${limit}, oldest archived first` : "Off"}</Figure></span>
           </span>
           <Button variant="ghost" size="sm" onClick={openLimit} disabled={limit === null}>Change</Button>
         </div>
       }
     >
-      {loading && list.length === 0 ? (
+      <Reveal loading={loading && list.length === 0}>{loading && list.length === 0 ? (
         <RowSkeletons />
       ) : failed && list.length === 0 ? (
         <LoadError what="the prompts" onRetry={reload} />
@@ -418,7 +419,7 @@ export function PromptsSection({
             </ListRow>
           ))}
         </RowList>
-      )}
+      )}</Reveal>
     </ListPane>
   );
 

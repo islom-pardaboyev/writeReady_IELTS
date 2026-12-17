@@ -1,3 +1,4 @@
+import { useRevealAfterLoading } from "@/hooks/useRevealAfterLoading";
 import { useCallback, useEffect, useState } from "react";
 import { collection, doc, getDoc, getDocs } from "firebase/firestore";
 import { adminDb as db } from "@/firebase/adminConfig";
@@ -85,6 +86,8 @@ export function CenterStudentPlan({ user, onChanged, onLifetime, busy }: Props) 
     void load();
   }, [load]);
 
+  const sweep = useRevealAfterLoading(info === null);
+
   if (info === null) return <RowSkeletons rows={2} />;
   if (info === "failed") {
     return (
@@ -128,7 +131,7 @@ export function CenterStudentPlan({ user, onChanged, onLifetime, busy }: Props) 
   };
 
   return (
-    <div>
+    <div className={sweep || undefined}>
       <p className="text-sm text-[var(--text-secondary)]">
         Belongs to <span className="font-medium text-[var(--text-primary)]">{info.centerName}</span>
         {info.expiresAt && <>, contract until {formatDate(info.expiresAt)}</>}. Their plan is one of the places the center bought.

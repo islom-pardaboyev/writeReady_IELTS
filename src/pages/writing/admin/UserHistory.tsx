@@ -1,3 +1,4 @@
+import { Reveal } from "@/components/ui/Reveal";
 import { useEffect, useState } from "react";
 import { collection, getDocs, query, where } from "firebase/firestore";
 import { adminDb as db } from "@/firebase/adminConfig";
@@ -113,7 +114,7 @@ export function UserHistory({ uid, reports }: { uid: string; reports: UserReport
   return (
     <>
       <DetailSection title="Essays" description="Every AI report this person has asked for, newest first, with the band the AI gave.">
-        {reports.status === "failed" ? (
+        <Reveal loading={reports.status === "loading"}>{reports.status === "failed" ? (
           <Notice tone="error">Could not load this person's reports. Select them again to retry.</Notice>
         ) : reports.status === "loading" ? (
           <div className="h-40 animate-pulse rounded-xl bg-[var(--bg-subtle)] motion-reduce:animate-none" aria-busy="true" />
@@ -141,11 +142,11 @@ export function UserHistory({ uid, reports }: { uid: string; reports: UserReport
             </Rows>
             <MoreButton total={essays.length} open={allEssays} onToggle={() => setAllEssays((v) => !v)} />
           </>
-        )}
+        )}</Reveal>
       </DetailSection>
 
       <DetailSection title="Human Check" description="Essays this person sent to a teacher, paid from their balance.">
-        {reviews.status === "failed" ? (
+        <Reveal loading={reviews.status === "loading"}>{reviews.status === "failed" ? (
           <Notice tone="error">Could not load the Human Check requests.</Notice>
         ) : reviews.status === "loading" ? (
           <div className="h-16 animate-pulse rounded-xl bg-[var(--bg-subtle)] motion-reduce:animate-none" aria-busy="true" />
@@ -167,11 +168,11 @@ export function UserHistory({ uid, reports }: { uid: string; reports: UserReport
               />
             ))}
           </Rows>
-        )}
+        )}</Reveal>
       </DetailSection>
 
       <DetailSection title="Changes by admins" description="Every change to this account's balance, plan or reports made in this panel. Recorded from 28 November 2026; older changes were not kept.">
-        {changes.status === "failed" ? (
+        <Reveal loading={changes.status === "loading"}>{changes.status === "failed" ? (
           <Notice tone="error">Could not load the change history.</Notice>
         ) : changes.status === "loading" ? (
           <div className="h-16 animate-pulse rounded-xl bg-[var(--bg-subtle)] motion-reduce:animate-none" aria-busy="true" />
@@ -191,7 +192,7 @@ export function UserHistory({ uid, reports }: { uid: string; reports: UserReport
             </Rows>
             <MoreButton total={changes.items.length} open={allChanges} onToggle={() => setAllChanges((v) => !v)} />
           </>
-        )}
+        )}</Reveal>
       </DetailSection>
     </>
   );

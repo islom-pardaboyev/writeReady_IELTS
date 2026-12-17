@@ -1,3 +1,4 @@
+import { Reveal, Figure } from "@/components/ui/Reveal";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { collection, getDocs, limit, orderBy, query, Timestamp, where, type QueryConstraint } from "firebase/firestore";
 import { adminDb as db } from "@/firebase/adminConfig";
@@ -160,7 +161,7 @@ export function AdminHome({
         <div>
           <h1 className="admin-title">{greeting(today)}</h1>
           <p className="mt-1 text-sm text-[var(--text-secondary)]">
-            {longDate(today)} · {loading ? "Checking…" : allClear ? "All clear, nothing needs review." : issues > 0 ? `${issues} ${issues === 1 ? "thing needs" : "things need"} review.` : "Some figures could not be loaded."}
+            {longDate(today)} · {loading ? <Figure loading>{null}</Figure> : allClear ? "All clear, nothing needs review." : issues > 0 ? `${issues} ${issues === 1 ? "thing needs" : "things need"} review.` : "Some figures could not be loaded."}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -172,18 +173,18 @@ export function AdminHome({
 
       <StatStrip
         items={[
-          { label: "All users", value: usersLoading && !users.length ? "…" : dash(users.length), delta: !failed.users && joinedWeek ? `+${joinedWeek}` : undefined, deltaTone: "up", hint: usersNote ?? "this week", onClick: () => go("users") },
-          { label: "Paying users", value: usersLoading && !users.length ? "…" : dash(paying), delta: !failed.users && users.length ? `${Math.round((paying / users.length) * 100)}%` : undefined, hint: usersNote ?? "of all users", onClick: () => go("users", { filter: "paying" }) },
-          { label: "New today", value: usersLoading && !users.length ? "…" : dash(joinedToday), hint: usersNote ?? `${joinedYesterday} yesterday`, onClick: () => go("users", { filter: "today" }) },
+          { label: "All users", value: <Figure loading={usersLoading && !users.length}>{dash(users.length)}</Figure>, delta: !failed.users && joinedWeek ? `+${joinedWeek}` : undefined, deltaTone: "up", hint: usersNote ?? "this week", onClick: () => go("users") },
+          { label: "Paying users", value: <Figure loading={usersLoading && !users.length}>{dash(paying)}</Figure>, delta: !failed.users && users.length ? `${Math.round((paying / users.length) * 100)}%` : undefined, hint: usersNote ?? "of all users", onClick: () => go("users", { filter: "paying" }) },
+          { label: "New today", value: <Figure loading={usersLoading && !users.length}>{dash(joinedToday)}</Figure>, hint: usersNote ?? `${joinedYesterday} yesterday`, onClick: () => go("users", { filter: "today" }) },
           {
             label: "Prompts",
-            value: failed.prompts || task1Count === null || task2Count === null ? "…" : task1Count + task2Count,
+            value: failed.prompts ? "…" : <Figure loading={task1Count === null || task2Count === null}>{(task1Count ?? 0) + (task2Count ?? 0)}</Figure>,
             hint: failed.prompts ? "Not loaded" : task1Count === null || task2Count === null ? undefined : `${task1Count} Task 1 · ${task2Count} Task 2`,
             onClick: () => go("task1"),
           },
           {
             label: "Pilot users",
-            value: usersLoading && !users.length ? "…" : dash(pilotActive),
+            value: <Figure loading={usersLoading && !users.length}>{dash(pilotActive)}</Figure>,
             hint: usersNote ?? (pilotActive === 0 ? "none yet" : pilotAttention === "failed" ? "Not loaded" : pilotAttention === "loading" ? undefined : pilotAttention > 0 ? `${pilotAttention} need attention` : "all on track"),
             onClick: () => go("pilot"),
           },
@@ -205,7 +206,7 @@ export function AdminHome({
                 >
                   <span aria-hidden="true" className="size-2 shrink-0 rounded-full" style={{ background: r.dot }} />
                   <span className="flex-1 text-[13.5px]">{r.label}</span>
-                  <span className={cn("text-[12.5px]", r.value === "Paused" || r.value === "1 account" || r.value === "Not loaded" ? "text-[var(--ad-warn-text)]" : "text-[var(--text-secondary)]")}>{r.value}</span>
+                  <span className={cn("text-[12.5px]", r.value === "Paused" || r.value === "1 account" || r.value === "Not loaded" ? "text-[var(--ad-warn-text)]" : "text-[var(--text-secondary)]")}><Figure loading={r.value === "…"}>{r.value}</Figure></span>
                 </button>
               </li>
             ))}
@@ -236,7 +237,7 @@ export function AdminHome({
             <h2 className="font-display text-base font-extrabold tracking-[-0.01em]">Newest sign-ups</h2>
             <button type="button" onClick={() => go("users")} className={linkClass}>All users →</button>
           </div>
-          {usersLoading && users.length === 0 ? (
+          <Reveal loading={usersLoading && users.length === 0}>{usersLoading && users.length === 0 ? (
             <Skeleton rows={4} />
           ) : failed.users && users.length === 0 ? (
             <LoadError what="users" onRetry={refresh} className="py-8" />
@@ -260,7 +261,7 @@ export function AdminHome({
                 <Tag tone={isPaying(u) ? "plan" : "neutral"}>{planLabel(u)}</Tag>
               </button>
             ))
-          )}
+          )}</Reveal>
         </Card>
       </div>
     </div>

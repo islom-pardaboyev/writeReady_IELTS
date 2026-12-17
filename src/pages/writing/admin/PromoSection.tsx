@@ -1,3 +1,4 @@
+import { Reveal } from "@/components/ui/Reveal";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { collection, deleteDoc, doc, getDoc, getDocs, orderBy, query, setDoc, updateDoc, writeBatch } from "firebase/firestore";
 import { Check, Copy, Ticket, Trash2 } from "lucide-react";
@@ -149,10 +150,10 @@ function CodeDrawer({
               Who used it
               <span className="text-[12.5px] font-normal tabular-nums text-[var(--text-secondary)]">{count} {count === 1 ? "person" : "people"}</span>
             </h3>
-            {usedFailed ? (
+            <Reveal loading={!list && !usedFailed}>{usedFailed ? (
               <LoadError what="who used the code" onRetry={onRetry} className="py-6" />
             ) : !list ? (
-              <p className="text-[13.5px] text-[var(--text-secondary)]">Loading…</p>
+              <RowSkeletons rows={3} />
             ) : !list.length ? (
               <p className="rounded-lg border border-dashed border-[var(--border-strong)] px-4 py-6 text-center text-[13.5px] text-[var(--text-secondary)]">Nobody has used it yet.</p>
             ) : (
@@ -170,7 +171,7 @@ function CodeDrawer({
                   </li>
                 ))}
               </ul>
-            )}
+            )}</Reveal>
           </div>
         </>
       )}
@@ -400,7 +401,7 @@ export function PromoSection({
       {notice && <Notice tone={notice.tone}>{notice.text}</Notice>}
       {failed && <LoadError what="the promo codes" onRetry={load} />}
 
-      {loading && !codes.length ? (
+      <Reveal loading={loading && !codes.length}>{loading && !codes.length ? (
         <div className="rounded-xl border border-[var(--border-color)] bg-[var(--bg-card)]"><RowSkeletons rows={4} /></div>
       ) : !codes.length ? (
         !failed && (
@@ -459,7 +460,7 @@ export function PromoSection({
           </div>
           <p className="px-4 py-2.5 text-[12.5px] text-[var(--text-secondary)]">Click a row to see who used the code.</p>
         </section>
-      )}
+      )}</Reveal>
 
       <CodeDrawer
         code={picked}

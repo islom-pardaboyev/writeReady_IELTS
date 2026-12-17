@@ -427,6 +427,35 @@ export function LandingPage() {
           gsap.to(q('[data-caret]'), { opacity: 0, duration: 0.5, repeat: -1, yoyo: true, ease: 'steps(1)' });
         });
       });
+      // The hero button leans toward a mouse pointer, its label a little further.
+      mm.add('(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)', () => {
+        const button = root.current?.querySelector<HTMLElement>('[data-magnet]');
+        const label = button?.querySelector<HTMLElement>('[data-magnet-label]');
+        if (!button || !label) return;
+        const ease = { duration: 0.35, ease: 'power3.out' };
+        const bx = gsap.quickTo(button, 'x', ease);
+        const by = gsap.quickTo(button, 'y', ease);
+        const lx = gsap.quickTo(label, 'x', ease);
+        const ly = gsap.quickTo(label, 'y', ease);
+        const lean = (e: PointerEvent) => {
+          const r = button.getBoundingClientRect();
+          // Measured from where the button rests, not from where it has leaned to.
+          const cx = r.left + r.width / 2 - Number(gsap.getProperty(button, 'x'));
+          const cy = r.top + r.height / 2 - Number(gsap.getProperty(button, 'y'));
+          const dx = gsap.utils.clamp(-1, 1, (e.clientX - cx) / (r.width / 2));
+          const dy = gsap.utils.clamp(-1, 1, (e.clientY - cy) / (r.height / 2));
+          bx(dx * 6); by(dy * 6); lx(dx * 3); ly(dy * 3);
+        };
+        const rest = () => { bx(0); by(0); lx(0); ly(0); };
+        button.addEventListener('pointermove', lean);
+        button.addEventListener('pointerleave', rest);
+        button.addEventListener('blur', rest);
+        return () => {
+          button.removeEventListener('pointermove', lean);
+          button.removeEventListener('pointerleave', rest);
+          button.removeEventListener('blur', rest);
+        };
+      });
       return () => mm.revert();
     },
     { scope: root },
@@ -500,8 +529,8 @@ export function LandingPage() {
               </p>
               {/* One action only: the mock. A single essay is one click away in the modes below. */}
               <div data-hero className="flex w-full flex-wrap gap-3">
-                <Link to="/writing/mock" className={`${LIME_BTN} max-sm:w-full`}>
-                  Start a free mock exam →
+                <Link data-magnet to="/writing/mock" className={`${LIME_BTN} max-sm:w-full`}>
+                  <span data-magnet-label className="inline-block">Start a free mock exam →</span>
                 </Link>
               </div>
               <ul data-hero className="m-0 mt-[22px] flex list-none flex-wrap gap-x-5 gap-y-1 p-0 text-[13px] text-white/80">

@@ -595,6 +595,13 @@ Staff work through records, not pages.
 - Sheet White, hairline, Float shadow, 18px corners, 24px padding, up to 512px wide, over a 60% black overlay with a light blur; close X at the top right. Title 18px semibold, description 14px Slate Gray.
 - **Confirm dialog:** 384px wide; footer with Cancel (secondary) and the confirm button (primary, or destructive for deletions) labelled with the verb ("Delete center", "Reset to 0").
 
+### Transitions
+Four quiet ones, all off under reduced motion.
+- **Magnetic button** (home hero only): for a mouse, the button leans up to 6px toward the pointer and its label 3px further, then settles back. GSAP.
+- **Time picker glide:** one Ink pill slides between the choices, front edge in 0.22s, back edge in 0.35s. It does not glide on the first pick, on resize or across rows. GSAP.
+- **Menus:** dropdown menus grow from their trigger (160ms) and fold back (110ms). CSS.
+- **Skeleton handoff:** when information replaces its placeholder, one soft left-to-right sweep of 450ms (`Reveal`, `useRevealAfterLoading`). Blog, admin and learning center panels. A refresh that keeps data on screen does not sweep.
+
 ### Switch
 A 44 by 24px pill: Ink Blue when on, Firm Hairline when off, a 20px white knob with the Thumb shadow sliding over 200ms (instant under reduced motion). Exposed as `role="switch"`, with the same focus ring as buttons.
 
@@ -715,4 +722,4 @@ Mock Exam, Practice and Quick Write stay as they are (owner, 2026-11-04): their 
 - **Don't** restyle Mock Exam, Practice, Quick Write or Relax to match this system.
 - **Don't** hard-code hex colors in components; dark mode only works through the tokens.
 - **Don't** add uppercase, letter-spaced kicker labels or pill badges above headings.
-- **Don't** add page-load choreography to staff surfaces; staff motion is the 180ms detail swap and 150 to 200ms color transitions.
+- **Don't** add page-load choreography to staff surfaces; staff motion is the 180ms detail swap, 150 to 200ms color transitions, and the one handoff sweep below (see Transitions).

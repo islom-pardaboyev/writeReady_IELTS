@@ -1,3 +1,4 @@
+import { Reveal, Figure } from "@/components/ui/Reveal";
 import { useEffect, useRef } from "react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/Button";
@@ -43,14 +44,13 @@ export function PilotSection({ overview, byUid, reportsStatus, usersLoading, use
   const reportsFailed = !usersFailed && reportsStatus === "failed" && rows.length > 0;
   const unread = reportsStatus === "ready" ? rows.filter((r) => !r.status).length : 0;
   // What a box that needs reports shows while they are not there.
-  const fromReports = (value: number) => (usersFailed || reportsFailed || reportsWait ? "…" : value);
+  const fromReports = (value: number) => (usersFailed || reportsFailed ? "…" : <Figure loading={reportsWait}>{value}</Figure>);
   const reportsNote = usersFailed || reportsFailed ? "Not loaded" : undefined;
 
   const attention = rows.filter((r) => needsAttention(r.status));
   const items = pilotReportItems(rows.map((r) => r.user), byUid);
 
-  const summary = waiting ? "Checking…"
-    : usersFailed ? "The users could not be loaded."
+  const summary = usersFailed ? "The users could not be loaded."
     : rows.length === 0 ? "No pilot users yet."
     : reportsFailed ? `${counts.active} active, reports could not be loaded.`
     : reportsWait ? `${counts.active} active`
@@ -60,12 +60,12 @@ export function PilotSection({ overview, byUid, reportsStatus, usersLoading, use
     <div className="admin-page">
       <div>
         <h1 className="admin-title">Pilot users</h1>
-        <p className="mt-1 text-sm text-[var(--text-secondary)]">{summary}</p>
+        <p className="mt-1 text-sm text-[var(--text-secondary)]"><Figure loading={waiting}>{summary}</Figure></p>
       </div>
 
       <StatStrip
         items={[
-          { label: "Active pilots", value: usersFailed ? "…" : waiting ? "…" : counts.active, hint: usersFailed ? "Not loaded" : undefined, onClick: () => go("users", { filter: "pilot" }) },
+          { label: "Active pilots", value: usersFailed ? "…" : <Figure loading={waiting}>{counts.active}</Figure>, hint: usersFailed ? "Not loaded" : undefined, onClick: () => go("users", { filter: "pilot" }) },
           { label: "Need attention", value: fromReports(counts.attention), hint: reportsNote ?? (unread ? `${unread} not readable` : undefined) },
           { label: "Counted this week", value: fromReports(counts.countedThisWeek), hint: reportsNote ?? "reports on different questions" },
           { label: "Exams due", value: fromReports(counts.examsDue), hint: reportsNote ?? "questions or band not received" },
@@ -82,7 +82,7 @@ export function PilotSection({ overview, byUid, reportsStatus, usersLoading, use
         <>
           <Card className="overflow-hidden">
             <div className="px-5 py-4"><CardHead title="Needs attention" /></div>
-            {usersFailed ? (
+            <Reveal loading={reportsWait}>{usersFailed ? (
               <LoadError what="the users" onRetry={refresh} className="py-8" />
             ) : reportsFailed ? (
               <LoadError what="the pilot reports" onRetry={refresh} className="py-8" />
@@ -102,7 +102,7 @@ export function PilotSection({ overview, byUid, reportsStatus, usersLoading, use
                   {status!.signals.map((g) => <span key={g.kind} className={cn("text-xs font-medium", TONE[g.tone])}>{g.text}</span>)}
                 </button>
               ))
-            )}
+            )}</Reveal>
           </Card>
 
           <Card className="overflow-hidden">
@@ -110,7 +110,7 @@ export function PilotSection({ overview, byUid, reportsStatus, usersLoading, use
             <div className={cn(tableHeadClass, "gap-x-3")} style={TABLE}>
               <span>Student</span><span>Days left</span><span>This week</span><span>Last counted</span><span>Exam</span><span>Signals</span>
             </div>
-            {waiting || (usersFailed && rows.length === 0) ? (
+            <Reveal loading={waiting || (usersFailed && rows.length === 0)}>{waiting || (usersFailed && rows.length === 0) ? (
               usersFailed ? <LoadError what="the users" onRetry={refresh} className="py-8" /> : <Skeleton rows={4} />
             ) : (
               rows.map(({ user, status }) => (
@@ -141,7 +141,7 @@ export function PilotSection({ overview, byUid, reportsStatus, usersLoading, use
                   )}
                 </button>
               ))
-            )}
+            )}</Reveal>
           </Card>
 
           <PilotChartCard items={items} loading={reportsWait} failed={reportsFailed} onRetry={refresh} />

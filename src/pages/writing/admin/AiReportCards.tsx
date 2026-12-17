@@ -1,3 +1,4 @@
+import { Reveal, Figure } from "@/components/ui/Reveal";
 // The two AI report cards on the admin Overview: reports a day, split into
 // paid, free and bonus, and the newest reports with where each was written.
 // They take their data as props; AdminHome.tsx reads it.
@@ -73,13 +74,13 @@ export function ReportsChartCard({ reports, loading, failed, onRetry, className 
                 <li key={k.id} className="flex items-center gap-1.5">
                   <span aria-hidden="true" className={cn("size-2.5 rounded-[3px]", k.color)} />
                   <span className="text-[var(--text-secondary)]">{k.label}</span>
-                  <b className="font-mono font-medium">{loading ? "…" : totals[k.id]}</b>
+                  <b className="font-mono font-medium">{<Figure loading={loading}>{totals[k.id]}</Figure>}</b>
                 </li>
               ))}
             </ul>
             <p className="text-[var(--text-secondary)]">
-              Website <b className="font-mono font-medium text-[var(--text-primary)]">{loading ? "…" : totals.site}</b>
-              {" · "}Telegram <b className="font-mono font-medium text-[var(--text-primary)]">{loading ? "…" : totals.telegram}</b>
+              Website <b className="font-mono font-medium text-[var(--text-primary)]">{<Figure loading={loading}>{totals.site}</Figure>}</b>
+              {" · "}Telegram <b className="font-mono font-medium text-[var(--text-primary)]">{<Figure loading={loading}>{totals.telegram}</Figure>}</b>
             </p>
           </div>
           <div role="img" aria-label={`AI reports a day, last ${range} days: ${totals.total} in total, ${totals.paid} paid, ${totals.free} free, ${totals.bonus} bonus`} className="flex h-[150px] items-end gap-1 border-b border-[var(--ad-divider)]">
@@ -145,7 +146,7 @@ export function LatestReportsCard({ reports, users, loading, failed, onRetry, on
       <div className={cn(COLUMNS, "border-y border-[var(--ad-divider)] bg-[var(--ad-surface)] px-5 py-2 text-xs text-[var(--ad-faint)]")}>
         <span>Student</span><span>Task</span><span>From</span><span>Plan</span><span className="text-right">Band</span>
       </div>
-      {loading ? (
+      <Reveal loading={loading}>{loading ? (
         <Skeleton rows={4} />
       ) : failed ? (
         <LoadError what="the latest reports" onRetry={onRetry} className="py-8" />
@@ -175,7 +176,7 @@ export function LatestReportsCard({ reports, users, loading, failed, onRetry, on
             </button>
           );
         })
-      )}
+      )}</Reveal>
     </Card>
   );
 }

@@ -1,3 +1,4 @@
+import { Reveal, Figure } from "@/components/ui/Reveal";
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from "react";
 import { useLocation, useSearchParams } from "react-router";
 import { createPortal } from "react-dom";
@@ -195,7 +196,7 @@ function BotSwitch({
     <SettingRow
       title={title}
       description={description}
-      meta={error ? <span role="alert" className="text-[var(--ad-danger)]">{error}</span> : on === null ? "Checking the current setting…" : meta}
+      meta={error ? <span role="alert" className="text-[var(--ad-danger)]">{error}</span> : on === null ? <Figure loading>{null}</Figure> : meta}
       // Locked until the current setting is known, so it is never flipped blind.
       control={<Switch checked={on === true} onChange={toggle} disabled={on === null} label={label} />}
     />
@@ -415,7 +416,7 @@ function StudentsTab({
         />
       </div>
 
-      {failed ? (
+      <Reveal loading={loading && !students.length}>{failed ? (
         <LoadError what="the students" onRetry={onReload} className="py-10" />
       ) : loading && !students.length ? (
         <RowSkeletons rows={5} />
@@ -457,7 +458,7 @@ function StudentsTab({
             })}
           </div>
         </div>
-      )}
+      )}</Reveal>
       {!failed && students.length > 0 && (
         <div className="flex flex-wrap items-center gap-3 px-4 py-2.5 text-[12.5px] text-[var(--text-secondary)]">
           <span>Showing {shown.length} of {num(students.length)}{more ? "+" : ""} · newest first</span>
@@ -766,10 +767,10 @@ export function TelegramBotSection({ registerRefresh, intent, clearIntent }: Sec
             <StatStrip
               minCell={180}
               items={[
-                { label: "Students on the bot", value: audience ? num(audience.students) : "…", hint: studentsLoading && !students.length ? undefined : `${num(linked)}${studentsMore ? "+" : ""} linked to a site account` },
-                { label: "A post reaches", value: audience ? num(audience.reach) : "…", hint: "after skips and blocks" },
-                { label: "Turned posts off", value: audience ? num(audience.off) : "…", hint: "pressed Stop" },
-                { label: "Blocked the bot", value: audience ? num(audience.blocked) : "…", hint: audience ? `${blockedPct}% of students` : undefined },
+                { label: "Students on the bot", value: <Figure loading={!audience}>{audience && num(audience.students)}</Figure>, hint: studentsLoading && !students.length ? undefined : `${num(linked)}${studentsMore ? "+" : ""} linked to a site account` },
+                { label: "A post reaches", value: <Figure loading={!audience}>{audience && num(audience.reach)}</Figure>, hint: "after skips and blocks" },
+                { label: "Turned posts off", value: <Figure loading={!audience}>{audience && num(audience.off)}</Figure>, hint: "pressed Stop" },
+                { label: "Blocked the bot", value: <Figure loading={!audience}>{audience && num(audience.blocked)}</Figure>, hint: audience ? `${blockedPct}% of students` : undefined },
               ]}
             />
           )}
@@ -916,7 +917,7 @@ export function TelegramBotSection({ registerRefresh, intent, clearIntent }: Sec
 
       {tab === "history" && (
         <section className="overflow-hidden rounded-xl border border-[var(--border-color)] bg-[var(--bg-card)]">
-          {loading && !recent.length ? (
+          <Reveal loading={loading && !recent.length}>{loading && !recent.length ? (
             <RowSkeletons rows={3} />
           ) : loadFailed && !recent.length ? (
             <LoadError what="the sent posts" onRetry={load} className="py-10" />
@@ -948,7 +949,7 @@ export function TelegramBotSection({ registerRefresh, intent, clearIntent }: Sec
                 )}
               </div>
             ))
-          )}
+          )}</Reveal>
         </section>
       )}
     </div>

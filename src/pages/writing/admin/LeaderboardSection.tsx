@@ -1,3 +1,4 @@
+import { Reveal } from "@/components/ui/Reveal";
 import { useCallback, useEffect, useState } from "react";
 import { addDoc, collection, doc, documentId, getDocs, increment, query, updateDoc, where } from "firebase/firestore";
 import { Gift, RefreshCw, Trophy, X } from "lucide-react";
@@ -150,7 +151,7 @@ export function LeaderboardSection() {
       }
       toolbar={<p className="text-sm text-[var(--text-secondary)]">Top 10 students by band improvement this month versus last month. Students need reports in both months to appear.</p>}
     >
-      {loading && entries.length === 0 ? (
+      <Reveal loading={loading && entries.length === 0}>{loading && entries.length === 0 ? (
         <RowSkeletons rows={8} />
       ) : loadFailed && entries.length === 0 ? (
         <LoadError what="the leaderboard" onRetry={load} />
@@ -204,7 +205,7 @@ export function LeaderboardSection() {
             );
           })}
         </ol>
-      )}
+      )}</Reveal>
     </ListPane>
   );
 

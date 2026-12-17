@@ -1572,3 +1572,39 @@ html.tg-fullscreen .min-h-screen {
     transition: opacity 0.25s ease-out;
   }
 }
+
+/* Menus grow out of the button that opened them, and fold back into it. */
+[data-slot="dropdown-menu-content"] {
+  transform-origin: var(--radix-dropdown-menu-content-transform-origin);
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-slot="dropdown-menu-content"][data-state="open"] {
+    animation: menu-in 160ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  [data-slot="dropdown-menu-content"][data-state="closed"] {
+    animation: menu-out 110ms ease-in forwards;
+  }
+  /* Loaded content taking over from its placeholder: one soft sweep, left to
+     right. The mask lives only in the keyframes, so nothing is left behind. */
+  .reveal-sweep {
+    animation: reveal-sweep 450ms ease-out backwards;
+  }
+}
+@keyframes menu-in {
+  from { opacity: 0; transform: scale(0.9); }
+}
+@keyframes menu-out {
+  to { opacity: 0; transform: scale(0.95); }
+}
+@keyframes reveal-sweep {
+  from {
+    mask-image: linear-gradient(90deg, #000 40%, transparent 60%);
+    mask-size: 300% 100%;
+    mask-position: 100% 0;
+  }
+  to {
+    mask-image: linear-gradient(90deg, #000 40%, transparent 60%);
+    mask-size: 300% 100%;
+    mask-position: 0 0;
+  }
+}
