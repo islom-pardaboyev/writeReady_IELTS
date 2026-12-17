@@ -16,13 +16,14 @@ import { SiteFooter } from '@/components/layout/SiteFooter';
 
 export function QuestionsShell({ children }: { children: ReactNode }) {
   return (
-    <div className="flex min-h-screen flex-col bg-[var(--bg-base)] text-[var(--text-primary)]">
+    <div className="flex min-h-screen flex-col bg-[var(--bg-base)] text-[var(--text-primary)] [--sticky-top:68px]">
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-[var(--bg-card)] focus:px-4 focus:py-2 focus:shadow-[var(--shadow-lg)]"
       >
         Skip to content
       </a>
+      {/* The header floats over the page, so anything sticky in it stops under the pill (--sticky-top). */}
       <Header />
       <main id="main-content" tabIndex={-1} className="flex-1 outline-none">{children}</main>
       <SiteFooter />

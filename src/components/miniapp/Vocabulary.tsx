@@ -11,8 +11,7 @@ import { ArticleScreen, ExamScreen, ExercisesScreen, TopicScreen, type TopicTab 
 
 /**
  * Vocabulary in the Telegram Mini App: topics → a topic's words → exercises
- * (ABC questions and a story with blanks) → exam questions that open in Mock
- * or Practice mode. A topic with an article also has an Article tab next to Words. The screens follow the handoff design "Vocabulary Mini App"
+ * (ABC questions and a story with blanks) → exam questions that open in Relax mode. A topic with an article also has an Article tab next to Words. The screens follow the handoff design "Vocabulary Mini App"
  * (1b to 1f). Topics and progress come from /api/tg-app (api/_lib/vocab/).
  */
 
@@ -47,7 +46,7 @@ export function Vocabulary({
 }: {
   app: TelegramWebApp | null;
   initData: string;
-  /** Mock and Practice mode are site pages, so they need the student signed in. */
+  /** Relax mode is a site page, so it needs the student signed in. */
   signedIn: boolean;
   onExit: () => void;
   /** The Mini App's tab bar: shown on the topic list, hidden inside a topic. */

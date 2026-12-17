@@ -9,6 +9,7 @@ import { readProgressCache } from '@/lib/progressCache';
 import { dashboardStats, isTask1, nextHalfBand, RECENT } from '@/lib/dashboardStats';
 import { profileName } from '@/lib/profileInfo';
 import { criterionLabel } from '@/components/dashboard/EstimatedBandCard';
+import { countWords } from "@/lib/wordCount";
 
 // Ask AI, from the redesign (design_handoff_writeready_app, Sidebar.dc.html):
 // a dark pill at the bottom right, and a 400px panel 24px from the edges.
@@ -26,7 +27,6 @@ function plain(text: string): string {
 
 /** The same limits as api/chat.ts: one question at most this many words. */
 const MAX_WORDS = 70;
-const countWords = (text: string) => text.trim().split(/\s+/).filter(Boolean).length;
 
 /**
  * The conversation as the server takes it: the newest 12 turns, no question

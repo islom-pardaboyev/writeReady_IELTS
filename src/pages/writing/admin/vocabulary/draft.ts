@@ -181,8 +181,10 @@ export async function saveDraft(
       }
       const j = baseItems.findIndex((b) => b.id === item.id);
       if (j >= 0 && same(body, payload(kind, baseItems[j], storedIndex(baseItems[j])))) continue;
-      await api.updateItem(topicId, kind, item.id, body as never);
-      const savedItem = { ...item, order: i + 1 };
+      const answer = await api.updateItem(topicId, kind, item.id, body as never);
+      // The server fills a word's level when it was left on Auto.
+      const level = kind === "words" ? (answer as Partial<Word> | undefined)?.cefr : undefined;
+      const savedItem = { ...item, order: i + 1, ...(level ? { cefr: level } : {}) };
       step({
         base: { ...base, [kind]: baseItems.map((b) => (b.id === item.id ? savedItem : b)) },
         draft: { ...draft, [kind]: (draft[kind] as typeof items).map((x) => (x.id === item.id ? savedItem : x)) },

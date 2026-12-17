@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useNavigate, useSearchParams, Link, Navigate } from 'react-router';
 import { ArrowLeft } from 'lucide-react';
 import Logo from '/logo.svg';
@@ -77,6 +77,21 @@ export function AuthPage() {
   // The email on the sign-up form is not a full address: that field is marked.
   const [badEmail, setBadEmail] = useState(false);
   const [loading, setLoading] = useState(false);
+  // One sign-in at a time. `loading` disables the buttons, but only after the
+  // next paint; a quick double tap (or Enter twice) lands before that.
+  const inFlight = useRef(false);
+  const once = <A extends unknown[]>(job: (...args: A) => Promise<void>) => async (...args: A) => {
+    if (inFlight.current) {
+      (args[0] as { preventDefault?: () => void } | undefined)?.preventDefault?.();
+      return;
+    }
+    inFlight.current = true;
+    try {
+      await job(...args);
+    } finally {
+      inFlight.current = false;
+    }
+  };
   // Sign-up was tried with a password that misses some rules: those turn red.
   const [showUnmetRules, setShowUnmetRules] = useState(false);
   // Sign in with a code emailed to the student, instead of a password or Google.
@@ -101,11 +116,20 @@ export function AuthPage() {
   // The Google button's popup must open straight from the click (phones and Safari block a late one).
   useEffect(() => warmGooglePopup(), []);
   // While auth state is loading, show nothing (avoids a flash of the form before the redirect)
-  if (authLoading) return null;
+  // While the session is being checked: a quiet spinner, never the form (a
+  // signed-in visitor would see it flash before the redirect) and never a
+  // blank page that looks broken on a slow phone.
+  if (authLoading) {
+    return (
+      <div role="status" aria-label="Checking whether you are signed in" className="flex min-h-dvh items-center justify-center">
+        <span aria-hidden="true" className="size-6 animate-spin rounded-full border-2 border-current border-t-transparent text-ds-muted motion-reduce:animate-none" />
+      </div>
+    );
+  }
   // Already logged in — redirect immediately without rendering the form
   if (user) return <Navigate to={next} replace />;
 
-  const handleSubmit = async (e: FormEvent) => {
+  const handleSubmit = once(async (e: FormEvent) => {
     e.preventDefault();
     setError('');
     setBadEmail(false);
@@ -144,9 +168,18 @@ export function AuthPage() {
       }
       return;
     }
+    // Signing in checks only the shape of the address, so one that worked
+    // before is never refused here; a blank or half-typed one is caught
+    // without a round trip.
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      setError('Enter the email address you signed up with, like name@gmail.com.');
+      setBadEmail(true);
+      document.getElementById('auth-email')?.focus();
+      return;
+    }
     setLoading(true);
     try {
-      if ((await signIn(email, password)) === 'confirm-email') {
+      if ((await signIn(email.trim(), password)) === 'confirm-email') {
         // Right password, but nobody ever confirmed the email: no way in until they do.
         setPending({ email: email.trim(), password, isNew: false });
         return;
@@ -157,9 +190,9 @@ export function AuthPage() {
     } finally {
       setLoading(false);
     }
-  };
+  });
 
-  const handleStudentLogin = async (e: FormEvent) => {
+  const handleStudentLogin = once(async (e: FormEvent) => {
     e.preventDefault();
     setError('');
     setLoading(true);
@@ -185,9 +218,9 @@ export function AuthPage() {
     } finally {
       setLoading(false);
     }
-  };
+  });
 
-  const handleGoogle = async () => {
+  const handleGoogle = once(async () => {
     setError('');
     setLoading(true);
     try {
@@ -198,7 +231,7 @@ export function AuthPage() {
     } finally {
       setLoading(false);
     }
-  };
+  });
 
   const switchTo = (m: Mode) => {
     // Kept in the address too, so the tab title and a reload match the form.

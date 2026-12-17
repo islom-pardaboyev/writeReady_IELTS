@@ -6,7 +6,6 @@ import type { ExamQuestion } from "@shared/vocab/model";
 import { newId } from "./draft";
 import type { TabProps } from "./TopicEditor";
 import { AddButton, Card, DeleteLink, Labeled, Select, TextArea, TextInput, TINT, TINT_BORDER } from "./ui";
-import { NumberInput } from "@/components/ui/number-input";
 
 export function ExamTab({ draft, setDraft, confirm }: TabProps) {
   const set = (id: string, patch: Partial<ExamQuestion>) =>
@@ -16,7 +15,7 @@ export function ExamTab({ draft, setDraft, confirm }: TabProps) {
     setDraft((d) => ({
       ...d,
       exam: [...d.exam, {
-        id: newId(), task_type: "task2", prompt: "", mock_enabled: true, time_limit_min: 40,
+        id: newId(), task_type: "task2", prompt: "",
         practice_enabled: true, hint: null, target_words: [], order: d.exam.length + 1,
       }],
     }));
@@ -36,12 +35,7 @@ export function ExamTab({ draft, setDraft, confirm }: TabProps) {
               <Select
                 aria-label="Task type"
                 value={q.task_type}
-                onChange={(e) => {
-                  const task_type = e.target.value as ExamQuestion["task_type"];
-                  // The usual exam time comes along while the old one was the other task's default.
-                  const usual = q.time_limit_min === (q.task_type === "task1" ? 20 : 40);
-                  set(q.id, { task_type, ...(usual ? { time_limit_min: task_type === "task1" ? 20 : 40 } : {}) });
-                }}
+                onChange={(e) => set(q.id, { task_type: e.target.value as ExamQuestion["task_type"] })}
                 className="h-[34px] w-auto rounded-[10px] px-2 text-[13px] font-semibold"
               >
                 <option value="task2">Writing Task 2</option>
@@ -53,37 +47,18 @@ export function ExamTab({ draft, setDraft, confirm }: TabProps) {
           <Labeled label="Prompt">
             <TextArea rows={2} value={q.prompt} onChange={(e) => set(q.id, { prompt: e.target.value })} maxLength={2000} />
           </Labeled>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3">
             <div className="flex flex-col gap-2.5 rounded-[14px] border border-[var(--border-color)] p-3.5">
               <div className="flex items-center justify-between">
-                <span className="text-sm font-bold text-[var(--text-primary)]">Mock mode</span>
-                <Switch checked={q.mock_enabled} onChange={(v) => set(q.id, { mock_enabled: v })} label={`Mock mode for exam question ${i + 1}`} />
-              </div>
-              <label className={cn("flex items-center gap-2.5 text-[13px] text-[var(--text-primary)]", !q.mock_enabled && "opacity-50")}>
-                Time limit
-                <NumberInput
-                  component={TextInput}
-                  min={0}
-                  max={180}
-                  disabled={!q.mock_enabled}
-                  value={q.time_limit_min}
-                  onValueChange={(n) => set(q.id, { time_limit_min: Math.min(180, n ?? 0) })}
-                  className="h-9 w-16 rounded-[10px] px-2.5 font-semibold"
-                />
-                min
-              </label>
-            </div>
-            <div className="flex flex-col gap-2.5 rounded-[14px] border border-[var(--border-color)] p-3.5">
-              <div className="flex items-center justify-between">
-                <span className="text-sm font-bold text-[var(--text-primary)]">Practice mode</span>
-                <Switch checked={q.practice_enabled} onChange={(v) => set(q.id, { practice_enabled: v })} label={`Practice mode for exam question ${i + 1}`} />
+                <span className="text-sm font-bold text-[var(--text-primary)]">Relax mode</span>
+                <Switch checked={q.practice_enabled} onChange={(v) => set(q.id, { practice_enabled: v })} label={`Relax mode for exam question ${i + 1}`} />
               </div>
               <TextInput
-                aria-label="Hint shown in practice mode"
+                aria-label="Hint shown in relax mode"
                 disabled={!q.practice_enabled}
                 value={q.hint ?? ""}
                 onChange={(e) => set(q.id, { hint: e.target.value || null })}
-                placeholder="Hint shown in practice mode"
+                placeholder="Hint shown in relax mode"
                 maxLength={300}
                 className="h-9 rounded-[10px] px-2.5 text-[13px]"
               />

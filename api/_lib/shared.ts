@@ -1,7 +1,7 @@
 import type { VercelRequest } from '@vercel/node';
 import { initializeApp, getApps, cert } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
-import { mustConfirmEmail } from './emailGate.js';
+import { mustConfirmEmail, signInMethodAllowed } from './emailGate.js';
 
 // Shared by the api/ routes. The api/ build cannot import from src/, so a few
 // rules here mirror src/lib (see src/lib/plans.ts).
@@ -43,6 +43,7 @@ export async function getStudent(req: VercelRequest): Promise<StudentToken> {
   const decoded = await getAuth().verifyIdToken(token);
   // The site keeps these accounts out too; this stops anyone calling the API
   // straight from an account whose email was never confirmed.
+  if (!signInMethodAllowed(decoded.firebase.sign_in_provider)) throw new Error('SIGN_IN_METHOD_NOT_ALLOWED');
   if (mustConfirmEmail(decoded.firebase.sign_in_provider, decoded.email, decoded.email_verified)) {
     throw new Error('EMAIL_NOT_CONFIRMED');
   }

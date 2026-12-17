@@ -30,6 +30,8 @@ interface PromptItem {
   createdAt?: number;
   /** When it was last brought back from the archive, in ms. */
   activatedAt?: number;
+  /** The last time it was seen in a real exam again, in ms. */
+  appearedAt?: number;
 }
 
 interface PromptLists {
@@ -103,11 +105,12 @@ function firestoreSource(db: Firestore): PromptSource {
       };
       const pick = (docs: typeof t1.docs) =>
         docs.flatMap((d) => {
-          const { report, createdAt, activatedAt, archived } = d.data();
+          const { report, createdAt, activatedAt, appearedAt, archived } = d.data();
           if (archived === true || typeof report !== "string" || !report.trim()) return [];
           const made = ms(createdAt);
           const back = ms(activatedAt);
-          return [{ id: d.id, report, ...(made !== undefined ? { createdAt: made } : {}), ...(back !== undefined ? { activatedAt: back } : {}) }];
+          const seen = ms(appearedAt);
+          return [{ id: d.id, report, ...(made !== undefined ? { createdAt: made } : {}), ...(back !== undefined ? { activatedAt: back } : {}), ...(seen !== undefined ? { appearedAt: seen } : {}) }];
         });
       return { task1: pick(t1.docs), task2: pick(t2.docs) };
     },

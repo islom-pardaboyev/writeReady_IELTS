@@ -1,6 +1,8 @@
 import { useRef, useState, type ReactNode } from 'react';
+import { CefrBadge } from './CefrBadge';
 import { useNavigate } from 'react-router';
-import { Check, ChevronDown, ChevronLeft, Loader2 } from 'lucide-react';
+import { Check, ChevronDown, ChevronLeft } from 'lucide-react';
+import { background } from '@/lib/background';
 import { cn } from '@/lib/utils';
 import { call, errorText, wordKey, type TopicView } from './api';
 import { ArticleBody } from './Article';
@@ -165,35 +167,26 @@ export function TopicScreen({
 }) {
   // One word is open at a time; the first starts open.
   const [open, setOpen] = useState<string | null>(() => topic.words[0]?.word ?? null);
-  /** Words whose save is on the way: each one's button waits for its own. */
-  const [saving, setSaving] = useState<ReadonlySet<string>>(new Set());
   const [error, setError] = useState<string | null>(null);
   const learned = new Set(topic.learned);
 
-  const toggleLearned = async (index: number) => {
+  const toggleLearned = (index: number) => {
     const word = topic.words[index].word;
     const key = wordKey(word);
     const next = !learned.has(key);
-    setSaving((s) => new Set(s).add(key));
     setError(null);
     const mark = (on: boolean) => onLearned((list) => (on ? [...list.filter((k) => k !== key), key] : list.filter((k) => k !== key)));
-    // Shown at once; put back if the server says no. Only this word is ever changed: another
-    // word's save may be on the way, and the server's list in one reply can miss it.
+    // Shown at once; the server hears it in the background, in order, and the word goes back only if every try
+    // fails. Only this word is ever changed: another word's save may be on the way.
     mark(next);
     // Marking a word as learned opens the next one.
     if (next && index + 1 < topic.words.length) setOpen(topic.words[index + 1].word);
-    try {
-      await call<{ learned: string[] }>({ action: 'vocab-learn', initData, topic: topic.id, word, learned: next });
-    } catch (e) {
-      mark(!next);
-      setError(errorText(e));
-    } finally {
-      setSaving((s) => {
-        const n = new Set(s);
-        n.delete(key);
-        return n;
-      });
-    }
+    void background(`miniapp:vocab:${topic.id}`, () => call<{ learned: string[] }>({ action: 'vocab-learn', initData, topic: topic.id, word, learned: next }), {
+      onFail: (e) => {
+        mark(!next);
+        setError(errorText(e));
+      },
+    });
   };
 
   return (
@@ -233,6 +226,7 @@ export function TopicScreen({
                 <span className="flex min-w-0 flex-1 items-baseline gap-2">
                   <span className="text-[17px] font-bold text-[var(--ma-text)]">{w.word}</span>
                   <span className="mx-mono text-[12px] text-[var(--ma-faint)]">{w.pos}</span>
+                  {w.cefr && <CefrBadge level={w.cefr} />}
                 </span>
                 <ChevronDown
                   className={cn('size-[18px] shrink-0 text-[var(--ma-muted)] transition-transform duration-200 motion-reduce:transition-none', isOpen && 'rotate-180')}
@@ -248,6 +242,7 @@ export function TopicScreen({
                       {w.uz}
                     </p>
                   )}
+                  {w.pattern && <p className="mx-mono text-[13px] leading-normal text-[var(--ma-body-2)]">{w.pattern}</p>}
                   <p className="rounded-[14px] bg-[var(--ma-soft)] px-3.5 py-3 text-[15px] italic leading-normal text-[var(--ma-body-2)]">
                     <ExampleLine text={w.example} />
                   </p>
@@ -259,14 +254,12 @@ export function TopicScreen({
                   )}
                   <button
                     type="button"
-                    disabled={saving.has(key)}
                     onClick={() => toggleLearned(i)}
                     className={cn(
                       'flex h-11 items-center justify-center gap-2 rounded-xl text-[14px] font-bold transition-colors focus-ring-ma disabled:opacity-60',
                       known ? 'border border-[var(--ma-ok-line)] bg-[var(--ma-ok-bg)] text-[var(--ma-ok-text)]' : 'bg-[var(--ma-btn)] text-white',
                     )}
                   >
-                    {saving.has(key) && <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden />}
                     {known ? '✓ Learned' : 'Mark as learned'}
                   </button>
                 </div>
@@ -500,7 +493,7 @@ function StoryBlock({ topic }: { topic: TopicView }) {
 
 // ── Exam ─────────────────────────────────────────────────────────────────────
 
-/** The Exam tab: the topic's writing prompts, each opened in Mock or Practice mode. */
+/** The Exam tab: the topic's writing prompts, each opened in Relax mode. */
 export function ExamScreen({
   topic,
   initData,
@@ -515,25 +508,23 @@ export function ExamScreen({
   onBack: () => void;
 }) {
   const navigate = useNavigate();
-  const [opening, setOpening] = useState<string | null>(null);
 
-  const open = async (e: TopicView['exam'][number], mode: 'mock' | 'practice') => {
-    setOpening(`${e.id}:${mode}`);
-    // Only for the "Tried" label: never stops the question from opening.
-    await call({ action: 'vocab-exam', initData, topic: topic.id, exam: e.id }).catch(() => undefined);
-    navigate(`/writing/${mode === 'mock' ? 'quick' : 'relax'}?task=${e.task}&text=${encodeURIComponent(e.text)}`);
+  const open = (e: TopicView['exam'][number]) => {
+    // Only for the "Tried" label: the question opens at once and the label is saved in the background.
+    void background(`miniapp:vocab:${topic.id}`, () => call({ action: 'vocab-exam', initData, topic: topic.id, exam: e.id }), { tries: 2 });
+    navigate(`/writing/relax?task=${e.task}&text=${encodeURIComponent(e.text)}`);
   };
 
   return (
     <TopicFrame topic={topic} active="exam" onTab={onTab} onBack={onBack} cta={null}>
       <div className="flex flex-col gap-1">
         <h2 className="text-[22px] font-extrabold tracking-[-.02em] text-[var(--ma-text)]">Exam questions</h2>
-        <p className="text-[14px] leading-normal text-[var(--ma-muted)]">Real exam prompts on this topic. Train in Mock or Practice mode.</p>
+        <p className="text-[14px] leading-normal text-[var(--ma-muted)]">Real exam prompts on this topic. Train in Relax mode.</p>
       </div>
 
       {!signedIn && topic.exam.length > 0 && (
         <p className="rounded-[14px] bg-[var(--ma-soft)] px-3.5 py-3 text-[13px] leading-normal text-[var(--ma-body-2)]">
-          Mock and Practice open on the WriteReady website. Connect your account on the home screen first.
+          Relax mode opens on the WriteReady website. Connect your account on the home screen first.
         </p>
       )}
 
@@ -551,22 +542,14 @@ export function ExamScreen({
               </div>
               <p className="whitespace-pre-line text-[15px] font-semibold leading-normal text-[var(--ma-text)]">{e.text}</p>
               {e.hint && <p className="text-[13px] leading-normal text-[var(--ma-muted)]">Hint: {e.hint}</p>}
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-1 gap-2">
                 <button
                   type="button"
-                  disabled={!signedIn || !!opening || !e.mock}
-                  onClick={() => open(e, 'mock')}
-                  className="flex h-11 items-center justify-center gap-2 rounded-xl bg-[var(--ma-btn)] text-[14px] font-bold text-white disabled:opacity-50 focus-ring-ma"
-                >
-                  {opening === `${e.id}:mock` ? <><Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden />Opening…</> : 'Mock mode'}
-                </button>
-                <button
-                  type="button"
-                  disabled={!signedIn || !!opening || !e.practice}
-                  onClick={() => open(e, 'practice')}
+                  disabled={!signedIn || !e.practice}
+                  onClick={() => open(e)}
                   className="flex h-11 items-center justify-center gap-2 rounded-xl border-[1.5px] border-[var(--ma-lilac-2)] text-[14px] font-bold text-[var(--ma-lilac)] disabled:opacity-50 focus-ring-ma"
                 >
-                  {opening === `${e.id}:practice` ? <><Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden />Opening…</> : 'Practice mode'}
+                  Relax mode
                 </button>
               </div>
             </li>

@@ -13,7 +13,9 @@
  *     often. An empty age band hands its share to the others.
  *  3. A question the student already wrote (on any device, see
  *     src/lib/activity.ts) is not given again until every other one is. Once
- *     all are written, the half written longest ago come round first.
+ *     all are written, the half written longest ago come round first. One that
+ *     has appeared in a real exam again since they wrote it counts as
+ *     unwritten, once RETURN_AFTER_DAYS have passed.
  *  4. Within one visit nothing repeats until the whole pool has been shown,
  *     and the same question never comes twice in a row.
  *
@@ -28,6 +30,8 @@ export const FRESH_DAYS = 30;
 export const FRESH_FALLBACK = 10;
 /** A question this new shows a "New" label on the writing pages. */
 export const NEW_LABEL_DAYS = 14;
+/** A question seen in an exam again can return to a student who wrote it this long ago. */
+export const RETURN_AFTER_DAYS = 30;
 
 const AGE_BANDS = [
   { maxDays: 60, weight: 0.5 },
@@ -42,6 +46,11 @@ export function isNewQuestion(q: PoolItem | null | undefined, now = Date.now()):
   if (!q) return false;
   const t = freshTime(q);
   return t !== undefined && now - t < NEW_LABEL_DAYS * DAY;
+}
+
+/** Whether a question written at `writtenAt` is due again because it appeared in an exam since. */
+export function returnedAfter(q: PoolItem, writtenAt: number | undefined, now = Date.now()): boolean {
+  return writtenAt !== undefined && q.appearedAt !== undefined && q.appearedAt > writtenAt && now - writtenAt > RETURN_AFTER_DAYS * DAY;
 }
 
 export class QuestionPicker<T extends PoolItem> {
@@ -67,6 +76,13 @@ export class QuestionPicker<T extends PoolItem> {
     this.written = written;
   }
 
+  /** When the student last wrote this question, if it is back because it appeared again; otherwise null. */
+  returnedFrom(q: T | null): number | null {
+    if (!q) return null;
+    const at = this.written[q.id];
+    return returnedAfter(q, at, this.now()) ? at : null;
+  }
+
   next(): T | null {
     if (this.items.length === 0) return null;
     if (this.items.length === 1) return this.take(this.items[0]);
@@ -78,7 +94,7 @@ export class QuestionPicker<T extends PoolItem> {
       candidates = this.items.filter((q) => q.id !== this.last);
     }
 
-    let pool = candidates.filter((q) => !(q.id in this.written));
+    let pool = candidates.filter((q) => !(q.id in this.written) || returnedAfter(q, this.written[q.id], this.now()));
     if (pool.length === 0) {
       const byWritten = [...candidates].sort((a, b) => this.written[a.id] - this.written[b.id]);
       pool = byWritten.slice(0, Math.ceil(byWritten.length / 2));

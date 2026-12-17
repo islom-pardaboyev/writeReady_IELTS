@@ -322,7 +322,10 @@ export async function handleUpdate(update: TgUpdate, deps: BotDeps): Promise<voi
   // which also keeps its invite for after they join.
   const text = message?.text?.trim();
   const isStart = !callback && !!text && /^\/start(@\w+)?(\s|$)/i.test(text);
-  if (!isStart) {
+  // Opting out of messages must always work, even for someone who left the
+  // channel or never joined: nobody should be unable to make the bot stop.
+  const isOptOut = !!callback && ['news:off', 'remind:off'].includes(callback.data ?? '');
+  if (!isStart && !isOptOut) {
     const missing = await missingChannels(user.telegramId);
     if (missing.length > 0) {
       if (callback) {
@@ -1149,7 +1152,9 @@ async function rewardInvite(telegramId: string): Promise<void> {
 /** What a link opens on the site: an essay, or only the account connected. */
 type OpenedLink =
   | { kind: 'essay'; taskType: TaskType; question: string; essay: string; chart?: string }
-  | { kind: 'connect' };
+  | { kind: 'connect' }
+  /** Opening it would connect a Telegram account: the student is asked first, and the link stays unused. */
+  | { kind: 'confirm'; telegram: { name: string; username: string } };
 
 /**
  * Opens a link from the bot for a signed-in student. A "See full feedback"
@@ -1163,7 +1168,14 @@ type OpenedLink =
  * A link opens once. It is read and deleted in the same transaction, so a
  * second tap on the button, or a second tab, finds nothing: it can never start
  * a second report on the same essay, and used links do not stay in the
- * database. Null when the link is unknown, used or expired; 'not-ready' when
+ * database.
+ *
+ * A connected Telegram account can sign in to the site account (the Mini App
+ * gives it a token), so nothing connects unless the student said yes
+ * (`confirmed`): anyone can make a link for their own Telegram and send it to
+ * someone else, and opening it used to hand them that person's account.
+ *
+ * Null when the link is unknown, used or expired; 'not-ready' when
  * a connect link meets an account the site is still creating (the link is
  * kept for the next try).
  */
@@ -1171,6 +1183,7 @@ export async function openLink(
   code: string,
   uid: string,
   saveToAccount?: BotDeps['saveToAccount'],
+  confirmed = false,
 ): Promise<OpenedLink | 'not-ready' | null> {
   if (!/^[A-Za-z0-9_-]{8,40}$/.test(code)) return null;
   const store = db();
@@ -1187,16 +1200,20 @@ export async function openLink(
     const expired = link.expiresAt < Date.now();
     if (connectOnly && !expired && botSnap.exists && !accountSnap.exists) return 'not-ready' as const;
 
-    tx.delete(linkRef);
     const bot = botSnap.exists ? (botSnap.data() as BotUser) : null;
+    // An account the site has not finished creating is left for next time,
+    // so this never writes a half profile.
+    const connects = connectOnly ? bot?.uid !== uid : !bot?.uid;
+    const willConnect = !!bot && !expired && accountSnap.exists && connects;
+    // Asked before anything is written, so the link still works after "yes".
+    if (willConnect && !confirmed) return { ask: { name: bot.firstName ?? '', username: bot.username ?? '' } };
+
+    tx.delete(linkRef);
     const botUpdate: Record<string, unknown> = {};
     const codeField = connectOnly ? 'connectCode' : 'linkCode';
     if (bot?.[codeField] === code) botUpdate[codeField] = '';
     let connectedChat: number | null = null;
-    // An account the site has not finished creating is left for next time,
-    // so this never writes a half profile.
-    const connects = connectOnly ? bot?.uid !== uid : !bot?.uid;
-    if (bot && !expired && accountSnap.exists && connects) {
+    if (willConnect) {
       botUpdate.uid = uid;
       connectedChat = bot.chatId;
       // The Telegram account's own free report counts as this account's.
@@ -1215,6 +1232,7 @@ export async function openLink(
   // `!opened` does not rule the object out.
   if (opened === null) return null;
   if (opened === 'not-ready') return 'not-ready';
+  if (opened.ask) return { kind: 'confirm', telegram: opened.ask };
   if (opened.connectedChat !== null) {
     await send(
       opened.connectedChat,
@@ -1302,6 +1320,76 @@ export async function signUpWithTelegram(who: { id: string; firstName: string; u
     }
     return uid;
   });
+}
+
+// ── Disconnecting (the Account page) ─────────────────────────────────────────
+
+export interface ConnectedTelegram {
+  id: string;
+  name: string;
+  username: string;
+  /** This Telegram is how the account is signed in to, so it stays. */
+  locked: boolean;
+}
+
+/**
+ * Every Telegram connected to this site account. More than one is possible,
+ * and one the student does not know is exactly what they need to see.
+ */
+export async function connectedTelegrams(uid: string): Promise<ConnectedTelegram[]> {
+  const snap = await db().collection(BOT_USERS).where('uid', '==', uid).get();
+  const ids = snap.docs.map((d) => d.id);
+  // An account made with "Continue with Telegram" has no email: its own
+  // Telegram stays, and so does the last one if its own has moved elsewhere.
+  const telegramOnly = uid.startsWith('tg_');
+  const hasOwn = ids.some((id) => uid === `tg_${id}`);
+  return snap.docs.map((d) => {
+    const bot = d.data() as BotUser;
+    return {
+      id: d.id,
+      name: bot.firstName ?? '',
+      username: bot.username ?? '',
+      locked: telegramOnly && (uid === `tg_${d.id}` || (!hasOwn && ids.length === 1)),
+    };
+  });
+}
+
+/**
+ * Disconnects one Telegram from this account and signs the account out
+ * everywhere, so a session it already opened ends too. A free report spent on
+ * the account stays spent for that Telegram: without this, connecting and
+ * disconnecting would hand out one free report after another.
+ */
+export async function disconnectTelegram(uid: string, telegramId: string): Promise<'not-connected' | 'locked' | { othersSignedOut: boolean }> {
+  const found = (await connectedTelegrams(uid)).find((t) => t.id === telegramId);
+  if (!found) return 'not-connected';
+  if (found.locked) return 'locked';
+  const store = db();
+  const botRef = userRef(telegramId);
+  const accountRef = store.collection('users').doc(uid);
+  const done = await store.runTransaction(async (tx) => {
+    const botSnap = await tx.get(botRef);
+    const accountSnap = await tx.get(accountRef);
+    const bot = botSnap.exists ? (botSnap.data() as BotUser) : null;
+    if (bot?.uid !== uid) return false;
+    const spentAt = Math.max(bot.freeReportAt ?? 0, lastFreeAt(accountSnap.data()?.freeUsage));
+    const next = nextFreeReportAt({ at: spentAt });
+    tx.set(botRef, {
+      uid: '',
+      freeReportAt: spentAt,
+      remindAt: next && !bot.remindersOff ? next : null,
+      // The band of the account's latest report does not leave with the Telegram.
+      lastBand: FieldValue.delete(),
+    }, { merge: true });
+    return true;
+  });
+  if (!done) return 'not-connected';
+  // After the unlink, so nothing can sign in again in between.
+  const othersSignedOut = await getAuth().revokeRefreshTokens(uid).then(() => true, (e) => {
+    console.error('bot: could not sign the account out after disconnecting:', e);
+    return false;
+  });
+  return { othersSignedOut };
 }
 
 // ── Admin ────────────────────────────────────────────────────────────────────

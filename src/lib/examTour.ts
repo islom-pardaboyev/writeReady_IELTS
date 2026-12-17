@@ -1,6 +1,6 @@
-/** Whether this browser has seen a writing mode's guide (src/components/writing/exam/ExamTour.tsx). */
+/** Whether this browser has seen a writing mode's (or the dashboard's) guide (src/components/writing/exam/ExamTour.tsx). */
 
-export type TourMode = "mock" | "practice" | "quick" | "relax";
+export type TourMode = "mock" | "practice" | "quick" | "relax" | "dashboard";
 
 // Mock keeps the key it had before the other modes got guides, so a student
 // who has seen it is not shown it again.

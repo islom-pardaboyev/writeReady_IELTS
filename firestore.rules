@@ -25,8 +25,11 @@ service cloud.firestore {
     // made-up addresses: anyone can register `anything@writeready.student` for
     // themselves. Learning-centre students are made by api/center-student.ts,
     // which marks their email confirmed, so they pass like everyone else.
+    // Only the app's own ways in (api/_lib/emailGate.ts, SIGN_IN_PROVIDERS):
+    // anonymous or phone sign-in, if ever switched on, gets nothing here.
     function signedIn() {
       return request.auth != null
+        && request.auth.token.firebase.sign_in_provider in ['password', 'google.com', 'custom']
         && (request.auth.token.firebase.sign_in_provider != 'password'
           || request.auth.token.get('email_verified', false) == true);
     }
@@ -161,8 +164,14 @@ service cloud.firestore {
       // through api/center-student.ts, which also changes the sign-in account.
       // And save the goal from the welcome steps (src/lib/studyGoal.ts): the
       // band they need (or null, skipped) and their exam date (or null).
+      // And pick an avatar (src/lib/avatars.ts): only its id, or '' for none.
+      // The animated stickers (animated/...) and the borders are not here on
+      // purpose: they are earned, so only api/_lib/routes/avatar.ts saves them.
       allow update: if isSelf(uid)
         && (changed().hasOnly(['notification'])
+          || (changed().hasOnly(['avatarId'])
+            && request.resource.data.avatarId is string
+            && request.resource.data.avatarId.matches('^((animals|scenery|shapes|tools)/[a-z]+)?$'))
           || (changed().hasOnly(['goal'])
             && request.resource.data.goal is map
             && request.resource.data.goal.keys().hasOnly(['band', 'examDate', 'at'])
@@ -230,12 +239,6 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
-    // A student's profile photo. Written only by api/_lib/routes/profilePhoto.ts,
-    // which checks the file; the student reads their own.
-    match /profile_photos/{uid} {
-      allow read: if isSelf(uid);
-    }
-
     // Vocabulary topics for the Telegram Mini App (api/_lib/vocab/model.ts):
     // the topic, and its vocab_words, vocab_abc, vocab_stories and vocab_exam.
     // Students get published topics through api/tg-app (Admin SDK). Every
@@ -259,6 +262,16 @@ service cloud.firestore {
     // (or a "Connect my account" link), which the site opens through
     // api/bot-link.ts after sign-in; bot_stats counts checks for /admin.
     match /bot_users/{telegramId} {
+      allow read, write: if false;
+    }
+    // A site account's Vocabulary progress (learned words, review dates, daily counts) and,
+    // later, its notebook. Written and read only by api/ with the Admin SDK
+    // (api/_lib/vocab/progress.ts): the browser asks /api/vocab, so one student can never
+    // read or change another's, and the review dates cannot be edited by hand.
+    match /vocab_progress/{uid} {
+      allow read, write: if false;
+    }
+    match /vocab_notebook/{uid}/{document=**} {
       allow read, write: if false;
     }
     match /bot_links/{code} {

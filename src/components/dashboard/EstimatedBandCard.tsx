@@ -2,6 +2,7 @@ import { Link } from 'react-router';
 import type { Criterion } from '@shared/bandScore';
 import { bandDescriptor, type DashboardStats } from '../../lib/dashboardStats';
 import { DS_CARD, DsSkeleton, oneDecimal } from './ds';
+import { SkeletonSwap } from '../ui/SkeletonSwap';
 
 // "Estimated band": the band from the last few reports, a 4-to-9 scale with
 // the next band marked, and the four criteria with the lowest one flagged.
@@ -42,13 +43,11 @@ export function EstimatedBandCard({
   const weakest = stats?.weakest?.criterion ?? null;
 
   return (
-    <section aria-labelledby="band-title" className={`gs-db-stat flex flex-col gap-[20px] p-[24px] ${DS_CARD}`}>
+    <section data-tour="band" aria-labelledby="band-title" className={`gs-db-stat flex flex-col gap-[20px] p-[24px] ${DS_CARD}`}>
       <div className="flex flex-wrap items-start justify-between gap-[12px]">
         <div>
           <h2 id="band-title" className="m-0 text-[13px] font-semibold text-ds-subtle">Estimated band</h2>
-          {loading ? (
-            <DsSkeleton className="mt-[4px] h-[48px] w-[120px]" />
-          ) : (
+          <SkeletonSwap loading={loading} skeleton={<DsSkeleton className="mt-[4px] h-[48px] w-[120px]" />}>
             <div className="mt-[4px] flex items-center gap-[10px]">
               <span className={`font-mono text-[48px] font-semibold leading-none tracking-[-0.04em] tabular-nums ${band === null ? 'text-ds-faint-2' : 'text-ds-ink'}`}>
                 {band === null ? '0.0' : oneDecimal(band)}
@@ -57,7 +56,7 @@ export function EstimatedBandCard({
                 <span className={`rounded-full px-[9px] py-[4px] text-[12px] font-bold ${chipTone(band)}`}>{bandDescriptor(band)}</span>
               )}
             </div>
-          )}
+          </SkeletonSwap>
         </div>
         {target && (
           <div className="text-right">
@@ -84,11 +83,15 @@ export function EstimatedBandCard({
         </div>
       </div>
 
-      {loading ? (
-        <div className="flex flex-col gap-[12px]">
-          {[0, 1, 2, 3].map((i) => <DsSkeleton key={i} className="h-[20px] w-full" />)}
-        </div>
-      ) : stats && stats.criteria.length > 0 ? (
+      <SkeletonSwap
+        loading={loading}
+        skeleton={
+          <div className="flex flex-col gap-[12px]">
+            {[0, 1, 2, 3].map((i) => <DsSkeleton key={i} className="h-[20px] w-full" />)}
+          </div>
+        }
+      >
+      {stats && stats.criteria.length > 0 ? (
         <ul className="m-0 flex list-none flex-col gap-[12px] p-0">
           {stats.criteria.map((c) => {
             const { code, name } = criterionLabel(c.criterion, anyTask1);
@@ -111,9 +114,10 @@ export function EstimatedBandCard({
       ) : (
         <p className="m-0 text-[14px] leading-[1.55] text-ds-muted">
           Your band and your four criteria show here after your first checked essay.{' '}
-          <Link to="/writing/practice" className="font-semibold text-ds-primary-text no-underline hover:underline">Start practising</Link>
+          <Link to="/writing/quick" className="font-semibold text-ds-primary-text no-underline hover:underline">Start a Quick write</Link>
         </p>
       )}
+      </SkeletonSwap>
 
       <div className="border-t border-ds-border-soft pt-[14px] text-[12px] text-ds-faint">
         {stats && stats.currentFrom > 1

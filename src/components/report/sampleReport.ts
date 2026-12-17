@@ -6,6 +6,7 @@ import type {
   TopicCollocation,
   VocabItem,
 } from '../../types';
+import { countWords } from '@/lib/wordCount';
 
 // The example report on /sample-report: one made-up Task 2 essay and the
 // report made from it, written by hand from the design (Feedback Report.dc.html).
@@ -102,7 +103,7 @@ const PRIORITY_FIXES = [
   'Check subject–verb agreement, e.g. "This makes society more equal".',
 ];
 
-const words = (t: string) => t.split(/\s+/).filter(Boolean).length;
+const words = countWords;
 
 /** The sample report the /sample-report page shows. */
 export const SAMPLE_FEEDBACK: EnhancedFeedbackResult = {

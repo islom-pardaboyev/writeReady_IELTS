@@ -164,7 +164,7 @@ export function QuestionList({ data, initialTask = 'all' }: { data: QuestionInde
           )}
         </header>
 
-        <div className="sticky top-0 z-[2] flex flex-wrap items-center gap-[10px] bg-ds-bg py-[8px] max-md:top-[49px]">
+        <div className="sticky top-[var(--sticky-top,0px)] z-[2] flex flex-wrap items-center gap-[10px] bg-ds-bg py-[8px] max-md:top-[var(--sticky-top,49px)]">
           <div role="group" aria-label="Task" className="flex gap-[4px] rounded-[10px] bg-[#EBEBF1] p-[3px] dark:bg-ds-chip">
             {TABS.map((t) => {
               const on = task === t.id;

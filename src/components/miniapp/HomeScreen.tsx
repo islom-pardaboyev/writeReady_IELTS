@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { Check, ChevronRight, Coffee, Loader2, RotateCcw, Send, Timer, Zap, type LucideIcon } from 'lucide-react';
+import { Check, ChevronRight, Coffee, FileText, Loader2, RotateCcw, Send, Timer, Zap, type LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { TelegramWebApp } from '@/lib/telegramWebApp';
 import { Html, TopicPicture } from './ui';
@@ -40,6 +40,8 @@ export interface HomeProps {
   onMistakes: () => void;
   onCheckEssay: () => void;
   onMode: (mode: WriteMode) => void;
+  /** The free AI report (or, before sign-in, the example report): one tappable card under the daily question. */
+  reportCard?: { title: string; sub: string; ready: boolean; onPress: () => void };
 }
 
 const card = 'rounded-[20px] border border-[var(--ma-line)] bg-[var(--ma-surface)]';
@@ -57,6 +59,7 @@ export function HomeScreen(p: HomeProps) {
           {p.error}
         </p>
       )}
+      {p.reportCard && <ReportCard {...p.reportCard} />}
       {p.topic && <ContinueCard topic={p.topic.summary} started={p.topic.started} onOpen={p.onTopic} />}
       <Shortcuts mistakes={p.state.mistakes + (p.state.ownMistakes ?? 0)} onMistakes={p.onMistakes} onCheckEssay={p.onCheckEssay} />
       <WriteToday onMode={p.onMode} />
@@ -261,6 +264,23 @@ function ContinueCard({ topic, started, onOpen }: { topic: TopicSummary; started
   );
 }
 
+// ── Free report · Example report ─────────────────────────────────────────────
+
+function ReportCard({ title, sub, ready, onPress }: { title: string; sub: string; ready: boolean; onPress: () => void }) {
+  return (
+    <button type="button" onClick={onPress} className={cn(press, 'flex items-center gap-3 ma-card p-3.5 text-left text-[var(--ma-text)]')}>
+      <span className={cn('flex size-9 shrink-0 items-center justify-center rounded-[11px]', ready ? 'bg-[var(--ma-ok-bg)] text-[var(--ma-ok-text)]' : 'bg-[var(--ma-soft)] text-[var(--ma-lilac)]')}>
+        <FileText className="size-[18px]" aria-hidden />
+      </span>
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className="text-[15px] font-bold">{title}</span>
+        <span className="text-[12px] text-[var(--ma-muted)]">{sub}</span>
+      </span>
+      <ChevronRight className="size-4 text-[var(--ma-faint)]" aria-hidden />
+    </button>
+  );
+}
+
 // ── My mistakes · Check an essay ─────────────────────────────────────────────
 
 function Shortcuts({ mistakes, onMistakes, onCheckEssay }: { mistakes: number; onMistakes: () => void; onCheckEssay: () => void }) {
@@ -300,9 +320,9 @@ function Shortcuts({ mistakes, onMistakes, onCheckEssay }: { mistakes: number; o
 
 /** The modes' colours in the design: Mock amber, Quick write green, Relax indigo. Icons are the site's (dashboard ModeCards). */
 const HOME_MODES: { mode: WriteMode; name: string; sub: string; meta: string; Icon: LucideIcon; tile: string }[] = [
-  { mode: 'mock', name: 'Mock exam', sub: 'Full test, Task 1 + 2', meta: '60 min', Icon: Timer, tile: 'bg-[var(--ma-warn-bg)] text-[var(--ma-warn-text)]' },
-  { mode: 'quick', name: 'Quick write', sub: 'One task, instant band', meta: '20 min', Icon: Zap, tile: 'bg-[var(--ma-ok-bg)] text-[var(--ma-ok-text)]' },
-  { mode: 'relax', name: 'Relax mode', sub: 'Your own question, no timer', meta: '∞', Icon: Coffee, tile: 'bg-[var(--ma-soft)] text-[var(--ma-lilac)]' },
+  { mode: 'mock', name: 'Mock exam', sub: 'Both tasks, like test day', meta: 'Free to write', Icon: Timer, tile: 'bg-[var(--ma-warn-bg)] text-[var(--ma-warn-text)]' },
+  { mode: 'quick', name: 'Quick write', sub: 'One task. Start here', meta: 'Free', Icon: Zap, tile: 'bg-[var(--ma-ok-bg)] text-[var(--ma-ok-text)]' },
+  { mode: 'relax', name: 'Relax', sub: 'Your own question, no clock', meta: 'Free', Icon: Coffee, tile: 'bg-[var(--ma-soft)] text-[var(--ma-lilac)]' },
 ];
 
 function WriteToday({ onMode }: { onMode: (mode: WriteMode) => void }) {

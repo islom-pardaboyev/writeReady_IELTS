@@ -3,7 +3,7 @@ import { timingSafeEqual } from 'crypto';
 import Anthropic from '@anthropic-ai/sdk';
 import { initFirebase } from '../shared.js';
 import { ensureWebhook, handleUpdate, syncBotProfile, type BotDeps, type TgUpdate } from '../studentBot.js';
-import { botApi, webhookSecret } from '../telegramApi.js';
+import { botApi, isNetworkError, webhookSecret } from '../telegramApi.js';
 import { saveBotReport } from '../botSave.js';
 import { chartBlock, markWhole } from '../../feedback.js';
 import { cronAllowed } from '../cronAuth.js';
@@ -66,7 +66,10 @@ let profileChecked: Promise<unknown> | null = null;
 
 function checkProfileOnce(): Promise<unknown> {
   profileChecked ??= syncBotProfile().catch((e) => {
-    console.error('telegram: could not check the bot menu:', e);
+    // A timeout reaching Telegram is passing and the next update tries again:
+    // not worth an alert on the admin's phone. Anything else is a real fault.
+    if (isNetworkError(e)) console.warn('telegram: could not reach Telegram to check the bot menu:', (e as Error).message);
+    else console.error('telegram: could not check the bot menu:', e);
     profileChecked = null; // the next update tries again
   });
   return profileChecked;

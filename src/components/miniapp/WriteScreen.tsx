@@ -12,21 +12,19 @@ import type { WriteMode } from './HomeScreen';
 export type WriteModeKey = WriteMode | 'practice';
 
 const MODES: { mode: WriteModeKey; name: string; sub: string; meta: string; Icon: LucideIcon; tile: string }[] = [
-  { mode: 'mock', name: 'Mock exam', sub: 'Full IELTS writing test, Task 1 + Task 2', meta: '60 min', Icon: Timer, tile: 'bg-[var(--ma-warn-bg)] text-[var(--ma-warn-text)]' },
-  { mode: 'practice', name: 'Practice', sub: 'Pick Task 1 or Task 2 from the question bank', meta: 'Task 1+2', Icon: FileText, tile: 'bg-[var(--ma-soft)] text-[var(--ma-lilac)]' },
-  { mode: 'quick', name: 'Quick write', sub: 'One task with an instant band score', meta: '20 min', Icon: Zap, tile: 'bg-[var(--ma-ok-bg)] text-[var(--ma-ok-text)]' },
-  { mode: 'relax', name: 'Relax mode', sub: 'Write on your own question, no timer', meta: 'No timer', Icon: Coffee, tile: 'bg-[var(--ma-err-bg)] text-[var(--ma-err-text)]' },
+  { mode: 'mock', name: 'Mock exam', sub: 'Both tasks, 60 min, like test day. AI feedback needs paid reports', meta: 'Free to write', Icon: Timer, tile: 'bg-[var(--ma-warn-bg)] text-[var(--ma-warn-text)]' },
+  { mode: 'practice', name: 'Practice', sub: 'Both tasks, plan first, no clock', meta: 'Paid plans', Icon: FileText, tile: 'bg-[var(--ma-soft)] text-[var(--ma-lilac)]' },
+  { mode: 'quick', name: 'Quick write', sub: 'One task, timer if you want it. Your free report works here', meta: 'Start here', Icon: Zap, tile: 'bg-[var(--ma-ok-bg)] text-[var(--ma-ok-text)]' },
+  { mode: 'relax', name: 'Relax', sub: 'Your own question, no clock. Your free report works here', meta: 'No clock', Icon: Coffee, tile: 'bg-[var(--ma-err-bg)] text-[var(--ma-err-text)]' },
 ];
 
 export function WriteScreen({
-  signedIn,
   busy,
   checking,
   error,
   onCheckEssay,
   onMode,
 }: {
-  signedIn: boolean;
   busy: boolean;
   checking: boolean;
   error: string | null;
@@ -68,7 +66,7 @@ export function WriteScreen({
             key={mode}
             type="button"
             onClick={() => onMode(mode)}
-            disabled={!signedIn}
+            disabled={busy}
             className="flex items-center gap-3.5 ma-card p-3.5 text-left text-[var(--ma-text)] transition-colors active:bg-[var(--ma-raised)] focus-ring-ma disabled:opacity-60"
           >
             <span className={cn('flex size-11 shrink-0 items-center justify-center rounded-[13px]', tile)}>
@@ -84,11 +82,6 @@ export function WriteScreen({
         ))}
       </div>
 
-      {!signedIn && (
-        <p className="text-center text-[13px] leading-normal text-[var(--ma-muted)]">
-          Connect your WriteReady account on the Profile tab to open the modes here.
-        </p>
-      )}
     </div>
   );
 }

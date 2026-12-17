@@ -26,7 +26,17 @@ export function layoutTask2(text: string): string {
   const sentences = paragraphs[0].split(SENTENCE_BREAK).map((s) => s.trim());
   let start = sentences.length;
   while (start > 0 && isTask(sentences[start - 1])) start--;
-  // No statement before the questions, or no question at the end: one paragraph.
-  if (start === 0 || start === sentences.length) return paragraphs[0];
+  // No question at the end: one paragraph.
+  if (start === sentences.length) return paragraphs[0];
+  // Nothing but questions ("..., why is this? Do you think it is positive?"): the
+  // last one is the question the candidate answers, so it gets its own paragraph.
+  // Only when an earlier sentence is a question too, so "Discuss both views. Give
+  // your opinion." stays together.
+  if (start === 0) {
+    const last = sentences.length - 1;
+    const asks = (s: string) => /\?["'”’)]*$/.test(s);
+    if (last < 1 || !asks(sentences[last]) || !sentences.slice(0, last).some(asks)) return paragraphs[0];
+    return `${sentences.slice(0, last).join(' ')}\n\n${sentences[last]}`;
+  }
   return `${sentences.slice(0, start).join(' ')}\n\n${sentences.slice(start).join(' ')}`;
 }

@@ -1,6 +1,6 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { X } from "lucide-react";
-import { Button } from "@/components/ui/Button";
+import { HoldToConfirm } from "@/components/ui/HoldToConfirm";
 
 /** How long the note stays before it goes by itself. */
 const SHOW_MS = 15_000;
@@ -8,6 +8,7 @@ const SHOW_MS = 15_000;
 /**
  * Tells a student the essay they were writing is back after the page was
  * reloaded (src/hooks/useDraft.ts), with a way to start a new one instead.
+ * Starting over deletes the essay, so that button has to be held down.
  */
 export function DraftRestoredNotice({
   savedAt,
@@ -18,11 +19,14 @@ export function DraftRestoredNotice({
   onStartOver: () => void;
   onDismiss: () => void;
 }) {
+  // Not closing by itself while "Start over" is being held down.
+  const [holding, setHolding] = useState(false);
+
   useEffect(() => {
-    if (savedAt === null) return;
+    if (savedAt === null || holding) return;
     const t = window.setTimeout(onDismiss, SHOW_MS);
     return () => window.clearTimeout(t);
-  }, [savedAt, onDismiss]);
+  }, [savedAt, onDismiss, holding]);
 
   if (savedAt === null) return null;
   const saved = new Date(savedAt);
@@ -30,10 +34,6 @@ export function DraftRestoredNotice({
   const when = saved.toLocaleString(undefined, today
     ? { hour: "2-digit", minute: "2-digit" }
     : { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
-
-  const startOver = () => {
-    if (window.confirm("Delete this essay and start a new one?")) onStartOver();
-  };
 
   return (
     <div className="pointer-events-none fixed inset-x-0 bottom-4 z-50 flex justify-center px-4">
@@ -44,9 +44,15 @@ export function DraftRestoredNotice({
         <p className="min-w-0 flex-1 text-sm leading-snug">
           Your essay is back, as it was at {when}.
         </p>
-        <Button type="button" variant="outline" size="sm" onClick={startOver} className="shrink-0">
-          Start over
-        </Button>
+        <HoldToConfirm
+          label="Start over: hold to delete this essay and start a new one"
+          onConfirm={onStartOver}
+          onHoldChange={setHolding}
+          fallback={{ title: "Start over?", message: "This deletes the essay you were writing.", confirmLabel: "Delete and start over" }}
+          className="shrink-0"
+        >
+          Hold to start over
+        </HoldToConfirm>
         <button
           type="button"
           onClick={onDismiss}

@@ -25,7 +25,7 @@ import { mkdir, readFile, writeFile } from 'fs/promises';
 import { dirname, join } from 'path';
 import { Timestamp } from 'firebase-admin/firestore';
 import { blogPostFile, buildPages, homeFile, levelTestFile, notFoundHtml, renderSite, sitemapXml, staticPageFile, type BuiltSite, type RawPost, type RawQuestion, type RawSample } from './lib/questionSite';
-import { homeSummary, pageExtras } from './lib/publicPageContent';
+import { homeSummary, pageExtras, type ResultLine } from './lib/publicPageContent';
 import { PUBLIC_PAGES } from '../src/lib/pageSeo';
 import type { QuestionTask } from '../src/lib/questionData';
 
@@ -64,6 +64,23 @@ async function loadPosts(): Promise<RawPost[]> {
     })
     .filter((p) => /^[a-z0-9][a-z0-9-]{0,120}$/.test(p.slug) && p.title.trim())
     .sort((a, b) => (b.publishedAt ?? '').localeCompare(a.publishedAt ?? ''));
+}
+
+/**
+ * Students' results the admin has switched on, newest first, for /results.
+ * Band, skill, test and date only: the names stay out of the HTML.
+ */
+async function loadResults(): Promise<ResultLine[]> {
+  const { initFirebase } = await import('../api/_lib/shared.js');
+  const { getFirestore } = await import('firebase-admin/firestore');
+  const { RESULTS_COLLECTION, byNewest, resultFromDoc } = await import('../src/lib/studentResults');
+  initFirebase();
+  const snap = await getFirestore().collection(RESULTS_COLLECTION).where('visible', '==', true).get();
+  return snap.docs
+    .map((d) => resultFromDoc(d.id, d.data()))
+    .filter((r) => r.band)
+    .sort(byNewest)
+    .map(({ band, skill, test, testDate }) => ({ band, skill, test, testDate }));
 }
 
 async function load(): Promise<{ questions: RawQuestion[]; samples: RawSample[] }> {
@@ -148,6 +165,7 @@ async function main(): Promise<void> {
 
   let site: BuiltSite;
   let posts: RawPost[] = [];
+  let results: ResultLine[] = [];
   const haveCredentials = !!(process.env.FIREBASE_PROJECT_ID && process.env.FIREBASE_CLIENT_EMAIL && process.env.FIREBASE_PRIVATE_KEY);
   if (process.env.QUESTIONS_PRERENDER === 'skip' || !haveCredentials) {
     if (production && process.env.QUESTIONS_PRERENDER !== 'skip') {
@@ -164,6 +182,11 @@ async function main(): Promise<void> {
       console.warn('prerender: blog posts could not be read, so they are left out of the sitemap:', e);
       return [];
     });
+    // The same for results: the page itself still loads them in the browser.
+    results = await loadResults().catch((e) => {
+      console.warn('prerender: student results could not be read, so /results has no list in its HTML:', e);
+      return [];
+    });
   }
 
   // The home page is dist/index.html itself; /questions and /level-test have their own builders above.
@@ -171,7 +194,7 @@ async function main(): Promise<void> {
   const files = [
     ...renderSite(template, site),
     levelTestFile(template),
-    ...otherPages.map((page) => staticPageFile(template, page, pageExtras(page.path, posts))),
+    ...otherPages.map((page) => staticPageFile(template, page, pageExtras(page.path, { posts, results }))),
     ...posts.map((post) => blogPostFile(template, post)),
   ];
   for (const f of files) await write(f.path, f.content);

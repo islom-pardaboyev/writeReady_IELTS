@@ -42,6 +42,8 @@ export interface SectionProps {
 
 export interface UserRow {
   id: string;
+  /** The exam date they set (YYYY-MM-DD), from their goal; absent when none. */
+  examDate?: string;
   email: string;
   plan: string;
   subscription?: string;
@@ -70,5 +72,13 @@ export interface UserRow {
   pilot?: Pilot;
 }
 
+
+export interface PendingReview {
+  id: string;
+  requestedAt: Date | null;
+  teacherId: string;
+  teacherName: string;
+  studentName: string;
+}
 
 export type SetState<T> = Dispatch<SetStateAction<T>>;

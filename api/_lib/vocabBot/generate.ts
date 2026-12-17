@@ -1,5 +1,5 @@
 import Anthropic from '@anthropic-ai/sdk';
-import { LEVELS, PARTS_OF_SPEECH, PUBLISH_MINIMUMS, type Level, type PartOfSpeech } from '../vocab/model.js';
+import { CEFR, CEFR_RUBRIC, LEVELS, PARTS_OF_SPEECH, PUBLISH_MINIMUMS, WORD_LIST_MAX, type Cefr, type Level, type PartOfSpeech } from '../vocab/model.js';
 import { parseAbc, parseExam, parseStory, parseWord } from '../vocab/parse.js';
 
 /**
@@ -31,12 +31,26 @@ description: one short line (at most 120 characters) saying what the topic cover
 
 level: the level of most of the words: "B1", "B2–C1" or "C1+".
 
-words: exactly ${TARGET.words} items, the words and phrases a Band 7 essay on this topic needs. Prefer useful, precise vocabulary over rare words; avoid words every student already knows (good, important, problem). Mix the kinds: mostly verbs, nouns and adjectives, plus at least 3 collocations or phrases (e.g. "pose a threat", "a growing concern").
+words: exactly ${TARGET.words} items, the words and phrases a Band 7 essay on this topic needs. Mix the kinds: mostly verbs, nouns and adjectives, plus at least 3 collocations or phrases (e.g. "pose a threat", "a growing concern").
+Choose them by these rules:
+- On this topic: every item belongs to this topic. Leave out words that would fit any essay.
+- Academic: words an educated writer naturally uses in formal academic writing. No slang, idioms or conversational phrases.
+- Useful, not impressive: never pick a word only because it looks advanced; prefer the precise, common academic word to a rare one. Avoid words every student already knows (good, important, problem).
+- No repeats of meaning: no two items that mean the same or nearly the same thing (e.g. not both "mitigate" and "alleviate").
+- Usable: a student can put it into a Task 2 essay on this topic without forcing it.
+Each item has:
 - word: the word or phrase in its base form, lower case unless it is a name.
 - part_of_speech: one of verb, noun, adj, adverb, phrase, collocation.
+- ${CEFR_RUBRIC}
 - meaning: one clear sentence, at most 25 words, without using the word itself.
-- example: one natural sentence an IELTS essay could contain, with the target word wrapped in *asterisks* exactly once, as it appears in the sentence (inflected if needed), e.g. "Overfishing has *depleted* fish stocks in the North Sea."
-- warning: the mistake learners really make with this word: the wrong preposition, a word it is confused with, countable or not, a register problem, overuse. One or two short sentences; you may show a wrong form with ✗. Use an empty string when there is nothing worth warning about. Give a warning for at least half of the words.
+- uz: the natural Uzbek for the word in the sense it has in your example sentence, not each word translated one by one: give what a fluent speaker would say for the idea ("vulnerable" is "himoyasiz, zaif"; "a marked decline" is "sezilarli pasayish", not "belgilangan pasayish"). Latin script only, never Cyrillic, and no Russian or English words unless Uzbek really uses that word. One to three short renderings separated by commas, the most common first. No explanation, no brackets: the English meaning explains. Never empty, never a copy of the English.
+- synonyms: up to 4 English words or phrases that could replace the word in your example sentence without changing its meaning, in the same part of speech and form (a verb in its base form). Fewer is better than weak: an empty list when nothing really fits. Never the word itself, never two that differ only in form.
+- antonyms: up to 3 words that mean the opposite in this sense. An empty list when there is no real opposite (most nouns and collocations have none).
+- family: up to 4 other forms of the same word, each with its part of speech in brackets: "vulnerability (noun)", "vulnerably (adverb)". Only forms that exist and a student could use. An empty list for a phrase or collocation.
+- collocations: up to 4 natural phrases of 2 to 4 words that contain the word itself, such as "highly vulnerable" or "pose a threat to" for "vulnerable" and "threat". They are used in an exercise where the FIRST word of the phrase is hidden and the student picks it from several options, so: the first word is the word that makes the collocation (the verb, adverb or adjective a learner gets wrong: pose + a threat, highly + vulnerable, heavy + burden), and no other common word could take its place. Leave out a phrase that two different first words would complete, a phrase that begins with a, an or the, and a phrase that begins with the target word. An empty list when no such phrase exists, and always empty when the word is itself a collocation.
+- pattern: how the word is built into a sentence, at most 80 characters, e.g. "contribute to + noun / -ing", "detrimental to + noun", "deplete + resources / stocks / supplies", "a rise in + noun", "pose a threat to + noun". Every item has one. Name the prepositions and forms that follow it, not just the part of speech; add "uncountable" or "plural" when that matters.
+- example: one natural sentence from an IELTS Writing Task 2 essay on this topic (an opinion, a cause, an effect or a solution; not a chat, a story or a description of a chart), using the pattern above, with the target word wrapped in *asterisks* exactly once, as it appears in the sentence (inflected if needed), e.g. "Overfishing has *depleted* fish stocks in many coastal regions."
+- warning: the mistake learners really make with this word: the wrong preposition, a word it is confused with, countable or not, a register problem, overuse. One or two short sentences; you may show a wrong form with ✗. Do not just repeat the pattern. Use an empty string when there is nothing worth warning about. Give a warning for at least half of the words.
 
 abc: exactly ${TARGET.abc} fill-the-gap questions, each testing one word from your list (use each word at most once).
 - word: the tested word exactly as in the words list.
@@ -63,10 +77,12 @@ export const obj = (properties: Record<string, unknown>) => ({
   additionalProperties: false,
 });
 
+const strings = { type: 'array', items: str };
+
 const SCHEMA = obj({
   description: str,
   level: { type: 'string', enum: LEVELS },
-  words: { type: 'array', items: obj({ word: str, part_of_speech: { type: 'string', enum: PARTS_OF_SPEECH }, meaning: str, example: str, warning: str }) },
+  words: { type: 'array', items: obj({ word: str, part_of_speech: { type: 'string', enum: PARTS_OF_SPEECH }, cefr: { type: 'string', enum: CEFR }, meaning: str, uz: str, synonyms: strings, antonyms: strings, family: strings, collocations: strings, pattern: str, example: str, warning: str }) },
   abc: { type: 'array', items: obj({ word: str, sentence: str, options: { type: 'array', items: str }, correct_index: { type: 'integer', enum: [0, 1, 2] }, explanation: str }) },
   stories: { type: 'array', items: obj({ title: str, text: str, blanks: { type: 'array', items: obj({ index: { type: 'integer' }, correct_answer: str, wrong_options: { type: 'array', items: str } }) } }) },
   exam: { type: 'array', items: obj({ prompt: str, hint: str, target_words: { type: 'array', items: str } }) },
@@ -137,11 +153,14 @@ export class GenerateError extends Error {}
 
 // ── What comes back, checked ─────────────────────────────────────────────
 
-export interface GeneratedWord { word: string; part_of_speech: PartOfSpeech; meaning: string; example: string; warning: string | null }
+export interface GeneratedWord {
+  word: string; part_of_speech: PartOfSpeech; cefr: Cefr | null; meaning: string; pattern: string | null; example: string; warning: string | null;
+  uz: string | null; synonyms: string[]; antonyms: string[]; family: string[]; collocations: string[];
+}
 /** `word` is an index into `words`, turned into a real id when saved. */
 export interface GeneratedAbc { word: number | null; sentence: string; options: [string, string, string]; correct_index: 0 | 1 | 2; explanation: string }
 export interface GeneratedStory { title: string; text: string; blanks: { index: number; correct_answer: string; wrong_options: string[] }[] }
-export interface GeneratedExam { task_type: 'task2'; prompt: string; mock_enabled: true; time_limit_min: 40; practice_enabled: true; hint: string | null; target_words: string[] }
+export interface GeneratedExam { task_type: 'task2'; prompt: string; practice_enabled: true; hint: string | null; target_words: string[] }
 
 export interface GeneratedTopic {
   description: string;
@@ -159,6 +178,8 @@ const s = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0
 const list = (v: unknown, max: number): Record<string, unknown>[] =>
   (Array.isArray(v) ? v.slice(0, max) : []).map((x) => (x && typeof x === 'object' ? (x as Record<string, unknown>) : {}));
 const key = (w: string) => w.toLowerCase().replace(/[^a-z]+/g, ' ').trim();
+/** A short list of phrases: trimmed, no repeats, at most WORD_LIST_MAX (a longer one is cut, not refused). */
+const phrases = (v: unknown, max: number): string[] => [...new Set((Array.isArray(v) ? v : []).map((x) => s(x, max)).filter(Boolean))].slice(0, WORD_LIST_MAX);
 
 /** Exactly one *…* in the example. A word the AI forgot to mark is marked where it first appears. */
 function markedExample(example: string, word: string): string | null {
@@ -192,7 +213,10 @@ export function cleanTopic(raw: unknown, usage: Usage): GeneratedTopic {
   for (const w of list(r.words, 20)) {
     const word = s(w.word, 60);
     const example = markedExample(s(w.example, 400), word);
-    const candidate = { word, part_of_speech: w.part_of_speech, meaning: s(w.meaning, 400), example, warning: s(w.warning, 400) || null };
+    const candidate = {
+      word, part_of_speech: w.part_of_speech, cefr: CEFR.includes(w.cefr as Cefr) ? (w.cefr as Cefr) : null, meaning: s(w.meaning, 400), pattern: s(w.pattern, 200) || null, example, warning: s(w.warning, 400) || null,
+      uz: s(w.uz, 200) || null, synonyms: phrases(w.synonyms, 60), antonyms: phrases(w.antonyms, 60), family: phrases(w.family, 60), collocations: phrases(w.collocations, 80),
+    };
     try {
       if (!word || !example || !candidate.meaning) throw new Error('missing a field');
       if (words.some((x) => key(x.word) === key(word))) throw new Error('twice in the list');
@@ -243,7 +267,7 @@ export function cleanTopic(raw: unknown, usage: Usage): GeneratedTopic {
     const target = (Array.isArray(q.target_words) ? q.target_words : [])
       .map((w) => words[wordIndex.get(key(s(w, 60))) ?? -1]?.word)
       .filter((w): w is string => Boolean(w));
-    const item = { task_type: 'task2' as const, prompt: s(q.prompt, 2000), mock_enabled: true as const, time_limit_min: 40 as const, practice_enabled: true as const, hint: s(q.hint, 300) || null, target_words: [...new Set(target)] };
+    const item = { task_type: 'task2' as const, prompt: s(q.prompt, 2000), practice_enabled: true as const, hint: s(q.hint, 300) || null, target_words: [...new Set(target)] };
     try {
       if (item.prompt.length < 40) throw new Error('too short');
       parseExam(item);

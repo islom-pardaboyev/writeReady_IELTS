@@ -1,6 +1,5 @@
-import { FieldValue } from 'firebase-admin/firestore';
 import { db } from '../db.js';
-import { BOT_USERS, type BotUser } from '../studentBot.js';
+import { addExamOpened, setLastTopic, setLearnedKey, viewOf, type ProgressView, type Who } from './progress.js';
 import { STARTER_TOPICS } from './starter.js';
 import { wordKey, type VocabAbc, type VocabExam, type VocabStory, type VocabTopic, type VocabWord } from './types.js';
 import { readArticle } from './article.js';
@@ -49,13 +48,17 @@ function mixed(items: string[], seed: string): string[] {
 }
 
 /** A topic's name, order, colour and cover, or null when the document cannot be shown. */
-function readHead(id: string, d: Data): Pick<VocabTopic, 'id' | 'name' | 'order' | 'tint' | 'image'> | null {
+function readHead(id: string, d: Data): Pick<VocabTopic, 'id' | 'name' | 'description' | 'level' | 'order' | 'tint' | 'image'> | null {
   const name = str(d.name, 60);
   if (!TOPIC_ID.test(id) || !name) return null;
   const image = str(d.cover_image_url, 1000);
+  const description = str(d.description, 160);
+  const level = str(d.level, 10);
   return {
     id,
     name,
+    ...(description ? { description } : {}),
+    ...(level ? { level } : {}),
     order: num(d.order, 999),
     tint: colour(d.tint),
     // An https address, or a cover uploaded in the admin panel (served by api/blog-image).
@@ -68,9 +71,18 @@ function readWords(docs: Data[]): VocabWord[] {
     const word = str(w.word, 60);
     if (!word || !str(w.meaning)) return [];
     const warning = str(w.warning);
+    const pattern = str(w.pattern, 200);
+    const cefr = str(w.cefr, 2);
+    const uz = str(w.uz, 200);
+    // Short lists, each entry trimmed; a list with nothing in it is left out.
+    const phrases = (v: unknown, max: number) => list(v).map((x) => str(x, max)).filter(Boolean).slice(0, 6);
+    const lists = (['synonyms', 'antonyms', 'family', 'collocations'] as const).flatMap((k) => {
+      const items = phrases(w[k], k === 'collocations' ? 80 : 60);
+      return items.length ? [[k, items] as const] : [];
+    });
     // The admin marks the word with *asterisks*; the app shows it in [brackets].
     const example = str(w.example).replace(/\*(.+?)\*/, '[$1]');
-    return [{ word, pos: str(w.part_of_speech, 30), meaning: str(w.meaning), example, ...(warning ? { warning } : {}) }];
+    return [{ word, pos: str(w.part_of_speech, 30), meaning: str(w.meaning), ...(uz ? { uz } : {}), ...Object.fromEntries(lists), example, ...(pattern ? { pattern } : {}), ...(cefr ? { cefr } : {}), ...(warning ? { warning } : {}) }];
   });
 }
 
@@ -111,11 +123,10 @@ function readTopic(id: string, d: Data, parts: { words: Data[]; abc: Data[]; sto
   });
   const exam: VocabExam[] = parts.exam.slice().sort(byOrder).flatMap((e) => {
     const text = str(e.prompt);
-    const mock = e.mock_enabled === true && num(e.time_limit_min, 0) > 0;
     const practice = e.practice_enabled === true;
-    if (!text || (!mock && !practice) || typeof e.id !== 'string') return [];
+    if (!text || !practice || typeof e.id !== 'string') return [];
     const hint = str(e.hint);
-    return [{ id: e.id, task: e.task_type === 'task1' ? 1 : 2, text, mock, practice, minutes: num(e.time_limit_min, 0), ...(hint ? { hint } : {}) }];
+    return [{ id: e.id, task: e.task_type === 'task1' ? 1 : 2, text, practice, ...(hint ? { hint } : {}) }];
   });
   const article = readArticle(d.article);
   return { ...head, words, abc, stories, exam, ...(article ? { article } : {}) };
@@ -157,7 +168,7 @@ export async function loadTopic(id: string, now = Date.now()): Promise<VocabTopi
 }
 
 /** Every topic's name, cover and words (no exercises), in order: what the topic list needs. */
-async function topicHeads(now: number): Promise<(Pick<VocabTopic, 'id' | 'name' | 'order' | 'tint' | 'image'> & { words: VocabWord[] })[]> {
+export async function topicHeads(now: number): Promise<(Pick<VocabTopic, 'id' | 'name' | 'description' | 'level' | 'order' | 'tint' | 'image'> & { words: VocabWord[] })[]> {
   const docs = await publishedDocs(now);
   if (!docs) return STARTER_TOPICS;
   const read = await Promise.all(docs.map(async (d) => {
@@ -170,14 +181,16 @@ async function topicHeads(now: number): Promise<(Pick<VocabTopic, 'id' | 'name' 
 }
 
 /** The learned words of a topic that still exist in it. */
-function learnedIn(user: BotUser, topic: { id: string; words: { word: string }[] }): string[] {
+export function learnedIn(view: ProgressView, topic: { id: string; words: { word: string }[] }): string[] {
   const keys = new Set(topic.words.map((w) => wordKey(w.word)));
-  return (user.vocab?.[topic.id] ?? []).filter((k) => keys.has(k));
+  return (view.learned[topic.id] ?? []).filter((k) => keys.has(k));
 }
 
 export interface TopicSummary {
   id: string;
   name: string;
+  description?: string;
+  level?: string;
   tint: string;
   image?: string;
   words: number;
@@ -192,12 +205,13 @@ export interface VocabHome {
   continueId: string | null;
 }
 
-export async function vocabHome(user: BotUser): Promise<VocabHome> {
-  const topics = (await topicHeads(Date.now())).map((t) => ({
-    id: t.id, name: t.name, tint: t.tint, ...(t.image ? { image: t.image } : {}), words: t.words.length, learned: learnedIn(user, t).length,
+export async function vocabHome(who: Who, known?: ProgressView): Promise<VocabHome> {
+  const [heads, view] = await Promise.all([topicHeads(Date.now()), known ?? viewOf(who)]);
+  const topics = heads.map((t) => ({
+    id: t.id, name: t.name, ...(t.description ? { description: t.description } : {}), ...(t.level ? { level: t.level } : {}), tint: t.tint, ...(t.image ? { image: t.image } : {}), words: t.words.length, learned: learnedIn(view, t).length,
     wordList: t.words.map((w) => w.word),
   }));
-  const last = topics.find((t) => t.id === user.vocabLast);
+  const last = topics.find((t) => t.id === view.lastTopic);
   return { topics, continueId: last && last.learned < last.words ? last.id : null };
 }
 
@@ -207,55 +221,43 @@ export interface TopicView extends Omit<VocabTopic, 'order' | 'exam'> {
 }
 
 /** One topic with the student's progress. Opening it makes it the "Continue" topic. */
-export async function vocabTopic(user: BotUser, id: string): Promise<TopicView | null> {
+export async function vocabTopic(who: Who, id: string, known?: ProgressView): Promise<TopicView | null> {
+  const view = known ?? await viewOf(who);
   // The "Continue" note is saved while the topic is read, not after it.
-  const remember = user.vocabLast !== id && TOPIC_ID.test(id)
-    ? db().collection(BOT_USERS).doc(user.telegramId).set({ vocabLast: id }, { merge: true })
-    : null;
+  const remember = view.lastTopic !== id && TOPIC_ID.test(id) ? setLastTopic(who, id) : null;
   const [topic] = await Promise.all([loadTopic(id), remember]);
   if (!topic) return null;
-  user.vocabLast = topic.id;
-  const opened = new Set(user.vocabExamOpened ?? []);
+  const opened = view.examOpened;
   return {
     id: topic.id,
     name: topic.name,
+    ...(topic.description ? { description: topic.description } : {}),
+    ...(topic.level ? { level: topic.level } : {}),
     tint: topic.tint,
     ...(topic.image ? { image: topic.image } : {}),
     words: topic.words,
     abc: topic.abc,
     stories: topic.stories,
     ...(topic.article ? { article: topic.article } : {}),
-    learned: learnedIn(user, topic),
+    learned: learnedIn(view, topic),
     exam: topic.exam.map((e) => ({ ...e, opened: opened.has(`${topic.id}:${e.id}`) })),
   };
 }
 
 /** Marks a word as learned, or not. Returns the topic's learned words, or null for an unknown topic or word. */
-export async function setLearned(user: BotUser, topicId: string, word: string, learned: boolean): Promise<string[] | null> {
+export async function setLearned(who: Who, topicId: string, word: string, learned: boolean): Promise<string[] | null> {
   const topic = await loadTopic(topicId);
   const key = wordKey(word);
   if (!topic || !topic.words.some((w) => wordKey(w.word) === key)) return null;
-  await db().collection(BOT_USERS).doc(user.telegramId).set(
-    { vocab: { [topic.id]: learned ? FieldValue.arrayUnion(key) : FieldValue.arrayRemove(key) } },
-    { merge: true },
-  );
-  const now = new Set(user.vocab?.[topic.id] ?? []);
-  if (learned) now.add(key);
-  else now.delete(key);
-  user.vocab = { ...(user.vocab ?? {}), [topic.id]: [...now] };
-  return learnedIn(user, topic);
+  const keys = await setLearnedKey(who, topic.id, key, learned);
+  return learnedIn({ learned: { [topic.id]: keys }, lastTopic: null, examOpened: new Set() }, topic);
 }
 
 /** Remembers that an exam question of a topic was opened, for its "Tried" label. */
-export async function markExamOpened(user: BotUser, topicId: string, examId: string): Promise<boolean> {
+export async function markExamOpened(who: Who, topicId: string, examId: string): Promise<boolean> {
   const topic = await loadTopic(topicId);
   if (!topic || !topic.exam.some((e) => e.id === examId)) return false;
-  const key = `${topic.id}:${examId}`;
-  if ((user.vocabExamOpened ?? []).includes(key)) return true;
-  // The newest 200 are plenty for every topic's questions.
-  const next = [...(user.vocabExamOpened ?? []), key].slice(-200);
-  await db().collection(BOT_USERS).doc(user.telegramId).set({ vocabExamOpened: next }, { merge: true });
-  user.vocabExamOpened = next;
+  await addExamOpened(who, `${topic.id}:${examId}`);
   return true;
 }
 
@@ -268,8 +270,9 @@ export interface VocabBundle extends VocabHome {
   topic: TopicView | null;
 }
 
-export async function vocabBundle(user: BotUser): Promise<VocabBundle> {
-  const last = user.vocabLast;
-  const [home, topic] = await Promise.all([vocabHome(user), last ? vocabTopic(user, last) : null]);
+export async function vocabBundle(who: Who): Promise<VocabBundle> {
+  const view = await viewOf(who);
+  const last = view.lastTopic;
+  const [home, topic] = await Promise.all([vocabHome(who, view), last ? vocabTopic(who, last, view) : null]);
   return { ...home, topic: topic && topic.id === home.continueId ? topic : null };
 }

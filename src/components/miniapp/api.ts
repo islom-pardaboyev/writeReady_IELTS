@@ -8,6 +8,17 @@ export class ApiError extends Error {}
 
 const TIMEOUT_MS = 25_000;
 
+/** A channel the student has to join before the app works. */
+export interface JoinChannel { name: string; url: string }
+
+let joinRequired: ((channels: JoinChannel[]) => void) | null = null;
+
+/** Hears when the server refuses an action because a channel is not joined; returns the way to stop listening. */
+export function onJoinRequired(listener: (channels: JoinChannel[]) => void) {
+  joinRequired = listener;
+  return () => { joinRequired = null; };
+}
+
 export async function call<T>(body: Record<string, unknown>): Promise<T> {
   let res: Response;
   try {
@@ -26,7 +37,8 @@ export async function call<T>(body: Record<string, unknown>): Promise<T> {
         : 'No connection. Check your internet and try again.',
     );
   }
-  const data = (await res.json().catch(() => ({}))) as T & { error?: string };
+  const data = (await res.json().catch(() => ({}))) as T & { error?: string; joinFirst?: JoinChannel[] };
+  if (!res.ok && data.joinFirst?.length) joinRequired?.(data.joinFirst);
   if (!res.ok) throw new ApiError(data.error ?? 'Something went wrong. Please try again.');
   return data;
 }
@@ -37,6 +49,8 @@ export const errorText = (e: unknown) => (e instanceof ApiError ? e.message : 'S
 export interface TopicSummary {
   id: string;
   name: string;
+  description?: string;
+  level?: string;
   tint: string;
   image?: string;
   words: number;
@@ -50,19 +64,27 @@ export interface VocabWord {
   meaning: string;
   /** The Uzbek translation, when the topic has one; the server sends it only with the field in the admin data. */
   uz?: string;
+  synonyms?: string[];
+  antonyms?: string[];
+  family?: string[];
+  collocations?: string[];
   example: string;
+  pattern?: string;
+  cefr?: string;
   warning?: string;
 }
 
 export interface TopicView {
   id: string;
   name: string;
+  description?: string;
+  level?: string;
   tint: string;
   image?: string;
   words: VocabWord[];
   abc: { sentence: string; options: string[]; answer: number; explain: string }[];
   stories: { title: string; text: string; blanks: { options: string[]; answer: number }[] }[];
-  exam: { id: string; task: 1 | 2; text: string; mock: boolean; practice: boolean; minutes: number; hint?: string; opened: boolean }[];
+  exam: { id: string; task: 1 | 2; text: string; practice: boolean; hint?: string; opened: boolean }[];
   /** Absent for a topic without an article: the Article tab is then not shown. */
   article?: Article;
   learned: string[];

@@ -1,5 +1,7 @@
+import { useRef } from 'react';
 import { Sun, Moon, Monitor, Check } from 'lucide-react';
 import { useTheme } from '@/hooks/useTheme';
+import { centerOf } from '@/contexts/themeContextDef';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -15,11 +17,14 @@ const OPTIONS = [
 
 export function ThemeToggle() {
   const { theme, setTheme, resolvedTheme } = useTheme();
+  // The new theme spreads out from this button, not from the menu item.
+  const trigger = useRef<HTMLButtonElement>(null);
 
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild className='relative z-[400]'>
         <button
+          ref={trigger}
           className="w-9 h-9 flex items-center justify-center rounded-lg border border-[var(--border-color)] bg-[var(--bg-card)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] transition-colors cursor-pointer outline-hidden focus-visible:ring-2 focus-visible:ring-[var(--ink-blue)]"
           aria-label="Toggle theme"
         >
@@ -38,7 +43,7 @@ export function ThemeToggle() {
         {OPTIONS.map(({ value, label, Icon }) => (
           <DropdownMenuItem
             key={value}
-            onClick={() => setTheme(value)}
+            onClick={() => setTheme(value, trigger.current ? { from: centerOf(trigger.current) } : undefined)}
             className="cursor-pointer gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium text-[var(--text-secondary)] focus:bg-[var(--bg-subtle)] focus:text-[var(--text-primary)] data-[highlighted]:bg-[var(--bg-subtle)] data-[highlighted]:text-[var(--text-primary)]"
           >
             <Icon className="size-4" />

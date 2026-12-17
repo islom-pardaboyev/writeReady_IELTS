@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useNavigate, useLocation, useSearchParams, Link } from 'react-router';
-import { Keyboard, Lock, LogOut, Palette, UserRound, type LucideIcon } from 'lucide-react';
+import { Keyboard, Lock, LogOut, Palette, UserRound, type LucideIcon, Pencil } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import { useUsage } from '../hooks/useUsage';
 import { AppShell } from '../components/layout/AppShell';
@@ -10,9 +10,12 @@ import { PasswordRequirements } from '../components/auth/PasswordRequirements';
 import { unmetPasswordRules } from '../lib/passwordRules';
 import { VerifiedCards } from '../components/ui/VerifiedCards';
 import { PreferencesCard } from '../components/account/PreferencesCard';
+import { LoadingImg } from '../components/avatar/LoadingImg';
+import WrAvatar from '../components/avatar/WrAvatar';
 import { ProfileAvatar } from '../components/profile/parts';
+import { useAvatarPicker } from '../contexts/avatarPickerContext';
 import { forgetLatestReports } from '../lib/latestReports';
-import { PHOTO_UPLOAD_ID, PhotoSection } from '../components/profile/PhotoEditor';
+import { TelegramCard } from '../components/profile/TelegramCard';
 import { PLAN_INFO, isPaidPlan } from '../lib/plans';
 import { FREE_EVERY_DAYS, freeReportBackOn, hasFreeReport } from '../lib/freeAllowance';
 import { joinedDate, profileName } from '../lib/profileInfo';
@@ -28,7 +31,7 @@ const SECTIONS: { id: AccountSection; label: string; Icon: LucideIcon }[] = [
 ];
 
 // The links the rest of the site uses (#shortcuts from the shortcut list,
-// #photo and #edit-profile from the dashboard, ?tab=shortcuts from Help, the
+// #edit-profile from the dashboard, ?tab=shortcuts from Help, the
 // old #appearance) open the section they belong to.
 function sectionFrom(hash: string, tab: string | null): AccountSection {
   const id = tab ?? hash.slice(1);
@@ -55,6 +58,7 @@ const renewDay = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'lo
 // time: Profile (with verified score cards), Appearance, Shortcuts, Password.
 export function AccountPage() {
   const { user, profile, logOut, updateDisplayName, changePassword, avatarUrl, refreshProfile, loading: authLoading } = useAuth();
+  const openAvatarPicker = useAvatarPicker();
   const { confirm, dialog: confirmDialog } = useConfirm();
   const [leaving, setLeaving] = useState(false);
   const [leaveError, setLeaveError] = useState<string | null>(null);
@@ -71,6 +75,13 @@ export function AccountPage() {
   const [savingName, setSavingName] = useState(false);
   const [nameError, setNameError] = useState<string | null>(null);
   const [nameSuccess, setNameSuccess] = useState(false);
+  // "Saved" is a moment's confirmation, not a lasting state.
+  useEffect(() => {
+    if (!nameSuccess) return;
+    const id = window.setTimeout(() => setNameSuccess(false), 3000);
+    return () => window.clearTimeout(id);
+  }, [nameSuccess]);
+
 
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -87,17 +98,12 @@ export function AccountPage() {
     if (!authLoading && !user) navigate('/auth');
   }, [user, authLoading, navigate]);
 
-  // The dashboard's "Edit profile" button lands here, and its camera button
-  // on #photo, ready to choose a file. The card only exists once the profile
-  // has loaded, so wait for it.
+  // The dashboard's "Edit profile" button lands here. The card only exists
+  // once the profile has loaded, so wait for it.
   const hasProfile = !!profile;
   useEffect(() => {
     if (!hasProfile) return;
     if (hash === '#edit-profile') editCardRef.current?.scrollIntoView({ block: 'start' });
-    if (hash === '#photo') {
-      editCardRef.current?.scrollIntoView({ block: 'start' });
-      document.getElementById(PHOTO_UPLOAD_ID)?.focus({ preventScroll: true });
-    }
   }, [hash, hasProfile]);
 
   useEffect(() => {
@@ -218,7 +224,21 @@ export function AccountPage() {
       <div className="min-h-screen bg-ds-bg px-4 pb-[56px] pt-[24px] leading-[normal] text-ds-ink sm:px-[32px] sm:pt-[32px]">
         <div className="mx-auto flex max-w-[1100px] flex-col gap-[20px]">
           <header className="flex flex-wrap items-center gap-[16px]">
-            <ProfileAvatar src={avatarUrl} name={displayName} size="md" />
+            <button
+              type="button"
+              onClick={openAvatarPicker}
+              aria-label="Change avatar"
+              className="relative shrink-0 cursor-pointer rounded-full border-0 bg-transparent p-0 font-[inherit] focus-ring-ds focus-visible:ring-offset-2"
+            >
+              {avatarUrl && profile.borderId ? (
+                <WrAvatar src={avatarUrl} size={72} border={profile.borderId} />
+              ) : (
+                <ProfileAvatar src={avatarUrl} name={displayName} size="md" />
+              )}
+              <span className="absolute bottom-[-2px] right-[-2px] grid size-[30px] place-items-center rounded-full border-[3px] border-ds-bg bg-ds-primary text-white">
+                <Pencil className="size-[13px]" aria-hidden="true" />
+              </span>
+            </button>
             <div className="min-w-0 flex-1">
               <h1 className="m-0 break-words font-display text-[28px] font-extrabold tracking-[-0.03em]">
                 <span className="sr-only">My account: </span>
@@ -241,7 +261,7 @@ export function AccountPage() {
             </button>
           </header>
 
-          <section aria-label="Your plan and AI analyses" className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,240px),1fr))] gap-[14px]">
+          <section aria-label="Your plan and reports" className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,240px),1fr))] gap-[14px]">
             <div className="flex flex-col rounded-[14px] border border-ds-border bg-ds-surface p-[18px]">
               <h2 className="m-0 text-[13px] font-semibold text-ds-subtle">Plan</h2>
               <p className="m-0 mt-[4px] text-[20px] font-extrabold">{planTitle}</p>
@@ -264,7 +284,7 @@ export function AccountPage() {
             </div>
 
             <div className="flex flex-col rounded-[14px] border border-ds-border bg-ds-surface p-[18px]">
-              <h2 className="m-0 text-[13px] font-semibold text-ds-subtle">{isPro || isForever ? 'AI analyses this month' : 'Free report'}</h2>
+              <h2 className="m-0 text-[13px] font-semibold text-ds-subtle">{isPro || isForever ? 'Reports this month' : 'Free report'}</h2>
               {(isPro || isForever) && usageLimit > 0 ? (
                 <>
                   <p className="m-0 mt-[4px]">
@@ -274,7 +294,7 @@ export function AccountPage() {
                   <div
                     className="mb-[6px] mt-[10px] h-[6px] overflow-hidden rounded-full bg-ds-track"
                     role="meter"
-                    aria-label="AI analyses used this month"
+                    aria-label="Reports used this month"
                     aria-valuemin={0}
                     aria-valuemax={usageLimit}
                     aria-valuenow={usedCount}
@@ -297,6 +317,13 @@ export function AccountPage() {
               )}
             </div>
 
+            <div className="flex flex-col rounded-[14px] border border-ds-border bg-ds-surface p-[18px]">
+              <h2 className="m-0 text-[13px] font-semibold text-ds-subtle">Balance</h2>
+              <p className="m-0 mt-[4px] font-mono text-[20px] font-semibold tabular-nums">{whole.format(profile.balanceUZS ?? 0)} UZS</p>
+              <p className="m-0 mt-[2px] text-[13px] text-ds-subtle">
+                For Human Check · <Link to="/pricing" className="text-ds-primary-text">Top up</Link>
+              </p>
+            </div>
           </section>
 
           <div className="flex flex-wrap items-start gap-[20px]">
@@ -329,7 +356,26 @@ export function AccountPage() {
                       <h2 className="m-0 text-[18px] font-extrabold">Profile</h2>
                       <p className="m-0 mt-[4px] text-[13px] text-ds-subtle">Your name appears on reports and score cards.</p>
                     </div>
-                    <PhotoSection name={displayName} />
+                    <div className="flex flex-wrap items-center gap-[16px] border-b border-ds-border pb-[18px]">
+                      {avatarUrl && profile?.borderId ? (
+                        <WrAvatar src={avatarUrl} size={72} border={profile.borderId} alt="Your avatar" />
+                      ) : avatarUrl ? (
+                        <LoadingImg src={avatarUrl} alt="Your avatar" width={64} height={64} referrerPolicy="no-referrer" className="size-[64px] shrink-0 rounded-full object-cover" />
+                      ) : (
+                        <ProfileAvatar src={null} name={displayName} size="sm" />
+                      )}
+                      <div className="min-w-0 flex-[1_1_180px]">
+                        <p className="m-0 text-[13px] font-semibold">Avatar</p>
+                        <p className="m-0 text-[13px] text-ds-subtle">Pick one of our characters.</p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={openAvatarPicker}
+                        className="h-[40px] cursor-pointer rounded-[10px] border border-ds-input-border bg-ds-surface px-[16px] font-[inherit] text-[14px] font-semibold text-ds-ink transition-colors hover:bg-ds-nav-hover focus-ring-ds"
+                      >
+                        Change avatar
+                      </button>
+                    </div>
                     <form onSubmit={handleSaveName} className="flex flex-col gap-[14px]">
                       <label htmlFor="displayName" className="flex max-w-[420px] flex-col gap-[6px] text-[13px] font-semibold">
                         Display name
@@ -356,6 +402,15 @@ export function AccountPage() {
                       </div>
                     </form>
                   </section>
+                  <TelegramCard
+                    user={user}
+                    confirm={confirm}
+                    onDisconnected={async () => {
+                      forgetLatestReports();
+                      await logOut();
+                      navigate('/auth?next=%2Faccount');
+                    }}
+                  />
                   <VerifiedCards className="rounded-[16px]" />
                 </>
               )}
@@ -383,12 +438,13 @@ export function AccountPage() {
                           autoComplete="new-password"
                           aria-describedby="new-password-rules"
                         />
+                        {/* Right under the field it measures: its bar fills as they type. */}
+                        <PasswordRequirements id="new-password-rules" password={newPassword} showUnmet={showUnmetRules} />
                       </div>
                       <div>
                         <Label htmlFor="confirmPassword" className="text-[13px] font-semibold">Repeat password</Label>
                         <PasswordInput id="confirmPassword" name="confirmPassword" className="mt-[6px]" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} autoComplete="new-password" />
                       </div>
-                      <PasswordRequirements id="new-password-rules" password={newPassword} showUnmet={showUnmetRules} />
                       <div aria-live="polite">
                         {passwordError && <p className="m-0 text-[13px] text-ds-danger-text">{passwordError}</p>}
                         {passwordSuccess && <p className="m-0 text-[13px] text-ds-success-text">Password updated.</p>}

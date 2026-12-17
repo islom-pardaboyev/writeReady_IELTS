@@ -59,6 +59,19 @@ function sharedFilesOutsideApi(): Plugin {
       this.addWatchFile(file);
       return readFile(file, 'utf8');
     },
+    // A shared file is served from a made-up address, so Vite did not connect
+    // an edit of the real file to it and kept serving the old copy until the
+    // server was restarted. This drops the old copy and reloads the page.
+    configureServer(server) {
+      server.watcher.on('change', (changed) => {
+        const file = normalizePath(changed);
+        if (!file.startsWith(SHARED_DIR)) return;
+        const mod = server.moduleGraph.getModuleById(SHARED_DEV_DIR + file.slice(SHARED_DIR.length));
+        if (!mod) return;
+        server.moduleGraph.invalidateModule(mod);
+        server.ws.send({ type: 'full-reload' });
+      });
+    },
   };
 }
 

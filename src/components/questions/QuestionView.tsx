@@ -416,7 +416,7 @@ export function QuestionView({ data }: { data: QuestionPageData }) {
         <div className="flex flex-wrap items-start gap-[20px]">
           <section
             aria-labelledby="question-title"
-            className="flex min-w-0 flex-[1_1_380px] flex-col gap-[16px] rounded-[16px] border border-ds-border bg-ds-surface p-[22px] max-sm:p-[18px] lg:sticky lg:top-[20px] lg:max-h-[calc(100vh-40px)] lg:overflow-y-auto"
+            className="flex min-w-0 flex-[1_1_380px] flex-col gap-[16px] rounded-[16px] border border-ds-border bg-ds-surface p-[22px] max-sm:p-[18px] lg:sticky lg:top-[calc(var(--sticky-top,0px)+20px)] lg:max-h-[calc(100vh-var(--sticky-top,0px)-40px)] lg:overflow-y-auto"
           >
             <h2 id="question-title" className="m-0 text-[11px] font-bold uppercase tracking-[0.08em] text-ds-subtle">The question</h2>
             <div className="flex flex-col gap-[10px] text-[16px] font-semibold leading-[1.55] [&_p]:m-0">

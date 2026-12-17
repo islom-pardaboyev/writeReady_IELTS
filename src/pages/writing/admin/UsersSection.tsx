@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/Card";
+import { Input } from "@/components/ui/input";
 import { ListDetail, ListPane, RowList, ListRow, DetailView, DetailHeader, DetailSection, KeyValues } from "@/components/staff/ListDetail";
 import { EmptyState, Field, FilterChips, Initials, LoadError, Notice, RowSkeletons, SearchField, selectClass } from "@/components/staff/parts";
 import { CenterStudentPlan } from "./CenterStudentPlan";
@@ -32,7 +33,7 @@ import { PLANS, formatDate, isExpiredPaid, isPaying, joinedToday, lastActiveLabe
 import type { SectionProps, SetState, UserRow } from "./types";
 import { NumberInput } from "@/components/ui/number-input";
 
-type Filter = "all" | "visited" | "today" | "paying" | "custom" | "expired" | "pilot";
+type Filter = "all" | "visited" | "today" | "paying" | "custom" | "expired" | "pilot" | "exam";
 
 const DEFAULT_CUSTOM_ANALYSES = 10;
 
@@ -79,6 +80,10 @@ function CustomCountSelect({ value, onChange, disabled }: { value: number; onCha
   );
 }
 
+/** An account made with "Continue with Telegram" has no email; its uid is tg_<Telegram id> (api/_lib/studentBot.ts). */
+const isTelegramUser = (u: { id: string; email: string }) => !u.email && u.id.startsWith("tg_");
+const userLabel = (u: { id: string; email: string }) => u.email || (isTelegramUser(u) ? `Telegram ${u.id.slice(3)}` : "No email");
+
 export function UsersSection({
   users,
   setUsers,
@@ -103,20 +108,25 @@ export function UsersSection({
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ tone: "success" | "error"; text: string } | null>(null);
+  const [amount, setAmount] = useState("");
   const [bonusInput, setBonusInput] = useState("");
   const [usageAdjust, setUsageAdjust] = useState("");
   const [planChoice, setPlanChoice] = useState<PlanId | null>(null);
   const [countChoice, setCountChoice] = useState(DEFAULT_CUSTOM_ANALYSES);
   const [deleting, setDeleting] = useState(false);
+  // Two boxes, so ticking one never silently ticks the other section's.
+  const [giftBalance, setGiftBalance] = useState(false);
   const [gift, setGift] = useState(false);
 
   const select = (id: string | null) => {
     setSelectedId(id);
     setNotice(null);
+    setAmount("");
     setBonusInput("");
     setUsageAdjust("");
     setPlanChoice(null);
     setGift(false);
+    setGiftBalance(false);
     const u = id ? users.find((x) => x.id === id) : null;
     setCountChoice((u && customAnalysesOf(u)) ?? DEFAULT_CUSTOM_ANALYSES);
   };
@@ -141,6 +151,7 @@ export function UsersSection({
     custom: users.filter((u) => planOf(u) === "custom").length,
     expired: users.filter(isExpiredPaid).length,
     pilot: users.filter((u) => u.pilot?.active === true).length,
+    exam: users.filter((u) => !!u.examDate).length,
   }), [users, day]);
 
   const filtered = useMemo(() => {
@@ -153,8 +164,9 @@ export function UsersSection({
         : filter === "custom" ? planOf(u) === "custom"
         : filter === "expired" ? isExpiredPaid(u)
         : filter === "pilot" ? u.pilot?.active === true
+        : filter === "exam" ? !!u.examDate
         : true)
-      .filter((u) => !q || u.email.toLowerCase().includes(q))
+      .filter((u) => !q || userLabel(u).toLowerCase().includes(q) || (isTelegramUser(u) && "telegram".includes(q)))
       // Most recently active first, so the people using the site right now
       // are at the top; join date breaks ties and orders those never seen.
       // A picked day is ordered by that day's last visit.
@@ -274,10 +286,35 @@ export function UsersSection({
       return `Now ${analyses} reports a month. The end date stays ${formatDate(user.expiresAt) ?? "the same"}.${warn}`;
     }, "Could not change the number of reports. Try again.");
 
+  const addBalance = async (user: UserRow) => {
+    const n = Number(amount);
+    if (!n || n <= 0) return;
+    setBusy(true);
+    setNotice(null);
+    try {
+      await updateDoc(doc(db, "users", user.id), { balanceUZS: increment(n) });
+      const next = (user.balanceUZS ?? 0) + n;
+      patchUser(user.id, { balanceUZS: next });
+      setAmount("");
+      const warn = await log(user, {
+        kind: "balance_add",
+        summary: `+${uzs(n)}, balance ${uzs(user.balanceUZS ?? 0)} → ${uzs(next)}${giftBalance ? ", free gift" : ""}`,
+        amountUZS: n,
+        income: !giftBalance,
+      });
+      setGiftBalance(false);
+      setNotice({ tone: "success", text: `Added ${uzs(n)}. New balance: ${uzs(next)}.${warn}` });
+    } catch (e) {
+      console.error(e);
+      setNotice({ tone: "error", text: "Could not add to the balance. Try again." });
+    }
+    setBusy(false);
+  };
+
   // A bought pack: the reports go to the student's bonus count, and the sale is
   // written to pack_orders so income can be told apart from gifted bonuses.
   const addPack = async (user: UserRow, pack: ReportPack) => {
-    if (!(await confirm(`Add ${pack.analyses} reports to ${user.email}? They paid ${uzs(pack.priceUZS)}.`, { title: "Add report pack?", confirmLabel: `Add ${pack.analyses} reports` }))) return;
+    if (!(await confirm(`Add ${pack.analyses} reports to ${userLabel(user)}? They paid ${uzs(pack.priceUZS)}.`, { title: "Add report pack?", confirmLabel: `Add ${pack.analyses} reports` }))) return;
     setBusy(true);
     setNotice(null);
     try {
@@ -324,6 +361,22 @@ export function UsersSection({
     setBusy(false);
   };
 
+  const resetBalance = async (user: UserRow) => {
+    if (!(await confirm(`Set ${user.email}'s balance to 0 UZS?`, { title: "Reset balance?", confirmLabel: "Reset to 0" }))) return;
+    setBusy(true);
+    setNotice(null);
+    try {
+      await updateDoc(doc(db, "users", user.id), { balanceUZS: 0 });
+      patchUser(user.id, { balanceUZS: 0 });
+      const warn = await log(user, { kind: "balance_reset", summary: `Balance ${uzs(user.balanceUZS ?? 0)} → 0`, amountUZS: user.balanceUZS ?? 0 });
+      setNotice({ tone: "success", text: `Balance reset to 0 UZS.${warn}` });
+    } catch (e) {
+      console.error(e);
+      setNotice({ tone: "error", text: "Could not reset the balance. Try again." });
+    }
+    setBusy(false);
+  };
+
   // Paid plans only: this month's usage is counted in the plan's own month
   // (api/_lib/planCycle.ts), not by which plan was active when it was spent,
   // so a count can outlive a plan change that keeps the same day of the month.
@@ -343,7 +396,7 @@ export function UsersSection({
       patchUser(user.id, { usage });
       setUsageAdjust("");
       const warn = await log(user, { kind: "usage_adjust", summary: `Used this month ${used} → ${nextUsed} of ${limit}` });
-      setNotice({ tone: "success", text: `Now ${limit - nextUsed} of ${limit} analyses left this month.${warn}` });
+      setNotice({ tone: "success", text: `Now ${limit - nextUsed} of ${limit} reports left this month.${warn}` });
     } catch (e) {
       console.error(e);
       setNotice({ tone: "error", text: "Could not update this month's usage. Try again." });
@@ -353,14 +406,14 @@ export function UsersSection({
 
   const deleteUser = async (user: UserRow) => {
     const ok = await confirm(
-      `Delete ${user.email} permanently?\n\nTheir profile, AI feedback reports and notifications are removed from the database. This cannot be undone.\n\nThis deletes their data only: they can still sign in with their old login, but they will have no data and no paid plan.`,
+      `Delete ${userLabel(user)} permanently?\n\nTheir profile, AI feedback reports, Human Check requests and notifications are removed from the database. This cannot be undone.\n\nThis deletes their data only: they can still sign in with their old login, but they will have no data and no paid plan.`,
       { title: "Delete user?", destructive: true, confirmLabel: "Delete user" },
     );
     if (!ok) return;
     setDeleting(true);
     try {
       await deleteUserAccount(user.id, db);
-      await log(user, { kind: "user_delete", summary: `Deleted ${user.email || user.id} (${planLabel(user)})` });
+      await log(user, { kind: "user_delete", summary: `Deleted ${userLabel(user)} (${planLabel(user)}, balance ${uzs(user.balanceUZS ?? 0)})` });
       setUsers((p) => p.filter((u) => u.id !== user.id));
       select(null);
     } catch (e) {
@@ -373,9 +426,9 @@ export function UsersSection({
   // The list as it is shown: the current search and filter.
   const exportUsers = () => {
     downloadCsv(csvName(filter === "all" ? "users" : `users-${filter}`), toCsv(
-      ["Email or login", "Plan", "Plan status", "Plan ends", "Bonus reports", "Joined", "Last active", "Center student", "User ID"],
+      ["Email or login", "Plan", "Plan status", "Plan ends", "Balance (UZS)", "Bonus reports", "Joined", "Last active", "Center student", "User ID"],
       filtered.map((u) => [
-        u.email, planLabel(u), planStatus(u), u.expiresAt || "", u.bonusAnalyses ?? 0,
+        u.email, planLabel(u), planStatus(u), u.expiresAt || "", u.balanceUZS ?? 0, u.bonusAnalyses ?? 0,
         localDayKey(u.createdAt), localDayKey(u.lastActiveAt), !!u.centerStudent, u.id,
       ]),
     ));
@@ -397,7 +450,7 @@ export function UsersSection({
       }
       toolbar={
         <>
-          <SearchField value={search} onChange={setSearch} placeholder="Search by email or login…" label="Search users" inputRef={searchRef} />
+          <SearchField value={search} onChange={setSearch} placeholder="Search by email, login or Telegram…" label="Search users" inputRef={searchRef} />
           <FilterChips
             label="Filter users"
             value={filter}
@@ -410,6 +463,7 @@ export function UsersSection({
               { id: "custom", label: "Customizable", count: counts.custom },
               { id: "expired", label: "Expired", count: counts.expired },
               { id: "pilot", label: "Pilot", count: counts.pilot },
+              { id: "exam", label: "Exam date", count: counts.exam },
             ]}
           />
           {filter === "visited" && <DayPicker day={day} onChange={setDay} />}
@@ -435,14 +489,21 @@ export function UsersSection({
             <ListRow key={u.id} selected={u.id === selectedId} onSelect={() => select(u.id)}>
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2">
-                  <span className="min-w-0 flex-1 truncate text-sm font-medium text-[var(--text-primary)]">{u.email || "No email"}</span>
+                  <span className="min-w-0 flex-1 truncate text-sm font-medium text-[var(--text-primary)]">{userLabel(u)}</span>
+                  {isTelegramUser(u) && <Badge variant="outline" className="shrink-0 text-[0.7rem]">Telegram</Badge>}
                   <Badge variant={planBadge(u)} className="shrink-0 text-[0.7rem]">{planLabel(u)}</Badge>
                 </div>
                 <p className="mt-0.5 truncate text-xs text-[var(--text-secondary)]">
                   {joinedToday(u) ? "Joined today" : u.createdAt ? `Joined ${formatDate(u.createdAt)}` : "Join date unknown"}
+                  {(u.balanceUZS ?? 0) > 0 && <> · <span className="tabular-nums">{uzs(u.balanceUZS ?? 0)}</span></>}
                   {(u.bonusAnalyses ?? 0) > 0 && <> · <span className="tabular-nums">{u.bonusAnalyses} bonus</span></>}
                 </p>
                 <p className="mt-0.5 truncate text-xs text-[var(--text-secondary)]">{filter === "visited" ? visitTimes(u.visits![day]) : lastActiveLabel(u)}</p>
+                {u.examDate && (
+                  <p className="mt-0.5 truncate text-xs text-[var(--text-secondary)]">
+                    Exam {formatDate(`${u.examDate}T12:00:00`)}{u.examDate < localDayKey(new Date().toISOString()) ? " · passed" : ""}
+                  </p>
+                )}
                 {filter === "pilot" && u.pilot && (
                   pilotReports.status === "loading" ? <PilotRowSkeleton />
                   : <PilotRowSignals pilot={u.pilot} reports={pilotReports.byUid[u.id] ?? null} now={pilotNow} />
@@ -480,8 +541,8 @@ export function UsersSection({
     detail = (
       <DetailView>
         <DetailHeader
-          leading={<Initials name={selected.email} size={44} />}
-          title={selected.email || "No email"}
+          leading={<Initials name={userLabel(selected)} size={44} />}
+          title={userLabel(selected)}
           badges={
             <>
               <Badge variant={planBadge(selected)}>{planLabel(selected)}</Badge>
@@ -501,6 +562,23 @@ export function UsersSection({
         )}
 
         <StudentBands reports={reports} />
+
+        <DetailSection title="Balance" description="Used to pay for Human Check reviews.">
+          <p className="font-mono text-3xl font-semibold tabular-nums text-[var(--text-primary)]">{uzs(selected.balanceUZS ?? 0)}</p>
+          <form
+            className="mt-4 flex flex-wrap items-end gap-2"
+            onSubmit={(e) => { e.preventDefault(); addBalance(selected); }}
+          >
+            <Field label="Add to balance" htmlFor="balance-amount" className="w-full max-w-[220px]">
+              <Input name="balance-amount" autoComplete="off" id="balance-amount" type="number" inputMode="numeric" min={1} placeholder="Amount in UZS…" value={amount} onChange={(e) => setAmount(e.target.value)} className="font-mono" />
+            </Field>
+            <Button type="submit" disabled={busy || !amount || Number(amount) <= 0}>Add</Button>
+            <Button type="button" variant="outline" disabled={busy || (selected.balanceUZS ?? 0) === 0} onClick={() => resetBalance(selected)}>
+              Reset to 0
+            </Button>
+            <GiftToggle checked={giftBalance} onChange={setGiftBalance} disabled={busy} />
+          </form>
+        </DetailSection>
 
         <DetailSection title="Report packs" description="After a pack's card transfer arrives, add it here. The reports never expire and are spent as bonus reports.">
           <div className="flex flex-wrap items-center gap-2">
@@ -532,7 +610,7 @@ export function UsersSection({
               busy={busy}
               onChanged={(tier) => patchUser(selected.id, { plan: tier })}
               onLifetime={async () => {
-                if (await confirm(`Give ${selected.email} lifetime access? They stay in their center and keep their place, but the center's plan no longer limits them.`, { title: "Grant lifetime access?", confirmLabel: "Grant lifetime" })) {
+                if (await confirm(`Give ${userLabel(selected)} lifetime access? They stay in their center and keep their place, but the center's plan no longer limits them.`, { title: "Grant lifetime access?", confirmLabel: "Grant lifetime" })) {
                   void changePlan(selected, "forever", countChoice);
                 }
               }}
@@ -646,7 +724,7 @@ export function UsersSection({
           <Card className="px-5 py-4">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <span className="text-[0.9375rem] font-semibold text-[var(--text-primary)]">
-                {monthlyLimit > 0 ? `${grantedPlanLabel} · Monthly AI analyses` : "Free plan · AI report every 30 days"}
+                {monthlyLimit > 0 ? `${grantedPlanLabel} · Monthly reports` : "Free plan · AI report every 30 days"}
               </span>
               <div className="flex items-center gap-2">
                 {bonus > 0 && <Badge variant="warning">🎁 +{bonus} bonus</Badge>}
@@ -683,7 +761,7 @@ export function UsersSection({
                       autoComplete="off"
                       id="usage-adjust-amount"
                       min={1}
-                      placeholder="Number of analyses"
+                      placeholder="Number of reports"
                       value={usageAdjust}
                       onValueChange={(n) => setUsageAdjust(n === null ? "" : String(n))}
                       className="font-mono"
@@ -724,12 +802,12 @@ export function UsersSection({
         <PilotBlock key={selected.id} user={selected} busy={busy} onSave={(p) => savePilot(selected, p)} />
 
         <DetailSection title="Telegram message" description="Write to them from the WriteReady bot. It reaches them only if they connected Telegram to this account.">
-          <DirectMessageForm key={selected.id} to={{ uid: selected.id }} who={selected.email || "this user"} />
+          <DirectMessageForm key={selected.id} to={{ uid: selected.id }} who={userLabel(selected)} />
         </DetailSection>
 
         <UserHistory uid={selected.id} reports={reports} />
 
-        <DetailSection title="Delete user" description="Removes this person's profile, reports and notifications. This cannot be undone.">
+        <DetailSection title="Delete user" description="Removes this person's profile, reports, Human Check requests and notifications. This cannot be undone.">
           <Button variant="dangerOutline" onClick={() => deleteUser(selected)} loading={deleting}>
             <Trash2 aria-hidden="true" /> {deleting ? "Deleting…" : "Delete user"}
           </Button>
@@ -739,7 +817,7 @@ export function UsersSection({
   } else {
     detail = (
       <EmptyState icon={Users} title="Select a user" className="py-24">
-        Pick someone on the left to see their plan and change it.
+        Pick someone on the left to see their plan and balance, change their plan or top up their balance.
       </EmptyState>
     );
   }

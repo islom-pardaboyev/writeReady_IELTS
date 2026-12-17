@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { signInWithCustomToken } from 'firebase/auth';
-import { Loader2, LogIn, LogOut, Megaphone, Link2, Share2, SmartphoneNfc } from 'lucide-react';
+import { Loader2, LogIn, LogOut, Link2, Share2, SmartphoneNfc } from 'lucide-react';
 import { auth } from '@/firebase/config';
+import { background } from '@/lib/background';
 import { useAuth } from '@/hooks/useAuth';
 import { LogoLoader } from '@/components/ui/LogoLoader';
 import { useTheme } from '@/hooks/useTheme';
@@ -10,16 +11,22 @@ import { Button } from '@/components/ui/Button';
 import { Vocabulary } from '@/components/miniapp/Vocabulary';
 import { HomeScreen, type WriteMode } from '@/components/miniapp/HomeScreen';
 import { WriteScreen } from '@/components/miniapp/WriteScreen';
+import { MyProgress } from '@/components/miniapp/MyProgress';
+import { BandCalcScreen } from '@/components/miniapp/BandCalcScreen';
+import { LevelTestScreen } from '@/components/miniapp/LevelTestScreen';
 import { ProfileScreen, LoadingValue, type ProfileLink } from '@/components/miniapp/ProfileScreen';
 import { TabBar, TAB_BAR_ROOM, type Tab } from '@/components/miniapp/TabBar';
 import { MistakesScreen } from '@/components/miniapp/MistakesScreen';
 import { OwnMistakes } from '@/components/miniapp/OwnMistakes';
+import { ChannelGate, type GateNotice } from '@/components/miniapp/ChannelGate';
 import { ExamCard } from '@/components/miniapp/ExamCard';
-import { call, ApiError, type TopicSummary } from '@/components/miniapp/api';
+import { call, ApiError, onJoinRequired, type JoinChannel, type TopicSummary } from '@/components/miniapp/api';
 import { readCache, seedVocab } from '@/components/miniapp/cache';
 import { answerHaptic, rightValueOf, type Answered, type AppState, type GoalView, type MistakeQuestion, type OwnMistakeCard, type Question } from '@/components/miniapp/practice';
-import { OutlineButton, PrimaryButton } from '@/components/miniapp/ui';
+import { PrimaryButton } from '@/components/miniapp/ui';
 import { PLAN_INFO, effectivePlan } from '@/lib/plans';
+import { targetBandValue } from '@/lib/studyGoal';
+import { freeReportBackOn, hasFreeReport } from '@/lib/freeAllowance';
 import { TELEGRAM_BOT_URL } from '@/lib/links';
 import { cn } from '@/lib/utils';
 import { initDataFromAddress, inTelegram, matchTelegramColours, scrollToTop, takeEarlyOpen, telegramWebApp, telegramWebAppLoaded, type TelegramWebApp } from '@/lib/telegramWebApp';
@@ -102,6 +109,12 @@ export function TelegramAppPage() {
   const [pending, setPending] = useState<string | null>(null);
   const busy = pending !== null;
   const [checkingJoin, setCheckingJoin] = useState(false);
+  /** They tapped "I've joined" and the channel still does not list them. */
+  const [stillOut, setStillOut] = useState(false);
+  /** Just joined: the join screen says so for a moment before the app shows. */
+  const [welcome, setWelcome] = useState(false);
+  /** The channels the join screen is showing; null while it is not up. */
+  const gated = useRef<JoinChannel[] | null>(null);
   const [signInUid, setSignInUid] = useState<string | null>(null);
   const [signedOut, setSignedOut] = useState(false);
   /** The answer just given to the daily question, kept with its day and question so it never marks another one. */
@@ -112,6 +125,12 @@ export function TelegramAppPage() {
     // Back from Mock or Practice opened in Vocabulary: straight back there.
     try { return sessionStorage.getItem(VOCAB_STACK_KEY) ? 'words' : 'home'; } catch { return 'home'; }
   });
+  /** A tool screen opened from Profile (band calculator, level test); it takes the whole screen. */
+  const [tool, setTool] = useState<'calc' | 'level' | null>(null);
+  const openTool = (t: 'calc' | 'level' | null) => {
+    setTool(t);
+    scrollToTop();
+  };
   const [mistakes, setMistakes] = useState<MistakeQuestion[] | null>(null);
   /** "From your essays" on My mistakes: sentences a full report corrected (null until loaded). */
   const [ownCards, setOwnCards] = useState<OwnMistakeCard[] | null>(null);
@@ -121,10 +140,17 @@ export function TelegramAppPage() {
   /** What Telegram signed: from the address at once, or from Telegram's script once it loads. */
   const [initData, setInitData] = useState(() => (inTelegram() ? initDataFromAddress() : ''));
   const opening = useRef(false);
+  /**
+   * Not in the channel yet: Home shows first, so a new student sees what
+   * WriteReady is; the join screen opens on their first tap of anything, or
+   * when the server refuses an action (api/_lib/routes/tgApp.ts).
+   */
+  const [gateOpen, setGateOpen] = useState(false);
   /** The first open of a visit also asks for the Vocabulary data (index.html's early request does the same). */
   const bundled = useRef(false);
 
-  const open = useCallback(async (data: string) => {
+  /** Resolves true when this call was answered and the channel is still not joined. */
+  const open = useCallback(async (data: string): Promise<boolean | undefined> => {
     if (opening.current) return;
     opening.current = true;
     try {
@@ -132,8 +158,20 @@ export function TelegramAppPage() {
       const early = await takeEarlyOpen(data);
       if (early && !early.ok) throw new ApiError((early.data as { error?: string }).error ?? 'Something went wrong. Please try again.');
       const answer = early ? (early.data as AppState) : await call<AppState>({ action: 'open', initData: data, ...(bundled.current ? {} : { bundle: true }) });
-      bundled.current = true;
       const { vocab, ...s } = answer;
+      // Held at the channel gate, no Vocabulary data came: the next open asks again.
+      const held = !!s.joinFirst?.length;
+      if (!held) {
+        bundled.current = true;
+        setStillOut(false);
+        if (gated.current) {
+          // The gate stays up for the notice, so nothing flashes in between.
+          setWelcome(true);
+          window.setTimeout(() => { setWelcome(false); gated.current = null; }, 800);
+        }
+      } else {
+        gated.current = s.joinFirst!;
+      }
       if (vocab) {
         seedVocab(data, vocab);
         setVocabList({ topics: vocab.topics, continueId: vocab.continueId });
@@ -150,7 +188,7 @@ export function TelegramAppPage() {
         const outHere = !!uid && signedOutUid() === uid;
         setSignedOut(outHere);
         // Signed out on this phone: the account stays connected, but it is not signed in again until "Sign in again".
-        if (outHere) return;
+        if (outHere) return held;
         // The session this phone already keeps is read first: still signed in
         // as this account (every open after the first), nothing more to do.
         await auth.authStateReady();
@@ -161,6 +199,7 @@ export function TelegramAppPage() {
           });
         }
       }
+      return held;
     } catch (e) {
       setError(e instanceof ApiError ? e.message : 'Something went wrong. Please try again.');
       setPhase((p) => (p === 'ready' ? p : 'failed'));
@@ -196,6 +235,18 @@ export function TelegramAppPage() {
     return () => { live = false; };
   }, [open]);
 
+  // Left the channel with the app open: the server refuses the next action and
+  // the join screen comes back. They return to Home, so no screen is left
+  // waiting on the request that was refused.
+  useEffect(() => onJoinRequired((joinFirst) => {
+    gated.current = joinFirst;
+    setState((s) => (s ? { ...s, joinFirst } : s));
+    setGateOpen(true);
+    setStillOut(false);
+    setView('home');
+    setTool(null);
+  }), []);
+
   // Back from the browser (after "Connect account"): look again, so a fresh connection signs in.
   useEffect(() => {
     if (!initData) return;
@@ -216,14 +267,15 @@ export function TelegramAppPage() {
   // Telegram's back button on Write, Mistakes and Profile goes Home (Vocabulary runs its own).
   useEffect(() => {
     if (!app || phase !== 'ready' || view === 'home' || view === 'words') return;
-    const back = () => goTab('home');
+    // A tool screen opened from Profile closes first.
+    const back = () => (tool ? setTool(null) : goTab('home'));
     app.BackButton.show();
     app.BackButton.onClick(back);
     return () => {
       app.BackButton.offClick(back);
       app.BackButton.hide();
     };
-  }, [app, phase, view, goTab]);
+  }, [app, phase, view, goTab, tool]);
 
   // The phone's back (Android's back button and gesture) closes the Mini App
   // unless Telegram's back button is showing. So on the home screen, when the
@@ -231,7 +283,8 @@ export function TelegramAppPage() {
   // to that page, like the browser's back. With nothing behind it, back
   // closes WriteReady, as Telegram's own close button does.
   useEffect(() => {
-    if (!app || phase !== 'ready' || view !== 'home') return;
+    // Never on the join screen: going back would be a way past it.
+    if (!app || phase !== 'ready' || view !== 'home' || state?.joinFirst?.length) return;
     const idx = (window.history.state as { idx?: number } | null)?.idx ?? 0;
     if (idx <= 0) return;
     const back = () => navigate(-1);
@@ -241,7 +294,7 @@ export function TelegramAppPage() {
       app.BackButton.offClick(back);
       app.BackButton.hide();
     };
-  }, [app, phase, view, navigate]);
+  }, [app, phase, view, navigate, state?.joinFirst?.length]);
 
   // Telegram's own top bar and bottom strip take the page's colours (Vocabulary paints its own).
   useEffect(() => {
@@ -262,7 +315,8 @@ export function TelegramAppPage() {
     try {
       return await fn();
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : 'Something went wrong. Please try again.');
+      // Refused at the channel gate: the join screen says it, no error line.
+      if (!gated.current) setError(e instanceof ApiError ? e.message : 'Something went wrong. Please try again.');
       return undefined;
     } finally {
       setPending(null);
@@ -309,7 +363,7 @@ export function TelegramAppPage() {
       setState((s) => (s && s.day === before.day ? { ...s, streak: before.streak, week: before.week, days: before.days } : s));
       // Refused rather than unreachable: the question may have changed, so ask what it is now.
       if (!failed.offline) await open(initData);
-      setError(failed.message);
+      if (!gated.current) setError(failed.message);
     });
   };
 
@@ -340,19 +394,17 @@ export function TelegramAppPage() {
   const fixedOwn = useRef(new Set<string>());
 
   /** "Which is better?" on one of the student's own sentences: right takes it off the list on the server. */
-  const answerOwn = async (c: OwnMistakeCard, option: number): Promise<boolean> => {
+  const answerOwn = (c: OwnMistakeCard, option: number): Promise<boolean> => {
     setError(null);
-    try {
-      const r = await call<{ right: boolean; left: number }>({ action: 'own-mistake', initData, id: c.id, option });
-      if (r.right) fixedOwn.current.add(c.id);
-      setState((s) => (s ? { ...s, ownMistakes: r.left } : s));
-      return true;
-    } catch (e) {
-      setError(e instanceof ApiError ? `Not saved. ${e.message}` : 'Not saved. Please try again.');
-      return false;
-    }
+    // The screen has already marked the pick from the card; the server hears it in the background, in order, with retries.
+    return background('miniapp:own', () => call<{ right: boolean; left: number }>({ action: 'own-mistake', initData, id: c.id, option }), {
+      onSaved: (r) => {
+        if (r.right) fixedOwn.current.add(c.id);
+        setState((s) => (s ? { ...s, ownMistakes: r.left } : s));
+      },
+      onFail: (e) => setError(e instanceof ApiError ? `Not saved. ${e.message}` : 'Not saved. Please try again.'),
+    });
   };
-
 
   /** The exam card's Save: an error message to show, or null once saved. */
   const saveGoal = async (goal: { band: GoalView['band']; examDate: string | null }): Promise<string | null> => {
@@ -390,19 +442,31 @@ export function TelegramAppPage() {
   const fixedHere = useRef(new Set<string>());
 
   /** "Try again" on a mistake: saved on the server, which sends back how many are left for the tab's badge. */
-  const retryMistake = async (q: MistakeQuestion, option: number): Promise<boolean> => {
+  const retryMistake = (q: MistakeQuestion, option: number): Promise<boolean> => {
     setError(null);
-    try {
-      await saving.current;
-      const r = await call<{ right: boolean; mistakes: number }>({ action: 'retry', initData, id: q.id, option });
-      if (r.right) fixedHere.current.add(q.id);
-      else fixedHere.current.delete(q.id);
-      setState((s) => (s ? { ...s, mistakes: r.mistakes } : s));
-      return true;
-    } catch (e) {
-      setError(e instanceof ApiError ? `Not saved. ${e.message}` : 'Not saved. Please try again.');
-      return false;
-    }
+    // The screen has already marked the pick from the question; the badge count follows at once and the server's count replaces it.
+    const right = rightValueOf(q) === option;
+    const wasFixed = fixedHere.current.has(q.id);
+    const delta = right && !wasFixed ? -1 : !right && wasFixed ? 1 : 0;
+    if (right) fixedHere.current.add(q.id);
+    else fixedHere.current.delete(q.id);
+    if (delta) setState((s) => (s ? { ...s, mistakes: Math.max(0, s.mistakes + delta) } : s));
+    return background(
+      'miniapp:retry',
+      async () => {
+        await saving.current;
+        return call<{ right: boolean; mistakes: number }>({ action: 'retry', initData, id: q.id, option });
+      },
+      {
+        onSaved: (r) => setState((s) => (s ? { ...s, mistakes: r.mistakes } : s)),
+        onFail: (e) => {
+          if (wasFixed) fixedHere.current.add(q.id);
+          else fixedHere.current.delete(q.id);
+          if (delta) setState((s) => (s ? { ...s, mistakes: Math.max(0, s.mistakes - delta) } : s));
+          setError(e instanceof ApiError ? `Not saved. ${e.message}` : 'Not saved. Please try again.');
+        },
+      },
+    );
   };
 
   const pickTab = (tab: Tab) => {
@@ -427,6 +491,19 @@ export function TelegramAppPage() {
       sessionStorage.setItem(VOCAB_STACK_KEY, JSON.stringify([{ name: 'topics' }, { name: 'topic', id }]));
     } catch { /* private mode: Vocabulary opens at its list */ }
     goTab('words');
+  };
+
+  /** A writing mode: signed in, it opens; with no site account yet, one is made from the Telegram account first, so the tap just works. */
+  const openMode = (mode: string) => {
+    if (signedIn) return navigate(`/writing/${mode}`);
+    if (signedOut) return void signInAgain();
+    void run('start', async () => {
+      const r = await call<{ customToken: string }>({ action: 'start', initData });
+      await signInWithCustomToken(auth, r.customToken);
+      setSignInUid(uidOf(r.customToken));
+      setState((s) => (s ? { ...s, connected: true } : s));
+      navigate(`/writing/${mode}`);
+    });
   };
 
   const connect = () =>
@@ -519,32 +596,32 @@ export function TelegramAppPage() {
     );
   }
 
-  if (state.joinFirst?.length) {
+  if ((state.joinFirst?.length && gateOpen) || welcome) {
     const checkAgain = async () => {
       if (!initData) return;
       setCheckingJoin(true);
-      await open(initData);
+      setStillOut(false);
+      setError(null);
+      const held = await open(initData);
+      setStillOut(held === true);
       setCheckingJoin(false);
     };
-    return shell(
-      <div className="flex min-h-[80dvh] flex-col items-center justify-center text-center">
-        <span className="flex size-14 items-center justify-center rounded-2xl bg-[var(--ma-soft)]">
-          <Megaphone className="size-7 text-[var(--ma-lilac)]" aria-hidden />
-        </span>
-        <h1 className="mt-4 text-xl font-extrabold">Join our channel first</h1>
-        <p className="mt-2 text-pretty leading-relaxed text-[var(--ma-muted)]">
-          To use WriteReady here, join our Telegram channel. New questions, tips and features come there first.
-        </p>
-        <div className="mt-6 flex w-full flex-col gap-2">
-          {state.joinFirst.map((c) => (
-            <PrimaryButton key={c.name} onClick={() => app?.openTelegramLink(c.url)}>Join {c.name}</PrimaryButton>
-          ))}
-          <OutlineButton loading={checkingJoin} onClick={checkAgain}>
-            {checkingJoin ? 'Checking…' : "I've joined"}
-          </OutlineButton>
-        </div>
-        {error && !checkingJoin && <p role="alert" className="mt-4 text-[14px] text-[var(--ma-err-text)]">{error}</p>}
-      </div>,
+    const notice: GateNotice = welcome
+      ? { tone: 'ok', text: "You're in. Opening WriteReady." }
+      : checkingJoin ? null
+        : stillOut ? { tone: 'warn', text: "We can't see you in the channel yet. Tap Join channel, then come back here." }
+          // A check that never got an answer (no connection) says why.
+          : error ? { tone: 'warn', text: error } : null;
+    return (
+      <ChannelGate
+        channels={state.joinFirst?.length ? state.joinFirst : gated.current ?? []}
+        checking={checkingJoin}
+        tried={stillOut}
+        notice={notice}
+        onJoin={(url) => app?.openTelegramLink(url)}
+        onCheck={checkAgain}
+        onClose={welcome ? undefined : () => setGateOpen(false)}
+      />
     );
   }
 
@@ -633,8 +710,30 @@ export function TelegramAppPage() {
   /** Profile's links with a real page in the app: the others (essays, notifications, language) have none yet. */
   const profileLinks: ProfileLink[] = [
     { label: 'Dashboard', meta: 'Progress & history', disabled: !signedIn, onPress: () => navigate('/dashboard') },
+    { label: 'Band calculator', meta: 'Overall band', onPress: () => openTool('calc') },
+    { label: 'Level test', meta: 'A1 to C2', onPress: () => openTool('level') },
     { label: 'Plan', meta: planLabel ?? (signedIn && !profile ? <LoadingValue /> : undefined), disabled: !signedIn, onPress: () => navigate('/pricing') },
+    // The free report only matters to a student on the free plan: when it is ready, or the day it is back.
+    { label: 'Example report', meta: 'See the feedback', onPress: () => navigate('/sample-report') },
+    ...(signedIn && profile && effectivePlan(profile) === 'free'
+      ? [{
+          label: 'Free AI report',
+          meta: hasFreeReport(profile.freeUsage) ? 'Ready' : `Back on ${freeReportBackOn(profile.freeUsage)}`,
+          onPress: () => navigate('/writing/quick'),
+        }]
+      : []),
   ];
+
+  // Home's report card: the free report for a free-plan student, the example report before sign-in.
+  const freePlan = signedIn && !!profile && effectivePlan(profile) === 'free';
+  const homeReportCard = freePlan
+    ? hasFreeReport(profile?.freeUsage)
+      ? { title: 'Your free AI report is ready', sub: 'Write an essay and get the full report', ready: true, onPress: () => openMode('quick') }
+      : { title: 'Next free AI report', sub: `Back on ${freeReportBackOn(profile?.freeUsage)}`, ready: false, onPress: () => openMode('quick') }
+    : !signedIn
+      ? { title: 'See an example report', sub: 'What the AI feedback looks like', ready: false, onPress: () => navigate('/sample-report') }
+      : undefined;
+  const targetBand = profile?.goal?.band ? targetBandValue(profile.goal.band) : null;
 
   let body: React.ReactNode;
   if (view === 'home') {
@@ -663,7 +762,8 @@ export function TelegramAppPage() {
         onTopic={() => homeTopic && openTopic(homeTopic.summary.id)}
         onMistakes={() => pickTab('mistakes')}
         onCheckEssay={() => pickTab('write')}
-        onMode={(mode: WriteMode) => (signedIn ? navigate(`/writing/${mode}`) : goTab('write'))}
+        onMode={(mode: WriteMode) => openMode(mode)}
+        reportCard={homeReportCard}
       />
     );
   } else if (view === 'mistakes') {
@@ -675,17 +775,17 @@ export function TelegramAppPage() {
         onReload={loadMistakes}
         onRetry={retryMistake}
         own={<OwnMistakes cards={state.connected ? ownCards : []} connected={state.connected} onAnswer={answerOwn} />}
+        onWrite={() => pickTab('write')}
       />
     );
   } else if (view === 'write') {
     body = (
       <WriteScreen
-        signedIn={signedIn}
         busy={busy}
         checking={pending === 'check'}
         error={error}
         onCheckEssay={checkEssay}
-        onMode={(mode) => signedIn && navigate(`/writing/${mode}`)}
+        onMode={(mode) => openMode(mode)}
       />
     );
   } else {
@@ -700,6 +800,7 @@ export function TelegramAppPage() {
           { label: 'Right this week', value: state.week.right },
         ]}
         links={profileLinks}
+        progress={signedIn && signInUid ? <MyProgress uid={signInUid} target={targetBand} onOpen={(id) => navigate(`/feedback/${id}`)} onAll={() => navigate('/dashboard')} /> : undefined}
         theme={theme}
         onTheme={setTheme}
       >
@@ -743,9 +844,46 @@ export function TelegramAppPage() {
     );
   }
 
+  if (tool) {
+    return (
+      <div data-miniapp className="min-h-dvh bg-[var(--ma-bg)] text-[var(--ma-text)]">
+        <main key={tool} className="mx-screen mx-auto w-full max-w-[480px] px-4 pb-[calc(40px+var(--tg-bottom,0px))] pt-5">
+          {tool === 'calc' ? (
+            <BandCalcScreen onBack={() => openTool(null)} />
+          ) : (
+            <LevelTestScreen onBack={() => openTool(null)} onWrite={() => { setTool(null); pickTab('write'); }} />
+          )}
+        </main>
+      </div>
+    );
+  }
+
+  const outOfChannel = !!state.joinFirst?.length;
   return (
-    <div data-miniapp className="min-h-dvh bg-[var(--ma-bg)] text-[var(--ma-text)]">
+    <div
+      data-miniapp
+      className="min-h-dvh bg-[var(--ma-bg)] text-[var(--ma-text)]"
+      // Not in the channel: any tap on a button or link opens the join screen instead.
+      onClickCapture={outOfChannel ? (e) => {
+        if (!(e.target as HTMLElement).closest('button, a, [role="button"], input, label')) return;
+        e.preventDefault();
+        e.stopPropagation();
+        setGateOpen(true);
+      } : undefined}
+    >
       <main key={view} className={cn('mx-screen mx-auto w-full max-w-[480px] px-4', view === 'home' ? 'pt-[18px]' : 'pt-5', TAB_BAR_ROOM)}>
+        {outOfChannel && (
+          <button
+            type="button"
+            className="mb-3.5 flex w-full items-center gap-3 rounded-[16px] bg-[#4f46e5] px-4 py-3 text-left text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+          >
+            <span className="flex-1">
+              <span className="block text-[15px] font-bold">Join our channel to start</span>
+              <span className="block text-[13px] text-[#e0e7ff]">One tap in Telegram, then everything here opens.</span>
+            </span>
+            <span className="rounded-[10px] bg-[#c8f03c] px-3 py-1.5 text-[13px] font-bold text-[#14142b]">Join</span>
+          </button>
+        )}
         {body}
       </main>
       <TabBar active={view} mistakes={state.mistakes + (state.ownMistakes ?? 0)} onPick={pickTab} />

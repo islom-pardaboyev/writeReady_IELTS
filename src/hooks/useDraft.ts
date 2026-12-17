@@ -13,14 +13,27 @@ import { doc, getDoc, setDoc, updateDoc, deleteField, serverTimestamp, type Fire
  * also mirrored to Firestore every few seconds, so losing the browser itself
  * (a new device, a cleared cache) does not lose the essay too. The page
  * removes both copies when the essay goes for feedback (clear); signing out
- * removes every local draft (clearAllDrafts); one left for a week is dropped.
+ * removes every local draft (clearAllDrafts); one left for a day is dropped.
  */
 
 const PREFIX = 'writeready.draft.';
-const MAX_AGE_MS = 7 * 24 * 3600 * 1000;
+const MAX_AGE_MS = 24 * 3600 * 1000;
 const SAVE_DELAY_MS = 400;
 const CLOUD_SYNC_MS = 5000;
 const DRAFTS_COLLECTION = 'drafts';
+/** How long a draft found in this browser waits for the Firestore copy, which may be newer. */
+const CLOUD_WAIT_MS = 1500;
+/**
+ * How much newer the Firestore copy must be to win over this browser's. The
+ * browser saves more often than the cloud, and the two clocks differ a little,
+ * so a cloud copy only a few seconds "newer" is this browser's own, older text.
+ */
+const CLOUD_NEWER_BY_MS = 2 * CLOUD_SYNC_MS;
+
+/** The promise's answer, or null if it fails or takes longer than `ms`. */
+function within<T>(p: Promise<T>, ms: number): Promise<T | null> {
+  return Promise.race([p.catch(() => null), new Promise<null>((r) => window.setTimeout(() => r(null), ms))]);
+}
 
 interface Stored<T> {
   v: 1;
@@ -103,7 +116,7 @@ interface DraftOptions<T> {
   ready: boolean;
   isEmpty: (value: T) => boolean;
   /** Puts a saved draft back on the page. Check its fields: storage can hold anything. */
-  restore: (saved: T) => void;
+  restore: (saved: T, savedAt: number) => void;
   /** A smaller copy to keep when the browser's storage is full, e.g. without a picture. */
   shrink?: (value: T) => T;
 }
@@ -125,6 +138,8 @@ export function useDraft<T>({ page, uid, db, value, ready, isEmpty, restore, shr
 
   const latest = useRef(value);
   const cleared = useRef(false);
+  /** The student left on purpose (Exit): nothing may be saved again. */
+  const discarded = useRef(false);
   const timer = useRef<number | undefined>(undefined);
   const lastCloudSnapshot = useRef<string | null>(null);
   const opts = useRef({ isEmpty, restore, shrink, db, uid });
@@ -135,7 +150,7 @@ export function useDraft<T>({ page, uid, db, value, ready, isEmpty, restore, shr
 
   const save = useCallback(() => {
     window.clearTimeout(timer.current);
-    if (cleared.current) return;
+    if (cleared.current || discarded.current) return;
     const v = latest.current;
     if (opts.current.isEmpty(v)) {
       remove(key);
@@ -150,7 +165,7 @@ export function useDraft<T>({ page, uid, db, value, ready, isEmpty, restore, shr
   // not on a fixed clock: Mock's exam timer ticks every second, and that
   // alone is not something worth a write.
   const syncCloud = useCallback(() => {
-    if (cleared.current) return;
+    if (cleared.current || discarded.current) return;
     const { db: cloudDb, uid: cloudUid, isEmpty: isEmptyFn, shrink: shrinkFn } = opts.current;
     if (!cloudDb || !cloudUid) return;
     const v = latest.current;
@@ -171,16 +186,21 @@ export function useDraft<T>({ page, uid, db, value, ready, isEmpty, restore, shr
     });
   }, [page]);
 
-  // Look for a draft once the page is ready for one: this browser first (it
-  // is faster and works offline), Firestore only when nothing was found here.
+  // Look for a draft once the page is ready for one, in this browser and in
+  // Firestore, and put back the newer: an essay continued on another device
+  // must not lose to the older copy left here (whose next cloud save would
+  // then overwrite it). Offline, or when Firestore is slow, this browser's
+  // copy is used after a moment.
   useEffect(() => {
     if (!ready || live) return;
     let active = true;
     const settle = (saved: Stored<T> | null) => {
       if (!active) return;
-      if (saved && !opts.current.isEmpty(saved.value)) {
+      // Something was written on the page while the saved copy was on its way:
+      // keep what the student typed, never write over it.
+      if (saved && !opts.current.isEmpty(saved.value) && opts.current.isEmpty(latest.current)) {
         try {
-          opts.current.restore(saved.value);
+          opts.current.restore(saved.value, saved.savedAt);
           setRestoredAt(saved.savedAt);
           setSavedAt(saved.savedAt);
         } catch {
@@ -191,16 +211,15 @@ export function useDraft<T>({ page, uid, db, value, ready, isEmpty, restore, shr
     };
 
     const local = read<T>(key);
-    if (local) {
+    const { db: cloudDb, uid: cloudUid } = opts.current;
+    if (!cloudDb || !cloudUid) {
       settle(local);
       return;
     }
-    const { db: cloudDb, uid: cloudUid } = opts.current;
-    if (!cloudDb || !cloudUid) {
-      settle(null);
-      return;
-    }
-    readCloud<T>(cloudDb, cloudUid, page).then(settle, () => settle(null));
+    const cloud = readCloud<T>(cloudDb, cloudUid, page);
+    (local ? within(cloud, CLOUD_WAIT_MS) : cloud.catch(() => null)).then((remote) => {
+      settle(remote && (!local || remote.savedAt > local.savedAt + CLOUD_NEWER_BY_MS) ? remote : local);
+    });
     return () => {
       active = false;
     };
@@ -259,7 +278,69 @@ export function useDraft<T>({ page, uid, db, value, ready, isEmpty, restore, shr
     }
   }, [key, page]);
 
+  /** Exit: forget the draft for good, and keep it forgotten while this page is still on screen. */
+  const discard = useCallback(() => {
+    discarded.current = true;
+    clear();
+  }, [clear]);
+
   const dismiss = useCallback(() => setRestoredAt(null), []);
 
-  return { restoredAt, savedAt, pending, clear, dismiss };
+  return { restoredAt, savedAt, pending, clear, discard, dismiss };
+}
+
+/** One unfinished essay found for the dashboard's "continue" window. */
+export interface UnfinishedDraft {
+  page: string;
+  savedAt: number;
+  /** What was saved (the page's own shape), for a window that shows the draft's details. */
+  value?: unknown;
+}
+
+/** The writing pages a draft can belong to, and where each one lives. */
+export const DRAFT_PAGES: Record<string, { label: string; to: string }> = {
+  mock: { label: 'Mock Exam', to: '/writing/mock' },
+  practice: { label: 'Practice', to: '/writing/practice' },
+  quick: { label: 'Quick Write', to: '/writing/quick' },
+  relax: { label: 'Relax', to: '/writing/relax' },
+};
+
+const unfinished = (value: unknown) => (value as { finished?: boolean } | null)?.finished !== true;
+const newestFirst = (found: Map<string, { savedAt: number; value?: unknown }>): UnfinishedDraft[] =>
+  [...found].map(([page, d]) => ({ page, ...d })).sort((a, b) => b.savedAt - a.savedAt);
+
+/** The unfinished essays kept in this browser (less than a day old, not handed in), newest first. */
+export function listLocalDrafts(uid: string): UnfinishedDraft[] {
+  const found = new Map<string, { savedAt: number; value?: unknown }>();
+  for (const page of Object.keys(DRAFT_PAGES)) {
+    const local = read<unknown>(`${PREFIX}${page}.${uid}`);
+    if (local && unfinished(local.value)) found.set(page, { savedAt: local.savedAt, value: local.value });
+  }
+  return newestFirst(found);
+}
+
+/** Those two, plus the ones only Firestore has (another browser, a cleared cache). */
+export async function listUnfinishedDrafts(db: Firestore, uid: string): Promise<UnfinishedDraft[]> {
+  const found = new Map(listLocalDrafts(uid).map((d) => [d.page, { savedAt: d.savedAt, value: d.value }]));
+  try {
+    const snap = await getDoc(doc(db, DRAFTS_COLLECTION, uid));
+    const pages = (snap.data()?.pages ?? {}) as Record<string, { value?: unknown; updatedAt?: { toMillis?: () => number } }>;
+    for (const page of Object.keys(DRAFT_PAGES)) {
+      if (found.has(page)) continue;
+      const entry = pages[page];
+      const at = entry?.updatedAt?.toMillis?.();
+      if (entry && typeof at === 'number' && Date.now() - at <= MAX_AGE_MS && unfinished(entry.value)) found.set(page, { savedAt: at, value: entry.value });
+    }
+  } catch {
+    /* offline or no access: this browser's drafts are enough */
+  }
+  return newestFirst(found);
+}
+
+/** Throws one page's draft away here and in Firestore (the dashboard's "delete" button). */
+export async function deleteDraft(db: Firestore | undefined, uid: string, page: string): Promise<void> {
+  remove(`${PREFIX}${page}.${uid}`);
+  if (db) {
+    await updateDoc(doc(db, DRAFTS_COLLECTION, uid), { [`pages.${page}`]: deleteField() }).catch(() => {});
+  }
 }

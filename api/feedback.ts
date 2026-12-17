@@ -21,6 +21,7 @@ import {
 } from './_lib/savedReports.js';
 import { withErrorTracking } from './_lib/errorTracking.js';
 import type { ReportMode } from '../src/lib/reportEncoding.js';
+import { countWords } from './_lib/wordCount.js';
 
 const ALLOWED_MODEL = 'claude-sonnet-5';
 // The full report now writes the scoring evidence before everything else,
@@ -180,7 +181,7 @@ async function handler(req: VercelRequest, res: VercelResponse) {
   if (taskType !== 'Task 1' && taskType !== 'Task 2') {
     return reject(400, 'taskType must be "Task 1" or "Task 2".');
   }
-  const wordCount = essayText.trim().split(/\s+/).filter(Boolean).length;
+  const wordCount = countWords(essayText);
   if (wordCount > LIMITS.essayWords || essayText.length > LIMITS.essayChars) {
     return reject(413, `Your essay is ${wordCount} words. The checker accepts up to ${LIMITS.essayWords} words (IELTS answers are usually 150–400). You were not charged.`);
   }
@@ -508,7 +509,7 @@ async function runScoreTest(req: VercelRequest, res: VercelResponse) {
   if (taskType !== 'Task 1' && taskType !== 'Task 2') {
     return res.status(400).json({ error: 'taskType must be "Task 1" or "Task 2".' });
   }
-  const wordCount = essayText.trim().split(/\s+/).filter(Boolean).length;
+  const wordCount = countWords(essayText);
   if (wordCount > LIMITS.essayWords || essayText.length > LIMITS.essayChars) {
     return res.status(413).json({ error: `This essay is ${wordCount} words. The checker accepts up to ${LIMITS.essayWords}.` });
   }
@@ -1299,7 +1300,7 @@ function grammarRule(taskType: string): string {
   const focus = taskType === 'Task 1'
     ? 'For Task 1, useful structures to suggest include comparatives and superlatives with figures (three times as high as), "while/whereas" to contrast data, passive reporting (was followed by), participle clauses (rising to 40%), and correct tenses for past and projected data.'
     : 'For Task 2, useful structures to suggest include concession (Although/While ...), conditionals for consequences, relative clauses to add detail, cleft sentences for emphasis (What matters most is ...), and hedging with modals (may, could, tend to).';
-  return `- grammar: 5 to 10 items, most useful first. Fewer real items are better than padding: stop when the useful ones run out. First, items with "kind": "mistake": the grammar mistakes this student makes, especially ones that repeat (articles, verb tenses, subject-verb agreement, plurals, run-on sentences or comma splices, word order, prepositions after verbs). Name the mistake plainly in "point" (for example "Missing articles before singular nouns"). Then, if there is room, items with "kind": "add": structures missing from THIS essay that would raise its Grammatical Range score. ${focus} For every item, "yours" is one of the student's sentences copied exactly, and "example" is that same sentence with this point applied: the mistake fixed, or the structure used. Keep the student's own words and meaning, and fix any other mistake in that sentence too, so the example is fully correct. It is not the band 7-8 rewrite from sentenceAnalysis. Use a different sentence for each item where you can. Never list a structure the student already uses well, never repeat a correction as two items, and keep the level right for this writer: a Band 5 student needs their basic errors fixed before inversion or cleft sentences.`;
+  return `- grammar: 5 to 10 items, most useful first. Fewer real items are better than padding: stop when the useful ones run out. First, items with "kind": "mistake": the grammar mistakes this student makes, especially ones that repeat (articles, verb tenses, subject-verb agreement, plurals, run-on sentences or comma splices, word order, prepositions after verbs). Name the mistake plainly in "point" (for example "Missing articles before singular nouns"). Write every "explanation" for a learner at B1 level: short sentences, everyday words, one idea, and a clear instruction on what to do. Never answer with a bare term such as "subject-verb agreement" or "inversion" without saying in plain words what it means. Then, if there is room, items with "kind": "add": structures missing from THIS essay that would raise its Grammatical Range score. ${focus} For every item, "yours" is one of the student's sentences copied exactly, and "example" is that same sentence with this point applied: the mistake fixed, or the structure used. Keep the student's own words and meaning, and fix any other mistake in that sentence too, so the example is fully correct. It is not the band 7-8 rewrite from sentenceAnalysis. Use a different sentence for each item where you can. Never list a structure the student already uses well, never repeat a correction as two items, and keep the level right for this writer: a Band 5 student needs their basic errors fixed before inversion or cleft sentences.`;
 }
 
 export function buildPromptParts(taskType: string): string {
@@ -1391,8 +1392,8 @@ ${scoresSchema(taskType)}
   "grammar": [
     {
       "kind": "<mistake | add (see the grammar rule)>",
-      "point": "<the grammar point, named plainly>",
-      "explanation": "<what is wrong, or what this structure adds, and the rule in plain English. Do not repeat the student's sentence here: it goes in yours>",
+      "point": "<the grammar point, named in 2 to 5 plain words, no jargon: 'Missing article before a singular noun', 'Use Although to contrast'>",
+      "explanation": "<at most 25 words, in plain words an intermediate learner knows, no grammar jargon beyond the name in point. For a mistake: the rule in one sentence, then what to write instead. For an add: what the structure does in one sentence, then its pattern, e.g. 'Although + subject + verb, main clause'. Do not repeat the student's sentence here: it goes in yours>",
       "yours": "<copy the EXACT sentence from the student essay that example fixes or rewrites>",
       "example": "<that same sentence, fixed (mistake) or rewritten with the structure (add)>"
     }

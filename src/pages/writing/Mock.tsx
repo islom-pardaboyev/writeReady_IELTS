@@ -5,7 +5,7 @@ import {
   useRef,
 } from "react";
 import { auth, db } from "@/firebase/firebase";
-import { doc, getDoc } from "firebase/firestore";
+import { getUserProfile } from "@/firebase/firestore";
 import { loadPrompts } from "@/lib/promptCache";
 import type { EssayPdfTask } from "@/lib/essayPdf";
 import { loadEssayPdf, warmEssayPdf } from "@/lib/pdfLoad";
@@ -36,15 +36,19 @@ import {
   Minimize,
   RotateCcw,
 } from "lucide-react";
-import { ExamHeader, useExamScreenProps } from "@/components/writing/exam/ExamHeader";
+import { ExamHeader, useExamLight, useExamScreenProps } from "@/components/writing/exam/ExamHeader";
 import { ScoreTestDialog, type ScoreTestTask } from "@/components/writing/ScoreTestDialog";
 import { useScoreTest } from "@/lib/scoreTest";
+import { useHumanCheck } from "@/hooks/useHumanCheck";
+import { HumanCheckDialogs } from "@/components/writing/HumanCheckDialogs";
+import { HumanCheckButton } from "@/components/writing/HumanCheckButton";
 import { answerTextStyle, useWritingSettings } from "@/lib/writingSettings";
 import { QuestionPicker, isNewQuestion } from "@/lib/questionPool";
 import { NewQuestionLabel } from "@/components/writing/NewQuestionLabel";
+import { RepeatedNote } from "@/components/writing/RepeatedNote";
 import { useTask1ChartState } from "@/lib/task1Chart";
 import { ModalCard, ModalTitle, ModalDescription } from "@/components/ui/ModalCard";
-import { hasAccess } from "@/lib/reportAccess";
+import { reportsLeft } from "@/lib/modeAccess";
 import { allowFeedbackStart } from "@/lib/feedbackIntent";
 import { PromptSource } from "@/components/writing/PromptSource";
 import { useWritingTrace } from "@/lib/writingTrace";
@@ -68,12 +72,14 @@ import { MockStartScreen } from "@/components/writing/mock/MockStartScreen";
 import { fetchReportsExam, REPORTS_SITE_URL, ReportsLoadError, type ReportsExam } from "@/lib/reportsQuestions";
 import { examUi } from "@/components/writing/exam/examStyles";
 import { ExamSplitHandle } from "@/components/writing/exam/ExamSplitHandle";
+import { startRealTicker } from "@/lib/realTicker";
 
 interface Task1 {
   id: string;
   report: string;
   createdAt?: number;
   activatedAt?: number;
+  appearedAt?: number;
 }
 interface Task2 {
   /** Set for a WriteReady Reports question ("rq_<id>"); bank Task 2 prompts have none. */
@@ -81,6 +87,7 @@ interface Task2 {
   report: string;
   createdAt?: number;
   activatedAt?: number;
+  appearedAt?: number;
 }
 
 // "ready" is the start screen: no clock, no questions. "ended" is after the
@@ -108,7 +115,9 @@ function Mock({ source = "bank" }: { source?: MockSource }) {
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams] = useSearchParams();
-  const { user, loading: authLoading } = useAuth();
+  const { user, profile, loading: authLoading } = useAuth();
+  // Anyone can write a mock exam; marking it takes a plan or bonus report (src/lib/modeAccess.ts).
+  const canMark = reportsLeft(profile) > 0;
   // Read once: the report asked for when the page opened.
   const reportId = useRef(fromReports ? (searchParams.get("report") ?? "") : "").current;
   const [exam, setExam] = useState<ReportsExam | null>(null);
@@ -155,9 +164,11 @@ function Mock({ source = "bank" }: { source?: MockSource }) {
   const finishedRef = useRef(false);
   const { isFullscreen, toggle: toggleFullscreen } = useFullscreen();
   const writing = useWritingSettings();
+  useExamLight();
   const examScreen = useExamScreenProps();
   // Admin -> Settings -> Score test: a scores-only check for the chosen account.
   const scoreTest = useScoreTest();
+  const humanCheck = useHumanCheck("mock");
   const [scoreTestOpen, setScoreTestOpen] = useState(false);
   const scoreTestTasks: ScoreTestTask[] = [
     ...(task1 && userText1.trim() ? [{ taskType: "Task 1" as const, question: task1.report, essay: userText1, chart: task1 }] : []),
@@ -217,21 +228,39 @@ function Mock({ source = "bank" }: { source?: MockSource }) {
     fetchTasks();
   }, [user, fromReports, reportId]);
 
+  // The exam ends at a fixed moment on the wall clock, set when the clock
+  // starts (or restarts after a reload, from the time that was left). Counting
+  // timer ticks instead gave extra minutes to anyone who hid the tab or closed
+  // the laptop: browsers slow or stop timers then (src/lib/realTicker.ts).
+  const deadlineRef = useRef<number | null>(null);
+  const activeTaskRef = useRef(activeTask);
+  activeTaskRef.current = activeTask;
   useEffect(() => {
-    if (phase !== "running") return;
-    if (timeLeft <= 0) {
-      finishExam(true);
+    if (phase !== "running") {
+      deadlineRef.current = null;
       return;
     }
-    const interval = window.setInterval(() => {
-      setTimeLeft((prev) => Math.max(prev - 1, 0));
-      setSpent((prev) => ({ ...prev, [activeTask]: prev[activeTask] + 1 }));
-    }, 1000);
-    return () => window.clearInterval(interval);
-  // finishExam reads current answer/task state via closure and runs once
-  // (guarded by finishedRef) when the countdown hits zero.
+    if (deadlineRef.current === null) deadlineRef.current = Date.now() + timeLeft * 1000;
+    const update = () => {
+      if (deadlineRef.current === null) return;
+      setTimeLeft(Math.max(0, Math.ceil((deadlineRef.current - Date.now()) / 1000)));
+    };
+    const stop = startRealTicker((seconds) => {
+      const part = activeTaskRef.current;
+      setSpent((prev) => ({ ...prev, [part]: prev[part] + seconds }));
+      update();
+    }, 250);
+    return stop;
+  // Runs when the phase changes only: the deadline, not each second, drives the clock.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [phase, timeLeft, activeTask]);
+  }, [phase]);
+
+  useEffect(() => {
+    // finishExam reads current answer/task state via closure and runs once
+    // (guarded by finishedRef) when the countdown hits zero.
+    if (phase === "running" && timeLeft <= 0) finishExam(true);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase, timeLeft]);
 
   // The exam as it stands, kept in this browser, so a page the browser
   // reloads (a laptop waking from sleep) opens with it (src/hooks/useDraft.ts).
@@ -246,7 +275,7 @@ function Mock({ source = "bank" }: { source?: MockSource }) {
     value: draftValue,
     ready: Boolean(user) && !loading && (!fromReports || exam !== null),
     isEmpty: (d) => !d.userText1?.trim() && !d.userText2?.trim(),
-    restore: (d) => {
+    restore: (d, savedAt) => {
       // Only answers written for this very exam come back.
       if (fromReports && (d.task1?.id !== exam?.task1.id || d.task2?.id !== exam?.task2.id)) {
         throw new Error("a different exam was asked for");
@@ -256,7 +285,9 @@ function Mock({ source = "bank" }: { source?: MockSource }) {
       setUserText1(typeof d.userText1 === "string" ? d.userText1 : "");
       setUserText2(typeof d.userText2 === "string" ? d.userText2 : "");
       setActiveTask(d.activeTask === 2 ? 2 : 1);
-      const left = typeof d.timeLeft === "number" ? Math.max(0, Math.min(EXAM_SECONDS, Math.floor(d.timeLeft))) : EXAM_SECONDS;
+      // As on the real test, the clock kept running while the student was away.
+      const away = d.finished === true ? 0 : Math.max(0, Math.floor((Date.now() - savedAt) / 1000));
+      const left = typeof d.timeLeft === "number" ? Math.max(0, Math.min(EXAM_SECONDS, Math.floor(d.timeLeft) - away)) : EXAM_SECONDS;
       // It was handed in before, by the student or by the clock: show it
       // ended and locked, without downloading it a second time.
       const over = d.finished === true || left === 0;
@@ -375,11 +406,10 @@ function Mock({ source = "bank" }: { source?: MockSource }) {
         return;
       }
 
-      const snap = await getDoc(doc(db, "users", user.uid));
-      if (
-        !snap.exists() ||
-        !hasAccess(snap.data() as Record<string, unknown>)
-      ) {
+      // Read fresh: a plan can end, or reports be spent, while they write.
+      // The draft is kept, so the exam is still here when they come back.
+      const fresh = await getUserProfile(user.uid);
+      if (reportsLeft(fresh) < 1) {
         navigate("/pricing");
         return;
       }
@@ -398,6 +428,24 @@ function Mock({ source = "bank" }: { source?: MockSource }) {
     }
   };
 
+
+  const handleHumanCheck = () => {
+    setShowFeedbackModal(false);
+    humanCheck.requestHumanCheck({
+      task1:
+        task1 && userText1.trim()
+          ? {
+              questionText: task1.report,
+              essayText: userText1,
+              imagePromptId: task1.id,
+            }
+          : undefined,
+      task2:
+        task2 && userText2.trim()
+          ? { questionText: task2.report, essayText: userText2 }
+          : undefined,
+    });
+  };
 
   /* ── Loading ── */
   if (loading) {
@@ -462,6 +510,13 @@ function Mock({ source = "bank" }: { source?: MockSource }) {
           onRetryChart={retryChart}
           task2={task2?.report ?? null}
           confirmLeave={confirmLeave}
+          feedbackNote={
+            !profile || canMark
+              ? undefined
+              : profile.plan === "free"
+                ? "AI feedback on a mock exam needs a paid plan or a report pack. You can still write the whole exam and keep it as a PDF."
+                : "You have no reports left this month, so this exam cannot be marked now. You can still write it and keep it as a PDF."
+          }
         />
       </div>
     );
@@ -483,6 +538,7 @@ function Mock({ source = "bank" }: { source?: MockSource }) {
       {/* ── Top bar, as on the real test (IELTS mark, name, ☰ Options) ── */}
       <ExamHeader
         mode="mock"
+        onExit={draft.discard}
         confirmLeave={confirmLeave}
         status={
           <span
@@ -508,6 +564,7 @@ function Mock({ source = "bank" }: { source?: MockSource }) {
       {/* ── Part instructions ── */}
       <div className={examUi.partNote}>
         <p className="font-bold">Part {activeTask}{isNewQuestion(activeTask === 1 ? task1 : task2) && <NewQuestionLabel />}</p>
+        <RepeatedNote writtenAt={activeTask === 1 ? task1BagRef.current.returnedFrom(task1) : task2BagRef.current.returnedFrom(task2)} />
         <p className="mt-1">
           You should spend about {activeTask === 1 ? "20" : "40"} minutes on this task. Write at least {minWords} words.
         </p>
@@ -690,7 +747,7 @@ function Mock({ source = "bank" }: { source?: MockSource }) {
               </ModalTitle>
               <ModalDescription className={examUi.modalText}>
                 {inTelegram() ? "Your answers are locked and sent to your chat with the bot as a PDF." : "Your answers are locked and saved as a PDF."}{" "}
-                {emptyTask ? (
+                {emptyTask && canMark ? (
                   <>
                     You left <strong className="text-slate-700 dark:text-neutral-200">Part {emptyTask}</strong> empty,
                     so the report can only mark Part {writtenTask}. It costs one report either way.
@@ -725,7 +782,15 @@ function Mock({ source = "bank" }: { source?: MockSource }) {
                   )}
                 </div>
               )}
-              <ReportAllowance />
+              {canMark ? (
+                <ReportAllowance tasks={userText1.trim() && userText2.trim() ? 2 : 1} />
+              ) : (
+                <p className="mt-4 mb-0 rounded-lg bg-amber-50 px-3 py-2 text-center text-xs leading-5 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
+                  {profile && profile.plan !== "free"
+                    ? "You have no reports left this month. Your answers stay saved while you look at plans."
+                    : "AI feedback on a mock exam needs a paid plan or a report pack. Your answers stay saved while you look at plans."}
+                </p>
+              )}
 
               <div className="flex flex-col gap-2.5 mt-6">
                 <Button
@@ -736,9 +801,11 @@ function Mock({ source = "bank" }: { source?: MockSource }) {
                   <Bot aria-hidden="true" className="w-4 h-4 mr-1.5" />
                   {checkingAccess
                     ? "Checking…"
-                    : emptyTask
-                      ? `Get feedback for Part ${writtenTask} only`
-                      : "Get AI feedback"}
+                    : !canMark
+                      ? "See plans for AI feedback"
+                      : emptyTask
+                        ? `Get feedback for Part ${writtenTask} only`
+                        : "Get AI feedback"}
                 </Button>
                 {scoreTest && scoreTestTasks.length > 0 && (
                   <Button
@@ -751,6 +818,7 @@ function Mock({ source = "bank" }: { source?: MockSource }) {
                     Scores only (test)
                   </Button>
                 )}
+                <HumanCheckButton onClick={handleHumanCheck} />
                 <Button
                   variant="secondary"
                   onClick={() => setShowFeedbackModal(false)}
@@ -764,6 +832,7 @@ function Mock({ source = "bank" }: { source?: MockSource }) {
           </div>
         </ModalCard>
 
+      <HumanCheckDialogs humanCheck={humanCheck} />
       <ScoreTestDialog open={scoreTestOpen} onClose={() => setScoreTestOpen(false)} tasks={scoreTestTasks} />
 
       <DraftRestoredNotice savedAt={draft.restoredAt} onStartOver={startOver} onDismiss={draft.dismiss} />

@@ -18,8 +18,12 @@ export interface ReportLite {
   band: string;
   source: ReportSource | null;
   channel: ReportChannel;
+  /** Writing mode's name. Empty for the bot and for reports older than the field. */
+  mode: string;
   createdAt: Date | null;
 }
+
+const MODE_LABELS: Record<string, string> = { mock: "Mock", practice: "Practice", quickwrite: "Quick", relax: "Relax" };
 
 export function reportFromDoc(collectionName: "feedback_reports" | "bot_reports", id: string, data: Record<string, unknown>): ReportLite {
   const fromBot = collectionName === "bot_reports";
@@ -35,6 +39,7 @@ export function reportFromDoc(collectionName: "feedback_reports" | "bot_reports"
     band: band === null ? "" : band.toFixed(1),
     source: data.source === "bonus" || data.source === "free" || data.source === "paid" ? data.source : null,
     channel: fromBot || data.channel === "bot" ? "telegram" : "site",
+    mode: MODE_LABELS[text(data.mode)] ?? "",
     createdAt,
   };
 }

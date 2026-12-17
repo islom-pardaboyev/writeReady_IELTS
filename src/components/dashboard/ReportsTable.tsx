@@ -4,6 +4,7 @@ import { CRITERIA, reportBand, type Criterion } from '@shared/bandScore';
 import type { FeedbackReport } from '../../firebase/firestore';
 import { isTask1 } from '../../lib/dashboardStats';
 import { bandTone, dayMonth, DS_CARD, DS_H3, DsSkeleton, Segmented } from './ds';
+import { SkeletonSwap } from '../ui/SkeletonSwap';
 
 // "Recent reports": the newest five AI reports, filtered by task, with each
 // criterion, the overall band and the PDF when it is still kept.
@@ -55,7 +56,7 @@ export function ReportsTable({
   const rows = showAll ? filtered : filtered.slice(0, PREVIEW);
 
   return (
-    <section aria-labelledby="recent-title" className={`gs-db-stat min-w-0 flex-[2_1_560px] overflow-hidden ${DS_CARD}`}>
+    <section data-tour="reports" aria-labelledby="recent-title" className={`gs-db-stat min-w-0 flex-[2_1_560px] overflow-hidden ${DS_CARD}`}>
       <div className="flex flex-wrap items-center justify-between gap-[12px] px-[20px] pb-[14px] pt-[20px]">
         <div className="flex items-baseline gap-[8px]">
           <h2 id="recent-title" className={DS_H3}>Recent reports</h2>
@@ -75,13 +76,17 @@ export function ReportsTable({
 
       {downloadError && <p role="alert" className="m-0 border-b border-ds-border-soft px-[20px] py-[10px] text-[12px] text-ds-danger-text">{downloadError}</p>}
 
-      {loading ? (
-        <div className="flex flex-col gap-[1px]">
-          {[0, 1, 2].map((i) => (
-            <div key={i} className="border-b border-ds-border-soft px-[20px] py-[14px]"><DsSkeleton className="h-[52px] w-full" /></div>
-          ))}
-        </div>
-      ) : rows.length === 0 ? (
+      <SkeletonSwap
+        loading={loading}
+        skeleton={
+          <div className="flex flex-col gap-[1px]">
+            {[0, 1, 2].map((i) => (
+              <div key={i} className="border-b border-ds-border-soft px-[20px] py-[14px]"><DsSkeleton className="h-[52px] w-full" /></div>
+            ))}
+          </div>
+        }
+      >
+      {rows.length === 0 ? (
         <div className="flex flex-col items-center gap-[6px] border-b border-ds-border-soft px-[20px] py-[36px] text-center">
           <FileText className="size-[22px] text-ds-faint" aria-hidden="true" />
           <p className="m-0 text-[14px] font-semibold text-ds-ink">{reports.length === 0 ? 'No reports yet' : `No Task ${filter} reports yet`}</p>
@@ -136,6 +141,7 @@ export function ReportsTable({
           })}
         </ul>
       )}
+      </SkeletonSwap>
 
       <div className="flex flex-wrap items-center justify-between gap-[8px] px-[20px] py-[14px] text-[12px] text-ds-faint">
         <span>{pdfLimit > 0 ? `PDFs are kept for your last ${pdfLimit} reports.` : ''}</span>

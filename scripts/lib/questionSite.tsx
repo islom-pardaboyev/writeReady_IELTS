@@ -300,7 +300,7 @@ const noop = async () => {};
 const visitor: AuthContextValue = {
   user: null, profile: null, loading: false,
   signIn: async () => 'signed-in', signInWithGoogle: noop, logOut: noop, refreshProfile: noop,
-  updateDisplayName: noop, changePassword: noop, avatarUrl: null, photoChanged: () => {},
+  updateDisplayName: noop, changePassword: noop, avatarUrl: null, accountPhoto: null, setAvatar: noop,
 };
 
 const render = (path: string, node: ReactNode) =>

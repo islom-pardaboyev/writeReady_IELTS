@@ -9,17 +9,17 @@ import { withErrorTracking } from './_lib/errorTracking.js';
 
 const dayMonth = (d: Date) => d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' });
 
-// FeedbackPage.tsx spots this error by its "analysis limit reached" wording.
+// FeedbackPage.tsx spots this error by its "report limit reached" wording (old builds: "analysis").
 function centerLimitMessage(renewsAt: Date | null): string {
   return renewsAt
-    ? `Monthly analysis limit reached. Your learning center has used all the reports it bought for this month, and they renew on ${dayMonth(renewsAt)}. Ask your center for more places.`
-    : 'Monthly analysis limit reached. Your learning center has used all the reports it bought. Ask your center to renew its contract.';
+    ? `Monthly report limit reached. Your learning center has used all the reports it bought for this month, and they renew on ${dayMonth(renewsAt)}. Ask your center for more places.`
+    : 'Monthly report limit reached. Your learning center has used all the reports it bought. Ask your center to renew its contract.';
 }
 
 function limitReachedMessage(renewsAt: Date | null): string {
   return renewsAt
-    ? `Monthly analysis limit reached. Your reports renew on ${dayMonth(renewsAt)}.`
-    : 'Monthly analysis limit reached. Your plan ends before it renews: renew the plan to get more reports.';
+    ? `Monthly report limit reached. Your reports renew on ${dayMonth(renewsAt)}.`
+    : 'Monthly report limit reached. Your plan ends before it renews: renew the plan to get more reports.';
 }
 
 // The page spots this error by its "free essay check" wording.

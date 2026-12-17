@@ -1,4 +1,3 @@
-import { useRevealAfterLoading } from '../../hooks/useRevealAfterLoading';
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router';
 import { ArrowRight } from 'lucide-react';
@@ -6,6 +5,7 @@ import { Layout } from '../../components/layout/Layout';
 import { getBlogPosts } from '../../firebase/blog';
 import type { BlogPost } from '../../types/blog';
 import { Skeleton } from '../../components/ui/Skeleton';
+import { SkeletonSwap } from '../../components/ui/SkeletonSwap';
 import { useAuth } from '../../hooks/useAuth';
 
 /** The colour field of a post's cover, by category: the same fields as the home page's band strip. */
@@ -45,7 +45,6 @@ export function BlogIndexPage() {
 /** The blog list for the posts it is given (the page above fetches them; a design preview can pass its own). */
 function BlogIndexView({ posts, loading }: { posts: BlogPost[]; loading: boolean }) {
   const { user } = useAuth();
-  const sweep = useRevealAfterLoading(loading);
   const [activeCategory, setActiveCategory] = useState<string>('All');
 
   const filtered = activeCategory === 'All'
@@ -80,10 +79,12 @@ function BlogIndexView({ posts, loading }: { posts: BlogPost[]; loading: boolean
         </div>
       </header>
 
-      <div className={`mx-auto max-w-[1280px] px-4 pb-20 pt-12 sm:px-6 sm:pb-24 sm:pt-14 ${sweep}`}>
-        {loading ? (
+      <div className="mx-auto max-w-[1280px] px-4 pb-20 pt-12 sm:px-6 sm:pb-24 sm:pt-14">
+        <SkeletonSwap
+          loading={loading}
+          skeleton={
           <div role="status" aria-label="Loading posts">
-            <div className="grid gap-6 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:gap-12">
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:gap-12">
               <Skeleton className="h-[260px] rounded-[22px] sm:h-[340px] lg:h-[400px]" />
               <div className="flex flex-col justify-center gap-3">
                 <Skeleton className="h-4 w-48" />
@@ -93,7 +94,7 @@ function BlogIndexView({ posts, loading }: { posts: BlogPost[]; loading: boolean
                 <Skeleton className="h-4 w-3/4" />
               </div>
             </div>
-            <div className="mt-14 grid gap-x-7 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="mt-14 grid grid-cols-1 gap-x-7 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
               {[1, 2, 3].map((i) => (
                 <div key={i}>
                   <Skeleton className="h-[260px] rounded-[18px]" />
@@ -104,8 +105,10 @@ function BlogIndexView({ posts, loading }: { posts: BlogPost[]; loading: boolean
               ))}
             </div>
           </div>
-        ) : filtered.length === 0 ? (
-          <div className="grid items-center gap-6 rounded-3xl bg-brand-700 px-6 py-12 text-white sm:px-12 sm:py-14 md:grid-cols-[minmax(0,1fr)_auto] dark:bg-brand-900">
+          }
+        >
+        {filtered.length === 0 ? (
+          <div className="grid grid-cols-1 items-center gap-6 rounded-3xl bg-brand-700 px-6 py-12 text-white sm:px-12 sm:py-14 md:grid-cols-[minmax(0,1fr)_auto] dark:bg-brand-900">
             <div>
               <h2 className="font-display text-[clamp(1.75rem,3.4vw,2.25rem)] font-extrabold tracking-[-0.03em]">
                 {activeCategory === 'All' ? 'Posts are coming soon' : 'No posts in this category yet'}
@@ -131,7 +134,7 @@ function BlogIndexView({ posts, loading }: { posts: BlogPost[]; loading: boolean
               return (
                 <Link
                   to={`/blog/${post.slug}`}
-                  className="group grid items-center gap-6 rounded-[22px] no-underline focus-ring focus-visible:ring-offset-2 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:gap-12"
+                  className="group grid grid-cols-1 items-center gap-6 rounded-[22px] no-underline focus-ring focus-visible:ring-offset-2 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:gap-12"
                 >
                   {post.featuredImage ? (
                     <img
@@ -171,7 +174,7 @@ function BlogIndexView({ posts, loading }: { posts: BlogPost[]; loading: boolean
             })()}
 
             {filtered.length > 1 && (
-              <ul className="m-0 mt-14 grid list-none gap-x-7 gap-y-12 p-0 sm:grid-cols-2 lg:grid-cols-3">
+              <ul className="m-0 mt-14 grid grid-cols-1 list-none gap-x-7 gap-y-12 p-0 sm:grid-cols-2 lg:grid-cols-3">
             {filtered.slice(1).map((post, index) => {
               const minutes = readTime(post.content);
               return (
@@ -214,7 +217,7 @@ function BlogIndexView({ posts, loading }: { posts: BlogPost[]; loading: boolean
             )}
 
             {/* Keep going: from reading to writing */}
-            <div className="mt-16 grid items-center gap-6 rounded-3xl bg-brand-700 px-6 py-10 text-white sm:px-12 sm:py-12 md:grid-cols-[minmax(0,1fr)_auto] dark:bg-brand-900">
+            <div className="mt-16 grid grid-cols-1 items-center gap-6 rounded-3xl bg-brand-700 px-6 py-10 text-white sm:px-12 sm:py-12 md:grid-cols-[minmax(0,1fr)_auto] dark:bg-brand-900">
               <div>
                 <h2 className="font-display text-[clamp(1.5rem,3vw,2.125rem)] font-extrabold leading-[1.1] tracking-[-0.03em]">Put it into your own essay</h2>
                 <p className="mt-2 max-w-[46ch] text-base leading-relaxed text-white/85">
@@ -231,6 +234,7 @@ function BlogIndexView({ posts, loading }: { posts: BlogPost[]; loading: boolean
             </div>
           </>
         )}
+        </SkeletonSwap>
       </div>
     </Layout>
   );

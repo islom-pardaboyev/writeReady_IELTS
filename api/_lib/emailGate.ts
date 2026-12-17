@@ -28,3 +28,17 @@ export function mustConfirmEmail(
 ): boolean {
   return provider === 'password' && emailVerified !== true;
 }
+
+/**
+ * The ways into WriteReady: a password (with its email confirmed, above),
+ * Google, and the server's own custom tokens (email codes, Telegram, staff).
+ * Anything else Firebase can do, such as anonymous or phone sign-in, is
+ * refused, so turning one on in the Firebase console by mistake does not open
+ * a free account (and a free report) to anyone who asks for one.
+ * firestore.rules (signedIn) keeps the same list.
+ */
+export const SIGN_IN_PROVIDERS = ['password', 'google.com', 'custom'] as const;
+
+export function signInMethodAllowed(provider: string | null | undefined): boolean {
+  return (SIGN_IN_PROVIDERS as readonly string[]).includes(provider ?? '');
+}

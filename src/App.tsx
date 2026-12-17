@@ -1,6 +1,7 @@
 import { lazy, Suspense, useState } from 'react';
-import { BrowserRouter, Routes, Route } from 'react-router';
+import { BrowserRouter, Navigate, Routes, Route } from 'react-router';
 import { AuthProvider } from './contexts/AuthContext';
+import { AvatarPickerProvider } from './components/avatar/AvatarPickerProvider';
 import { MaintenanceGate } from './components/layout/MaintenanceGate';
 import { ErrorBoundary } from './components/layout/ErrorBoundary';
 import { RouteTitle } from './components/layout/RouteTitle';
@@ -19,6 +20,7 @@ import { TelegramChrome } from './components/layout/TelegramChrome';
 import { inTelegram } from './lib/telegramWebApp';
 import { HomeRoute } from './components/layout/HomeRoute';
 import { WritingGate } from './components/writing/WritingGate';
+import { AssistantEntryGuard } from './components/writing/AssistantEntryGuard';
 import { GoalRedirect } from './components/layout/GoalRedirect';
 import { loadedQuestionPages, loadQuestionPages } from './pages/questions/loadQuestionPages';
 import { LogoLoader } from '@/components/ui/LogoLoader';
@@ -49,6 +51,8 @@ const Relax = lazy(() => import('./pages/writing/Relax'));
 const Quick = lazy(() => import('./pages/writing/Quick'));
 const Admin = lazy(() => import('./pages/writing/AdminPage'));
 const CenterAdminPage = lazy(() => import('./pages/CenterAdminPage'));
+const TeacherPortalPage = lazy(() => import('./pages/TeacherPortalPage'));
+const HumanReviewPage = lazy(() => import('./pages/HumanReviewPage').then(m => ({ default: m.HumanReviewPage })));
 const BlogIndexPage = lazy(() => import('./pages/blog/BlogIndexPage').then(m => ({ default: m.BlogIndexPage })));
 const BlogPostPage = lazy(() => import('./pages/blog/BlogPostPage').then(m => ({ default: m.BlogPostPage })));
 const PrivacyPolicyPage = lazy(() => import('./pages/legal/PrivacyPolicyPage').then(m => ({ default: m.PrivacyPolicyPage })));
@@ -63,6 +67,10 @@ const SupportPage = lazy(() => import('./pages/SupportPage').then(m => ({ defaul
 const BandCalculatorPage = lazy(() => import('./pages/BandCalculatorPage').then(m => ({ default: m.BandCalculatorPage })));
 const SupportProjectPage = lazy(() => import('./pages/SupportProjectPage').then(m => ({ default: m.SupportProjectPage })));
 const TelegramAppPage = lazy(() => loadTelegramApp().then(m => ({ default: m.TelegramAppPage })));
+const GuideRoute = lazy(() => import('./pages/GuidePage').then(m => ({ default: m.GuideRoute })));
+const VocabularyPage = lazy(() => import('./pages/vocabulary/VocabularyPage').then(m => ({ default: m.VocabularyPage })));
+const VocabularyReviewPage = lazy(() => import('./pages/vocabulary/ReviewPage').then(m => ({ default: m.ReviewPage })));
+const VocabularyTopicPage = lazy(() => import('./pages/vocabulary/TopicPage').then(m => ({ default: m.TopicPage })));
 const LevelTestPage = lazy(() => import('./pages/LevelTestPage').then(m => ({ default: m.LevelTestPage })));
 
 const LazyQuestionPages = {
@@ -96,12 +104,15 @@ export default function App() {
   return (
     <AuthProvider>
       <BrowserRouter>
+        {/* A writing mode never opens while Grammarly or a similar tool is on: the press shows a card instead. */}
+        <AssistantEntryGuard />
         {/* Admin -> Settings -> Season decoration. Skips the writing modes itself. */}
         <SeasonEffect />
         {/* Inside the router so a crashed page can still offer a way back,
             and so the report carries the route the user was actually on. */}
         <ErrorBoundary>
         <MaintenanceGate>
+        <AvatarPickerProvider>
           <RouteTitle />
           <RouteFocus />
           <RouteScroll />
@@ -130,8 +141,19 @@ export default function App() {
             <Route path="/tg/:code" element={withSuspense(<TelegramLinkPage />)} />
             <Route path="/join/:token" element={withSuspense(<JoinPage />)} />
             <Route path="/setup/:token" element={withSuspense(<StaffSetupPage />)} />
+            {/* Vocabulary: review (and, later, notebook) come before :topicId, and parse.ts refuses them as slugs. */}
+            <Route path="/vocabulary" element={withSuspense(<VocabularyPage />)} />
+            <Route path="/vocabulary/review" element={withSuspense(<VocabularyReviewPage />)} />
+            <Route path="/vocabulary/notebook" element={<Navigate to="/vocabulary" replace />} />
+            <Route path="/vocabulary/:topicId" element={withSuspense(<VocabularyTopicPage />)} />
+            <Route path="/vocabulary/:topicId/:tab" element={withSuspense(<VocabularyTopicPage />)} />
             <Route path="/level-test" element={withSuspense(<LevelTestPage />)} />
             <Route path="/band-calculator" element={withSuspense(<BandCalculatorPage />)} />
+            {/* The guide pages (src/lib/guidePages.ts). vercel.json, pageSeo and the sitemap list the same addresses. */}
+            <Route path="/ielts-writing-task-1-checker" element={withSuspense(<GuideRoute />)} />
+            <Route path="/ielts-writing-task-2-checker" element={withSuspense(<GuideRoute />)} />
+            <Route path="/ielts-writing-uzbekistan" element={withSuspense(<GuideRoute />)} />
+            <Route path="/how-scoring-works" element={withSuspense(<GuideRoute />)} />
             <Route path="/pricing" element={withSuspense(<PricingPage />)} />
             <Route path="/account" element={withSuspense(<AccountPage />)} />
             <Route path="/admin" element={withSuspense(<Admin />)} />
@@ -139,6 +161,8 @@ export default function App() {
             {/* Admin -> Vocabulary -> one topic's editor. vercel.json sends this address to the app too. */}
             <Route path="/admin/vocabulary/:topicId" element={withSuspense(<Admin />)} />
             <Route path="/center-admin" element={withSuspense(<CenterAdminPage />)} />
+            <Route path="/teacher-portal" element={withSuspense(<TeacherPortalPage />)} />
+            <Route path="/human-review/:id" element={withSuspense(<HumanReviewPage />)} />
             <Route path="/writing/mock" element={withSuspense(<WritingGate mode="mock"><Mock /></WritingGate>)} />
             <Route path="/writing/practice" element={withSuspense(<WritingGate mode="practice"><Practice /></WritingGate>)} />
             <Route path="/writing/relax" element={withSuspense(<WritingGate mode="relax"><Relax /></WritingGate>)} />
@@ -161,6 +185,7 @@ export default function App() {
             <Route path="/questions/:taskType/:slug" element={<QuestionRoute key="question" name="QuestionPage" />} />
             <Route path="*" element={withSuspense(<NotFoundPage />)} />
           </Routes>
+        </AvatarPickerProvider>
         </MaintenanceGate>
         </ErrorBoundary>
       </BrowserRouter>

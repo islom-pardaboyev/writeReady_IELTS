@@ -1,4 +1,5 @@
 import { cleanArticle, ArticleError, articleWords, type Article } from '../vocab/article.js';
+import { CEFR, CEFR_RUBRIC } from '../vocab/model.js';
 import { GenerateError, model, obj, readJson, str, type AskModel, type AiRequest, type Usage } from './generate.js';
 
 /**
@@ -45,19 +46,25 @@ title: a short article title, not just the topic name.
 sections: the four sections, each with heading and text (the text carries the marks).
 grammar: one entry per {g} mark, in the same order, so entry 1 explains {g1}.
 - name: 2 to 5 words, e.g. "Second conditional".
-- formula: the pattern, e.g. "if + past simple, would + verb".
-- explanation: what it does and when to use it, at most 30 words, for a B2 learner.
+- gist: what it does, in one plain line of at most 10 words, e.g. "Talk about an unreal or unlikely situation".
+- formula: the pattern. Words that never change are written as they are; every part the writer chooses is in [square brackets], e.g. "If + [subject] + [past simple], [subject] + would + [verb]". Use simple labels (subject, verb, noun, past participle), at most 8 pieces.
+- explanation: when to use it, in one or two short sentences of at most 25 words, with words a B1 learner knows. No grammar jargon beyond the name.
 - example: a different sentence using the same structure on a different subject, not from the article.
+- wrong: a mistake learners really make with this structure, one short sentence.
+- right: the same sentence corrected, changing only the mistake.
+- tip: where it helps in an IELTS essay, one sentence of at most 18 words.
 collocations: one entry per {c} mark, in the order they appear.
 - phrase: the collocation in its base form.
+- uz: the natural Uzbek for the whole phrase, not each word translated one by one ("raise concerns" is "xavotir uyg'otmoq", not "ko'tarmoq xavotirlar"). Latin script only, never Cyrillic, no Russian or English words unless Uzbek really uses that word. One to three short renderings separated by commas, the most common first; no explanation.
+- ${CEFR_RUBRIC}
 - meaning: at most 12 words, without using the phrase.
 - example: a new sentence that uses the phrase, not from the article.`;
 
 const SCHEMA = obj({
   title: str,
   sections: { type: 'array', items: obj({ heading: str, text: str }) },
-  grammar: { type: 'array', items: obj({ name: str, formula: str, explanation: str, example: str }) },
-  collocations: { type: 'array', items: obj({ phrase: str, meaning: str, example: str }) },
+  grammar: { type: 'array', items: obj({ name: str, gist: str, formula: str, explanation: str, example: str, wrong: str, right: str, tip: str }) },
+  collocations: { type: 'array', items: obj({ phrase: str, uz: str, cefr: { type: 'string', enum: CEFR }, meaning: str, example: str }) },
 });
 
 export function buildArticleRequest(topicName: string, words: ArticleWordInfo[]): AiRequest {

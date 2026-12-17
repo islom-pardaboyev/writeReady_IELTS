@@ -6,6 +6,7 @@ import { useUsage } from '../hooks/useUsage';
 import { daysToExam, targetBandValue } from '../lib/studyGoal';
 import { AppShell } from '../components/layout/AppShell';
 import { Skeleton } from '../components/ui/Skeleton';
+import { SkeletonSwap } from '../components/ui/SkeletonSwap';
 import { countFeedbackReports, getActivityDays, getProgressReports, type FeedbackReport } from '../firebase/firestore';
 import { readProgressCache, saveProgressCache } from '../lib/progressCache';
 import { EstimatedBandCard } from '../components/dashboard/EstimatedBandCard';
@@ -14,6 +15,7 @@ import { ModeCards } from '../components/dashboard/ModeCards';
 import { ReportsTable } from '../components/dashboard/ReportsTable';
 import { ActivityCard, CenterCard } from '../components/dashboard/SideCards';
 import { BandTrendChart } from '../components/dashboard/BandTrendChart';
+import { HumanReviewsCard } from '../components/dashboard/HumanReviewsCard';
 import { DS_CARD, oneDecimal } from '../components/dashboard/ds';
 import { toggleAssistant } from '../lib/shortcuts';
 import { dashboardStats, hasProgress, isTask1, nextHalfBand, RECENT } from '../lib/dashboardStats';
@@ -24,6 +26,9 @@ import { freeReportBackOn, hasFreeReport } from '../lib/freeAllowance';
 import { PLAN_INFO, isPaidPlan as isPaidPlanFn, pdfHistoryLimit } from '../lib/plans';
 import { downloadArchivedReport, listDownloadableReports } from '../lib/reportDownload';
 import { useSingleRun } from '../hooks/useSingleRun';
+import { ExamTour } from '../components/writing/exam/ExamTour';
+import { shouldShowTour } from '../lib/examTour';
+import { UnfinishedWorkModal } from '../components/dashboard/UnfinishedWorkModal';
 
 const todayLabel = new Intl.DateTimeFormat(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
 
@@ -38,6 +43,8 @@ export function DashboardPage() {
   const { user, profile, loading, refreshProfile } = useAuth();
   const { usage } = useUsage(user?.uid ?? null);
   const navigate = useNavigate();
+  // First visit: a short guide over the dashboard (src/components/writing/exam/ExamTour.tsx).
+  const [tourOpen, setTourOpen] = useState(() => shouldShowTour('dashboard'));
   // The newest 30 reports, oldest first. One download feeds the figures at the
   // top, the progress charts and the recent analyses.
   const [progress, setProgress] = useState<FeedbackReport[]>([]);
@@ -170,15 +177,17 @@ export function DashboardPage() {
             <div className="min-w-0">
               <div className="text-[13px] font-medium text-ds-subtle">{todayLabel.format(new Date())}</div>
               <h1 id="dashboard-title" className="m-0 mt-[4px] break-words font-display text-[32px] font-extrabold leading-[1.1] tracking-[-0.03em] text-ds-ink">
-                {pending ? (
-                  <><span className="sr-only">Dashboard</span><Skeleton className="h-9 w-64 max-w-full" /></>
-                ) : user && profile ? (
-                  <>{greeting()}, <span className="font-accent text-[36px] tracking-normal text-ds-primary-text">{firstName}</span></>
-                ) : 'Dashboard'}
+                <SkeletonSwap
+                  as="span"
+                  loading={pending}
+                  skeleton={<><span className="sr-only">Dashboard</span><Skeleton className="h-9 w-64 max-w-full" /></>}
+                >
+                  {user && profile ? (
+                    <>{greeting()}, <span className="font-accent text-[36px] tracking-normal text-ds-primary-text">{firstName}</span></>
+                  ) : 'Dashboard'}
+                </SkeletonSwap>
               </h1>
-              {pending || statsLoading ? (
-                <Skeleton className="mt-3 h-4 w-80 max-w-full" />
-              ) : (
+              <SkeletonSwap loading={pending || statsLoading} skeleton={<Skeleton className="mt-3 h-4 w-80 max-w-full" />}>
                 <p className="m-0 mt-[6px] text-[15px] text-ds-muted">
                   {band === null ? (
                     goalBand ? `Write your first essay to see how far you are from band ${goalBand}. ` : 'Write your first essay to get a band estimate. '
@@ -193,12 +202,14 @@ export function DashboardPage() {
                     examIn === 0 ? 'Your exam is today. Good luck!' : <>Your exam is in <b className="font-bold text-ds-ink">{examIn}</b> {examIn === 1 ? 'day' : 'days'}.</>
                   ) : band !== null && (stats?.wroteToday ? 'You have written today.' : 'One essay today keeps your week on track.')}
                 </p>
-              )}
+              </SkeletonSwap>
             </div>
             <div className="flex items-center gap-[8px]">
-              <NotificationBell side="bottom" align="end" />
+              {/* On a phone the sidebar is closed, so the bell is here too. */}
+              <div className="md:hidden"><NotificationBell side="bottom" align="end" /></div>
               <button
                 type="button"
+                data-tour="ask-ai"
                 onClick={() => toggleAssistant()}
                 className="flex h-[40px] cursor-pointer items-center gap-[6px] rounded-[10px] border border-ds-border bg-ds-surface px-[14px] font-[inherit] text-[14px] font-semibold text-ds-ink-2 transition-colors hover:border-ds-border-hover focus-ring-ds"
               >
@@ -206,6 +217,7 @@ export function DashboardPage() {
               </button>
               <Link
                 to="/writing/practice"
+                data-tour="new-essay"
                 className="flex h-[40px] items-center gap-[6px] rounded-[10px] bg-ds-primary px-[16px] text-[14px] font-bold text-white no-underline transition-colors hover:bg-ds-primary-hover hover:text-white hover:no-underline focus-ring-ds focus-visible:ring-offset-2 focus-visible:ring-offset-ds-bg"
               >
                 <Plus className="size-[18px]" aria-hidden="true" />New essay
@@ -216,7 +228,13 @@ export function DashboardPage() {
           {/* Row A: the band and the next step */}
           <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,380px),1fr))] gap-[20px]">
             <EstimatedBandCard stats={stats} loading={statsLoading} target={target} anyTask1={anyTask1} />
-            <NextStepCard stats={stats} loading={statsLoading} anyTask1={anyTask1} />
+            <SkeletonSwap
+              stretch
+              loading={statsLoading}
+              skeleton={<section aria-hidden="true" className="min-h-[320px] animate-pulse rounded-[16px] bg-ds-hero/80 motion-reduce:animate-none" />}
+            >
+              <NextStepCard stats={stats} anyTask1={anyTask1} />
+            </SkeletonSwap>
           </div>
 
           {/* Row B: the four modes */}
@@ -224,9 +242,12 @@ export function DashboardPage() {
 
           {/* Row C: the reports, and the side column */}
           <div className="flex flex-wrap items-start gap-[20px]">
-            {pending ? (
-              <div aria-hidden="true" className={`h-[420px] min-w-0 flex-[2_1_560px] animate-pulse motion-reduce:animate-none ${DS_CARD}`} />
-            ) : isPro || downloadable.size > 0 ? (
+            <SkeletonSwap
+              className="min-w-0 flex-[2_1_560px]"
+              loading={pending}
+              skeleton={<div aria-hidden="true" className={`h-[420px] animate-pulse motion-reduce:animate-none ${DS_CARD}`} />}
+            >
+            {isPro || downloadable.size > 0 ? (
               <ReportsTable
                 reports={reports}
                 total={reportCount ?? progress.length}
@@ -238,7 +259,7 @@ export function DashboardPage() {
                 onDownload={downloadReport}
               />
             ) : (
-              <section aria-labelledby="upsell-title" className={`gs-db-stat flex min-w-0 flex-[2_1_560px] flex-col gap-[14px] p-[24px] ${DS_CARD}`}>
+              <section data-tour="reports" aria-labelledby="upsell-title" className={`gs-db-stat flex min-w-0 flex-[2_1_560px] flex-col gap-[14px] p-[24px] ${DS_CARD}`}>
                 {onFreePlan && (
                   <span className={`self-start rounded-full px-[9px] py-[4px] text-[12px] font-bold ${freeReportAvailable ? 'bg-ds-success-bg text-ds-success-text' : 'bg-ds-chip text-ds-muted'}`}>
                     {freeReportAvailable ? 'Your free full report is ready' : `Free report used · next on ${freeReportBackOn(profile?.freeUsage)}`}
@@ -256,6 +277,7 @@ export function DashboardPage() {
                 </Link>
               </section>
             )}
+            </SkeletonSwap>
 
             <div className="flex min-w-0 flex-[1_1_300px] flex-col gap-[20px]">
               {isStudent && (
@@ -273,6 +295,8 @@ export function DashboardPage() {
             </div>
           </div>
 
+          {user && <HumanReviewsCard uid={user.uid} />}
+
           {/* Row D: the band trend */}
           {reportsLoading ? (
             <div aria-hidden="true" className={`h-[290px] animate-pulse motion-reduce:animate-none ${DS_CARD}`} />
@@ -281,6 +305,8 @@ export function DashboardPage() {
           ) : null}
         </div>
       </div>
+      {user && <UnfinishedWorkModal uid={user.uid} blocked={tourOpen} />}
+      {tourOpen && !pending && !statsLoading && <ExamTour mode="dashboard" onDone={() => setTourOpen(false)} />}
     </AppShell>
   );
 }

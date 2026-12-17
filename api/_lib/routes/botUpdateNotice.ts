@@ -2,6 +2,7 @@ import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { initFirebase } from '../shared.js';
 import { db } from '../db.js';
 import { botApi } from '../telegramApi.js';
+import { cronAllowed } from '../cronAuth.js';
 
 /**
  * POST /api/bot-update-notice?sha=<commit>: after a production deploy, each
@@ -9,13 +10,16 @@ import { botApi } from '../telegramApi.js';
  * updated, with the commits that went live. Students hear nothing.
  *
  * Called by .github/workflows/bot-update-notice.yml once Vercel reports the
- * production deployment succeeded. It needs no secret: it only ever speaks
- * about the commit this deployment is running (VERCEL_GIT_COMMIT_SHA), and
- * once per commit (bot_deploys/last, in a transaction), so calling it again
- * sends nothing.
+ * production deployment succeeded, with `Authorization: Bearer <CRON_SECRET>`
+ * (the same secret as the other internal jobs; the repository needs a
+ * CRON_SECRET Actions secret). Without it the call is refused before anything
+ * is read or sent. It only ever speaks about the commit this deployment is
+ * running (VERCEL_GIT_COMMIT_SHA), and once per commit (bot_deploys/last, in
+ * a transaction), so calling it again sends nothing.
  *
  * What changed comes from GitHub's compare API (the repository is public),
- * from the commit the last notice was about to this one.
+ * from the commit the last notice was about to this one. A private repository
+ * needs GITHUB_TOKEN in Vercel (see github() below).
  */
 
 const REPO = 'islom-pardaboyev/writeReady_IELTS';
@@ -60,8 +64,16 @@ interface Compare {
 }
 
 async function github<T>(path: string): Promise<T> {
+  // GITHUB_TOKEN (a fine-grained token with read access to Contents on this one
+  // repository) lets this work once the repository is private. Without it, only
+  // a public repository can be read.
+  const token = process.env.GITHUB_TOKEN;
   const res = await fetch(`https://api.github.com/repos/${REPO}/${path}`, {
-    headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'writeready-deploy-notice' },
+    headers: {
+      Accept: 'application/vnd.github+json',
+      'User-Agent': 'writeready-deploy-notice',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
   });
   if (!res.ok) throw new Error(`GitHub ${path}: ${res.status}`);
   return (await res.json()) as T;
@@ -69,12 +81,13 @@ async function github<T>(path: string): Promise<T> {
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'POST only' });
+  if (!cronAllowed(req)) return res.status(401).json({ error: 'Unauthorized' });
 
   const live = process.env.VERCEL_GIT_COMMIT_SHA ?? '';
   const asked = typeof req.query.sha === 'string' ? req.query.sha : '';
   if (process.env.VERCEL_ENV !== 'production' || !live) return res.status(200).json({ skipped: 'not production' });
   // The workflow may arrive before the domain points at the new deployment; it asks again.
-  if (asked && asked !== live) return res.status(409).json({ error: 'This deployment is not that commit yet.', live });
+  if (asked && asked !== live) return res.status(409).json({ error: 'This deployment is not that commit yet.' });
 
   initFirebase();
   const fs = db();

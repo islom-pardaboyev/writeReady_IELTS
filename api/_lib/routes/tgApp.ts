@@ -8,22 +8,25 @@ import {
 } from '../studentBot.js';
 import { questionView, liveStreak, weekOf, planFor, pickOf, type QuestionView } from '../dailyPractice.js';
 import { tgUpload, TelegramError } from '../telegramApi.js';
-import { missingChannels, channelUrl } from '../channelGate.js';
+import { missingForApp, channelUrl } from '../channelGate.js';
 import {
   goalOf, goalView, parseGoal, saveGoalFor, ownMistakes, ownMistakeCount, answerOwnMistake, storyCardFor, storyCardUrl,
 } from '../miniAppExtras.js';
 import { vocabHome, vocabTopic, vocabBundle, setLearned, markExamOpened } from '../vocab/store.js';
+import { whoIs } from '../vocab/progress.js';
 
 /**
  * POST /api/tg-app: the Telegram Mini App (src/pages/TelegramAppPage.tsx)
  * and "Log in with Telegram" on the sign-in page.
  *
+ *   Every action after 'open' is refused (403, with `joinFirst`) until the student is in the channel (../channelGate.ts).
  *   { action: 'open', initData, bundle? }         the home screen (and the channels still to join); a connected student also gets a customToken.
  *                                                 With bundle: true (the first open of a visit) the Vocabulary list and the "Continue" topic come along as `vocab`
  *   { action: 'answer', initData, id, option }    answers today's question (or the "one more" one)
  *   { action: 'more', initData }                  one more question, to review
  *   { action: 'mistakes', initData }              the questions still to get right, each with the wrong option picked (`chosen`, null when not kept)
  *   { action: 'retry', initData, id, option }     "Try again" on a mistake: right takes it off the list, wrong keeps it; not counted as a day's answer
+ *   { action: 'start', initData }                 a customToken for a student who taps a writing mode: a Telegram account with no site account gets a new one (sign-up with Telegram)
  *   { action: 'connect', initData }               a one-hour "connect my account" link on the site
  *   { action: 'check', initData }                 the bot asks for an essay in the chat
  *   { action: 'pdf', initData, fileName, data }   the bot sends a PDF, or a score card's PNG, (base64) the page made to the student's chat
@@ -47,6 +50,8 @@ const FILE_KINDS = [
   { ext: 'pdf', type: 'application/pdf', magic: Buffer.from('%PDF-', 'latin1') },
   { ext: 'png', type: 'image/png', magic: Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]) },
 ];
+
+const joinList = (channels: string[]) => channels.map((c) => ({ name: c, url: channelUrl(c) }));
 
 const WEEKDAYS =['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
@@ -177,14 +182,31 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
     if (action === 'open') {
       // The Vocabulary part is optional: if it cannot be read, the home screen still opens and Vocabulary asks for itself.
-      const vocab = body.bundle === true ? vocabBundle(user).catch((e) => { console.error('tg-app: vocab bundle failed:', e); return null; }) : null;
+      const vocab = body.bundle === true ? vocabBundle(whoIs(user)).catch((e) => { console.error('tg-app: vocab bundle failed:', e); return null; }) : null;
       // The goal and the count of the student's own report sentences come with
       // "open" only (the app keeps them), so an answer costs no extra reads.
       const goal = goalOf(user).then((g) => goalView(g)).catch((e) => { console.error('tg-app: goal read failed:', e); return null; });
       const own = user.uid ? ownMistakeCount(user.uid).catch(() => 0) : 0;
-      const [s, customToken, missing, bundle, goalNow, ownCount] = await Promise.all([state(user), tokenFor(user), missingChannels(user.telegramId), vocab, goal, own]);
-      const joinFirst = missing.map((c) => ({ name: c, url: channelUrl(c) }));
+      const [s, customToken, missing, bundle, goalNow, ownCount] = await Promise.all([state(user), tokenFor(user), missingForApp(user.telegramId, true), vocab, goal, own]);
+      const joinFirst = joinList(missing);
       return res.status(200).json({ ...s, customToken, joinFirst, goal: goalNow, ownMistakes: ownCount, ...(bundle && !joinFirst.length ? { vocab: bundle } : {}) });
+    }
+
+    // The channel is the rule for every action, not only for the screen "open"
+    // shows: someone who leaves it with the app still open is stopped too.
+    const notJoined = await missingForApp(user.telegramId);
+    if (notJoined.length) {
+      return res.status(403).json({ error: 'Join our channel to keep using WriteReady.', joinFirst: joinList(notJoined) });
+    }
+
+    if (action === 'start') {
+      // Already connected: that account's token. Otherwise make a Telegram account, so a first tap on "Mock exam" just works.
+      const existing = await tokenFor(user);
+      if (existing) return res.status(200).json({ customToken: existing });
+      if (user.uid) throw new AppError(403, 'This Telegram account cannot sign in right now. Please use another way, or write to support.');
+      const uid = await signUpWithTelegram(who);
+      if (!uid) throw new AppError(403, 'This Telegram account cannot sign in right now. Please use another way, or write to support.');
+      return res.status(200).json({ customToken: await getAuth().createCustomToken(uid), created: true });
     }
 
     if (action === 'goal') {
@@ -271,23 +293,23 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
 
     if (action === 'vocab') {
-      return res.status(200).json(await vocabHome(user));
+      return res.status(200).json(await vocabHome(whoIs(user)));
     }
 
     if (action === 'vocab-topic') {
-      const topic = await vocabTopic(user, String(body.topic ?? ''));
+      const topic = await vocabTopic(whoIs(user), String(body.topic ?? ''));
       if (!topic) throw new AppError(404, 'This topic is no longer here. Go back and pick another.');
       return res.status(200).json({ topic });
     }
 
     if (action === 'vocab-learn') {
-      const learned = await setLearned(user, String(body.topic ?? ''), String(body.word ?? ''), body.learned === true);
+      const learned = await setLearned(whoIs(user), String(body.topic ?? ''), String(body.word ?? ''), body.learned === true);
       if (!learned) throw new AppError(404, 'This word is no longer in the topic. Please reload.');
       return res.status(200).json({ learned });
     }
 
     if (action === 'vocab-exam') {
-      await markExamOpened(user, String(body.topic ?? ''), String(body.exam ?? ''));
+      await markExamOpened(whoIs(user), String(body.topic ?? ''), String(body.exam ?? ''));
       return res.status(200).json({ ok: true });
     }
 

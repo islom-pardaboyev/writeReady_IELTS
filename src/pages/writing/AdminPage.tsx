@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useNavigate, useParams } from "react-router";
-import { collection, getCountFromServer, getDocs, limit, orderBy, query } from "firebase/firestore";
+import { collection, getCountFromServer, getDocs, limit, orderBy, query, where } from "firebase/firestore";
 import { onAuthStateChanged, signOut as fbSignOut } from "firebase/auth";
 import {
   Activity,
@@ -8,6 +8,7 @@ import {
   BookOpen,
   Building2,
   FileText,
+  GraduationCap,
   History,
   Image,
   LayoutDashboard,
@@ -36,10 +37,12 @@ import { UsersSection } from "./admin/UsersSection";
 import { LeaderboardSection } from "./admin/LeaderboardSection";
 import { PromoSection } from "./admin/PromoSection";
 import { readDiscount } from "@shared/promoRules";
+import { readGoal } from "@shared/studyGoal";
 import { AnnouncementsSection } from "./admin/AnnouncementsSection";
 import { ResultsSection } from "./admin/ResultsSection";
 import { TelegramBotSection } from "./admin/TelegramBotSection";
 import { CentersSection } from "./admin/CentersSection";
+import { TeachersSection } from "./admin/TeachersSection";
 import { BlogSection } from "./admin/BlogSection";
 import { SettingsSection } from "./admin/SettingsSection";
 import { UsageSection } from "./admin/UsageSection";
@@ -51,7 +54,7 @@ import { ActivityLogSection } from "./admin/ActivityLogSection";
 import { PilotSection } from "./admin/PilotSection";
 import { pilotOverview } from "./admin/pilotOverview";
 import { usePilotReports } from "./admin/usePilotReports";
-import type { AdminSection, Intent, RegisterRefresh, UserRow } from "./admin/types";
+import type { AdminSection, Intent, PendingReview, RegisterRefresh, UserRow } from "./admin/types";
 import { pilotOf } from "./admin/pilot";
 import { readVisits } from "@shared/visits";
 
@@ -89,7 +92,7 @@ export default function Admin() {
 /** Every section's address: /admin for the overview, /admin/<id> for the rest. */
 const SECTIONS: AdminSection[] = [
   "home", "task1", "task2", "blog", "announcements", "results", "telegram", "samples", "vocabulary", "users", "pilot", "promo",
-  "leaderboard", "centers", "usage", "revenue", "supporters", "log", "settings",
+  "leaderboard", "centers", "teachers", "usage", "revenue", "supporters", "log", "settings",
 ];
 const isSection = (v: string | undefined): v is AdminSection => !!v && (SECTIONS as string[]).includes(v);
 const pathOf = (s: AdminSection) => (s === "home" ? "/admin" : `/admin/${s}`);
@@ -131,7 +134,8 @@ function AdminPanel() {
   // a list that failed to load must not hide totals that did.
   const [listFailed, setListFailed] = useState(false);
   const [promptCounts, setPromptCounts] = useState<{ task1: number; task2: number } | null>(null);
-  const [failed, setFailed] = useState({ users: false, prompts: false });
+  const [pending, setPending] = useState<PendingReview[]>([]);
+  const [failed, setFailed] = useState({ users: false, prompts: false, pending: false });
   const markFailed = (key: keyof typeof failed, value: boolean) => setFailed((f) => ({ ...f, [key]: value }));
 
   useEffect(() => {
@@ -213,6 +217,7 @@ function AdminPanel() {
               freeUsage: data.freeUsage ?? undefined,
               promoDiscount: readDiscount(data.promoDiscount) ?? undefined,
               pilot: pilotOf(data),
+              examDate: readGoal(data.goal)?.examDate ?? undefined,
             };
           }),
       );
@@ -262,10 +267,28 @@ function AdminPanel() {
     }
   }, []);
 
+  const loadPending = useCallback(async () => {
+    try {
+      const snap = await getDocs(query(collection(db, "humanReviews"), where("status", "==", "pending")));
+      setPending(snap.docs.map((d) => ({
+        id: d.id,
+        requestedAt: d.data().requestedAt?.toDate?.() ?? null,
+        teacherId: d.data().teacherId ?? "",
+        teacherName: d.data().teacherName ?? "",
+        studentName: d.data().studentName ?? "",
+      })));
+      markFailed("pending", false);
+    } catch (e) {
+      console.error(e);
+      markFailed("pending", true);
+    }
+  }, []);
+
   useEffect(() => {
     if (!isLoggedIn) return;
     loadPromptCounts();
-  }, [isLoggedIn, loadPromptCounts]);
+    loadPending();
+  }, [isLoggedIn, loadPromptCounts, loadPending]);
 
   // The pilot students' reports, read once here for the Overview box, the sidebar badge and the Pilot users page.
   const pilotIds = useMemo(() => users.filter((u) => u.pilot?.active === true).map((u) => u.id), [users]);
@@ -390,6 +413,7 @@ function AdminPanel() {
       label: "Partners",
       items: [
         { id: "centers", label: "Learning centers", icon: Building2 },
+        { id: "teachers", label: "Teachers", icon: GraduationCap, badge: pending.length || undefined, badgeTone: "warn" },
       ],
     },
     {
@@ -433,11 +457,12 @@ function AdminPanel() {
           usersLoading={usersPending}
           task1Count={task1Total}
           task2Count={task2Total}
+          pending={pending}
           failed={failed}
           pilotActive={pilotView.counts.active}
           pilotAttention={pilotReports.status === "ready" ? pilotView.counts.attention : pilotReports.status}
           go={go}
-          refresh={() => { loadUsers(); if (promptsLoaded) loadPrompts(); else loadPromptCounts(); }}
+          refresh={() => { loadUsers(); if (promptsLoaded) loadPrompts(); else loadPromptCounts(); loadPending(); }}
           registerRefresh={registerRefresh}
         />
       ))}
@@ -464,6 +489,7 @@ function AdminPanel() {
       {keep("samples", <SamplesSection />)}
       {keep("vocabulary", <VocabularySection />)}
       {keep("centers", <CentersSection {...propsFor("centers")} />)}
+      {keep("teachers", <TeachersSection {...propsFor("teachers")} pending={pending} onCountsChange={loadPending} />)}
       {keep("blog", <BlogSection {...propsFor("blog")} />)}
       {keep("usage", <UsageSection />)}
       {keep("revenue", <RevenueSection />)}

@@ -9,10 +9,12 @@ import { callCostUsd } from '../aiUsage.js';
  * question for the bank: which task, the question as the site stores it, and
  * for a Task 1 chart the numbers to redraw it from (./chart.ts).
  *
- * One call per post. A post with a picture goes to Claude Sonnet 5.5 (about 2–3
- * US cents), which reads chart numbers well; a text-only post goes to Claude
- * Haiku 5.5, about twenty times cheaper. The models can be changed with
- * QUESTION_READER_MODEL and QUESTION_TEXT_MODEL.
+ * A post with a picture is first only looked at by Claude Haiku 5.5 (peekPost):
+ * the question's words, no chart numbers. When the bank already has it, that is
+ * all. A new one is then read in full by Claude Sonnet 5.5 (about 2–3 US cents),
+ * which reads chart numbers well. A text-only post goes to Haiku once, about
+ * twenty times cheaper. The models can be changed with QUESTION_READER_MODEL
+ * and QUESTION_TEXT_MODEL.
  */
 
 const DEFAULT_MODEL = 'claude-sonnet-5-5';
@@ -149,9 +151,27 @@ export function buildReadRequest(post: PostInput) {
     max_tokens: 16000,
     system: SYSTEM,
     messages: [{ role: 'user' as const, content }],
-    output_config: { effort: 'medium' as const, format: { type: 'json_schema' as const, schema: READ_SCHEMA } },
+    output_config: { effort: 'medium' as 'low' | 'medium', format: { type: 'json_schema' as const, schema: READ_SCHEMA } },
     // If Sonnet 5.5 declines (it should not for a chart), Sonnet 5 answers instead.
     ...(post.image ? { betas: ['server-side-fallback-2026-06-01'], fallbacks: [{ model: 'claude-sonnet-5' }] } : {}),
+  };
+}
+
+/** The full instructions without the part about reading a chart's numbers. */
+const PEEK_SYSTEM = SYSTEM.slice(0, SYSTEM.indexOf('\ncanRedraw:')) + SYSTEM.slice(SYSTEM.indexOf('\nalsoTask2:'));
+
+const { canRedraw: _canRedraw, panels: _panels, note: _note, ...PEEK_FIELDS } = READ_SCHEMA.properties as Record<string, unknown>;
+const PEEK_SCHEMA = obj(PEEK_FIELDS);
+
+/** The cheap first look at a picture: which question it is, not what its chart says. */
+export function buildPeekRequest(post: PostInput) {
+  const { betas: _betas, fallbacks: _fallbacks, ...full } = buildReadRequest(post);
+  return {
+    ...full,
+    model: textModel(),
+    max_tokens: 4000,
+    system: PEEK_SYSTEM,
+    output_config: { effort: 'low' as const, format: { type: 'json_schema' as const, schema: PEEK_SCHEMA } },
   };
 }
 
@@ -183,8 +203,9 @@ export function claudeReader(apiKey: string): AskModel {
 
 export class ReadError extends Error {}
 
-export async function readPost(post: PostInput, ask: AskModel): Promise<ReadPost> {
-  const { text, stopReason, costUsd } = await ask(buildReadRequest(post));
+/** Sends one request and checks the reply. */
+async function answer(request: ReturnType<typeof buildReadRequest>, ask: AskModel): Promise<ReadPost> {
+  const { text, stopReason, costUsd } = await ask(request);
   if (stopReason === 'refusal') throw new ReadError('the AI declined to read this post');
   if (stopReason === 'max_tokens') throw new ReadError('the AI reply was cut off');
   const start = text.indexOf('{');
@@ -198,6 +219,11 @@ export async function readPost(post: PostInput, ask: AskModel): Promise<ReadPost
   }
   return { ...cleanRead(raw), costUsd: costUsd ?? null };
 }
+
+export const readPost = (post: PostInput, ask: AskModel) => answer(buildReadRequest(post), ask);
+
+/** Like readPost, but with no chart: canRedraw is false and panels are empty. */
+export const peekPost = (post: PostInput, ask: AskModel) => answer(buildPeekRequest(post) as ReturnType<typeof buildReadRequest>, ask);
 
 // ── Checking what came back ──────────────────────────────────────────────────
 

@@ -1,6 +1,7 @@
 import { createContext } from 'react';
 import type { User } from 'firebase/auth';
 import type { UserProfile } from '../types';
+import type { BorderId } from '@shared/avatarUnlock';
 
 export interface AuthContextValue {
   user: User | null;
@@ -17,13 +18,14 @@ export interface AuthContextValue {
   refreshProfile: () => Promise<void>;
   updateDisplayName: (name: string) => Promise<void>;
   changePassword: (currentPassword: string, newPassword: string) => Promise<void>;
-  /**
-   * The picture to show for the signed-in student: their own photo when they
-   * set one (src/lib/profilePhoto.ts), else their Google photo, else null.
-   */
+  /** The chosen avatar, else the Google photo, else null (initials). */
   avatarUrl: string | null;
-  /** Shows a photo just saved (or removed, with null) everywhere at once. */
-  photoChanged: (version: number | null, photo: string | null) => void;
+  /** The Google photo alone, offered in the avatar picker. */
+  accountPhoto: string | null;
+  /** Saves an avatar id on the profile; null goes back to the account's picture. */
+  setAvatar: (id: string | null) => Promise<void>;
+  /** Saves the avatar and/or the border together; the server checks the animated ones are earned. */
+  setLook: (look: { avatar?: string | null; border?: BorderId | null }) => Promise<void>;
 }
 
 export const AuthContext = createContext<AuthContextValue | null>(null);

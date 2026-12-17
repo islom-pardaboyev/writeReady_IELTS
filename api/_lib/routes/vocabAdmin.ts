@@ -5,6 +5,7 @@ import { TOPIC_ID } from '../vocab/model.js';
 import { GenerateError, claudeWriter, costOf } from '../vocabBot/generate.js';
 import { generateArticle } from '../vocabBot/article.js';
 import { VocabError, asRaw } from '../vocab/parse.js';
+import { articleWithCefr, wordWithCefr } from '../vocab/cefr.js';
 import {
   createItem, createTopic, deleteArticle, deleteItem, deleteTopic, getTopic, isItemKind, listTopics, reorderItems, reorderTopics, saveArticle, topicWords, updateItem, updateTopic,
 } from '../vocab/admin.js';
@@ -67,7 +68,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return res.status(200).json({ ok: true });
     }
 
-    if (action === 'article.save') return res.status(200).json(await saveArticle(fs, topicId, body.article));
+    if (action === 'article.save') return res.status(200).json(await saveArticle(fs, topicId, await articleWithCefr(body.article)));
     if (action === 'article.delete') {
       await deleteArticle(fs, topicId);
       return res.status(200).json({ ok: true });
@@ -90,8 +91,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
     const kind = body.kind;
     if (!isItemKind(kind)) throw new VocabError(400, 'kind must be words, abc, stories or exam.');
-    if (action === 'item.create') return res.status(200).json({ item: await createItem(fs, topicId, kind, body.item) });
-    if (action === 'item.update') return res.status(200).json({ item: await updateItem(fs, topicId, kind, body.id, body.item) });
+    if (action === 'item.create') return res.status(200).json({ item: await createItem(fs, topicId, kind, kind === 'words' ? await wordWithCefr(body.item) : body.item) });
+    if (action === 'item.update') return res.status(200).json({ item: await updateItem(fs, topicId, kind, body.id, kind === 'words' ? await wordWithCefr(body.item) : body.item) });
     if (action === 'item.delete') {
       await deleteItem(fs, topicId, kind, body.id);
       return res.status(200).json({ ok: true });

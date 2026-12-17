@@ -1,0 +1,47 @@
+/* WriteReady avatar chegaralari. Istalgan <img> (Google rasmi ham) atrofida ishlaydi. */
+.wr-av{--s:96px;--p:0px;--w:calc(var(--s)*.055);position:relative;display:inline-block;width:var(--s);height:var(--s);flex:none}
+.wr-img{position:absolute;inset:var(--p);width:calc(100% - var(--p)*2);height:calc(100% - var(--p)*2);border-radius:50%;object-fit:cover;z-index:1}
+.wr-av[data-border]{--p:calc(var(--s)*.11)}
+.wr-ring,.wr-fx{position:absolute;inset:0;border-radius:50%;pointer-events:none}
+.wr-fx i{position:absolute;left:50%;top:50%;width:0;height:0}
+.wr-ring{-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - var(--w)),#000 calc(100% - var(--w) + .5px));mask:radial-gradient(farthest-side,transparent calc(100% - var(--w)),#000 calc(100% - var(--w) + .5px))}
+.wr-av[data-border] .wr-ring{inset:calc(var(--s)*.03)}
+
+/* 1. ring: aylanuvchi gradient halqa */
+[data-border=ring] .wr-ring{background:conic-gradient(#4f46e5,#7239d8,#f08aa8,#ffdf8a,#bdeedb,#4f46e5);animation:wr-spin 3s linear infinite}
+@keyframes wr-spin{to{transform:rotate(360deg)}}
+
+/* 2. glow: nafas oluvchi nur */
+[data-border=glow] .wr-ring{-webkit-mask:none;mask:none;background:none;border:var(--w) solid #a5b4fc}
+/* The glow is a layer of its own that only fades (opacity), so nothing repaints. */
+[data-border=glow] .wr-ring::after{content:"";position:absolute;inset:calc(var(--w)*-1);border-radius:50%;box-shadow:0 0 calc(var(--s)*.2) calc(var(--s)*.03) rgba(79,70,229,.7),inset 0 0 calc(var(--s)*.06) rgba(129,140,248,.5);opacity:.3;animation:wr-breathe 2.4s ease-in-out infinite}
+@keyframes wr-breathe{0%,100%{opacity:.3}50%{opacity:1}}
+
+/* 3. orbit: halqa bo'ylab nuqta aylanadi */
+[data-border=orbit] .wr-ring{background:rgba(79,70,229,.35);--w:calc(var(--s)*.022)}
+[data-border=orbit] .wr-fx i{animation:wr-orb 2.6s linear infinite}
+[data-border=orbit] .wr-fx i:nth-child(2){animation-delay:-1.3s;--c:#f59e0b}
+[data-border=orbit] .wr-fx i::before{content:"";position:absolute;width:calc(var(--s)*.11);height:calc(var(--s)*.11);margin:calc(var(--s)*-.055);border-radius:50%;background:var(--c,#4f46e5);box-shadow:0 0 calc(var(--s)*.06) var(--c,#4f46e5);border:2px solid #fff;box-sizing:border-box}
+@keyframes wr-orb{from{transform:rotate(0) translateY(calc(var(--s)*-.47))}to{transform:rotate(360deg) translateY(calc(var(--s)*-.47))}}
+
+/* 4. stars: halqa atrofida miltillaydi */
+[data-border=stars] .wr-ring{background:linear-gradient(135deg,#dcd0ff,#bdeedb);opacity:.9;--w:calc(var(--s)*.03)}
+[data-border=stars] .wr-fx i{transform:rotate(var(--a)) translateY(calc(var(--s)*-.5))}
+[data-border=stars] .wr-fx i::before{content:"";position:absolute;width:calc(var(--s)*.15);height:calc(var(--s)*.15);margin:calc(var(--s)*-.075);background:#fbbf24;clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%);animation:wr-tw 1.6s ease-in-out infinite;animation-delay:var(--d)}
+@keyframes wr-tw{0%,100%{transform:scale(.25) rotate(0);opacity:.3}50%{transform:scale(1) rotate(90deg);opacity:1}}
+
+/* 5. fire: olov halqa */
+[data-border=fire] .wr-ring{background:conic-gradient(#ff3d00,#ffb300,#ff3d00,#ffb300,#ff3d00);animation:wr-spin 2s linear infinite reverse,wr-flick .3s ease-in-out infinite alternate;filter:drop-shadow(0 0 calc(var(--s)*.04) #ff6d00)}
+@keyframes wr-flick{from{opacity:.85}to{opacity:1}}
+[data-border=fire] .wr-fx i{transform:rotate(var(--a)) translateY(calc(var(--s)*-.5))}
+[data-border=fire] .wr-fx i::before{content:"";position:absolute;width:calc(var(--s)*.14);height:calc(var(--s)*.24);left:calc(var(--s)*-.07);bottom:calc(var(--s)*-.04);background:linear-gradient(#ffdf8a,#ff9100 45%,#ff3d00);border-radius:50% 50% 50% 50%/70% 70% 30% 30%;transform-origin:50% 100%;animation:wr-fl .7s ease-in-out infinite;animation-delay:var(--d)}
+@keyframes wr-fl{0%,100%{transform:scale(.8,.7) skewX(-6deg)}50%{transform:scale(1,1.15) skewX(8deg)}}
+
+/* 6. crown: oltin halqa + sakrab turgan toj */
+[data-border=crown] .wr-ring{background:conic-gradient(from 0deg,#f59e0b,#fde68a,#f59e0b,#b45309,#f59e0b);animation:wr-spin 6s linear infinite;filter:drop-shadow(0 0 calc(var(--s)*.03) rgba(245,158,11,.7))}
+.wr-av .wr-crown{height:auto;position:absolute;left:50%;top:calc(var(--s)*-.17);width:calc(var(--s)*.4);margin-left:calc(var(--s)*-.2);z-index:2;transform-origin:50% 100%;animation:wr-hop 1.6s ease-in-out infinite;filter:drop-shadow(0 2px 2px rgba(0,0,0,.25))}
+@keyframes wr-hop{0%,100%{transform:translateY(0) rotate(-6deg) scale(1,1)}15%{transform:translateY(2px) rotate(-6deg) scale(1.08,.9)}45%{transform:translateY(calc(var(--s)*-.09)) rotate(6deg) scale(.96,1.06)}75%{transform:translateY(0) rotate(-3deg)}}
+
+/* O'chirish: leaderboard/izohlarda data-still, yoki reduce-motion */
+.wr-av[data-still] *,.wr-av[data-still] *::before,.wr-av[data-still] *::after{animation:none!important}
+@media (prefers-reduced-motion:reduce){.wr-av *,.wr-av *::before,.wr-av *::after{animation:none!important}}

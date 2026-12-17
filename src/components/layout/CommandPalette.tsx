@@ -1,3 +1,4 @@
+import { blockWritingEntry } from "@/lib/writingAssistants";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { Search } from "lucide-react";
@@ -70,7 +71,7 @@ export function CommandPalette() {
 
   const commands = useMemo<Command[]>(() => {
     const go = (to: string) => () => {
-      if (to !== pathname && confirmLeaveUnsavedWork()) {
+      if (to !== pathname && confirmLeaveUnsavedWork() && !blockWritingEntry(to)) {
         announceOpening(to);
         navigate(to);
       }
@@ -82,6 +83,8 @@ export function CommandPalette() {
       { id: "quick", label: "Open Quick Write", shortcut: "openQuick", words: "write timer", run: go("/writing/quick") },
       { id: "relax", label: "Open Relax", shortcut: "openRelax", words: "write own question", run: go("/writing/relax") },
       ...(latest ? [{ id: "report", label: "Latest report", words: "feedback result score", run: go(`/feedback/${latest.id}?latest=1`) }] : []),
+      { id: "vocabulary", label: "Vocabulary", words: "words topics learn collocations", run: go("/vocabulary") },
+      { id: "vocab-review", label: "Smart review", words: "vocabulary words repeat revise flashcards", run: go("/vocabulary/review") },
       { id: "level", label: "Level test", words: "english a1 c2 cefr", run: go("/level-test") },
       { id: "calculator", label: "Band calculator", words: "ielts overall score average rounding", run: go("/band-calculator") },
       { id: "samples", label: "Sample answers", words: "questions model", run: go("/questions") },
@@ -95,7 +98,7 @@ export function CommandPalette() {
         label: "Switch light / dark",
         shortcut: "toggleTheme",
         words: "theme mode appearance",
-        run: () => setTheme(resolvedTheme === "dark" ? "light" : "dark"),
+        run: () => setTheme(resolvedTheme === "dark" ? "light" : "dark", { from: "center" }),
       },
       { id: "assistant", label: "Ask AI", shortcut: "toggleAssistant", words: "assistant chat help", run: () => toggleAssistant() },
       { id: "sidebar", label: "Collapse or expand sidebar", shortcut: "toggleSidebar", words: "menu navigation", run: () => toggleSidebar() },

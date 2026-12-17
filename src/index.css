@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./components/avatar/borders.css";
 
 /* Tailwind v4: class-based dark mode */
 @custom-variant dark (&:where(.dark, .dark *));
@@ -777,56 +778,6 @@ button:disabled {
   }
 }
 
-/* Payment receipt (PricingPage): two sheets that read as one paper slip with
-   a tear-off line between them. The notches are cut with masks so the dimmed
-   page shows through; the parent's drop-shadow follows the cut shape, which a
-   box-shadow would not. */
-.receipt-top,
-.receipt-stub {
-  --notch: 11px;
-}
-
-.receipt-top {
-  -webkit-mask:
-    radial-gradient(circle var(--notch) at 0 100%, #0000 98%, #000) left / 51% 100% no-repeat,
-    radial-gradient(circle var(--notch) at 100% 100%, #0000 98%, #000) right / 51% 100% no-repeat;
-  mask:
-    radial-gradient(circle var(--notch) at 0 100%, #0000 98%, #000) left / 51% 100% no-repeat,
-    radial-gradient(circle var(--notch) at 100% 100%, #0000 98%, #000) right / 51% 100% no-repeat;
-}
-
-.receipt-stub {
-  -webkit-mask:
-    radial-gradient(circle var(--notch) at 0 0, #0000 98%, #000) left / 51% 100% no-repeat,
-    radial-gradient(circle var(--notch) at 100% 0, #0000 98%, #000) right / 51% 100% no-repeat;
-  mask:
-    radial-gradient(circle var(--notch) at 0 0, #0000 98%, #000) left / 51% 100% no-repeat,
-    radial-gradient(circle var(--notch) at 100% 0, #0000 98%, #000) right / 51% 100% no-repeat;
-}
-
-/* The slip feeds out from the top like a printed receipt. `backwards` drops
-   the clip-path once it ends, so the shadow is never clipped at rest. */
-@keyframes receipt-print {
-  from {
-    clip-path: inset(0 0 62% 0 round 18px);
-    transform: translateY(-6px);
-  }
-  to {
-    clip-path: inset(0 0 0 0 round 18px);
-    transform: none;
-  }
-}
-
-.receipt-print {
-  animation: receipt-print 460ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .receipt-print {
-    animation: none;
-  }
-}
-
 /* ── Writing modes: exam look ──────────────────────────────────────────────
    A switch in the writing settings (src/lib/writingSettings.ts). Each writing
    mode's screen sets [data-exam-look] on its root: the brand ink turns to
@@ -1110,6 +1061,36 @@ html.dark [data-exam-look][data-contrast="yellow"] .exam-answer {
   }
 }
 
+/* Theme switch (src/contexts/ThemeContext.tsx): the new theme is revealed
+   through a growing circle, so the browser's own cross-fade is turned off.
+   Colour transitions are off too while it runs, or every button would fade
+   its colours inside the circle. */
+html.theme-spread::view-transition-old(root),
+html.theme-spread::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+html.theme-spread *,
+html.theme-spread *::before,
+html.theme-spread *::after {
+  transition: none !important;
+}
+
+/* SkeletonSwap (src/components/ui/SkeletonSwap.tsx): the grey placeholder
+   fades out while the real content fades in, in the same place. */
+@media (prefers-reduced-motion: no-preference) {
+  .skeleton-swap-out { animation: skeleton-swap-out 220ms ease-out forwards; }
+  .skeleton-swap-in { animation: skeleton-swap-in 280ms cubic-bezier(0.2, 0, 0, 1) both; }
+}
+@keyframes skeleton-swap-out { to { opacity: 0; } }
+@keyframes skeleton-swap-in { from { opacity: 0; } }
+
+/* A tick that pops in when a rule is met (password rules). */
+@media (prefers-reduced-motion: no-preference) {
+  .tick-pop { animation: tick-pop 320ms cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+}
+@keyframes tick-pop { from { opacity: 0; transform: scale(0.4); } }
+
 /* Words to learn (feedback report): the cards rise in one after another.
    Each card sets --delay inline. Off for people who ask for less motion. */
 @media (prefers-reduced-motion: no-preference) {
@@ -1151,6 +1132,20 @@ html.dark [data-exam-look][data-contrast="yellow"] .exam-answer {
     }
   }
 }
+
+/* ── Level test (/level-test) ────────────────────────────────────────────────
+   The intro arrives top to bottom and the ladder's steps come up from the
+   floor one after another. Each part sets --delay inline. Each question and
+   the result rise in too. Nothing under reduced motion. */
+@media (prefers-reduced-motion: no-preference) {
+  .lt-rise {
+    animation: rise-in 0.5s cubic-bezier(0.215, 0.61, 0.355, 1) var(--delay, 0ms) backwards;
+  }
+  .lt-step {
+    animation: lt-step 0.6s cubic-bezier(0.16, 1, 0.3, 1) var(--delay, 0ms) backwards;
+  }
+}
+@keyframes lt-step { from { transform: translateY(100%); } }
 
 /* ── Feedback report: parts arriving while it is still being written ────────
    The band, the four criteria and the fixes rise in the moment the AI has
@@ -1607,4 +1602,33 @@ html.tg-fullscreen .min-h-screen {
     mask-size: 300% 100%;
     mask-position: 0 0;
   }
+
+/* Writing-assistant alert (components/writing/AssistantNotice.tsx): the scrim
+   fades in, the card rises, the steps follow one after another, the status dot
+   pulses, and the card shakes when the tool is still found. */
+@keyframes ga-fade-in { from { opacity: 0; } }
+@keyframes ga-fade-out { to { opacity: 0; } }
+@keyframes ga-rise-in { from { opacity: 0; transform: translateY(8px); } }
+@keyframes ga-rise-out { to { opacity: 0; transform: translateY(8px); } }
+@keyframes ga-pulse {
+  0% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.45); }
+  70% { box-shadow: 0 0 0 6px rgba(245, 158, 11, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0); }
+}
+@keyframes ga-shake {
+  0%, 100% { transform: none; }
+  20% { transform: translateX(-6px); }
+  40% { transform: translateX(6px); }
+  60% { transform: translateX(-4px); }
+  80% { transform: translateX(4px); }
+}
+.ga-scrim { background: rgba(15, 23, 42, 0.48); animation: ga-fade-in 150ms ease-out both; }
+.ga-scrim-out { background: rgba(15, 23, 42, 0.48); animation: ga-fade-out 180ms ease-in both; }
+.ga-card { animation: ga-rise-in 200ms ease-out both; }
+.ga-card-out { animation: ga-rise-out 180ms ease-in both; }
+.ga-shake { animation: ga-shake 380ms ease-in-out; }
+.ga-step { animation: ga-rise-in 260ms ease-out both; animation-delay: calc(120ms + var(--i, 0) * 70ms); }
+.ga-dot { animation: ga-pulse 1.8s ease-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .ga-scrim, .ga-scrim-out, .ga-card, .ga-card-out, .ga-shake, .ga-step, .ga-dot { animation: none; }
 }

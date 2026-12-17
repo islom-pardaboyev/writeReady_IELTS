@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router';
 import { ArrowLeft, ArrowRight, Minus, Plus, RotateCcw } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import { cn } from '@/lib/utils';
+import { LISTENING, READING_ACADEMIC, READING_GENERAL, toBand } from '@/lib/bandCalc';
 // A plain address (a file in public/), like the Support page's.
 const Logo = '/logo.svg';
 
@@ -39,12 +40,6 @@ const STORE_KEY = 'wr-band-calculator';
 const SKILLS: Skill[] = ['L', 'R', 'W', 'S'];
 const NAMES: Record<Skill, string> = { L: 'Listening', R: 'Reading', W: 'Writing', S: 'Speaking' };
 
-// Raw score (out of 40) to band: the first row where raw >= min.
-const LISTENING: [number, number][] = [[39, 9], [37, 8.5], [35, 8], [32, 7.5], [30, 7], [26, 6.5], [23, 6], [18, 5.5], [16, 5], [13, 4.5], [10, 4], [8, 3.5], [6, 3], [4, 2.5], [2, 2], [1, 1], [0, 0]];
-const READING_ACADEMIC: [number, number][] = [[39, 9], [37, 8.5], [35, 8], [33, 7.5], [30, 7], [27, 6.5], [23, 6], [19, 5.5], [15, 5], [13, 4.5], [10, 4], [8, 3.5], [6, 3], [4, 2.5], [2, 2], [1, 1], [0, 0]];
-const READING_GENERAL: [number, number][] = [[40, 9], [39, 8.5], [37, 8], [36, 7.5], [34, 7], [32, 6.5], [30, 6], [27, 5.5], [23, 5], [19, 4.5], [15, 4], [12, 3.5], [9, 3], [6, 2.5], [3, 2], [1, 1], [0, 0]];
-
-const toBand = (table: [number, number][], raw: number) => (table.find(([min]) => raw >= min) ?? [0, 0])[1];
 const f1 = (n: number) => n.toFixed(1);
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 

@@ -21,6 +21,7 @@ export function MockStartScreen({
   task2,
   confirmLeave,
   source,
+  feedbackNote,
 }: {
   /** `fullscreen` is the student's choice; it is always false on a phone. */
   onStart: (fullscreen: boolean) => void;
@@ -33,6 +34,8 @@ export function MockStartScreen({
   confirmLeave: (e: MouseEvent) => void;
   /** Where the questions come from, shown under the heading (a WriteReady Reports exam). */
   source?: string;
+  /** Said before they start when this student cannot get the exam marked. */
+  feedbackNote?: string;
 }) {
   const [fullscreen, setFullscreen] = useState(true);
   // Spoken to a screen reader: the question changes without the page moving.
@@ -71,6 +74,12 @@ export function MockStartScreen({
           {source && (
             <p className="mt-3 rounded border border-brand-blue-200 bg-brand-blue-50 px-4 py-2.5 text-[15px] leading-relaxed text-brand-blue-900 dark:border-brand-blue-800 dark:bg-brand-blue-950/40 dark:text-brand-blue-200">
               {source}
+            </p>
+          )}
+
+          {feedbackNote && (
+            <p className="mt-3 rounded border border-amber-300 bg-amber-50 px-4 py-2.5 text-[15px] leading-relaxed text-amber-900 dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-200">
+              {feedbackNote}
             </p>
           )}
 

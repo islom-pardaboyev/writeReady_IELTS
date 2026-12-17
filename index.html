@@ -80,6 +80,11 @@
          headline (.font-accent). -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <!-- The sign-in and profile requests go to these three. Opening the connections now, while the bundle downloads,
+         saves a round trip on the first one for a signed-in student. -->
+    <link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin />
+    <link rel="preconnect" href="https://securetoken.googleapis.com" crossorigin />
+    <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin />
     <!-- Loaded without blocking the first paint: the text shows in the fallback face at once and the
          web fonts swap in when they arrive (display=swap). The noscript link is for no-JavaScript visitors. -->
     <link
@@ -106,14 +111,14 @@
     </noscript>
 
     <!-- Primary Meta --> 
-    <title>WriteReady IELTS: AI Writing Coach for Uzbek Students</title>
+    <title>WriteReady: IELTS Writing Checker with AI Feedback for Uzbek Students</title>
     <meta
       name="description"
-      content="Stuck on the same IELTS Writing band? Get AI feedback in Uzbek and English: band scores, grammar corrections and vocabulary for Task 1 and Task 2."
+      content="Check your IELTS Writing Task 1 and Task 2 online: a band for each of the four criteria, sentence corrections and vocabulary with Uzbek meanings. One free report every 30 days."
     />
     <meta
       name="keywords"
-      content="IELTS writing, IELTS uzbek, IELTS preparation, AI IELTS feedback, IELTS band score, IELTS task 1, IELTS task 2, IELTS practice, WriteReady, writing coach uzbekistan"
+      content="IELTS writing checker, IELTS essay checker, IELTS writing, IELTS uzbek, IELTS preparation, AI IELTS feedback, IELTS band score, IELTS task 1, IELTS task 2, IELTS practice, WriteReady, writing coach uzbekistan"
     />
     <meta name="author" content="WriteReady IELTS" />
     <meta name="robots" content="index, follow, max-image-preview:large" />
@@ -124,7 +129,7 @@
     <meta property="og:url" content="https://www.writeready.uz/" />
     <meta
       property="og:title"
-      content="WriteReady IELTS: AI Writing Coach for Uzbek Students"
+      content="WriteReady: IELTS Writing Checker with AI Feedback for Uzbek Students"
     />
     <meta
       property="og:description"
@@ -148,7 +153,7 @@
 
     <!-- Twitter Card -->
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="WriteReady IELTS: AI Writing Coach" />
+    <meta name="twitter:title" content="WriteReady: IELTS Writing Checker with AI Feedback" />
     <meta
       name="twitter:description"
       content="Same band again? Get AI feedback on your IELTS Writing in Uzbek and English."

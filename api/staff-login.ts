@@ -85,9 +85,21 @@ function clientKey(req: VercelRequest): string {
   return `ip_${createHash('sha256').update(ip || 'unknown').digest('hex').slice(0, 24)}`;
 }
 
-async function isLockedOut(db: Firestore, key: string): Promise<boolean> {
+/**
+ * Wrong passwords for one login, from any address. The per-address limit
+ * alone let someone with many addresses keep guessing one teacher's or
+ * center's password; this caps the guesses at the account, with room enough
+ * that a stranger cannot easily lock the real owner out.
+ */
+const MAX_FAILURES_PER_LOGIN = 20;
+
+function loginKey(login: string): string {
+  return `login_${createHash('sha256').update(login.toLowerCase()).digest('hex').slice(0, 24)}`;
+}
+
+async function isLockedOut(db: Firestore, key: string, max = MAX_FAILURES): Promise<boolean> {
   const d = (await db.collection('login_limits').doc(key).get()).data();
-  return !!d && Date.now() - Number(d.windowStart) < FAILURE_WINDOW_MS && Number(d.count) >= MAX_FAILURES;
+  return !!d && Date.now() - Number(d.windowStart) < FAILURE_WINDOW_MS && Number(d.count) >= max;
 }
 
 async function recordFailure(db: Firestore, key: string): Promise<void> {
@@ -156,16 +168,22 @@ async function handle(deps: LoginDeps, req: VercelRequest, res: VercelResponse) 
   const auth = deps.auth();
 
   const key = clientKey(req);
+  const accountKey = loginKey(trimmedLogin);
   try {
-    if (await isLockedOut(db, key)) {
+    const [byAddress, byLogin] = await Promise.all([isLockedOut(db, key), isLockedOut(db, accountKey, MAX_FAILURES_PER_LOGIN)]);
+    if (byAddress || byLogin) {
       return res.status(429).json({ error: 'Too many wrong passwords. Wait 15 minutes and try again.' });
     }
   } catch (e) {
-    console.error('staff-login: rate-limit check failed, letting it through:', e);
+    // Fail closed: if the limit cannot be read, a password guesser must not get
+    // unlimited tries. Staff wait a minute instead.
+    console.error('staff-login: rate-limit check failed, refusing:', e);
+    return res.status(503).json({ error: 'Sign-in is busy right now. Please try again in a minute.' });
   }
 
   const fail = async (status: number, error: string) => {
-    await recordFailure(db, key).catch((e) => console.error('staff-login: could not record a failure:', e));
+    await Promise.all([recordFailure(db, key), recordFailure(db, accountKey)])
+      .catch((e) => console.error('staff-login: could not record a failure:', e));
     return res.status(status).json({ error });
   };
 
@@ -184,8 +202,10 @@ async function handle(deps: LoginDeps, req: VercelRequest, res: VercelResponse) 
       return res.status(200).json({ role: 'admin', customToken });
     }
     if (passwordOk) {
+      // Not a guess, so it does not count towards the lockout: a real admin who forgot
+      // to sign in as owner first must not lock their own address out.
       console.warn('staff-login: the admin password was right but the owner session was missing');
-      return fail(401, 'Invalid admin credentials.');
+      return res.status(401).json({ error: 'Invalid admin credentials.' });
     }
     if (role === 'admin') return fail(401, 'Invalid admin credentials.');
   }

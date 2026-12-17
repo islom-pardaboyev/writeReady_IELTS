@@ -21,6 +21,7 @@ import { toFeedbackResult, withRealQuotes } from '../lib/feedbackResult';
 import { FREE_EVERY_DAYS, freeReportBackOn, hasFreeReport } from '../lib/freeAllowance';
 import { canCheckPractice } from '../lib/reportAccess';
 import { isPaidPlan } from '../lib/plans';
+import { reportsLeft } from '../lib/modeAccess';
 import { loadFeedbackPdf } from '../lib/pdfLoad';
 import { autoSendPdf } from '../lib/autoSendPdf';
 import { inTelegram } from '../lib/telegramWebApp';
@@ -34,6 +35,7 @@ import { FreeReportCard, type ResultCompare } from '@/components/report/ScoreCar
 import type { WordCheck } from '@/components/report/PracticeTab';
 import { FOCUS, OUTLINE_BTN } from '@/components/report/ui';
 import { SampleConsentCard } from '@/components/feedback/SampleConsentCard';
+import { countWords } from '@/lib/wordCount';
 
 type TaskKey = 'task1' | 'task2';
 
@@ -218,7 +220,18 @@ function withStoredMeta(result: EnhancedFeedbackResult, stored: EnhancedFeedback
 
 
 
+/**
+ * One report page per report: moving from one /feedback/:id to another (the
+ * sidebar's latest report, the browser's back button) starts a fresh page, so
+ * nothing of the report before (its feedback, a report still being written)
+ * can show up under the new address.
+ */
 export function FeedbackPage() {
+  const { id } = useParams<{ id: string }>();
+  return <ReportForAddress key={id} />;
+}
+
+function ReportForAddress() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { user, profile, refreshProfile, loading: authLoading } = useAuth();
@@ -339,7 +352,7 @@ export function FeedbackPage() {
   useEffect(() => {
     if (!reportData) return;
     const essay = selectedTask === 'task1' ? reportData.userText1 : reportData.userText2;
-    const count = essay.trim().split(/\s+/).filter(Boolean).length;
+    const count = countWords(essay);
     const min = selectedTask === 'task1' ? 150 : 250;
     if (count > 0 && count < min) {
       setWordCountWarning(
@@ -367,6 +380,8 @@ export function FeedbackPage() {
   isProRef.current = isPro;
   // Reports on their way to the bot chat by themselves.
   const [autoSending, setAutoSending] = useState(0);
+  // The PDF did not reach the bot chat: said on the page, so the student knows to use the PDF button.
+  const [autoSendFailed, setAutoSendFailed] = useState(false);
   // Free-plan users get 1 AI feedback report every 30 days (or an admin-granted
   // bonus report) — they can request feedback just like paid users as long
   // as they haven't used it yet. pre-check.ts is the source of truth for
@@ -374,14 +389,17 @@ export function FeedbackPage() {
   const hasFreeCredit = (profile?.bonusAnalyses ?? 0) > 0 || hasFreeReport(profile?.freeUsage);
   const canGetFeedback = isPro || hasFreeCredit;
 
-  // A mock exam is two essays; a free plan is one report a month. Loading
-  // automatically would spend that report on whichever task happened to be
-  // selected, so free plans choose the essay themselves and the other one
-  // stays unmarked. Paid plans have reports to spare, so they load straight in.
+  // Two essays are both marked for a paid plan, or for a student who came with
+  // 2 or more bonus reports. Read once: the number drops as the first one is
+  // marked. Anyone else has one report, so they choose the essay themselves and
+  // the other one stays unmarked.
+  const reportsAtStart = useRef<number | null>(null);
+  if (profile && reportsAtStart.current === null) reportsAtStart.current = reportsLeft(profile);
+  const marksBoth = isPro || (reportsAtStart.current ?? 0) >= 2;
   const markedTask: TaskKey | null =
     (['task1', 'task2'] as const).find((t) => feedbacks[t]) ?? null;
   const hasAnyFeedback = markedTask !== null;
-  const mustChooseTask = !isPro && hasBothTasks;
+  const mustChooseTask = !marksBoth && hasBothTasks;
 
   // Inside the Telegram Mini App a paid student's full report goes to their bot
   // chat as a PDF by itself, without the Download PDF button.
@@ -391,9 +409,12 @@ export function FeedbackPage() {
     // The report's own address: the student may have left the page while it was being written.
     const options = { ...pdfOptions(taskKey, withRealQuotes(result, essay), data, chart), reportUrl: `${window.location.origin}/feedback/${id}` };
     setAutoSending((n) => n + 1);
+    setAutoSendFailed(false);
     void autoSendPdf(result.reportId ?? `${id}_${taskKey}`, async () =>
       (await loadFeedbackPdf()).downloadFeedbackPdf(options),
-    ).finally(() => setAutoSending((n) => n - 1));
+    )
+      .then((r) => setAutoSendFailed(r === 'failed'))
+      .finally(() => setAutoSending((n) => n - 1));
   };
 
   // `task` is passed explicitly when the student chooses which essay to spend
@@ -653,6 +674,17 @@ export function FeedbackPage() {
     return () => { cancelled = true; };
   }, [reportData, user, savedChecked, id]);
 
+  // A two-task report (Mock exam, Practice) marks both essays, one
+  // report each: the second starts once the first is in, so the student never
+  // has to find the other tab to get it marked.
+  useEffect(() => {
+    if (!marksBoth || !hasBothTasks || !reportData || !user || !savedChecked || !startOk) return;
+    const other: TaskKey = selectedTask === 'task1' ? 'task2' : 'task1';
+    if (!feedbacks[selectedTask] || feedbacks[other] || loadings[other] || feedbackErrors[other]) return;
+    loadFeedback(other);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [marksBoth, hasBothTasks, reportData, user, savedChecked, startOk, selectedTask, feedbacks, loadings, feedbackErrors]);
+
   // Auto-load feedback when ready (per task)
   useEffect(() => {
     if (reportData && user && savedChecked && canGetFeedback && !mustChooseTask && startOk && !feedback && !loading && !feedbackError) {
@@ -764,7 +796,7 @@ export function FeedbackPage() {
   const taskName = selectedTask === 'task1' ? 'Task 1' : 'Task 2';
   // Counted the same way as the writing screens and the word warning, so the
   // page never shows two different numbers for one essay.
-  const essayWords = essayForTask.trim().split(/\s+/).filter(Boolean).length;
+  const essayWords = countWords(essayForTask);
   const questionText = (selectedTask === 'task1' ? reportData.task1?.report : reportData.task2?.report) ?? '';
   const shownQuestion = selectedTask === 'task2' ? layoutTask2(questionText) : questionText;
   const reportKey = `${id ?? 'report'}.${selectedTask}`;
@@ -829,6 +861,11 @@ export function FeedbackPage() {
     >
       <div className="bg-ds-bg leading-normal text-ds-ink">
         <div className="mx-auto flex max-w-[1200px] flex-col gap-5 px-6 pt-7 pb-16">
+          {autoSendFailed && (
+            <p role="alert" className="m-0 rounded-[12px] border border-ds-danger/40 bg-ds-danger-bg px-4 py-3 text-[14px] text-ds-danger-text">
+              The PDF could not be sent to your bot chat. Press the PDF button at the top to send it again.
+            </p>
+          )}
           {/* ── Title block ── */}
           <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
             <div className="flex flex-col gap-1.5">
@@ -939,7 +976,7 @@ export function FeedbackPage() {
 
           {/* ── Error ── */}
           {feedbackError && (() => {
-            const isQuotaError = /free essay check|analysis limit reached/i.test(feedbackError);
+            const isQuotaError = /free essay check|(analysis|report) limit reached/i.test(feedbackError);
             return (
               <div className="rounded-[16px] border border-ds-danger/40 bg-ds-danger-bg px-6 py-5" role="alert" aria-live="polite">
                 <p className="m-0 mb-1 font-semibold text-ds-danger-text">Error: {feedbackError}</p>

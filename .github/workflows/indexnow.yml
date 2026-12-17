@@ -1,0 +1,28 @@
+# After a production deploy, tell search engines that use IndexNow (Bing, which
+# ChatGPT search and Copilot draw on, Yandex, Seznam, Naver) which pages exist,
+# so new and changed pages are crawled within hours instead of weeks. The key
+# is public by design: it is the file public/7d5958dc8aa37a9200259cb8cef3b766.txt on the site.
+# Kept apart from the bot notice so one cannot break the other.
+name: IndexNow
+
+on: deployment_status
+
+jobs:
+  ping:
+    if: github.event.deployment_status.state == 'success' && github.event.deployment.environment == 'Production'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Send the sitemap's pages to IndexNow
+        env:
+          KEY: 7d5958dc8aa37a9200259cb8cef3b766
+        run: |
+          # Give the domain a moment to point at the new deployment.
+          sleep 30
+          urls=$(curl -sf https://www.writeready.uz/sitemap.xml | grep -o '<loc>[^<]*' | sed 's/<loc>//' | head -10000)
+          [ -n "$urls" ] || { echo "sitemap is empty"; exit 1; }
+          body=$(printf '%s\n' "$urls" | jq -R . | jq -s --arg key "$KEY" '{host: "www.writeready.uz", key: $key, keyLocation: ("https://www.writeready.uz/" + $key + ".txt"), urlList: .}')
+          code=$(curl -s -o out.txt -w '%{http_code}' -X POST https://api.indexnow.org/indexnow -H 'Content-Type: application/json; charset=utf-8' -d "$body")
+          echo "IndexNow answered $code"; cat out.txt; echo
+          # 200 and 202 both mean accepted.
+          [ "$code" = 200 ] || [ "$code" = 202 ]

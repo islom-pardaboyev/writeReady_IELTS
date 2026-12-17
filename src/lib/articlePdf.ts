@@ -3,7 +3,7 @@ import Logo from "/logo.png";
 import { deliverPdf } from "@/lib/pdfDeliver";
 import { loadImageForPdf } from "@/lib/loadImageForPdf";
 import { todayLong } from "@/lib/pdfShared";
-import { grammarSentence, isForm, pieces, type Article } from "@shared/vocab/article";
+import { grammarSentence, isForm, pieces, plainFormula, type Article } from "@shared/vocab/article";
 
 /**
  * The vocabulary article PDF, drawn from the design handoff "Article PDF"
@@ -17,7 +17,7 @@ import { grammarSentence, isForm, pieces, type Article } from "@shared/vocab/art
  * to page 2 before "Grammar explained"; anything longer than that adds pages.
  */
 
-export interface ArticlePdfWord { word: string; pos: string; meaning: string; example: string }
+export interface ArticlePdfWord { word: string; pos: string; meaning: string; example: string; cefr?: string }
 
 export interface ArticlePdfInput {
   topicName: string;
@@ -614,9 +614,10 @@ export async function downloadArticlePdf(input: ArticlePdfInput): Promise<void> 
       const rowA = aLines.length ? Math.max(labH, aLines.length * exLH) : 0;
       const rowB = bLines.length ? Math.max(labH, bLines.length * exLH) : 0;
       const exBlock = rowA + rowB ? 7 + 1 + rowA + (rowA && rowB ? 4 : 0) + rowB : 0;
-      const chipH = normalLine(ctx, formulaF) + 6 + 2;
+      const fLines = wrapLines(ctx, plainFormula(c.g.formula), formulaF, innerW - 16 - 2);
+      const chipH = normalLine(ctx, formulaF) * Math.max(1, fLines.length) + 6 + 2;
       const h = 12 + 1 + 18 + 6 + chipH + 6 + meanLines.length * (10.5 * 1.5) + (exBlock ? 6 + exBlock : 0) + 12 + 1;
-      return { meanLines, aLines, bLines, rowA, rowB, chipH, h };
+      return { meanLines, fLines, aLines, bLines, rowA, rowB, chipH, h };
     };
     for (let r = 0; r < cardsData.length; r += 2) {
       const row = cardsData.slice(r, r + 2).map((c) => ({ c, m: measure(c) }));
@@ -636,9 +637,10 @@ export async function downloadArticlePdf(input: ArticlePdfInput): Promise<void> 
         text(ctx, String(c.i), ix + 9, baselineIn(ctx, { fam: "sans", size: 10, w: 700 }, cy, 18), { fam: "sans", size: 10, w: 700 }, "#fff", "center");
         text(ctx, c.g.name, ix + 26, baselineIn(ctx, nameF, cy, 18), nameF, C.ink);
         cy += 18 + 6;
-        const cw = widthOf(ctx, c.g.formula, formulaF) + 14 + 2;
+        const fl = normalLine(ctx, formulaF);
+        const cw = Math.max(...m.fLines.map((l) => widthOf(ctx, l, formulaF)), 0) + 14 + 2;
         box(ctx, ix, cy, Math.min(cw, innerW), m.chipH, 5, "#fff", C.hair);
-        text(ctx, c.g.formula, ix + 8, baselineIn(ctx, formulaF, cy + 4, normalLine(ctx, formulaF)), formulaF, C.tw);
+        m.fLines.forEach((l, li) => text(ctx, l, ix + 8, baselineIn(ctx, formulaF, cy + 4 + li * fl, fl), formulaF, C.tw));
         cy += m.chipH + 6;
         m.meanLines.forEach((l, li) => text(ctx, l, ix, baselineIn(ctx, meanF, cy + li * 15.75, 15.75), meanF, C.text2));
         cy += m.meanLines.length * 15.75;
@@ -674,7 +676,7 @@ export async function downloadArticlePdf(input: ArticlePdfInput): Promise<void> 
     const exH = normalLine(ctx, ef2);
     const items = article.collocations.map((c) => {
       const lead = `${c.phrase}`;
-      const tail = ` — ${c.meaning}`;
+      const tail = `${c.cefr ? `${c.cefr} ` : ""}— ${c.meaning}`;
       const first = widthOf(ctx, lead, pf);
       const rest = wrapLines(ctx, tail.trim(), mf, colW - first - widthOf(ctx, " ", mf));
       // A meaning that does not fit beside the phrase continues on a second line.
@@ -744,7 +746,7 @@ export async function downloadArticlePdf(input: ArticlePdfInput): Promise<void> 
         const base = baselineIn(ctx, wf, cy, it.head);
         text(ctx, it.it.word, tx, base, wf, C.tw);
         const ww = widthOf(ctx, it.it.word, wf);
-        const pos = shortPos(it.it.pos);
+        const pos = [shortPos(it.it.pos), it.it.cefr].filter(Boolean).join(" · ");
         const pw = widthOf(ctx, pos, posF) + 8 + 2;
         const ph = normalLine(ctx, posF) + 2;
         box(ctx, tx + ww + 7, base - metrics(ctx, posF).a - 1, pw, ph, 3, undefined, C.hair);

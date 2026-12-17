@@ -7,6 +7,7 @@ import { initFirebase, currentDayKey, getUid } from './_lib/shared.js';
 import { underGlobalCap } from './_lib/globalCap.js';
 import { recordAiUsage } from './_lib/aiUsage.js';
 import { withErrorTracking } from './_lib/errorTracking.js';
+import { countWords } from './_lib/wordCount.js';
 
 // Claude Haiku 5.5: fast and cheap (about $0.0045 a message), and it uses the
 // same Anthropic key and bill as the essay reports. The assistant ran on the
@@ -37,7 +38,6 @@ const MAX_HISTORY_CHARS = 6000;
 const ALL_VISITORS_DAILY_LIMIT = 200;
 const ALL_MESSAGES_DAILY_LIMIT = 2000;
 
-const countWords = (text: string) => text.trim().split(/\s+/).filter(Boolean).length;
 
 /** The signed-in student, or null for a visitor. A missing, bad or expired token is a visitor, never an error. */
 async function signedInUid(req: VercelRequest): Promise<string | null> {
@@ -113,7 +113,7 @@ A web app for IELTS Academic Writing practice: exam-style prompts, a place to wr
 
 ## One report covers ONE essay (important)
 An AI feedback report marks a single essay. A mock exam produces two essays, so marking both costs two reports.
-A free user gets one report every 30 days, so after a mock exam the site asks which essay to mark: Task 1 or Task 2. The essay they do not choose stays saved and unmarked until their next free report is ready, 30 days later. Paid plans have enough reports to mark both.
+Anyone signed in can write a Mock Exam for the exam experience. AI feedback on it needs a paid plan or bonus reports (a report pack, a promo code): 2 reports mark both tasks, 1 marks one. The free report does not mark a Mock Exam. Practice opens only with a paid plan or bonus reports. A free user writes their free report in Quick Write (the place to start) or Relax.
 
 ## What the free report contains (important)
 The free report is the **same full report a paid plan gives**, made by the same AI with the same instructions: the four criterion bands and the overall band, every sentence reviewed in order with an improved rewrite, three priority fixes, band gap analysis, up to 15 vocabulary items with Uzbek meanings and up to 10 grammar points (both built from the student's own essay), a band 8 to 9 model answer for that exact question, a spelling checker, the practice exercises and a PDF download.
@@ -131,7 +131,7 @@ If an AI report fails or comes back cut off, the site puts that report back on t
 Unused reports do NOT carry over to the next month. To upgrade, go to the Pricing page.
 
 ## Downloading reports as PDFs
-Paid plans keep a history of PDFs on the student's Dashboard, under Recent analyses. How many of the newest reports stay downloadable depends on the plan: Basic 3, Standard 3, Premium 10 (Lifetime 10). Each new report replaces the oldest one, and the replaced PDF is deleted, so a student who wants to keep a report should download it before then. On the free plan the latest report stays downloadable.
+Paid plans keep a history of PDFs on the student's Dashboard, under Recent reports. How many of the newest reports stay downloadable depends on the plan: Basic 3, Standard 3, Premium 10 (Lifetime 10). Each new report replaces the oldest one, and the replaced PDF is deleted, so a student who wants to keep a report should download it before then. On the free plan the latest report stays downloadable.
 
 ## Bonus reports from an admin (important)
 An admin can reward students who improved the most with bonus reports. A bonus report is the full report, exactly what a paid plan gives, Check with AI included. Bonus reports are used before the free monthly one, and the student sees them on the dashboard as bonus reports available.
@@ -212,7 +212,7 @@ The same as the real exam: at least 150 words for Task 1 and at least 250 for Ta
 Each of the four criteria gets a band. The overall band is their average, put on the IELTS scale: the nearest half band, and an exact .25 or .75 rounds up (6.25 becomes 6.5, 6.75 becomes 7.0). For a full test, Task 2 counts twice as much as Task 1, the same as in IELTS. The band is an AI estimate: it marks with the official band descriptors and shows evidence from the essay, but a real result can differ, so a half band either way is normal.
 
 ## Promo codes
-A promo code from WriteReady is entered on the **Pricing page**. Some codes give free full reports at once (they appear on the account as bonus reports). Others give a percentage off the next payment, which then shows on the Pricing page's order summary.
+A promo code from WriteReady is entered on the **Pricing page**. Some codes give free full reports at once (they appear on the account as bonus reports). Others give a percentage off the next payment, which then shows in the payment popup on the Pricing page.
 
 ## Real results
 writeready.uz/results shows real IELTS certificates from students who used WriteReady. A student who got their result can send their certificate to be added.

@@ -1,6 +1,6 @@
-import { useRef, useEffect, useState, useId } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link, Navigate } from "react-router";
-import { X, Copy, Send, Check, Gift, Infinity as InfinityIcon, TicketPercent } from "lucide-react";
+import { Check, Gift, GraduationCap, Infinity as InfinityIcon, Sparkles, TicketPercent } from "lucide-react";
 import { Layout } from "../components/layout/Layout";
 import { AppShell } from "../components/layout/AppShell";
 import { Button } from "../components/ui/Button";
@@ -13,10 +13,10 @@ import { cn } from "@/lib/utils";
 import { discounted } from "@shared/promoRules";
 import { ModalCard, ModalDescription, ModalTitle } from "../components/ui/ModalCard";
 import { NOTIFICATIONS_CHANGED } from "@/lib/notificationEvents";
+import { PaymentModal, type Receipt } from "@/components/pricing/PaymentModal";
 
-const CARD_NUMBER = "9860 1666 5596 7700";
-const CARDHOLDER = "PI";
-const TELEGRAM_USERNAME = "writeready_admin";
+/** The smallest balance top-up (Human Check is paid from the balance). api/chat.ts says the same. */
+const MIN_TOPUP_UZS = 35000;
 
 type PlanId = "basic" | "standard" | "premium";
 
@@ -53,20 +53,9 @@ interface SelectedPlan {
 
 type PaymentTarget =
   | { kind: "plan"; plan: SelectedPlan }
+  | { kind: "balance"; amount: number }
   | { kind: "custom"; analyses: number; price: number }
   | { kind: "pack"; analyses: number; price: number };
-
-interface Receipt {
-  item: string;
-  detail: string;
-  amount: number;
-  /** The price before a promo discount; set only when one was taken off. */
-  fullAmount?: number;
-  billing: string;
-  done: string;
-}
-
-const uzsFigure = (n: number) => n.toLocaleString("en-US");
 
 const PLANS: SelectedPlan[] = [
   {
@@ -112,50 +101,11 @@ function PublicFrame({ children }: { children: React.ReactNode }) {
 export function PricingPage() {
   const { user, profile, loading, refreshProfile } = useAuth();
   const [paymentTarget, setPaymentTarget] = useState<PaymentTarget | null>(null);
-  const [copied, setCopied] = useState(false);
   const [customAnalyses, setCustomAnalyses] = useState(10);
+  const [topUpAmount, setTopUpAmount] = useState("");
   // How often the student means to write; "3 a week" until they pick (Standard fits it).
   const [freq, setFreq] = useState(2);
-  const modalTitleId = useId();
-  const modalRef = useRef<HTMLDivElement>(null);
-  const lastFocusedRef = useRef<HTMLElement | null>(null);
-
-  useEffect(() => {
-    if (!paymentTarget) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        setPaymentTarget(null);
-        return;
-      }
-      // Keep Tab cycling inside the modal instead of reaching the page behind it.
-      if (e.key !== "Tab" || !modalRef.current) return;
-      const focusable = modalRef.current.querySelectorAll<HTMLElement>(
-        'a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])',
-      );
-      if (focusable.length === 0) return;
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-      const active = document.activeElement;
-      if (e.shiftKey && (active === first || active === modalRef.current)) {
-        e.preventDefault();
-        last.focus();
-      } else if (!e.shiftKey && active === last) {
-        e.preventDefault();
-        first.focus();
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [paymentTarget]);
-
-  useEffect(() => {
-    if (paymentTarget) {
-      lastFocusedRef.current = document.activeElement as HTMLElement | null;
-      modalRef.current?.focus();
-    } else {
-      lastFocusedRef.current?.focus();
-    }
-  }, [paymentTarget]);
+  const closePayment = useCallback(() => setPaymentTarget(null), []);
 
   // A visitor who is not signed in has no plan yet, so Free reads "Start for free".
   const currentPlan: string = user ? profile?.plan ?? "free" : "none";
@@ -175,48 +125,66 @@ export function PricingPage() {
     setPaymentTarget({ kind: "custom", analyses: customAnalyses, price: customPrice });
   };
 
-  // A promo code's discount comes off any plan or pack.
+  const balance = profile?.balanceUZS ?? 0;
+  const topUpValue = Number(topUpAmount);
+  const topUpTooLow = topUpAmount !== "" && topUpValue < MIN_TOPUP_UZS;
+  const openBalanceTopUp = () => {
+    if (!topUpValue || topUpValue < MIN_TOPUP_UZS) return;
+    setPaymentTarget({ kind: "balance", amount: topUpValue });
+  };
+
+  // A promo code's discount comes off any plan or pack, not off a balance top-up.
   const discount = profile?.promoDiscount ?? null;
+
+  const within = "within 24 hours of your message";
+  const activates = (plan: string) => ({
+    arrives: `Your plan starts ${within}`,
+    thanks: `Thanks. Your ${plan} starts ${within}.`,
+  });
 
   const baseReceipt: Receipt | null = !paymentTarget
     ? null
+    : paymentTarget.kind === "balance"
+    ? {
+        title: "Top up your balance",
+        forText: "Human Check (a real teacher)",
+        billing: "One-time payment",
+        what: "a balance top-up",
+        amount: paymentTarget.amount,
+        arrives: `Balance arrives ${within}`,
+        thanks: `Thanks. Your ${formatSum(paymentTarget.amount)} UZS arrives ${within}.`,
+      }
     : paymentTarget.kind === "pack"
     ? {
-        item: `${paymentTarget.analyses} report pack`,
-        detail: `${paymentTarget.analyses} full AI reports · never expire`,
+        title: `Buy ${paymentTarget.analyses} reports`,
+        forText: `${paymentTarget.analyses} full AI reports, never expire`,
+        billing: "One-time payment",
+        what: `a pack of ${paymentTarget.analyses} reports`,
         amount: paymentTarget.price,
-        billing: "One-time payment · no subscription",
-        done: `We add ${paymentTarget.analyses} reports to your account`,
+        arrives: `Your reports arrive ${within}`,
+        thanks: `Thanks. Your ${paymentTarget.analyses} reports arrive ${within}.`,
       }
     : paymentTarget.kind === "custom"
     ? {
-        item: "Customizable plan",
-        detail: `${paymentTarget.analyses} AI analyses a month`,
+        title: "Get your custom plan",
+        forText: `Customizable plan, ${paymentTarget.analyses} reports a month`,
+        billing: "One month, no auto-renewal",
+        what: `the Customizable plan (${paymentTarget.analyses} reports a month)`,
         amount: paymentTarget.price,
-        billing: "One month · no auto-renewal",
-        done: "We activate your Customizable plan",
+        ...activates("Customizable plan"),
       }
     : {
-        item: `${paymentTarget.plan.name} plan`,
-        detail: `${PLAN_INFO[paymentTarget.plan.id].monthlyAnalyses} AI analyses a month`,
+        title: `Get the ${paymentTarget.plan.name} plan`,
+        forText: `${paymentTarget.plan.name} plan, ${PLAN_INFO[paymentTarget.plan.id].monthlyAnalyses} reports a month`,
+        billing: "One month, no auto-renewal",
+        what: `the ${paymentTarget.plan.name} plan`,
         amount: PLAN_INFO[paymentTarget.plan.id].monthlyPriceUZS,
-        billing: "One month · no auto-renewal",
-        done: `We activate your ${paymentTarget.plan.name} plan`,
+        ...activates(`${paymentTarget.plan.name} plan`),
       };
 
-  const receipt: Receipt | null = baseReceipt && discount
+  const receipt: Receipt | null = baseReceipt && discount && paymentTarget?.kind !== "balance"
     ? { ...baseReceipt, fullAmount: baseReceipt.amount, amount: discounted(baseReceipt.amount, discount.percent) }
     : baseReceipt;
-
-  const handleCopyCard = async () => {
-    try {
-      await navigator.clipboard.writeText(CARD_NUMBER.replace(/\s/g, ""));
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch (err) {
-      console.error("Failed to copy card number", err);
-    }
-  };
 
   // A visitor sees the plans on the home page (its #pricing section); payment,
   // packs, the Customizable plan and promo codes are for signed-in students here.
@@ -267,11 +235,29 @@ export function PricingPage() {
             </p>
           </header>
 
+          {/* Two separate things to pay for, so nobody tops up the balance hoping for reports. */}
+          <section aria-label="What you can pay for" className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,300px),1fr))] gap-[12px]">
+            <a href="#plans" className="flex gap-[12px] rounded-[16px] border border-ds-border bg-ds-surface p-[18px] text-ds-ink no-underline transition-colors hover:border-ds-border-hover hover:text-ds-ink hover:no-underline focus-ring-ds">
+              <span aria-hidden="true" className="grid size-[36px] shrink-0 place-items-center rounded-[10px] bg-ds-primary-soft text-ds-primary-text"><Sparkles className="size-[18px]" /></span>
+              <span>
+                <span className="block text-[15px] font-bold">A plan: AI reports</span>
+                <span className="mt-[2px] block text-[13px] leading-[1.5] text-ds-subtle">One report marks one essay. A plan also marks Mock exams (2 reports, both tasks) and opens Practice.</span>
+              </span>
+            </a>
+            <a href={user ? "#balance-title" : "/auth?mode=signup"} className="flex gap-[12px] rounded-[16px] border border-ds-border bg-ds-surface p-[18px] text-ds-ink no-underline transition-colors hover:border-ds-border-hover hover:text-ds-ink hover:no-underline focus-ring-ds">
+              <span aria-hidden="true" className="grid size-[36px] shrink-0 place-items-center rounded-[10px] bg-ds-chip text-ds-ink-2"><GraduationCap className="size-[18px]" /></span>
+              <span>
+                <span className="block text-[15px] font-bold">Balance: a real teacher</span>
+                <span className="mt-[2px] block text-[13px] leading-[1.5] text-ds-subtle">Human Check is paid from your balance, not from a plan. A plan does not add balance, and balance does not buy reports.</span>
+              </span>
+            </a>
+          </section>
+
           {lifetime && (
             <div className="flex items-center gap-[12px] rounded-[12px] border border-[#F7E3AE] bg-ds-warning-bg-2 px-[16px] py-[12px] text-[14px] text-[#6B4A00] dark:border-ds-warning-icon/30 dark:text-ds-warning-text">
               <InfinityIcon className="size-[20px] shrink-0 text-ds-warning-icon" aria-hidden="true" />
               <span className="flex-1">
-                You&rsquo;re on <b>Lifetime</b>: {formatSum(PLAN_INFO.forever.monthlyAnalyses)} analyses every month. You don&rsquo;t need to buy a plan.
+                You&rsquo;re on <b>Lifetime</b>: {formatSum(PLAN_INFO.forever.monthlyAnalyses)} reports every month. You don&rsquo;t need to buy a plan.
               </span>
               <Link to="/account" className="font-bold text-[#6B4A00] hover:text-[#6B4A00] dark:text-ds-warning-text">Manage</Link>
             </div>
@@ -303,7 +289,7 @@ export function PricingPage() {
             </div>
           </section>
 
-          <section aria-labelledby="all-plans">
+          <section id="plans" aria-labelledby="all-plans" className="scroll-mt-[24px]">
             <h2 id="all-plans" className="sr-only">Every plan</h2>
             <ul className="m-0 grid list-none grid-cols-[repeat(auto-fit,minmax(min(100%,240px),1fr))] items-stretch gap-[14px] p-0">
               {PLAN_ORDER.map((id) => {
@@ -337,7 +323,7 @@ export function PricingPage() {
                       <div className="mt-[6px] text-[13px] font-bold">
                         {id === "free" ? "1 full report every 30 days" : `About ${perWeek(id)} ${perWeek(id) === 1 ? "essay" : "essays"} a week`}
                       </div>
-                      {id !== "free" && <div className="text-[12px] opacity-70">{perAnalysisText(id)} UZS per analysis</div>}
+                      {id !== "free" && <div className="text-[12px] opacity-70">{perAnalysisText(id)} UZS per report</div>}
                     </div>
                     <ul className="m-0 flex flex-1 list-none flex-col gap-[8px] p-0 text-[14px]">
                       {FEATURES[id].map((f) => (
@@ -403,12 +389,12 @@ export function PricingPage() {
               <div>
                 <h2 id="custom-title" className="m-0 text-[16px] font-bold">Custom monthly plan</h2>
                 <p className="m-0 mt-[2px] text-[13px] text-ds-subtle">
-                  {ownCustom ? `You're on ${ownCustom} analyses a month.` : "Pick the exact number of analyses."}
+                  {ownCustom ? `You're on ${ownCustom} reports a month.` : "Pick the exact number of reports."}
                 </p>
               </div>
               <input
                 type="range"
-                aria-label="AI analyses a month"
+                aria-label="Reports a month"
                 min={0}
                 max={CUSTOM_PLAN_PRICES.length - 1}
                 step={1}
@@ -425,7 +411,7 @@ export function PricingPage() {
                 </span>
               </div>
               <div className="flex flex-wrap items-center justify-between gap-[12px]">
-                <span className="text-[12px] text-ds-subtle">{customPerAnalysisText(customPrice, customAnalyses)} UZS per analysis</span>
+                <span className="text-[12px] text-ds-subtle">{customPerAnalysisText(customPrice, customAnalyses)} UZS per report</span>
                 {!lifetime && (
                   <button
                     type="button"
@@ -441,6 +427,48 @@ export function PricingPage() {
           </div>
 
           {user && (
+            <section aria-labelledby="balance-title" className="flex flex-wrap items-end justify-between gap-[16px] rounded-[16px] border border-ds-border bg-ds-surface p-[22px]">
+              <div className="flex-[1_1_260px]">
+                <h2 id="balance-title" className="m-0 scroll-mt-[24px] text-[16px] font-bold">Balance for Human Check</h2>
+                <p className="m-0 mt-[2px] text-[13px] text-ds-subtle">Only for Human Check: a real teacher marks your essay. It does not buy AI reports.</p>
+                <p className="m-0 mt-[10px] font-mono text-[26px] font-semibold tabular-nums">
+                  {formatSum(balance)} <span className="font-sans text-[12px] font-medium text-ds-subtle">UZS</span>
+                </p>
+              </div>
+              <form onSubmit={(e) => { e.preventDefault(); openBalanceTopUp(); }} className="flex flex-[1_1_300px] flex-col gap-[6px]">
+                <label htmlFor="top-up-amount" className="text-[13px] font-semibold">Top up</label>
+                <div className="flex gap-[8px]">
+                  <input
+                    id="top-up-amount"
+                    name="top-up-amount"
+                    autoComplete="off"
+                    type="number"
+                    inputMode="numeric"
+                    min={MIN_TOPUP_UZS}
+                    step="1000"
+                    placeholder="Amount in UZS"
+                    aria-describedby="top-up-hint"
+                    aria-invalid={topUpTooLow}
+                    value={topUpAmount}
+                    onChange={(e) => setTopUpAmount(e.target.value)}
+                    className="h-[36px] min-w-0 flex-1 rounded-[9px] border border-ds-input-border bg-ds-surface px-[12px] font-mono text-[14px] text-ds-ink focus-ring-ds"
+                  />
+                  <button
+                    type="submit"
+                    disabled={!topUpValue || topUpValue < MIN_TOPUP_UZS}
+                    className="h-[36px] shrink-0 cursor-pointer rounded-[9px] border border-ds-border bg-ds-surface px-[14px] font-[inherit] text-[13px] font-bold text-ds-ink hover:border-ds-border-hover disabled:cursor-default disabled:opacity-60 focus-ring-ds"
+                  >
+                    Top up
+                  </button>
+                </div>
+                <p id="top-up-hint" className={cn("m-0 text-[12px]", topUpTooLow ? "text-ds-danger-text" : "text-ds-subtle")}>
+                  The minimum is {formatSum(MIN_TOPUP_UZS)} UZS.
+                </p>
+              </form>
+            </section>
+          )}
+
+          {user && (
             <section className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,320px),1fr))] gap-[24px] rounded-[16px] border border-ds-border bg-ds-surface p-[22px]">
               <PromoCodeForm discount={discount} onUsed={refreshProfile} />
             </section>
@@ -448,178 +476,14 @@ export function PricingPage() {
         </div>
       </div>
 
-      {/* Payment receipt */}
-      {paymentTarget && receipt && (
-        <div
-          onClick={() => setPaymentTarget(null)}
-          className="fixed inset-0 z-[1000] overflow-y-auto bg-black/60 backdrop-blur-sm"
-          style={{ overscrollBehavior: "contain" }}
-        >
-          <div className="flex min-h-full items-center justify-center px-4 py-8 sm:px-6">
-            <div
-              onClick={(e) => e.stopPropagation()}
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby={modalTitleId}
-              ref={modalRef}
-              tabIndex={-1}
-              className="w-full max-w-[440px] outline-none drop-shadow-[0_8px_32px_rgba(15,23,42,0.14)] dark:drop-shadow-[0_8px_32px_rgba(0,0,0,0.5)]"
-            >
-              <div className="receipt-print">
-                <section className="receipt-top rounded-t-[18px] bg-[var(--bg-card)] px-6 pt-4 pb-7 sm:px-8">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <img src="/logo.png" alt="" width={24} height={24} className="size-6 rounded-md" />
-                      <span className="text-sm font-bold text-[var(--text-primary)]">WriteReady IELTS</span>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setPaymentTarget(null)}
-                      className="-mr-2.5 flex size-10 items-center justify-center rounded-[10px] text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] dark:hover:bg-[var(--bg-base)] focus-ring"
-                      aria-label="Close"
-                    >
-                      <X size={18} aria-hidden="true" />
-                    </button>
-                  </div>
-
-                  <h2
-                    id={modalTitleId}
-                    className="mt-4 text-lg font-semibold tracking-[-0.01em] text-[var(--text-primary)]"
-                  >
-                    Order summary
-                  </h2>
-                  <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
-                    <time dateTime={new Date().toISOString().slice(0, 10)}>
-                      {new Date().toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}
-                    </time>
-                    {" · "}Paid by card transfer
-                  </p>
-
-                  <div className="mt-6 flex items-start justify-between gap-4">
-                    <div className="min-w-0">
-                      <p className="text-base font-medium text-[var(--text-primary)]">{receipt.item}</p>
-                      <p className="mt-0.5 text-xs text-[var(--text-secondary)]">{receipt.detail}</p>
-                    </div>
-                    <p className={`font-mono shrink-0 text-base tabular-nums text-[var(--text-primary)]`}>
-                      {uzsFigure(receipt.fullAmount ?? receipt.amount)}
-                    </p>
-                  </div>
-
-                  {receipt.fullAmount !== undefined && discount && (
-                    <div className="mt-3 flex items-start justify-between gap-4 text-sm">
-                      <p className="m-0 text-emerald-700 dark:text-emerald-400">
-                        Promo <span className="font-mono font-semibold">{discount.code}</span> · {discount.percent}% off
-                      </p>
-                      <p className="m-0 shrink-0 font-mono tabular-nums text-emerald-700 dark:text-emerald-400">
-                        −{uzsFigure(receipt.fullAmount - receipt.amount)}
-                      </p>
-                    </div>
-                  )}
-
-                  <dl className="mt-5 grid grid-cols-[auto_minmax(0,1fr)] gap-x-6 gap-y-2 border-t border-dashed border-[var(--border-strong)] pt-4 text-sm">
-                    <dt className="text-[var(--text-secondary)]">Billing</dt>
-                    <dd className="text-right text-[var(--text-primary)]">{receipt.billing}</dd>
-                    <dt className="text-[var(--text-secondary)]">Account</dt>
-                    <dd className="truncate text-right text-[var(--text-primary)]">
-                      {user?.email ?? (
-                        <Link
-                          to="/auth?mode=signup"
-                          className="font-medium text-[var(--ink-blue)] underline-offset-4 hover:underline"
-                        >
-                          Sign up first
-                        </Link>
-                      )}
-                    </dd>
-                  </dl>
-
-                  <div className="mt-4 flex items-baseline justify-between gap-4 border-t border-dashed border-[var(--border-strong)] pt-4">
-                    <span className="text-sm font-semibold text-[var(--text-primary)]">Total due</span>
-                    <span className={`font-mono text-[1.875rem] font-semibold leading-none tabular-nums text-[var(--text-primary)]`}>
-                      {uzsFigure(receipt.amount)}
-                      <span className="ml-1.5 text-sm font-medium text-[var(--text-secondary)]">UZS</span>
-                    </span>
-                  </div>
-                </section>
-
-                <section
-                  aria-label="How to pay"
-                  className="receipt-stub relative rounded-b-[18px] bg-[var(--bg-card)] px-6 pt-7 pb-6 sm:px-8"
-                >
-                  <div aria-hidden="true" className="absolute inset-x-5 top-0 border-t-2 border-dashed border-[var(--border-color)]" />
-
-                  <h3 className="text-base font-semibold text-[var(--text-primary)]">How to pay</h3>
-
-                  <ol className="mt-4 space-y-5">
-                    <li className="flex gap-3">
-                      <span
-                        aria-hidden="true"
-                        className={`font-mono flex size-6 shrink-0 items-center justify-center rounded-full border border-[var(--border-strong)] text-xs text-[var(--text-secondary)]`}
-                      >
-                        1
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <p className="text-sm leading-6 text-[var(--text-primary)]">
-                          Transfer{" "}
-                          <span className={`font-mono font-medium tabular-nums`}>{uzsFigure(receipt.amount)} UZS</span>{" "}
-                          to this card
-                        </p>
-                        <div className="mt-2.5 rounded-[10px] bg-[var(--bg-subtle)] px-4 py-3 dark:bg-[var(--bg-base)]">
-                          <p className={`font-mono whitespace-nowrap text-lg font-medium tabular-nums tracking-[0.02em] text-[var(--text-primary)]`}>
-                            {CARD_NUMBER}
-                          </p>
-                          <div className="mt-2 flex items-center justify-between gap-3">
-                            <p className="text-xs text-[var(--text-secondary)]">
-                              Cardholder: <span className="font-medium text-[var(--text-primary)]">{CARDHOLDER}</span>
-                            </p>
-                            <button
-                              type="button"
-                              onClick={handleCopyCard}
-                              className="flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-[var(--border-color)] bg-[var(--bg-card)] px-3 text-xs font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-subtle)] dark:hover:bg-[var(--border-color)] focus-ring"
-                            >
-                              {copied ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
-                              {copied ? "Copied" : "Copy number"}
-                            </button>
-                          </div>
-                          <span className="sr-only" aria-live="polite">{copied ? "Card number copied" : ""}</span>
-                        </div>
-                      </div>
-                    </li>
-                    <li className="flex gap-3">
-                      <span
-                        aria-hidden="true"
-                        className={`font-mono flex size-6 shrink-0 items-center justify-center rounded-full border border-[var(--border-strong)] text-xs text-[var(--text-secondary)]`}
-                      >
-                        2
-                      </span>
-                      <p className="min-w-0 flex-1 text-sm leading-6 text-[var(--text-secondary)]">
-                        Send the transfer receipt to{" "}
-                        <span className="font-semibold text-[var(--text-primary)]">@{TELEGRAM_USERNAME}</span>{" "}
-                        on Telegram, with the email you signed up with
-                        {receipt.fullAmount !== undefined && discount ? (
-                          <> and your code <span className="font-mono font-semibold text-[var(--text-primary)]">{discount.code}</span></>
-                        ) : null}
-                        .
-                      </p>
-                    </li>
-                  </ol>
-
-                  <a
-                    href={`https://t.me/${TELEGRAM_USERNAME}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="mt-6 flex h-11 items-center justify-center gap-2 rounded-[10px] bg-[var(--ink-blue-solid)] text-sm font-semibold text-white no-underline transition-opacity hover:opacity-90 focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg-card)]"
-                  >
-                    <Send size={16} aria-hidden="true" />
-                    Open Telegram
-                  </a>
-                  <p className="mt-3 text-center text-xs text-[var(--text-secondary)]">
-                    {receipt.done} within 24 hours of your message.
-                  </p>
-                </section>
-              </div>
-            </div>
-          </div>
-        </div>
+      {paymentTarget && receipt && user && (
+        <PaymentModal
+          receipt={receipt}
+          // A Telegram sign-up has no email; this is how the admin's user list names them.
+          account={user.email ?? (user.uid.startsWith("tg_") ? `Telegram ${user.uid.slice(3)}` : user.uid)}
+          promo={discount}
+          onClose={closePayment}
+        />
       )}
     </Frame>
   );
@@ -630,7 +494,7 @@ type PromoResult = { kind: "reports"; value: number; bonusReports: number } | { 
 /**
  * A promo code from the admin (api/_lib/promo.ts, through /api/promo): free
  * reports go on the account at once; a discount waits for the next payment
- * and shows on this page's order summary.
+ * and shows in the payment popup.
  */
 function PromoCodeForm({ discount, onUsed }: { discount: { code: string; percent: number } | null; onUsed: () => Promise<void> | void }) {
   const { user } = useAuth();
@@ -680,7 +544,7 @@ function PromoCodeForm({ discount, onUsed }: { discount: { code: string; percent
           <ModalDescription className="mt-2 text-sm leading-relaxed text-[var(--text-secondary)]">
             {won.kind === "reports"
               ? <>You now have <strong className="text-[var(--text-primary)]">{won.bonusReports}</strong> full {won.bonusReports === 1 ? "report" : "reports"}, with every sentence corrected. They never expire.</>
-              : "It comes off your next plan or report pack. Open one and the order summary shows the new price."}
+              : "It comes off your next plan or report pack. Open one and the payment popup shows the new price."}
           </ModalDescription>
           <div className="mt-6 flex flex-col gap-2">
             {won.kind === "reports" ? (

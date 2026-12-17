@@ -14,6 +14,9 @@
  * Marks never nest and never cross a sentence. `grammar[0]` is note 1, and so on.
  */
 
+// Types only: the dev server cannot follow a value import between the shared files.
+import type { Cefr } from './model.js';
+
 export interface ArticleSection {
   /** Short heading; empty for the introduction. */
   heading: string;
@@ -24,18 +27,51 @@ export interface ArticleSection {
 export interface ArticleGrammar {
   /** "Second conditional" */
   name: string;
-  /** "if + past simple, would + verb" */
+  /** One plain line: what it does. Optional: notes written before it have none. */
+  gist?: string;
+  /** "if + [subject] + [past simple], [subject] + would + [verb]": words in [square brackets] are slots the writer fills. */
   formula: string;
+  /** When to use it, in plain words. */
   explanation: string;
+  /** A mistake learners make with it, and the same sentence corrected. Optional. */
+  wrong?: string;
+  right?: string;
+  /** Where it helps in an IELTS essay. Optional. */
+  tip?: string;
   /** A second example, not from the article. The article's own example is the marked part of the text. */
   example: string;
 }
 
 export interface ArticleCollocation {
   phrase: string;
+  /** CEFR level. Optional. */
+  cefr?: Cefr;
+  /** The Uzbek translation. Optional: articles written before it have none. */
+  uz?: string;
   meaning: string;
   example: string;
 }
+
+/** The formula cut into pieces: a [slot] is something the writer fills in, the rest is fixed. */
+export function formulaParts(formula: string): { text: string; slot: boolean }[] {
+  const out: { text: string; slot: boolean }[] = [];
+  for (const m of formula.matchAll(/\[([^\]]+)\]|([^[\]]+)/g)) {
+    if (m[1]) out.push({ text: m[1].trim(), slot: true });
+    else {
+      for (const t of m[2].split('+')) {
+        const x = t.trim();
+        if (!x) continue;
+        // A bare comma belongs to the piece before it, not to a chip of its own.
+        if (/^[,;:]+$/.test(x) && out.length) out[out.length - 1].text += x;
+        else out.push({ text: x, slot: false });
+      }
+    }
+  }
+  return out;
+}
+
+/** The formula as plain text, without the brackets. */
+export const plainFormula = (formula: string) => formula.replace(/\[([^\]]+)\]/g, '$1');
 
 export interface Article {
   title: string;
@@ -174,7 +210,8 @@ export function cleanArticle(raw: unknown, words: string[] = [], options: CleanO
   const used = new Set<number>();
   for (const sec of sections) for (const p of pieces(sec.text)) if (p.kind === 'grammar') used.add(p.n);
   const rawGrammar = list(r.grammar, ARTICLE_LIMITS.grammar).map((g) => ({
-    name: s(g.name, 80), formula: s(g.formula, 120), explanation: s(g.explanation, 400), example: s(g.example, 300),
+    name: s(g.name, 80), gist: s(g.gist, 100), formula: s(g.formula, 160), explanation: s(g.explanation, 400), example: s(g.example, 300),
+    wrong: s(g.wrong, 200), right: s(g.right, 200), tip: s(g.tip, 200),
   }));
   const renumber = new Map<number, number>();
   const grammar: ArticleGrammar[] = [];
@@ -234,7 +271,11 @@ export function cleanArticle(raw: unknown, words: string[] = [], options: CleanO
   if (missing.length) notes.push(`${missing.length === 1 ? 'This topic word is' : 'These topic words are'} not in the article: ${missing.join(', ')}.`);
 
   const collocations = list(r.collocations, ARTICLE_LIMITS.collocations)
-    .map((c) => ({ phrase: s(c.phrase, 80), meaning: s(c.meaning, 200), example: s(c.example, 300) }))
+    .map((c) => ({
+      phrase: s(c.phrase, 80), meaning: s(c.meaning, 200), example: s(c.example, 300),
+      ...(s(c.uz, 200) ? { uz: s(c.uz, 200) } : {}),
+      ...(typeof c.cefr === 'string' && /^(A[12]|B[12]|C[12])$/.test(c.cefr) ? { cefr: c.cefr as Cefr } : {}),
+    }))
     .filter((c) => c.phrase && c.meaning);
 
   const article: Article = { title, sections, grammar, collocations };
