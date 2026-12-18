@@ -81,7 +81,7 @@ export interface BotUser {
   checkingAt?: number;
   /** The task being sent. Missing on a check started before Task 1 was offered, which was Task 2. */
   taskType?: TaskType;
-  /** The Task 1 chart the student sent, as a small JPEG data URL (./botChart.ts). */
+  /** The Task 1 chart the student sent, as a small WebP data URL (./botChart.ts). */
   chart?: string;
   question?: string;
   essay?: string;

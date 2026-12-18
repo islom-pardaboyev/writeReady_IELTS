@@ -20,15 +20,15 @@ function isPhoto(b: Buffer): boolean {
 
 export async function toChartDataUrl(photo: Buffer): Promise<string> {
   if (!isPhoto(photo)) throw new Error('not a JPEG, PNG, WebP or GIF picture');
-  // Smaller sizes and rougher JPEG until it fits; a chart stays readable well below this.
+  // Smaller sizes and rougher WebP until it fits; a chart stays readable well below this.
   for (const [side, quality] of [[1600, 80], [1400, 70], [1200, 65], [1000, 55], [800, 50]]) {
-    const jpeg = await sharp(photo, { limitInputPixels: 40_000_000 })
+    const webp = await sharp(photo, { limitInputPixels: 40_000_000 })
       .rotate()
       .resize(side, side, { fit: 'inside', withoutEnlargement: true })
       .flatten({ background: '#ffffff' })
-      .jpeg({ quality })
+      .webp({ quality })
       .toBuffer();
-    const url = `data:image/jpeg;base64,${jpeg.toString('base64')}`;
+    const url = `data:image/webp;base64,${webp.toString('base64')}`;
     if (url.length <= MAX_CHARS) return url;
   }
   throw new Error('the picture could not be made small enough');

@@ -326,6 +326,17 @@ export async function audience(): Promise<{ students: number; off: number; block
   return { students, off, blocked, reach: students - off - blocked + both };
 }
 
+/**
+ * How many people use the bot, for the Overview's user count. `botOnly` are bot
+ * students with no site account behind them: the site's own list (the users
+ * collection) never contains them. Count queries, so a few reads at most.
+ */
+export async function botCounts(): Promise<{ students: number; botOnly: number }> {
+  const bots = db().collection(BOT_USERS);
+  const [students, connected] = await Promise.all([count(bots), count(bots.where('uid', '>', ''))]);
+  return { students, botOnly: Math.max(0, students - connected) };
+}
+
 export async function recentBroadcasts(limit = 10): Promise<BroadcastSummary[]> {
   const snap = await db().collection(BROADCASTS).orderBy('createdAt', 'desc').limit(limit).get();
   const now = Date.now();

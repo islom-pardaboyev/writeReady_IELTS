@@ -87,6 +87,8 @@ export function PromptsSection({
   const [newReport, setNewReport] = useState("");
   const [adding, setAdding] = useState(false);
   const [newError, setNewError] = useState("");
+  // Task 1 only: the pasted question was checked against the bank and is new, so the image can be added.
+  const [checked, setChecked] = useState(false);
   const [preview, setPreview] = useState<string | null>(null);
   // Active questions are the ones students get; archived ones stay for sample pages and old reports.
   const [view, setView] = useState<"active" | "archived">("active");
@@ -143,6 +145,7 @@ export function PromptsSection({
   const startNew = () => {
     setSelectedId("new");
     setNewError("");
+    setChecked(false);
   };
 
   const guard = async (next: () => void) => {
@@ -167,7 +170,15 @@ export function PromptsSection({
 
   /** Adding a question that is already there: offer to record that it appeared again. */
   const markRepeat = async (id: string) => {
-    if (!(await confirm("This question is already in the list. Mark it as appeared again today? Students get it as a recent question.", { title: "Already in the list", confirmLabel: "Mark it" }))) return;
+    const existing = list.find((p) => p.id === id)?.report ?? "";
+    const shown = existing.length > 240 ? `${existing.slice(0, 240)}…` : existing;
+    // Task 1: show the stored chart too, so the admin can tell it is the same one.
+    const stored = hasImage ? list.find((p) => p.id === id) : undefined;
+    const full = stored ? stored.chart || (await loadTask1Chart(db, stored).catch(() => "")) || stored.thumb || "" : "";
+    const picture = full ? (
+      <ChartPreview src={full} pdfHeight="h-72" className="max-h-72 w-full rounded-xl border border-[var(--border-color)] bg-[var(--bg-subtle)] object-contain" />
+    ) : undefined;
+    if (!(await confirm(`This question is already in the list${shown ? `:\n\n“${shown}”` : "."}\n\nMark it as appeared again today? Students get it as a recent question.`, { title: "Already in the list", confirmLabel: "Mark it", content: picture }))) return;
     const patch = await recordRepeat(db, task, id);
     const next = list.map((p) => (p.id === id ? { ...p, ...patch } : p));
     setList(next);
@@ -179,6 +190,7 @@ export function PromptsSection({
     setNewImage("");
     setNewThumb("");
     setNewReport("");
+    setChecked(false);
     const known = next.find((p) => p.id === id);
     setSelectedId(id);
     setDraftImage(known?.chart ?? "");
@@ -195,22 +207,34 @@ export function PromptsSection({
   };
 
   const add = async () => {
-    if (hasImage ? !newImage || !newReport.trim() : !newReport.trim()) {
-      setNewError(hasImage ? "Add both an image and the question." : "Write the question first.");
+    if (!newReport.trim()) {
+      setNewError("Paste the question first.");
+      return;
+    }
+    // Task 1: the question is checked first; only a new one asks for the image.
+    const imageStep = hasImage && checked;
+    if (imageStep && !newImage) {
+      setNewError("Add the image of the chart or diagram.");
       return;
     }
     setAdding(true);
     setNewError("");
     const report = wordingOf(newReport.trim());
     try {
-      // The list catches a different spacing or punctuation, as the Telegram bot
-      // does; the query catches one added since the list was loaded.
-      const key = sameKey(report);
-      const listed = key ? list.find((p) => sameKey(p.report) === key)?.id : undefined;
-      const repeat = listed ?? (await getDocs(query(collection(db, copy.collection), where("report", "==", report)))).docs[0]?.id;
-      if (repeat) {
-        await markRepeat(repeat);
-        return;
+      if (!imageStep) {
+        // The list catches a different spacing or punctuation, as the Telegram bot
+        // does; the query catches one added since the list was loaded.
+        const key = sameKey(report);
+        const listed = key ? list.find((p) => sameKey(p.report) === key)?.id : undefined;
+        const repeat = listed ?? (await getDocs(query(collection(db, copy.collection), where("report", "==", report)))).docs[0]?.id;
+        if (repeat) {
+          await markRepeat(repeat);
+          return;
+        }
+        if (hasImage) {
+          setChecked(true);
+          return;
+        }
       }
       const data = hasImage
         ? { thumb: newThumb, report, createdAt: new Date(), archived: false }
@@ -230,6 +254,7 @@ export function PromptsSection({
       setNewImage("");
       setNewThumb("");
       setNewReport("");
+      setChecked(false);
       setSelectedId(created.id);
       setDraftImage(created.chart ?? "");
       setDraftThumb(created.thumb ?? "");
@@ -465,14 +490,18 @@ export function PromptsSection({
           <>
             <Button variant="ghost" onClick={() => setSelectedId(null)}>Cancel</Button>
             <Button onClick={add} loading={adding} disabled={uploading}>
-              {adding ? "Adding…" : "Add prompt"}
+              {hasImage && !checked ? (adding ? "Checking…" : "Check question") : adding ? "Adding…" : "Add prompt"}
             </Button>
           </>
         }
       >
         <DetailHeader title={`New ${copy.singular}`} meta={hasImage ? "Students describe this chart or diagram." : "Students write an essay answering this question."} />
         <div className="mt-6 flex flex-col gap-5">
-          {hasImage && (
+          <Field label="Question" htmlFor="new-prompt-text">
+            <Textarea name="new-prompt-text" autoComplete="off" id="new-prompt-text" rows={hasImage ? 5 : 8} value={newReport} onChange={(e) => { setNewReport(e.target.value); if (checked) setChecked(false); }} />
+          </Field>
+          {hasImage && checked && <Notice tone="success">This question is not in the list yet. Add its image to finish.</Notice>}
+          {hasImage && checked && (
             <Field label="Chart or diagram" hint="Use a chart you made yourself. A scan from a Cambridge IELTS book or another publisher is their copyright, and publishing it here is an infringement.">
               {newImage ? (
                 <div className="flex flex-col items-start gap-3">
@@ -494,9 +523,6 @@ export function PromptsSection({
               )}
             </Field>
           )}
-          <Field label="Question" htmlFor="new-prompt-text">
-            <Textarea name="new-prompt-text" autoComplete="off" id="new-prompt-text" rows={hasImage ? 5 : 8} value={newReport} onChange={(e) => setNewReport(e.target.value)} />
-          </Field>
           {newError && <Notice tone="error">{newError}</Notice>}
         </div>
       </DetailView>

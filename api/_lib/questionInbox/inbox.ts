@@ -2,7 +2,7 @@ import { FieldValue } from 'firebase-admin/firestore';
 import { db } from '../db.js';
 import { timingSafeEqual } from 'crypto';
 import { botApi, esc, TelegramError } from '../telegramApi.js';
-import { drawChart, pictureToChart } from './chart.js';
+import { drawChart, pictureToChart, toWebpDataUrl } from './chart.js';
 import { peekPost, readKey, readPost, ReadError, type AskModel, type ReadPost, type Visual } from './read.js';
 import { overLimit, readActiveLimit, sameKey } from '../questionPoolRules.js';
 import { layoutTask2 } from '../questionLayout.js';
@@ -76,6 +76,9 @@ interface InboxItem {
   origin?: Source;
   /** The bank already has it (as bankId), so publishing records that it appeared again. */
   inBank?: boolean;
+  /** What the bank's copy is now, for the preview: archived (publishing brings it back) and/or locked. */
+  bankArchived?: boolean;
+  bankLocked?: boolean;
   /** Set once the reports site has it. */
   onSite?: boolean;
   /** The AI's price for reading the post this came from. */
@@ -171,7 +174,7 @@ const VISUAL_LABEL: Record<Visual, string> = {
 
 // ── Duplicates ───────────────────────────────────────────────────────────────
 
-type Match = { where: 'bank' | 'inbox'; question: string; bankId?: string };
+type Match = { where: 'bank' | 'inbox'; question: string; bankId?: string; archived?: boolean; locked?: boolean };
 
 /**
  * The question already in the bank or waiting in the inbox that is the same as
@@ -180,10 +183,10 @@ type Match = { where: 'bank' | 'inbox'; question: string; bankId?: string };
 async function findMatch(task: 'task1' | 'task2', question: string, except?: string): Promise<Match | null> {
   const key = sameKey(question);
   if (!key) return null;
-  const bank = await db().collection(task === 'task1' ? TASK1 : TASK2).select('report').get();
+  const bank = await db().collection(task === 'task1' ? TASK1 : TASK2).select('report', 'archived', 'locked').get();
   const waiting = await db().collection(INBOX).where('status', 'in', ['pending', 'needs_image']).select('question', 'task').get();
   const others: Match[] = [
-    ...bank.docs.map((d) => ({ where: 'bank' as const, question: String(d.get('report') ?? ''), bankId: d.id })),
+    ...bank.docs.map((d) => ({ where: 'bank' as const, question: String(d.get('report') ?? ''), bankId: d.id, archived: d.get('archived') === true, locked: d.get('locked') === true })),
     ...waiting.docs
       .filter((d) => d.id !== except && d.get('task') === task)
       .map((d) => ({ where: 'inbox' as const, question: String(d.get('question') ?? '') })),
@@ -348,7 +351,7 @@ async function offerQuestion(id: string, source: InboxItem['source'], read: Read
     essayType: read.essayType,
     themes: read.themes,
     inBank,
-    ...(inBank ? { bankId: match?.bankId } : {}),
+    ...(inBank ? { bankId: match?.bankId, bankArchived: match?.archived === true, bankLocked: match?.locked === true } : {}),
     origin,
     costUsd: read.costUsd ?? null,
   };
@@ -401,7 +404,10 @@ function previewHtml(item: InboxItem): string {
     lines.push('', `📅 ${item.exam.date}${item.exam.dateFromPost ? '' : ' (no date in the post, today is used)'} · 📍 ${esc(item.exam.city || 'city not said')}`);
   }
   if (item.origin) lines.push(`🔗 Source: ${SOURCE_LABEL[item.origin]}`);
-  if (item.inBank) lines.push('♻️ Already in the bank: publishing marks it as appeared again for students and adds it to the reports site.');
+  if (item.inBank) {
+    const state = [item.bankArchived ? 'it is archived now, so publishing brings it back to students' : '', item.bankLocked ? 'it is locked, so the active limit never archives it' : ''].filter(Boolean);
+    lines.push(`♻️ Already in the bank (the wording above is the bank's own): publishing marks it as appeared again for students and adds it to the reports site.${state.length ? ` Note: ${state.join('; ')}.` : ''}`);
+  }
   if (item.status === 'pending') lines.push('<b>Where was this exam?</b> A tap publishes it.');
   lines.push('', `<a href="${item.source.link}">Original post</a>`);
   if (item.status === 'needs_image') {
@@ -547,10 +553,14 @@ async function applyPress(action: 'publish' | 'skip', id: string): Promise<Outco
       };
     }
     const bankRef = store.collection(collection).doc();
+    // The bank keeps charts as WebP, like the ones added in the admin panel.
+    // The preview in Telegram stays PNG/JPEG: sendPhoto does not take WebP.
+    const storedChart = item.task === 'task1' && item.chart ? await toWebpDataUrl(item.chart) : item.chart;
+    const storedThumb = item.thumb ? await toWebpDataUrl(item.thumb) : '';
     tx.create(bankRef, item.task === 'task1'
-      ? { report: wording, thumb: item.thumb ?? '', createdAt: new Date(), archived: false, source: 'telegram' }
+      ? { report: wording, thumb: storedThumb, createdAt: new Date(), archived: false, source: 'telegram' }
       : { report: wording, createdAt: new Date(), archived: false, source: 'telegram' });
-    if (item.task === 'task1') tx.set(store.collection(CHARTS).doc(bankRef.id), { data: item.chart, updatedAt: new Date() });
+    if (item.task === 'task1') tx.set(store.collection(CHARTS).doc(bankRef.id), { data: storedChart, updatedAt: new Date() });
     // Students' browsers fetch the prompt list again (src/lib/promptCache.ts).
     tx.set(store.collection('config').doc('featureFlags'), { promptsVersion: String(Date.now()) }, { merge: true });
     tx.set(ref, { status: 'published', bankId: bankRef.id, publishedAt: now, updatedAt: now, chart: FieldValue.delete(), thumb: FieldValue.delete() }, { merge: true });
@@ -564,19 +574,21 @@ async function applyPress(action: 'publish' | 'skip', id: string): Promise<Outco
  * no longer fit, the same as adding one in the admin panel does. A failure
  * only leaves the pool a little over the limit until the next add.
  */
-async function keepToActiveLimit(collection: string): Promise<void> {
+async function keepToActiveLimit(collection: string): Promise<string[]> {
   const store = db();
   const flags = (await store.collection('config').doc('featureFlags').get()).data();
   const limit = readActiveLimit(flags);
-  if (!limit) return;
+  if (!limit) return [];
   const snap = await store.collection(collection).where('archived', '==', false).get();
   const active = snap.docs.map((d) => ({ id: d.id, createdAt: millis(d.get('createdAt')), activatedAt: millis(d.get('activatedAt')), appearedAt: millis(d.get('appearedAt')), locked: d.get('locked') === true }));
   const extra = overLimit(active, limit);
-  if (extra.length === 0) return;
+  if (extra.length === 0) return [];
   const batch = store.batch();
   for (const q of extra) batch.update(store.collection(collection).doc(q.id), { archived: true, archivedAt: new Date() });
   batch.set(store.collection('config').doc('featureFlags'), { promptsVersion: String(Date.now()) }, { merge: true });
   await batch.commit();
+  const wording = new Map(snap.docs.map((d) => [d.id, String(d.get('report') ?? '')]));
+  return extra.map((q) => wording.get(q.id) ?? '');
 }
 
 async function handlePress(cb: InboxCallback): Promise<boolean> {
@@ -601,8 +613,17 @@ async function handlePress(cb: InboxCallback): Promise<boolean> {
     await answer('Something went wrong. Try again.');
     return true;
   }
+  let limitNote = '';
   if (outcome.publishedTo) {
-    await keepToActiveLimit(outcome.publishedTo).catch((e) => console.error('inbox: could not apply the active limit:', e));
+    const archivedNow = await keepToActiveLimit(outcome.publishedTo).catch((e) => {
+      console.error('inbox: could not apply the active limit:', e);
+      return [] as string[];
+    });
+    if (archivedNow.length > 0) {
+      const shown = archivedNow.slice(0, 3).map((t) => `• ${t.replace(/\s+/g, ' ').slice(0, 80)}${t.length > 80 ? '…' : ''}`);
+      const more = archivedNow.length > 3 ? `\n…and ${archivedNow.length - 3} more` : '';
+      limitNote = `\n📦 Active limit reached: ${archivedNow.length === 1 ? 'the oldest unlocked question was' : `the ${archivedNow.length} oldest unlocked questions were`} archived:\n${shown.join('\n')}${more}`;
+    }
   }
   if (press.action === 'publish') {
     try {
@@ -618,7 +639,7 @@ async function handlePress(cb: InboxCallback): Promise<boolean> {
   const snap = await db().collection(INBOX).doc(press.id).get().catch(() => null);
   const html = snap?.exists ? snap.get('review.buttonHtml') : undefined;
   const cost = press.action === 'publish' ? await costLines(snap?.get('costUsd')) : '';
-  if (cb.message && !outcome.label.startsWith('🖼')) await closePreview(cb.message.chat.id, cb.message.message_id, typeof html === 'string' ? html : undefined, outcome.label + cost);
+  if (cb.message && !outcome.label.startsWith('🖼')) await closePreview(cb.message.chat.id, cb.message.message_id, typeof html === 'string' ? html : undefined, outcome.label + cost + limitNote);
   await answer(outcome.label);
   return true;
 }

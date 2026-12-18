@@ -770,3 +770,21 @@ export function pictureToChart(jpeg: Buffer, mime: string): { full: string; thum
   });
   return { full, thumb: `data:image/png;base64,${Buffer.from(r.render().asPng()).toString('base64')}` };
 }
+
+/**
+ * A chart as WebP, which is what the admin panel saves (src/lib/task1Chart.ts)
+ * and what the reports site stores. Anything that is not a PNG or JPEG data
+ * URL (a PDF, a WebP already), or that sharp cannot read, comes back as it was.
+ */
+export async function toWebpDataUrl(dataUrl: string, quality = 85): Promise<string> {
+  const m = /^data:image\/(?:png|jpeg|jpg);base64,(.+)$/.exec(dataUrl);
+  if (!m) return dataUrl;
+  try {
+    const { default: sharp } = await import('sharp');
+    const out = await sharp(Buffer.from(m[1], 'base64'), { limitInputPixels: 40_000_000 }).webp({ quality }).toBuffer();
+    const url = `data:image/webp;base64,${out.toString('base64')}`;
+    return url.length < dataUrl.length ? url : dataUrl;
+  } catch {
+    return dataUrl;
+  }
+}

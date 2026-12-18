@@ -1,7 +1,7 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { initFirebase, readStaffToken, isAdminToken } from '../shared.js';
 import {
-  BroadcastError, audience, readPhoto, readPost, recentBroadcasts, runBroadcast, sendDirect, sendTest, startBroadcast,
+  BroadcastError, audience, botCounts, readPhoto, readPost, recentBroadcasts, runBroadcast, sendDirect, sendTest, startBroadcast,
 } from '../broadcast.js';
 import { listBotStudents } from '../studentBot.js';
 
@@ -15,6 +15,7 @@ import { listBotStudents } from '../studentBot.js';
  *
  * POST { action }:
  *   overview  who a post would reach, and the recent posts
+ *   counts    how many bot students there are, and how many have no site account
  *   test      send the post to the admin's own Telegram; uploads its picture
  *   send      record the post and send it to everyone, streaming progress
  *   continue  carry on a post that paused, streaming progress
@@ -66,6 +67,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         const [reach, recent] = await Promise.all([audience(), recentBroadcasts()]);
         return res.status(200).json({ audience: reach, recent });
       }
+      case 'counts':
+        return res.status(200).json(await botCounts());
       case 'test': {
         const upload = readPhoto(body.photo);
         const post = readPost(body, { photoComing: upload !== null });

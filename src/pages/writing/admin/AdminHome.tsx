@@ -1,7 +1,7 @@
 import { Reveal, Figure } from "@/components/ui/Reveal";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { collection, getDocs, limit, orderBy, query, Timestamp, where, type QueryConstraint } from "firebase/firestore";
-import { adminDb as db } from "@/firebase/adminConfig";
+import { adminAuth, adminDb as db } from "@/firebase/adminConfig";
 import { getFeatureFlag, getMaintenanceStatus, type MaintenanceStatus } from "@/hooks/useFeatureFlag";
 import { getScoreTestSettings } from "@/lib/scoreTest";
 import { formatDuration } from "@/lib/duration";
@@ -36,6 +36,20 @@ async function readReports(...constraints: QueryConstraint[]): Promise<ReportLit
   const lists = await Promise.all((["feedback_reports", "bot_reports"] as const).map(async (name) =>
     (await getDocs(query(collection(db, name), ...constraints))).docs.map((d) => reportFromDoc(name, d.id, d.data()))));
   return lists.flat();
+}
+
+/** Bot students with no site account: only the server can count them (bot_users is closed to the browser). */
+async function readBotOnly(): Promise<number> {
+  const idToken = await adminAuth.currentUser?.getIdToken();
+  if (!idToken) throw new Error("not signed in");
+  const res = await fetch("/api/bot-broadcast", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${idToken}` },
+    body: JSON.stringify({ action: "counts" }),
+  });
+  const data = (await res.json().catch(() => ({}))) as { botOnly?: unknown };
+  if (!res.ok || typeof data.botOnly !== "number") throw new Error(`counts failed (${res.status})`);
+  return data.botOnly;
 }
 
 export function AdminHome({
@@ -73,6 +87,8 @@ export function AdminHome({
   const [botChecksOn, setBotChecksOn] = useState<boolean | null>(null);
   const [scoreTest, setScoreTest] = useState<{ enabled: boolean; uid: string | null } | null>(null);
   const [loading, setLoading] = useState(true);
+  /** Telegram bot students without a site account; null until counted, "failed" if the count did not load. */
+  const [botOnly, setBotOnly] = useState<number | null | "failed">(null);
   const [own, setOwn] = useState({ centers: false, reports: false, chart: false, maintenance: false, flags: false });
 
   const load = useCallback(async () => {
@@ -80,14 +96,16 @@ export function AdminHome({
     const since = new Date();
     since.setHours(0, 0, 0, 0);
     since.setDate(since.getDate() - (CHART_DAYS - 1));
-    const [c, r, chart, m, bot, score] = await Promise.allSettled([
+    const [c, r, chart, m, bot, score, botCount] = await Promise.allSettled([
       getDocs(collection(db, "learningCenters")),
       readReports(orderBy("createdAt", "desc"), limit(5)),
       readReports(where("createdAt", ">=", Timestamp.fromDate(since)), orderBy("createdAt", "desc"), limit(1000)),
       getMaintenanceStatus({ fresh: true, strict: true }),
       getFeatureFlag("botChecksPaused", db),
       getScoreTestSettings(db),
+      readBotOnly(),
     ]);
+    setBotOnly(botCount.status === "fulfilled" ? botCount.value : "failed");
     setOwn({
       centers: c.status === "rejected",
       reports: r.status === "rejected",
@@ -130,6 +148,15 @@ export function AdminHome({
   const joinedToday = users.filter((u) => localDayKey(u.createdAt) === todayKey).length;
   const joinedYesterday = users.filter((u) => localDayKey(u.createdAt) === yesterdayKey).length;
   const paying = users.filter(isPaying).length;
+  // Everyone, wherever they joined: the site's accounts (email, or "Continue with Telegram" = tg_<id>)
+  // plus the bot students who never made a site account.
+  const telegramAccounts = users.filter((u) => u.id.startsWith("tg_")).length;
+  const websiteUsers = users.length - telegramAccounts;
+  const botOnlyCount = typeof botOnly === "number" ? botOnly : 0;
+  const totalUsers = users.length + botOnlyCount;
+  const sourceHint = botOnly === null ? undefined
+    : botOnly === "failed" ? `Website ${websiteUsers} · Telegram ${telegramAccounts}+ (bot count not loaded)`
+    : `Website ${websiteUsers} · Telegram ${telegramAccounts + botOnlyCount}`;
   const usersNote = failed.users ? "Not loaded" : undefined;
   const dash = (v: number) => (failed.users ? "…" : v);
 
@@ -176,8 +203,8 @@ export function AdminHome({
 
       <StatStrip
         items={[
-          { label: "All users", value: <Figure loading={usersLoading && !users.length}>{dash(users.length)}</Figure>, delta: !failed.users && joinedWeek ? `+${joinedWeek}` : undefined, deltaTone: "up", hint: usersNote ?? "this week", onClick: () => go("users") },
-          { label: "Paying users", value: <Figure loading={usersLoading && !users.length}>{dash(paying)}</Figure>, delta: !failed.users && users.length ? `${Math.round((paying / users.length) * 100)}%` : undefined, hint: usersNote ?? "of all users", onClick: () => go("users", { filter: "paying" }) },
+          { label: "All users", value: <Figure loading={(usersLoading && !users.length) || botOnly === null}>{dash(totalUsers)}</Figure>, delta: !failed.users && joinedWeek ? `+${joinedWeek} this week` : undefined, deltaTone: "up", hint: usersNote ?? sourceHint, onClick: () => go("users") },
+          { label: "Paying users", value: <Figure loading={usersLoading && !users.length}>{dash(paying)}</Figure>, delta: !failed.users && totalUsers ? `${Math.round((paying / totalUsers) * 100)}%` : undefined, hint: usersNote ?? "of all users", onClick: () => go("users", { filter: "paying" }) },
           { label: "New today", value: <Figure loading={usersLoading && !users.length}>{dash(joinedToday)}</Figure>, hint: usersNote ?? `${joinedYesterday} yesterday`, onClick: () => go("users", { filter: "today" }) },
           {
             label: "Prompts",
