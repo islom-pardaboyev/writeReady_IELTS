@@ -10,6 +10,7 @@ import { formatSum } from "@/lib/money";
 import { FEATURES, PLAN_ORDER, TAGLINE } from "@/lib/planCopy";
 import type { CoveringPlan } from "../lib/planCopy";
 import { cn } from "@/lib/utils";
+import { useStagger } from "@/hooks/useMotion";
 import { discounted } from "@shared/promoRules";
 import { ModalCard, ModalDescription, ModalTitle } from "../components/ui/ModalCard";
 import { NOTIFICATIONS_CHANGED } from "@/lib/notificationEvents";
@@ -100,6 +101,7 @@ function PublicFrame({ children }: { children: React.ReactNode }) {
 
 export function PricingPage() {
   const { user, profile, loading, refreshProfile } = useAuth();
+  const plansRef = useStagger<HTMLUListElement>();
   const [paymentTarget, setPaymentTarget] = useState<PaymentTarget | null>(null);
   const [customAnalyses, setCustomAnalyses] = useState(10);
   const [topUpAmount, setTopUpAmount] = useState("");
@@ -291,15 +293,17 @@ export function PricingPage() {
 
           <section id="plans" aria-labelledby="all-plans" className="scroll-mt-[24px]">
             <h2 id="all-plans" className="sr-only">Every plan</h2>
-            <ul className="m-0 grid list-none grid-cols-[repeat(auto-fit,minmax(min(100%,240px),1fr))] items-stretch gap-[14px] p-0">
+            <ul ref={plansRef} className="m-0 grid list-none grid-cols-[repeat(auto-fit,minmax(min(100%,240px),1fr))] items-stretch gap-[14px] p-0">
               {PLAN_ORDER.map((id) => {
                 const fits = fitting === id;
                 const save = id === "standard" || id === "premium" ? savingVsBasic(id) : null;
                 return (
                   <li
                     key={id}
+                    data-st
+                    style={{ "--spot": fits ? "var(--lime)" : undefined } as React.CSSProperties}
                     className={cn(
-                      "relative flex flex-col gap-[14px] rounded-[16px] border-2 p-[22px]",
+                      "spotlight relative flex flex-col gap-[14px] rounded-[16px] border-2 p-[22px]",
                       fits ? "border-ds-hero bg-ds-hero text-white" : "border-ds-border bg-ds-surface text-ds-ink",
                     )}
                   >

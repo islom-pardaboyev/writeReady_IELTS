@@ -170,7 +170,7 @@ export function PaymentModal({ receipt, account, promo, onClose }: {
           aria-modal="true"
           aria-labelledby={titleId}
           onClick={(e) => e.stopPropagation()}
-          className="relative flex max-h-[calc(100dvh-24px)] w-full max-w-[520px] flex-col overflow-hidden rounded-t-[22px] border border-ds-border bg-ds-surface leading-[normal] text-ds-ink shadow-[0_1px_2px_rgba(15,23,42,0.08)] outline-none min-[900px]:grid min-[900px]:max-h-none min-[900px]:max-w-[880px] min-[900px]:grid-cols-[350px_minmax(0,1fr)] min-[900px]:grid-rows-[auto_auto_1fr_auto] min-[900px]:rounded-[22px]"
+          className="sheet-spring relative flex max-h-[calc(100dvh-24px)] w-full max-w-[520px] flex-col overflow-hidden rounded-t-[22px] border border-ds-border bg-ds-surface leading-[normal] text-ds-ink shadow-[0_1px_2px_rgba(15,23,42,0.08)] outline-none min-[900px]:grid min-[900px]:max-h-none min-[900px]:max-w-[880px] min-[900px]:grid-cols-[350px_minmax(0,1fr)] min-[900px]:grid-rows-[auto_auto_1fr_auto] min-[900px]:rounded-[22px]"
         >
           <span aria-hidden="true" className="mx-auto mt-[8px] h-[4px] w-[36px] shrink-0 rounded-full bg-ds-border-hover min-[900px]:hidden" />
           <button

@@ -205,9 +205,10 @@ export function NotificationBell({ side = 'bottom', align = 'end', variant = 'de
             : <Bell size={18} strokeWidth={2} aria-hidden="true" />}
           {badgeCount > 0 && (
             <span
+              key={badgeCount}
               aria-hidden="true"
               className={cn(
-                'pointer-events-none absolute grid place-items-center rounded-full leading-none tabular-nums',
+                'badge-pop pointer-events-none absolute grid place-items-center rounded-full leading-none tabular-nums',
                 variant === 'exam'
                   // The writing modes copy the exam screen: their bell keeps its own plain badge.
                   ? 'right-[6px] top-[8px] h-[16px] min-w-[16px] bg-ds-danger px-[4px] text-[10px] font-bold text-white'

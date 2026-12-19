@@ -7,6 +7,7 @@ import type { BlogPost } from '../../types/blog';
 import { Skeleton } from '../../components/ui/Skeleton';
 import { SkeletonSwap } from '../../components/ui/SkeletonSwap';
 import { useAuth } from '../../hooks/useAuth';
+import { useFlip } from '../../hooks/useMotion';
 
 /** The colour field of a post's cover, by category: the same fields as the home page's band strip. */
 const COVER: Record<string, string> = {
@@ -46,6 +47,7 @@ export function BlogIndexPage() {
 function BlogIndexView({ posts, loading }: { posts: BlogPost[]; loading: boolean }) {
   const { user } = useAuth();
   const [activeCategory, setActiveCategory] = useState<string>('All');
+  const gridRef = useFlip<HTMLUListElement>(activeCategory);
 
   const filtered = activeCategory === 'All'
     ? posts
@@ -174,11 +176,11 @@ function BlogIndexView({ posts, loading }: { posts: BlogPost[]; loading: boolean
             })()}
 
             {filtered.length > 1 && (
-              <ul className="m-0 mt-14 grid grid-cols-1 list-none gap-x-7 gap-y-12 p-0 sm:grid-cols-2 lg:grid-cols-3">
+              <ul ref={gridRef} className="m-0 mt-14 grid grid-cols-1 list-none gap-x-7 gap-y-12 p-0 sm:grid-cols-2 lg:grid-cols-3">
             {filtered.slice(1).map((post, index) => {
               const minutes = readTime(post.content);
               return (
-                <li key={post.id}>
+                <li key={post.id} data-flip={post.id}>
                   <Link to={`/blog/${post.slug}`} className="group block rounded-[18px] no-underline focus-ring focus-visible:ring-offset-2">
                     {post.featuredImage ? (
                       <img

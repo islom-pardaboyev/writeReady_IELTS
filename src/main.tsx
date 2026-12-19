@@ -8,6 +8,7 @@ import { startErrorTracking } from './lib/errorTracking'
 import { Analytics } from '@vercel/analytics/react'
 import { beforeSend } from './lib/analyticsRedact'
 import { loadQuestionPages } from './pages/questions/loadQuestionPages'
+import { initSpotlight } from './hooks/useMotion'
 
 // Apply theme before first render to prevent FOUC
 ;(function () {
@@ -26,6 +27,9 @@ handleStaleBuilds()
 
 // Errors in this browser reach the admin (src/lib/errorTracking.ts).
 startErrorTracking()
+
+// Cards marked .spotlight light their border under the pointer (src/hooks/useMotion.ts).
+initSpotlight()
 
 function start() {
   createRoot(document.getElementById('root')!).render(

@@ -8,6 +8,7 @@ import {
   fmtBand, questionPath, taskLabel, titleCase, writeItPathFor,
   type PublicSample, type PublicVocab, type QuestionPageData, type QuestionSummary,
 } from '@/lib/questionData';
+import { useSweepTabs } from '@/hooks/useMotion';
 import { paragraphSegments, type EssaySegment } from '@/lib/essayHighlights';
 
 /**
@@ -267,11 +268,12 @@ function NotesTabs({ vocabulary, grammarHighlights }: { vocabulary: PublicVocab[
     ...(grammarHighlights.length > 0 ? [{ id: 'grammar', label: 'Grammar', count: grammarHighlights.length }] : []),
   ];
   const [active, setActive] = useState(tabs[0]?.id ?? 'vocabulary');
+  const tabsRef = useSweepTabs<HTMLDivElement>(active);
   if (!tabs.length) return null;
   return (
     <section aria-labelledby="notes-title" className="rounded-[16px] border border-ds-border bg-ds-surface p-[20px] max-sm:p-[16px]">
       <h2 id="notes-title" className="sr-only">Notes on the answer</h2>
-      <div role="tablist" aria-label="Notes on the answer" className="flex w-max gap-[4px] rounded-[10px] bg-ds-chip p-[3px]">
+      <div ref={tabsRef} role="tablist" aria-label="Notes on the answer" className="sweep-tabs flex w-max gap-[4px] rounded-[10px] bg-ds-chip p-[3px]">
         {tabs.map((t) => (
           <button
             key={t.id}

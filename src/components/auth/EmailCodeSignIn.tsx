@@ -5,6 +5,7 @@ import { auth } from '../../firebase/config';
 import { Button } from '../ui/Button';
 import { Input } from '../ui/input';
 import { Label } from '../ui/label';
+import { FloatField } from '../ui/FloatField';
 import { AuthNotice } from './AuthNotice';
 import { cn } from '@/lib/utils';
 import { emailProblem } from '@shared/emailShape';
@@ -169,8 +170,7 @@ export function EmailCodeSignIn({
 
       {step === 'email' ? (
         <form onSubmit={sendCode} className="flex flex-col gap-[var(--auth-gap,1.25rem)]">
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="code-email" className={LABEL}>Email</Label>
+          <FloatField id="code-email" label="Email">
             <Input
               id="code-email"
               name="email"
@@ -180,11 +180,11 @@ export function EmailCodeSignIn({
               onChange={(e) => setEmail(e.target.value)}
               required
               autoFocus
-              placeholder="you@example.com"
+              placeholder=" "
               autoComplete="email"
               className={FIELD}
             />
-          </div>
+          </FloatField>
           <Button type="submit" loading={busy} className={BIG_BUTTON}>
             {!busy && <Mail aria-hidden />} Send me a code
           </Button>
@@ -224,8 +224,9 @@ export function EmailCodeSignIn({
                   return (
                     <div
                       key={i}
+                      data-active={active || undefined}
                       className={cn(
-                        'grid h-14 place-items-center rounded-xl border bg-[var(--bg-card)] font-mono text-2xl font-semibold tabular-nums text-[var(--text-primary)] transition-[border-color,box-shadow] duration-150 motion-reduce:transition-none dark:bg-[var(--bg-base)]',
+                        'otp-box grid h-14 place-items-center rounded-xl border bg-[var(--bg-card)] font-mono text-2xl font-semibold tabular-nums text-[var(--text-primary)] dark:bg-[var(--bg-base)]',
                         wrongCode
                           ? 'border-red-500 dark:border-red-400'
                           : active
@@ -235,7 +236,7 @@ export function EmailCodeSignIn({
                           : 'border-[var(--border-color)]',
                       )}
                     >
-                      {code[i] ?? (active ? <span className="h-6 w-px animate-pulse bg-[var(--text-primary)] motion-reduce:animate-none" /> : '')}
+                      {code[i] ? <span key={code[i] + i} className="otp-digit">{code[i]}</span> : (active ? <span className="h-6 w-px animate-pulse bg-[var(--text-primary)] motion-reduce:animate-none" /> : '')}
                     </div>
                   );
                 })}

@@ -10,6 +10,7 @@ import { ThemeToggle } from "@/components/ui/ThemeToggle";
 import { NotificationBell } from "@/components/ui/NotificationBell";
 import { ShortcutsButton } from "@/components/shortcuts/ShortcutsButton";
 import { useAuth } from "../../hooks/useAuth";
+import { useScrolled } from "../../hooks/useMotion";
 
 interface AppShellProps {
   children: ReactNode;
@@ -22,6 +23,7 @@ interface AppShellProps {
 function MinimalTopBar() {
   const { logOut } = useAuth();
   const navigate = useNavigate();
+  const scrolled = useScrolled();
 
   const handleLogout = async () => {
     await logOut();
@@ -29,7 +31,7 @@ function MinimalTopBar() {
   };
 
   return (
-    <header className="liquid-glass liquid-glass-bar sticky top-0 z-30 flex items-center justify-between h-14 px-4 sm:px-6">
+    <header data-scrolled={scrolled} className="hdr-shrink liquid-glass liquid-glass-bar sticky top-0 z-30 flex items-center justify-between h-14 px-4 sm:px-6">
       <Link to="/dashboard" className="flex items-center gap-2 no-underline min-w-0">
         <img src={Logo} width={28} height={28} alt="" className="shrink-0" />
         <span className="font-bold text-sm text-[var(--text-primary)] truncate hidden sm:inline">

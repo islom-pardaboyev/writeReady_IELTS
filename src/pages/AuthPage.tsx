@@ -6,7 +6,7 @@ import { useAuth } from '../hooks/useAuth';
 import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/input';
 import { PasswordInput } from '../components/ui/PasswordInput';
-import { Label } from '../components/ui/label';
+import { FloatField } from '../components/ui/FloatField';
 import { SegmentedControl } from '../components/appearance/SegmentedControl';
 import { getAuth, signInWithEmailAndPassword } from 'firebase/auth';
 // The server's own check (api/_lib/emailShape.ts): the browser lets "name@gmail" through.
@@ -342,8 +342,7 @@ export function AuthPage() {
 
               {mode === 'student' ? (
                 <form onSubmit={handleStudentLogin} className="flex flex-col gap-[var(--auth-gap)]">
-                  <div className="flex flex-col gap-1.5">
-                    <Label htmlFor="s-login" className={LABEL}>Login</Label>
+                  <FloatField id="s-login" label="Login from your centre">
                     <Input
                       id="s-login"
                       name="username"
@@ -352,13 +351,12 @@ export function AuthPage() {
                       value={studentLogin}
                       onChange={(e) => setStudentLogin(e.target.value)}
                       required
-                      placeholder="Login from your centre"
+                      placeholder=" "
                       autoComplete="username"
                       className={FIELD}
                     />
-                  </div>
-                  <div className="flex flex-col gap-1.5">
-                    <Label htmlFor="s-pass" className={LABEL}>Password</Label>
+                  </FloatField>
+                  <FloatField id="s-pass" label="Password from your centre">
                     <PasswordInput
                       id="s-pass"
                       name="password"
@@ -366,10 +364,10 @@ export function AuthPage() {
                       value={studentPassword}
                       onChange={(e) => setStudentPassword(e.target.value)}
                       required
-                      placeholder="Password from your centre"
+                      placeholder=" "
                       className={FIELD}
                     />
-                  </div>
+                  </FloatField>
                   <Button type="submit" loading={loading} className={`mt-1 ${BIG_BUTTON}`}>
                     {loading ? 'Signing in…' : 'Sign in'}
                   </Button>
@@ -424,8 +422,7 @@ export function AuthPage() {
                   </div>
 
                   <form onSubmit={handleSubmit} className="flex flex-col gap-[var(--auth-gap)]">
-                    <div className="flex flex-col gap-1.5">
-                      <Label htmlFor="auth-email" className={LABEL}>Email</Label>
+                    <FloatField id="auth-email" label="Email">
                       <Input
                         id="auth-email"
                         name="email"
@@ -434,29 +431,15 @@ export function AuthPage() {
                         value={email}
                         onChange={(e) => { setEmail(e.target.value); if (badCredentials || badEmail) { setError(''); setBadEmail(false); } }}
                         required
-                        placeholder="you@example.com"
+                        placeholder=" "
                         autoComplete="email"
                         aria-invalid={badCredentials || badEmail || undefined}
                         aria-describedby={badCredentials || badEmail ? 'auth-error' : undefined}
                         className={`${FIELD} ${badCredentials || badEmail ? INVALID : ''}`}
                       />
-                    </div>
+                    </FloatField>
                     <div className="flex flex-col gap-1.5">
-                      <div className="flex items-baseline justify-between gap-3">
-                        <Label htmlFor="auth-password" className={LABEL}>Password</Label>
-                        {mode === 'login' && (
-                          // There is no password reset, so this is the way back in for
-                          // a forgotten password. Also handy on a shared computer.
-                          <button
-                            type="button"
-                            onClick={() => { setUseCode(true); setError(''); }}
-                            disabled={loading}
-                            className={`text-sm ${LINK_BUTTON}`}
-                          >
-                            Forgot password?
-                          </button>
-                        )}
-                      </div>
+                      <FloatField id="auth-password" label={mode === 'signup' ? 'Choose a password' : 'Password'}>
                       <PasswordInput
                         id="auth-password"
                         name="password"
@@ -468,7 +451,7 @@ export function AuthPage() {
                           if (showUnmetRules && unmetPasswordRules(e.target.value).length === 0) setShowUnmetRules(false);
                         }}
                         required
-                        placeholder={mode === 'signup' ? 'Choose a password' : 'Your password'}
+                        placeholder=" "
                         // Sign-up checks the rules below itself; the browser's own
                         // "too short" bubble would get in first with a different message.
                         minLength={mode === 'signup' ? undefined : 6}
@@ -477,6 +460,19 @@ export function AuthPage() {
                         autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
                         className={`${FIELD} ${badCredentials ? INVALID : ''}`}
                       />
+                      </FloatField>
+                      {mode === 'login' && (
+                        // There is no password reset, so this is the way back in for
+                        // a forgotten password. Also handy on a shared computer.
+                        <button
+                          type="button"
+                          onClick={() => { setUseCode(true); setError(''); }}
+                          disabled={loading}
+                          className={`self-end text-sm ${LINK_BUTTON}`}
+                        >
+                          Forgot password?
+                        </button>
+                      )}
                       {showRules && <PasswordRequirements id="password-rules" password={password} showUnmet={showUnmetRules} />}
                     </div>
                     <Button type="submit" loading={loading} className={`mt-1 ${BIG_BUTTON}`}>
@@ -526,7 +522,6 @@ export function AuthPage() {
  * --auth-field, which shrinks to 40px on a short screen.
  */
 const FIELD = 'h-[var(--auth-field,3rem)] rounded-xl px-4 text-base focus-visible:ring-[var(--ring)]';
-const LABEL = 'text-sm font-semibold text-[var(--text-primary)]';
 const INVALID = 'border-red-500 focus-visible:ring-red-500/40 dark:border-red-400';
 const BIG_BUTTON = 'h-[var(--auth-field,3rem)] w-full rounded-full text-[0.9375rem] font-bold';
 

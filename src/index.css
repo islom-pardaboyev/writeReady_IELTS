@@ -1633,3 +1633,90 @@ html.tg-fullscreen .min-h-screen {
 @media (prefers-reduced-motion: reduce) {
   .ga-scrim, .ga-scrim-out, .ga-card, .ga-card-out, .ga-shake, .ga-step, .ga-dot { animation: none; }
 }
+
+/* ---- Motion round 2: ten microinteractions (src/hooks/useMotion.ts) ---- */
+
+/* Floating label (components/ui/FloatField.tsx): the label sits in the field
+   and shrinks up as soon as it has focus or text. Inputs keep placeholder=" ". */
+.float-field { position: relative; }
+.float-field input { padding-top: 1.35rem; padding-bottom: 0.15rem; }
+.float-field input::placeholder { color: transparent; }
+.float-field > .float-label {
+  position: absolute; left: 1rem; top: 50%; z-index: 1;
+  max-width: calc(100% - 3.5rem); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  transform: translateY(-50%); transform-origin: left center;
+  color: var(--text-secondary); font-size: 1rem; line-height: 1.2; pointer-events: none;
+  transition: top 200ms cubic-bezier(0.22, 1, 0.36, 1), transform 200ms cubic-bezier(0.22, 1, 0.36, 1), color 200ms;
+}
+.float-field:focus-within > .float-label,
+.float-field:has(input:not(:placeholder-shown)) > .float-label,
+.float-field:has(input:-webkit-autofill) > .float-label {
+  top: 0.5rem; transform: translateY(0) scale(0.78);
+}
+.float-field:focus-within > .float-label { color: var(--ds-primary); }
+@media (prefers-reduced-motion: reduce) { .float-field > .float-label { transition: none; } }
+
+/* Underline sweep: one bar under a tab list that slides to the open tab. */
+.sweep-tabs { position: relative; }
+.sweep-tabs::after {
+  content: ""; position: absolute; bottom: 2px; left: 0; height: 3px; border-radius: 3px;
+  width: var(--sw-w, 0px); transform: translateX(var(--sw-x, 0px));
+  background: var(--ds-primary); opacity: 0; pointer-events: none;
+}
+.sweep-tabs[data-ready="true"]::after {
+  opacity: 1;
+  transition: transform 380ms cubic-bezier(0.22, 1, 0.36, 1), width 380ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+@media (prefers-reduced-motion: reduce) { .sweep-tabs[data-ready="true"]::after { transition: none; } }
+
+/* Spotlight border: a light that traces the card edge under the pointer. */
+.spotlight { position: relative; }
+.spotlight::before {
+  content: ""; position: absolute; inset: -2px; border-radius: inherit; padding: 2px; pointer-events: none;
+  background: radial-gradient(260px circle at var(--mx, 50%) var(--my, 50%), var(--spot, var(--ds-primary)), transparent 70%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  opacity: 0; transition: opacity 250ms;
+}
+.spotlight:hover::before { opacity: 1; }
+
+/* Scroll reveal stagger: children rise one after another once the group is in view. */
+@media (prefers-reduced-motion: no-preference) {
+  [data-stagger="armed"] [data-st] { opacity: 0; transform: translateY(20px); }
+  [data-stagger="in"] [data-st] {
+    animation: st-up 560ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation-delay: var(--st-delay, 0ms);
+  }
+}
+@keyframes st-up { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: none; } }
+
+/* Badge pop and OTP digit: a spring in, with a little overshoot. */
+@media (prefers-reduced-motion: no-preference) {
+  .badge-pop { animation: badge-pop 480ms cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+  .otp-digit { animation: otp-digit 260ms cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+  .otp-box { transition: border-color 150ms, box-shadow 150ms, transform 220ms cubic-bezier(0.34, 1.56, 0.64, 1); }
+  .otp-box[data-active="true"] { transform: translateY(-2px) scale(1.04); }
+}
+@keyframes badge-pop { 0% { transform: scale(0); } 55% { transform: scale(1.4); } 78% { transform: scale(0.9); } 100% { transform: scale(1); } }
+@keyframes otp-digit { from { opacity: 0; transform: scale(0.4); } to { opacity: 1; transform: none; } }
+
+/* Bottom sheet spring: rises past its place, then settles. Phones only; on
+   desktop the same card is a centred dialog and just fades up. */
+@media (prefers-reduced-motion: no-preference) {
+  .sheet-spring { animation: sheet-fade 220ms ease-out both; }
+  @media (max-width: 899px) {
+    .sheet-spring { animation: sheet-spring 620ms both; animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1); }
+  }
+}
+@keyframes sheet-fade { from { opacity: 0; transform: translateY(12px); } }
+@keyframes sheet-spring {
+  0% { transform: translateY(100%); }
+  55% { transform: translateY(-3%); }
+  78% { transform: translateY(1.2%); }
+  100% { transform: none; }
+}
+
+/* Sticky header shrink: the signed-in bars compact once the page has scrolled. */
+.hdr-shrink { transition: height 250ms cubic-bezier(0.22, 1, 0.36, 1), padding 250ms cubic-bezier(0.22, 1, 0.36, 1); }
+.hdr-shrink[data-scrolled="true"] { height: 44px; }
+@media (prefers-reduced-motion: reduce) { .hdr-shrink { transition: none; } }

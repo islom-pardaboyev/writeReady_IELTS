@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useSweepTabs } from '../../hooks/useMotion';
 import { Link, Navigate, useNavigate, useParams } from 'react-router';
 import { ChevronLeft } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -33,6 +34,7 @@ export function TopicPage() {
   const [saveError, setSaveError] = useState<string | null>(null);
 
   const tab: Tab = (TABS as string[]).includes(tabParam ?? '') ? (tabParam as Tab) : 'words';
+  const tabsRef = useSweepTabs<HTMLDivElement>(tab);
   const unknownTab = tabParam !== undefined && !(TABS as string[]).includes(tabParam);
 
   useEffect(() => {
@@ -89,7 +91,7 @@ export function TopicPage() {
         ) : (
           <>
             <TopicHeader topic={topic} />
-            <div role="tablist" aria-label="Topic" className={cn(CARD, 'grid gap-1 rounded-[16px] p-1')} style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }}>
+            <div ref={tabsRef} role="tablist" aria-label="Topic" className={cn(CARD, 'sweep-tabs grid gap-1 rounded-[16px] p-1')} style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }}>
               {tabs.map((t) => {
                 const on = t.id === tab;
                 return (
