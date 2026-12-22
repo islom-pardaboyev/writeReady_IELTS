@@ -2,6 +2,7 @@ import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { initFirebase, isAdminToken, readStaffToken } from '../shared.js';
 import { SupportError, createGift, decide, notifyAdmins, readGift, wall, type Decision } from '../support.js';
 import { mailboxProblem } from '../emailDomain.js';
+import { underGlobalCap } from '../globalCap.js';
 
 /**
  * Gifts from /support-the-project (api/_lib/support.ts has the rules).
@@ -16,6 +17,9 @@ import { mailboxProblem } from '../emailDomain.js';
  */
 
 const DECISIONS = new Set<Decision>(['confirm', 'quiet', 'reject', 'unlist', 'delete']);
+
+/** Gifts the admins are messaged about in an hour (createGift limits one address). */
+const ALL_GIFTS_PER_HOUR = 30;
 
 function clientIp(req: VercelRequest): string {
   return String(req.headers['x-real-ip'] ?? req.headers['x-forwarded-for'] ?? '').split(',')[0].trim();
@@ -64,8 +68,15 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const refused = await mailboxProblem(gift.email);
     if (refused) return res.status(400).json({ error: refused });
     const id = await createGift(gift, clientIp(req));
+    // All senders together, so many addresses cannot fill the admins' Telegram.
+    // The gift is saved either way (the money is already sent); over the cap it
+    // only waits in Admin -> Supporters. Counted after createGift, so sends one
+    // address has refused cannot use up everyone's hour.
+    const ring = await underGlobalCap('support_gifts', new Date().toISOString().slice(0, 13), ALL_GIFTS_PER_HOUR)
+      .catch(() => false);
     // Before answering: the server may be frozen once it has replied.
-    await notifyAdmins(id, gift);
+    if (ring) await notifyAdmins(id, gift);
+    else console.warn('support: hourly notice cap reached; a gift waits in Admin -> Supporters');
     return res.status(200).json({ ok: true });
   } catch (e) {
     if (e instanceof SupportError) return res.status(e.status).json({ error: e.message });

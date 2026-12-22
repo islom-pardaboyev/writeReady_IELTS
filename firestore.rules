@@ -56,14 +56,19 @@ service cloud.firestore {
       return isStaff() && staffRole() == 'admin';
     }
 
+    // A center or teacher the admin has deleted keeps their claims until the
+    // sign-in runs out, so their document must still exist too. The path comes
+    // from the token, which also lets their list queries be answered.
     function isCenterFor(centerId) {
       return isStaff() && staffRole() == 'center'
-        && request.auth.token.get('centerId', '') == centerId;
+        && request.auth.token.get('centerId', '') == centerId
+        && exists(/databases/$(database)/documents/learningCenters/$(request.auth.token.centerId));
     }
 
     function isTeacherFor(teacherId) {
       return isStaff() && staffRole() == 'teacher'
-        && request.auth.token.get('teacherId', '') == teacherId;
+        && request.auth.token.get('teacherId', '') == teacherId
+        && exists(/databases/$(database)/documents/teachers/$(request.auth.token.teacherId));
     }
 
     function isStudent() {

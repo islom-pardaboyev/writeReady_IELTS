@@ -90,6 +90,10 @@ async function handler(req: VercelRequest, res: VercelResponse) {
   if (!role) return res.status(403).json({ error: 'Not allowed.' });
 
   const db = getFirestore();
+  // A deleted center's sign-in lasts until its token runs out: refuse it.
+  if (role === 'center' && !(await db.collection('learningCenters').doc(centerId).get()).exists) {
+    return res.status(403).json({ error: 'Not allowed.' });
+  }
 
   if (action === 'reports') {
     // Only students whose own profile names this center. The center's
