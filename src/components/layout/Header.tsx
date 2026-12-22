@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useMagnetic } from "@/hooks/useMotion";
 import { Link, NavLink, useLocation, useNavigate } from "react-router";
 import { Download, LayoutDashboard, LogOut, Menu, Star, User, Wallet } from "lucide-react";
 import { LoadingImg } from '../avatar/LoadingImg';
@@ -247,6 +248,7 @@ export function Header({ onBrand = false }: { onBrand?: boolean } = {}) {
   // Admin accounts should not appear as regular users in the header
   const isAdminAccount = user?.email?.endsWith("@writeready.internal") ?? false;
 
+  const magnet = useMagnetic<HTMLAnchorElement>();
   const firstName = user?.displayName
     ? user.displayName.split(" ")[0]
     : (user?.email?.split("@")[0] ?? "");
@@ -473,10 +475,13 @@ export function Header({ onBrand = false }: { onBrand?: boolean } = {}) {
               <Link
                 to="/writing/mock"
                 data-cta
-                className="cta-sticker ml-1 inline-flex items-center rounded-full bg-[var(--lime)] px-4 py-2.5 text-sm font-bold whitespace-nowrap text-[#14132b] no-underline hover:bg-[var(--lime-hover)] hover:text-[#14132b] hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink-blue)] focus-visible:ring-offset-2 md:px-5"
+                ref={magnet}
+                className="cta-sticker magnetic ml-1 inline-flex items-center rounded-full bg-[var(--lime)] px-4 py-2.5 text-sm font-bold whitespace-nowrap text-[#14132b] no-underline hover:bg-[var(--lime-hover)] hover:text-[#14132b] hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink-blue)] focus-visible:ring-offset-2 md:px-5"
               >
-                Start Free
-                <span aria-hidden="true" className="cta-arrow">→</span>
+                <span className="magnetic-label">
+                  Start Free
+                  <span aria-hidden="true" className="cta-arrow">→</span>
+                </span>
               </Link>
             </>
           )}

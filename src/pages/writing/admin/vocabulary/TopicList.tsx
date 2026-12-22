@@ -1,4 +1,5 @@
 import { Reveal } from "@/components/ui/Reveal";
+import { useDragLift } from "@/hooks/useDragLift";
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from "react";
 import { useNavigate } from "react-router";
 import { BookOpen, Check, ChevronRight, ExternalLink, GripVertical, Loader2, Plus } from "lucide-react";
@@ -71,13 +72,12 @@ export function TopicList() {
   const [reordering, setReordering] = useState(false);
   const canDrag = !q.trim() && filter === "all" && topics.length > 1 && !reordering;
   const [dragId, setDragId] = useState<string | null>(null);
-  const [overId, setOverId] = useState<string | null>(null);
+  const lift = useDragLift();
 
   const drop = async (targetId: string) => {
     const from = topics.findIndex((t) => t.id === dragId);
     const to = topics.findIndex((t) => t.id === targetId);
     setDragId(null);
-    setOverId(null);
     if (from < 0 || to < 0 || from === to || !data) return;
     const next = topics.slice();
     const [moved] = next.splice(from, 1);
@@ -176,7 +176,7 @@ export function TopicList() {
         ) : rows.length === 0 ? (
           <EmptyState icon={BookOpen} title="No topics match">Try another word, or pick All.</EmptyState>
         ) : (
-          <div role="table" aria-label="Topics" aria-busy={reordering || undefined} className={cn("transition-opacity", reordering && "pointer-events-none opacity-60")}>
+          <div role="table" onDragEnter={(e) => { if (dragId) e.preventDefault(); }} onDragOver={(e) => { if (dragId) e.preventDefault(); }} onDrop={(e) => { e.preventDefault(); const to = lift.finish(); if (to) void drop(to); else setDragId(null); }} aria-label="Topics" aria-busy={reordering || undefined} className={cn("transition-opacity", reordering && "pointer-events-none opacity-60")}>
             <div role="row" className={cn(ROW_GRID, "border-b border-[var(--border-color)] py-2.5 text-xs font-semibold text-[var(--text-secondary)]")}>
               <span role="columnheader"><span className="sr-only">Move</span></span>
               <span role="columnheader"><span className="sr-only">Cover</span></span>
@@ -199,16 +199,12 @@ export function TopicList() {
                 onClick={() => navigate(`/admin/vocabulary/${t.id}`)}
                 onKeyDown={(e) => { if (e.key === "Enter") navigate(`/admin/vocabulary/${t.id}`); }}
                 draggable={canDrag}
-                onDragStart={(e: DragEvent) => { setDragId(t.id); e.dataTransfer.effectAllowed = "move"; }}
-                onDragOver={(e) => { if (dragId) { e.preventDefault(); setOverId(t.id); } }}
-                onDragLeave={() => setOverId((id) => (id === t.id ? null : id))}
-                onDrop={(e) => { e.preventDefault(); void drop(t.id); }}
-                onDragEnd={() => { setDragId(null); setOverId(null); }}
+                data-drag-id={t.id}
+                onDragStart={(e: DragEvent<HTMLDivElement>) => { setDragId(t.id); e.dataTransfer.effectAllowed = "move"; lift.start(e, e.currentTarget.parentElement!); }}
+                onDragEnd={() => { lift.cancel(); setDragId(null); }}
                 className={cn(
                   ROW_GRID,
                   "cursor-pointer border-b border-[var(--border-color)] py-3 last:border-b-0 hover:bg-[var(--bg-subtle)] focus-visible:bg-[var(--bg-subtle)] focus-visible:outline-none",
-                  dragId === t.id && "opacity-40",
-                  overId === t.id && dragId !== t.id && "shadow-[inset_0_2px_0_var(--ink-blue)]",
                 )}
               >
                 <span role="cell" className={cn("text-[var(--text-secondary)]", canDrag ? "cursor-grab opacity-60" : "opacity-25")} aria-hidden="true">

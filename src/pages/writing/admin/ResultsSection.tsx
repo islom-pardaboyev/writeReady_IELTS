@@ -1,4 +1,5 @@
 import { Reveal } from "@/components/ui/Reveal";
+import { foldAway } from '@/lib/foldAway';
 import { useCallback, useEffect, useState } from "react";
 import { addDoc, collection, deleteDoc, doc, getDocs, updateDoc } from "firebase/firestore";
 import { ExternalLink, ImagePlus, Pencil, Plus, Trash2, Trophy } from "lucide-react";
@@ -173,6 +174,7 @@ export function ResultsSection({ intent, clearIntent }: SectionProps) {
     await deleteDoc(doc(db, RESULTS_COLLECTION, r.id));
     const picture = coverIdOf(r.imageUrl);
     if (picture) await removeCover(picture);
+    await foldAway(r.id);
     setItems((prev) => prev.filter((x) => x.id !== r.id));
     setSelectedId(null);
     setDraft(null);
@@ -206,7 +208,7 @@ export function ResultsSection({ intent, clearIntent }: SectionProps) {
       ) : (
         <RowList label="Results">
           {items.map((r) => (
-            <ListRow key={r.id} selected={r.id === selectedId} onSelect={() => { if (r.id !== selectedId) select(r.id); }}>
+            <ListRow key={r.id} foldId={r.id} selected={r.id === selectedId} onSelect={() => { if (r.id !== selectedId) select(r.id); }}>
               <img src={r.imageUrl} alt="" className="h-10 w-8 shrink-0 rounded border border-[var(--border-color)] bg-white object-cover object-top" />
               <div className="min-w-0 flex-1">
                 <p className={cn("truncate text-sm font-medium", r.visible ? "text-[var(--text-primary)]" : "text-[var(--text-secondary)]")}>{r.name}</p>

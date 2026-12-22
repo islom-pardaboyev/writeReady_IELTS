@@ -1,4 +1,5 @@
 import { Fragment } from "react";
+import { foldAway } from "@/lib/foldAway";
 import { cn } from "@/lib/utils";
 import { blankNumbers, newId, type BlankDraft, type StoryDraft } from "./draft";
 import type { TabProps } from "./TopicEditor";
@@ -30,6 +31,7 @@ export function StoriesTab({ draft, setDraft, confirm }: TabProps) {
 
   const remove = async (s: StoryDraft, n: number) => {
     if (!(await confirm(`Story ${n}${s.title ? ` (“${s.title}”)` : ""} will be removed when you save.`, { title: "Delete this story?", confirmLabel: "Delete", destructive: true }))) return;
+    await foldAway(s.id);
     setDraft((d) => ({ ...d, stories: d.stories.filter((x) => x.id !== s.id) }));
   };
 
@@ -39,7 +41,7 @@ export function StoriesTab({ draft, setDraft, confirm }: TabProps) {
         const numbers = blankNumbers(s.text);
         const byIndex = new Map(s.blanks.map((b) => [b.index, b]));
         return (
-          <div key={s.id} className="grid grid-cols-[minmax(0,1fr)_340px] items-start gap-4">
+          <div key={s.id} data-fold={s.id} className="grid grid-cols-[minmax(0,1fr)_340px] items-start gap-4">
             <Card className="gap-4 p-[22px]">
               <CardTitle action={<DeleteLink onClick={() => remove(s, i + 1)} />}>Story {i + 1}</CardTitle>
               <Labeled label="Title">

@@ -55,6 +55,20 @@ function MinimalTopBar() {
   );
 }
 
+/** The signed-in phone bar. Its own component, so scrolling redraws only the bar. */
+function PhoneBar() {
+  const scrolled = useScrolled();
+  return (
+    <div data-scrolled={scrolled} className="hdr-shrink-pad liquid-glass liquid-glass-bar md:hidden sticky top-0 z-20 flex items-center gap-2 px-3 py-2 [--lg-tint:var(--ds-surface)]">
+      <SidebarTrigger className="text-ds-ink-2 dark:text-ds-ink-2 hover:bg-ds-nav-hover dark:hover:bg-ds-nav-hover" />
+      <Link to="/dashboard" className="flex items-center gap-2 no-underline">
+        <img src={Logo} width={24} height={24} alt="" className="rounded-[7px]" />
+        <span className="font-display text-[15px] font-extrabold tracking-[-0.01em] text-ds-ink">WriteReady</span>
+      </Link>
+    </div>
+  );
+}
+
 export function AppShell({ children, minimal = false, topBar }: AppShellProps) {
   if (minimal) {
     return (
@@ -78,13 +92,7 @@ export function AppShell({ children, minimal = false, topBar }: AppShellProps) {
             inside (this top bar, the My Account card) scroll away. Clip still
             stops wide content from scrolling the page sideways. */}
         <SidebarInset className="overflow-x-clip overflow-y-visible">
-          <div className="liquid-glass liquid-glass-bar md:hidden sticky top-0 z-20 flex items-center gap-2 px-3 py-2 [--lg-tint:var(--ds-surface)]">
-            <SidebarTrigger className="text-ds-ink-2 dark:text-ds-ink-2 hover:bg-ds-nav-hover dark:hover:bg-ds-nav-hover" />
-            <Link to="/dashboard" className="flex items-center gap-2 no-underline">
-              <img src={Logo} width={24} height={24} alt="" className="rounded-[7px]" />
-              <span className="font-display text-[15px] font-extrabold tracking-[-0.01em] text-ds-ink">WriteReady</span>
-            </Link>
-          </div>
+          <PhoneBar />
           <main id="main-content" tabIndex={-1} className="outline-none flex-1 bg-ds-bg pb-20">{children}</main>
         </SidebarInset>
       </div>

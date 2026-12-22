@@ -141,7 +141,13 @@ export function SupportPage() {
                   <span className="flex-1 text-[15px] font-semibold">{f.q}</span>
                   {isOpen ? <ChevronUp className="size-[22px] shrink-0 text-ds-faint" aria-hidden="true" /> : <ChevronDown className="size-[22px] shrink-0 text-ds-faint" aria-hidden="true" />}
                 </button>
-                {isOpen && <div className="faq-answer max-w-[680px] px-[20px] pb-[18px] text-[14px] leading-[1.6] text-ds-muted">{f.a}</div>}
+                <div className="mx-collapse" data-open={isOpen || undefined} inert={!isOpen}>
+                  <div>
+                    <div className="mx-collapse-inner">
+                      <div className="faq-answer max-w-[680px] px-[20px] pb-[18px] text-[14px] leading-[1.6] text-ds-muted">{f.a}</div>
+                    </div>
+                  </div>
+                </div>
               </div>
             );
           })}

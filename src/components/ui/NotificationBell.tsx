@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
+import { DrawCheck } from '@/components/motion/DrawCheck';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router';
 import { Popover } from 'radix-ui';
-import { Bell, CircleCheck } from 'lucide-react';
+import { Bell } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
 import { getUnreadNotificationCount, getNotifications, markNotificationRead, markNotificationsRead } from '../../firebase/blog';
 import type { Announcement } from '../../firebase/firestore';
@@ -180,7 +181,7 @@ export function NotificationBell({ side = 'bottom', align = 'end', variant = 'de
         <div role="status" className="pointer-events-none fixed inset-x-0 bottom-6 z-[310] flex justify-center px-4">
           {toast && (
             <span className="flex items-center gap-2 rounded-full bg-[#0b7a55] px-5 py-2.5 text-sm font-bold text-white shadow-lg motion-safe:animate-[rise-in_0.25s_ease-out] [--rise:12px]">
-              <CircleCheck size={16} aria-hidden="true" />
+              <DrawCheck className="size-4" />
               Downloaded
             </span>
           )}

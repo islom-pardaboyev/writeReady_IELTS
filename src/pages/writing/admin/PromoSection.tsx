@@ -1,4 +1,5 @@
 import { Reveal } from "@/components/ui/Reveal";
+import { foldAway } from '@/lib/foldAway';
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { collection, deleteDoc, doc, getDoc, getDocs, orderBy, query, setDoc, updateDoc, writeBatch } from "firebase/firestore";
 import { Check, Copy, Ticket, Trash2 } from "lucide-react";
@@ -351,6 +352,7 @@ export function PromoSection({
         await batch.commit();
       }
       await deleteDoc(doc(db, PROMO_CODES, p.code));
+      await foldAway(p.code);
       setCodes((list) => list.filter((c) => c.code !== p.code));
       setUsed((u) => {
         const { [p.code]: _gone, ...rest } = u;
@@ -424,6 +426,7 @@ export function PromoSection({
               return (
                 <div
                   key={p.code}
+                  data-fold={p.code}
                   role="row"
                   tabIndex={0}
                   aria-label={`${p.code}: see who used it`}

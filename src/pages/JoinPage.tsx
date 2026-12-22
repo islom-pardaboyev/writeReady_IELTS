@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { DrawCheck } from '@/components/motion/DrawCheck';
 import { Link, useNavigate, useParams } from 'react-router';
-import { Ban, CircleCheck, CircleStop, Clock, School, ShieldCheck, Users, type LucideIcon } from 'lucide-react';
+import { Ban, CircleStop, Clock, School, ShieldCheck, Users, type LucideIcon } from 'lucide-react';
 import Logo from '/logo.svg';
 import { useAuth } from '@/hooks/useAuth';
 import { Button } from '@/components/ui/Button';
@@ -309,7 +310,7 @@ export function JoinPage() {
           <Body
             title={
               <span className="flex items-center gap-2.5">
-                <CircleCheck className="size-6 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+                <DrawCheck className="text-emerald-600 dark:text-emerald-400" />
                 {joined.alreadyHere ? "You're already in this center" : "You're in"}
               </span>
             }

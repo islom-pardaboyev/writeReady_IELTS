@@ -1,4 +1,5 @@
 import { useState, type KeyboardEvent } from "react";
+import { foldAway } from "@/lib/foldAway";
 import { Plus, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Switch } from "@/components/staff/parts";
@@ -22,13 +23,14 @@ export function ExamTab({ draft, setDraft, confirm }: TabProps) {
 
   const remove = async (q: ExamQuestion, n: number) => {
     if (!(await confirm(`Exam question ${n} will be removed when you save.`, { title: "Delete this exam question?", confirmLabel: "Delete", destructive: true }))) return;
+    await foldAway(q.id);
     setDraft((d) => ({ ...d, exam: d.exam.filter((x) => x.id !== q.id) }));
   };
 
   return (
     <div className="flex flex-col gap-3">
       {draft.exam.map((q, i) => (
-        <Card key={q.id} className="gap-3.5 p-5">
+        <Card key={q.id} data-fold={q.id} className="gap-3.5 p-5">
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2.5">
               <h2 className="font-display text-[15px] font-extrabold text-[var(--text-primary)]">Exam question {i + 1}</h2>

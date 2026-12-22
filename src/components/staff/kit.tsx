@@ -1,6 +1,7 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useGlide } from "@/hooks/useMotion";
 
 /**
  * The admin redesign's small pieces (handoff "WriteReady Admin Panel Redesign"):
@@ -44,11 +45,13 @@ export function Segmented<T extends string>({
   disabled?: boolean;
   className?: string;
 }) {
+  const glide = useGlide<HTMLDivElement>();
   return (
     <div
+      ref={glide}
       role="radiogroup"
       aria-label={label}
-      className={cn("inline-flex shrink-0 gap-0.5 bg-[var(--ad-row)]", size === "sm" ? "rounded-[7px] p-0.5" : "rounded-lg p-[3px]", disabled && "opacity-60", className)}
+      className={cn("glide inline-flex shrink-0 gap-0.5 bg-[var(--ad-row)] [--gl-bg:var(--bg-card)] [--gl-shadow:0_1px_2px_rgba(0,0,0,0.08)]", size === "sm" ? "rounded-[7px] p-0.5 [--gl-radius:5px]" : "rounded-lg p-[3px] [--gl-radius:6px]", disabled && "opacity-60", className)}
     >
       {options.map((o) => {
         const on = o.value === value;
@@ -88,8 +91,9 @@ export function UnderlineTabs<T extends string>({
   tabs: { id: T; label: string; count?: number | string }[];
   label: string;
 }) {
+  const glide = useGlide<HTMLDivElement>();
   return (
-    <div role="tablist" aria-label={label} className="flex gap-1 overflow-x-auto border-b border-[var(--border-color)]">
+    <div ref={glide} role="tablist" aria-label={label} className="sweep-tabs flex gap-1 overflow-x-auto border-b border-[var(--border-color)] [--sw-bottom:0px] [--sw-color:var(--ink-blue-solid)] [--sw-height:2px]">
       {tabs.map((t) => {
         const on = t.id === value;
         return (

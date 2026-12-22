@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { DecodeText } from '@/components/motion/DecodeText';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { Newspaper, PenLine, Timer, Zap } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
@@ -63,9 +64,9 @@ export function NotFoundPage() {
         </div>
 
         <h1 className="mt-[clamp(1rem,3.4dvh,2rem)] text-balance font-display text-[clamp(2rem,min(5.5vw,8.5dvh),3.75rem)] font-extrabold leading-[1.05] tracking-[-0.035em]">
-          This page doesn't{' '}
+          <DecodeText text="This page doesn't" />{' '}
           <span className="relative inline-block whitespace-nowrap">
-            exist.
+            <DecodeText text="exist." start={17} />
             <PenUnderline />
           </span>
         </h1>

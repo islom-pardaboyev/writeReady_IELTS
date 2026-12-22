@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useFlip } from '../../hooks/useMotion';
 import { Link } from 'react-router';
 import { ArrowRight, Check, CircleCheck, Flame, Layers, Search } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -95,7 +96,7 @@ function ReviewCard({ home }: { home: Home }) {
 function TopicCard({ topic, match }: { topic: TopicSummary; match: string | null }) {
   const done = stateOf(topic) === 'done';
   return (
-    <li className="list-none">
+    <li className="list-none" data-flip={topic.id}>
       <Link
         to={`/vocabulary/${topic.id}`}
         className={cn(CARD, 'group flex h-full flex-col overflow-hidden text-ds-ink no-underline transition-[transform,border-color] duration-200 hover:-translate-y-0.5 hover:border-ds-border-hover hover:text-ds-ink hover:no-underline motion-reduce:transition-none motion-reduce:hover:translate-y-0', FOCUS)}
@@ -141,6 +142,7 @@ export function VocabularyPage() {
   }, [home]);
 
   const q = query.trim().toLowerCase();
+  const flip = useFlip<HTMLUListElement>(`${filter}|${q}|${all}`);
   const shown = useMemo(() => {
     return (home?.topics ?? []).flatMap((t) => {
       if (filter !== 'all' && stateOf(t) !== filter) return [];
@@ -213,7 +215,7 @@ export function VocabularyPage() {
                 <p className="mt-1 mb-0 text-[14px] text-ds-muted">{q ? 'Try another word, or clear the search.' : 'Pick another filter.'}</p>
               </div>
             ) : (
-              <ul className="m-0 grid list-none grid-cols-1 gap-5 p-0 min-[560px]:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+              <ul ref={flip} className="m-0 grid list-none grid-cols-1 gap-5 p-0 min-[560px]:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                 {visible.map(({ topic, match }) => <TopicCard key={topic.id} topic={topic} match={match} />)}
               </ul>
             )}

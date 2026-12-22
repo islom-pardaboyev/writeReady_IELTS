@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { DrawCheck } from '@/components/motion/DrawCheck';
 import { Check, Clock, Copy, Send, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { UZS_CARD } from "@/lib/supportCards";
@@ -352,7 +353,8 @@ export function PaymentModal({ receipt, account, promo, onClose }: {
             </a>
             <div role="status">
               {sent ? (
-                <p className="m-0 rounded-[10px] bg-ds-success-bg px-[14px] py-[12px] text-[13px] font-medium leading-[1.5] text-ds-success-text">
+                <p className="m-0 flex items-start gap-[10px] rounded-[10px] bg-ds-success-bg px-[14px] py-[12px] text-[13px] font-medium leading-[1.5] text-ds-success-text">
+                  <DrawCheck className="size-5" />
                   {receipt.thanks}
                 </p>
               ) : (

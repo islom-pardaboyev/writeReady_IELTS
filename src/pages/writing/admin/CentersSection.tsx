@@ -1,4 +1,5 @@
 import { Reveal } from "@/components/ui/Reveal";
+import { foldAway } from '@/lib/foldAway';
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { addDoc, collection, deleteDoc, doc, getCountFromServer, getDocs, query, serverTimestamp, updateDoc, where, writeBatch } from "firebase/firestore";
 import { Building2, Loader2, Pencil, Plus, RefreshCw, Trash2, UserPlus } from "lucide-react";
@@ -469,6 +470,7 @@ export function CentersSection({ intent, clearIntent }: SectionProps) {
     if (!(await confirm(`Delete ${c.name}? The center loses access to its portal. Student accounts are not deleted.`, { title: "Delete learning center?", destructive: true, confirmLabel: "Delete center" }))) return;
     await deleteDoc(doc(db, "learningCenters", c.id));
     await logAdminAction(db, { kind: "center_delete", centerId: c.id, centerName: c.name, summary: `Deleted ${c.name}` });
+    await foldAway(c.id);
     setCenters((prev) => prev.filter((x) => x.id !== c.id));
     select(null);
   };
@@ -510,6 +512,7 @@ export function CentersSection({ intent, clearIntent }: SectionProps) {
     try {
       const result = await removeCenterStudent(c.id, s.id);
       if (!result.ok) { setStudentError(result.error); return; }
+      await foldAway(s.id);
       setStudents((prev) => prev.filter((x) => x.id !== s.id));
       patchCount(c.id, -1);
     } finally {
@@ -605,7 +608,7 @@ export function CentersSection({ intent, clearIntent }: SectionProps) {
             const st = STATUS_BADGE[statusOf(c)];
             const full = c.studentCount >= c.studentLimit;
             return (
-              <ListRow key={c.id} selected={c.id === selectedId} onSelect={() => select(c.id)}>
+              <ListRow key={c.id} foldId={c.id} selected={c.id === selectedId} onSelect={() => select(c.id)}>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">
                     <span className="min-w-0 flex-1 truncate text-sm font-medium text-[var(--text-primary)]">{c.name}</span>
@@ -1015,7 +1018,7 @@ export function CentersSection({ intent, clearIntent }: SectionProps) {
           ) : (
             <ul className="mt-4 divide-y divide-[var(--border-color)] rounded-xl border border-[var(--border-color)]">
               {students.map((s) => (
-                <li key={s.id} className="px-4 py-3">
+                <li key={s.id} data-fold={s.id} className="px-4 py-3">
                   {editStudentId === s.id ? (
                     <form className="grid gap-3 sm:grid-cols-3" onSubmit={(e) => { e.preventDefault(); saveStudent(selected, s); }}>
                       <Field label="Full name" htmlFor={`es-name-${s.id}`}>

@@ -112,7 +112,7 @@ export default function AvatarPickerDialog({ onClose, onSaved }: Props) {
           className="fixed inset-0 z-[70] flex items-end justify-center overflow-y-auto overscroll-contain focus:outline-none sm:items-start sm:px-[16px] sm:py-[min(120px,8vh)]"
           onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
         >
-          <div className="flex w-full flex-col bg-ds-surface text-ds-ink animate-in duration-200 motion-reduce:animate-none max-sm:max-h-[94dvh] max-sm:overflow-y-auto max-sm:rounded-t-[32px] max-sm:pb-[max(24px,env(safe-area-inset-bottom))] max-sm:pt-[12px] max-sm:slide-in-from-bottom-8 sm:max-w-[760px] sm:overflow-hidden sm:rounded-[22px] sm:fade-in-0 sm:zoom-in-95">
+          <div className="flex w-full flex-col bg-ds-surface text-ds-ink sheet-spring-sm animate-in duration-200 motion-reduce:animate-none max-sm:max-h-[94dvh] max-sm:overflow-y-auto max-sm:rounded-t-[32px] max-sm:pb-[max(24px,env(safe-area-inset-bottom))] max-sm:pt-[12px] sm:max-w-[760px] sm:overflow-hidden sm:rounded-[22px] sm:fade-in-0 sm:zoom-in-95">
             <span aria-hidden="true" className="mb-[20px] h-[4px] w-[40px] shrink-0 self-center rounded-full bg-ds-input-border sm:hidden" />
 
             <div className="flex items-center gap-[12px] px-[20px] pb-[20px] sm:items-start sm:justify-between sm:gap-[16px] sm:px-[24px] sm:pb-[16px] sm:pt-[24px]">

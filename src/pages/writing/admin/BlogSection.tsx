@@ -1,4 +1,5 @@
 import { Reveal } from "@/components/ui/Reveal";
+import { foldAway } from '@/lib/foldAway';
 import { markdownToHtml } from "@/lib/markdownToHtml";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { addDoc, collection, getDocs } from "firebase/firestore";
@@ -265,6 +266,7 @@ export function BlogSection({ intent, clearIntent }: SectionProps) {
   const remove = async (id: string, title: string) => {
     if (!(await confirm(`Delete "${title || "this post"}"? It disappears from the blog. This cannot be undone.`, { title: "Delete post?", destructive: true, confirmLabel: "Delete post" }))) return;
     await deleteBlogPost(id, db);
+    await foldAway(id);
     // Its stored cover goes too (the one on the saved post, or the one now in the editor).
     if (editor?.id === id) {
       const saved = original ? (JSON.parse(original) as Partial<BlogPost>).featuredImage : "";
@@ -312,7 +314,7 @@ export function BlogSection({ intent, clearIntent }: SectionProps) {
           {filtered.map((p) => {
             const st = STATUS_BADGE[p.status] ?? STATUS_BADGE.draft;
             return (
-              <ListRow key={p.id} selected={p.id === selectedId} onSelect={() => { if (p.id !== selectedId) open(p.id); }}>
+              <ListRow key={p.id} foldId={p.id} selected={p.id === selectedId} onSelect={() => { if (p.id !== selectedId) open(p.id); }}>
                 <div className="min-w-0 flex-1">
                   <p className="line-clamp-2 text-sm font-medium text-[var(--text-primary)]">{p.title || "Untitled post"}</p>
                   <p className="mt-1 flex items-center gap-2 text-xs text-[var(--text-secondary)]">

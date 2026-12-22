@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Odometer } from '@/components/motion/Odometer';
 import { Minus, Plus, RotateCcw } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { LISTENING, READING_ACADEMIC, READING_GENERAL, overallBand, toBand } from '@/lib/bandCalc';
@@ -157,7 +158,7 @@ export function BandCalcScreen({ onBack }: { onBack: () => void }) {
 
       <section aria-live="polite" className="flex flex-col gap-2 rounded-[20px] bg-[var(--ma-btn)] p-5 text-white">
         <div className="text-[12px] font-bold uppercase tracking-[.06em] text-white/70">Overall band</div>
-        <div className="mx-mono text-[56px] font-semibold leading-none">{f1(overall)}</div>
+        <div className="mx-mono text-[56px] font-semibold leading-none"><Odometer value={f1(overall)} /></div>
         <div className="text-[13px] text-white/75">
           Average {avgText}{overall === avg ? ', no rounding needed' : overall > avg ? ', rounded up to the nearest half band' : ', rounded down to the nearest half band'}
         </div>

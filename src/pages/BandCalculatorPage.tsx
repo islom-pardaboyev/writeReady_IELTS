@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Odometer } from '@/components/motion/Odometer';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { ArrowLeft, ArrowRight, Minus, Plus, RotateCcw } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
@@ -326,7 +327,7 @@ export function BandCalculatorPage() {
             <span className="text-[13px] font-bold uppercase tracking-[0.08em] text-[#d4f53c]">Overall band</span>
             <div className="flex flex-wrap items-end gap-4" aria-live="polite" aria-atomic="true">
               <span className="font-mono text-[clamp(88px,12vw,124px)] font-semibold leading-[0.9] tracking-[-0.03em] text-[#d4f53c] tabular-nums">
-                {f1(overall)}
+                <Odometer value={f1(overall)} />
               </span>
               <div className="flex flex-col gap-1 pb-2">
                 <span className="font-mono text-sm font-medium text-[#c9c8dc]">avg {avgText}</span>

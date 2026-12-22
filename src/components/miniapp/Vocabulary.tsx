@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useFlip } from '@/hooks/useMotion';
 import { ChevronRight, Check, Search } from 'lucide-react';
 import { useTheme } from '@/hooks/useTheme';
 import { cn } from '@/lib/utils';
@@ -313,6 +314,7 @@ function TopicsScreen({
   const [q, setQ] = useState('');
   const [filter, setFilter] = useState<TopicFilter>('All');
   const query = q.trim().toLowerCase();
+  const flip = useFlip<HTMLDivElement>(`${filter}|${query}`);
   const shown = useMemo(
     () =>
       (topics ?? [])
@@ -414,12 +416,13 @@ function TopicsScreen({
           {query ? `No topics match “${q.trim()}”.` : topics.length ? 'No topics here yet.' : 'No topics yet. Check back soon.'}
         </p>
       ) : (
-        <div className="mx-stagger grid grid-cols-[repeat(2,minmax(0,1fr))] gap-2.5">
+        <div ref={flip} className="mx-stagger grid grid-cols-[repeat(2,minmax(0,1fr))] gap-2.5">
           {shown.map((t) => {
             const done = isDone(t);
             return (
               <button
                 key={t.id}
+                data-flip={t.id}
                 type="button"
                 onClick={() => onOpen(t.id)}
                 aria-label={`${t.name}, ${t.learned} of ${t.words} learned`}

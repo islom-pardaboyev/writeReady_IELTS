@@ -1,3 +1,4 @@
+import { foldAway } from "@/lib/foldAway";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
 import { CEFR, PARTS_OF_SPEECH, WORD_LIST_MAX, type Word } from "@shared/vocab/model";
@@ -35,6 +36,7 @@ export function WordsTab({ draft, setDraft, confirm }: TabProps) {
       { title: "Delete this word?", confirmLabel: "Delete", destructive: true },
     );
     if (!ok) return;
+    await foldAway(sel.id);
     const i = words.findIndex((w) => w.id === sel.id);
     setDraft((d) => ({
       ...d,
@@ -53,7 +55,7 @@ export function WordsTab({ draft, setDraft, confirm }: TabProps) {
           {words.map((w) => {
             const active = w.id === sel?.id;
             return (
-              <li key={w.id}>
+              <li key={w.id} data-fold={w.id}>
                 <button
                   type="button"
                   aria-current={active ? "true" : undefined}

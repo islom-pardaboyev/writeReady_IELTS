@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { RadioGroup } from "radix-ui";
 import { cn } from "@/lib/utils";
+import { useGlide } from "@/hooks/useMotion";
 
 interface SegmentOption<T extends string> {
   value: T;
@@ -32,8 +33,10 @@ export function SegmentedControl<T extends string>({
   disabled?: boolean;
   className?: string;
 }) {
+  const glide = useGlide<HTMLDivElement>();
   return (
     <RadioGroup.Root
+      ref={glide}
       value={value}
       onValueChange={(v) => onChange(v as T)}
       aria-labelledby={labelledBy}
@@ -41,7 +44,7 @@ export function SegmentedControl<T extends string>({
       disabled={disabled}
       orientation="horizontal"
       className={cn(
-        "grid auto-cols-fr grid-flow-col gap-[4px] rounded-[10px] bg-ds-chip p-[3px]",
+        "glide grid auto-cols-fr grid-flow-col gap-[4px] rounded-[10px] bg-ds-chip p-[3px] [--gl-bg:var(--ds-seg-on)] [--gl-shadow:var(--ds-shadow-seg)]",
         disabled && "opacity-60",
         className,
       )}

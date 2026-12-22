@@ -252,16 +252,9 @@ export function ScoreCardDialog({ onClose, defaultName, source }: ScoreCardDialo
         aria-labelledby={verifyLabelId}
         disabled={!canVerify}
         onClick={() => { setVerifyError(null); setVerifyOn((on) => !on); }}
-        className={`relative mt-0.5 inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors duration-200 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink-blue)] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 ${
-          verifyOn ? 'bg-[var(--ink-blue)]' : 'bg-[var(--border-strong)]'
-        }`}
+        className={`squash mt-0.5 inline-flex h-6 w-11 shrink-0 rounded-full [--knob:20px] transition-colors duration-200 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink-blue)] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 bg-[var(--border-strong)] [--ink:var(--ink-blue)]`}
       >
-        <span
-          aria-hidden
-          className={`inline-block h-5 w-5 rounded-full bg-white shadow-[0_1px_2px_rgba(15,23,42,0.25)] transition-transform duration-200 motion-reduce:transition-none ${
-            verifyOn ? 'translate-x-[22px]' : 'translate-x-0.5'
-          }`}
-        />
+        <span aria-hidden="true" className="squash-knob rounded-full bg-white shadow-[0_1px_2px_rgba(15,23,42,0.25)]" />
       </button>
       <div className="min-w-0">
         <p id={verifyLabelId} className="flex items-center gap-1.5 text-sm font-medium text-[var(--text-primary)]">

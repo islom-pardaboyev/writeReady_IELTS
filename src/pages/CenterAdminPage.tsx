@@ -1,4 +1,5 @@
 import { Reveal, Figure } from "@/components/ui/Reveal";
+import { foldAway } from '@/lib/foldAway';
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { collection, doc, getDoc, getDocs, query, where } from "firebase/firestore";
 import { onAuthStateChanged, signInWithCustomToken, signOut as fbSignOut } from "firebase/auth";
@@ -362,6 +363,7 @@ export default function CenterAdminPage() {
     if (!(await confirm(`Remove ${s.fullName}? They lose the access your center gives them.`, { title: "Remove student?", destructive: true, confirmLabel: "Remove" }))) return;
     const result = await removeCenterStudent(centerId, s.id);
     if (!result.ok) { setEditNotice({ tone: "error", text: result.error }); return; }
+    await foldAway(s.id);
     setStudents((prev) => prev.filter((x) => x.id !== s.id));
     setAnalyticsId((cur) => (cur === s.id ? null : cur));
     selectStudent(null);
@@ -383,6 +385,7 @@ export default function CenterAdminPage() {
       if (r.ok) done.push(x.id);
       else { failure = r.error; break; }
     }
+    await Promise.all(done.map(foldAway));
     setBulkRemoving(false);
     if (done.length) {
       setStudents((prev) => prev.filter((x) => !done.includes(x.id)));
@@ -682,7 +685,7 @@ export default function CenterAdminPage() {
       ) : (
         <RowList label="Students">
           {filteredStudents.map((s) => (
-            <ListRow key={s.id} selected={s.id === selectedId} onSelect={() => selectStudent(s.id)}>
+            <ListRow key={s.id} foldId={s.id} selected={s.id === selectedId} onSelect={() => selectStudent(s.id)}>
               <Initials name={s.fullName} size={32} />
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-medium text-[var(--text-primary)]">{s.fullName}</p>

@@ -929,12 +929,12 @@ export function LandingPage() {
           </div>
         </section>
 
-        {/* ── 11. Questions people ask first: one open at a time, the first open ── */}
+        {/* ── 11. Questions people ask the most: one open at a time, the first open ── */}
         <section aria-labelledby="faq-title" className={SECTION}>
           <div className={`${WRAP} grid grid-cols-[repeat(auto-fit,minmax(min(100%,320px),1fr))] items-start gap-12`}>
             <div className="flex flex-col items-start gap-4">
               <h2 id="faq-title" className={H2}>
-                Questions people ask <em className={ACCENT}>first.</em>
+                Questions people ask <em className={ACCENT}>the most.</em>
               </h2>
               <p className="m-0 text-base leading-[1.6] text-ds-muted">Something else? Write to us on Telegram, a real person answers.</p>
               <a href={TELEGRAM_CONTACT_URL} {...external} className={INK_PILL}>

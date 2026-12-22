@@ -98,21 +98,14 @@ export function Switch({
       disabled={disabled}
       onClick={(e) => { e.stopPropagation(); onChange(!checked); }}
       className={cn(
-        "relative inline-flex shrink-0 items-center rounded-full p-0.5 transition-colors duration-150",
-        compact ? "h-[18px] w-8" : "h-[22px] w-[38px]",
+        "squash inline-flex shrink-0 rounded-full transition-colors duration-150",
+        compact ? "h-[18px] w-8 [--knob:14px]" : "h-[22px] w-[38px] [--knob:18px]",
+        "bg-[var(--border-strong)] [--ink:var(--ink-blue-solid)]",
         "focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg-card)]",
         "disabled:cursor-not-allowed disabled:opacity-60",
-        checked ? "bg-[var(--ink-blue-solid)]" : "bg-[var(--border-strong)]",
       )}
     >
-      <span
-        aria-hidden="true"
-        className={cn(
-          "inline-block rounded-full bg-white shadow-[0_1px_2px_rgba(0,0,0,0.2)] transition-transform duration-150 motion-reduce:transition-none",
-          compact ? "size-3.5" : "size-[18px]",
-          checked ? (compact ? "translate-x-3.5" : "translate-x-4") : "translate-x-0",
-        )}
-      />
+      <span aria-hidden="true" className="squash-knob rounded-full bg-white shadow-[0_1px_2px_rgba(0,0,0,0.2)]" />
     </button>
   );
 }

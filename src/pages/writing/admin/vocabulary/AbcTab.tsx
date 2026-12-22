@@ -1,4 +1,5 @@
 import { cn } from "@/lib/utils";
+import { foldAway } from "@/lib/foldAway";
 import type { AbcQuestion } from "@shared/vocab/model";
 import { newId } from "./draft";
 import type { TabProps } from "./TopicEditor";
@@ -18,13 +19,14 @@ export function AbcTab({ draft, setDraft, confirm }: TabProps) {
 
   const remove = async (q: AbcQuestion, n: number) => {
     if (!(await confirm(`Question ${n} will be removed when you save.`, { title: "Delete this question?", confirmLabel: "Delete", destructive: true }))) return;
+    await foldAway(q.id);
     setDraft((d) => ({ ...d, abc: d.abc.filter((x) => x.id !== q.id) }));
   };
 
   return (
     <div className="flex flex-col gap-3">
       {draft.abc.map((q, i) => (
-        <Card key={q.id} className="gap-3.5 p-5">
+        <Card key={q.id} data-fold={q.id} className="gap-3.5 p-5">
           <div className="flex items-center justify-between gap-3">
             <h2 className="font-display text-[15px] font-extrabold text-[var(--text-primary)]">Question {i + 1}</h2>
             <div className="flex items-center gap-3.5 text-[13px]">

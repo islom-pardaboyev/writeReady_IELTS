@@ -80,8 +80,8 @@ export function Labeled({ label, note, hint, children, className }: {
   );
 }
 
-export function Card({ className, children }: { className?: string; children: ReactNode }) {
-  return <section className={cn("flex flex-col rounded-[20px] border border-[var(--border-color)] bg-[var(--bg-card)]", className)}>{children}</section>;
+export function Card({ className, children, ...rest }: { className?: string; children: ReactNode; "data-fold"?: string }) {
+  return <section {...rest} className={cn("flex flex-col rounded-[20px] border border-[var(--border-color)] bg-[var(--bg-card)]", className)}>{children}</section>;
 }
 
 export function CardTitle({ children, action }: { children: ReactNode; action?: ReactNode }) {

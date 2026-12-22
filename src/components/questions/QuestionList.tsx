@@ -1,4 +1,5 @@
 import { useDeferredValue, useMemo, useState } from 'react';
+import { useFlip } from '@/hooks/useMotion';
 import { Link } from 'react-router';
 import { ArrowRight, ArrowUpDown, PenLine, Search, Send } from 'lucide-react';
 import { fmtBand, questionPath, taskLabel, titleCase, type QuestionIndexData, type QuestionSummary, type QuestionTask } from '@/lib/questionData';
@@ -105,6 +106,8 @@ export function QuestionList({ data, initialTask = 'all' }: { data: QuestionInde
     () => data.questions.map((q) => fold(`${q.title} ${q.topic} ${q.chartType ?? ''} ${q.essayType ?? ''} ${q.excerpt}`)),
     [data.questions],
   );
+
+  const flip = useFlip<HTMLUListElement>(`${task}|${topic}|${essay}|${sort}|${deferredQuery}`);
 
   const shown = useMemo(() => {
     const words = fold(deferredQuery).split(/\s+/).filter(Boolean);
@@ -271,8 +274,8 @@ export function QuestionList({ data, initialTask = 'all' }: { data: QuestionInde
             )}
           </div>
         ) : (
-          <ul className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(min(100%,300px),1fr))] gap-[16px] p-0">
-            {shown.map((q) => <li key={`${q.taskType}/${q.slug}`}><QuestionCard q={q} grouped={essay !== ''} /></li>)}
+          <ul ref={flip} className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(min(100%,300px),1fr))] gap-[16px] p-0">
+            {shown.map((q) => <li key={`${q.taskType}/${q.slug}`} data-flip={`${q.taskType}/${q.slug}`}><QuestionCard q={q} grouped={essay !== ''} /></li>)}
           </ul>
         )}
 

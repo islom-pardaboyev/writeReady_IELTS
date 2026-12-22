@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { CircleCheck, Timer } from 'lucide-react';
+import { DrawCheck } from '@/components/motion/DrawCheck';
+import { Timer } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { LEVEL_SCALE, QUESTIONS } from '@/lib/levelTestQuestions';
 import {
@@ -143,7 +144,7 @@ export function LevelTestScreen({ onBack, onWrite }: { onBack: () => void; onWri
       <div className="mx-stagger flex flex-col gap-4">
         <ToolHeader title="Level test" onBack={onBack} />
         <div className="flex flex-col gap-4 ma-card p-5">
-          <p className="flex items-center gap-1.5 text-[13px] font-bold text-[var(--ma-ok-text)]"><CircleCheck className="size-[18px]" aria-hidden /> Test complete</p>
+          <p className="flex items-center gap-1.5 text-[13px] font-bold text-[var(--ma-ok-text)]"><DrawCheck className="size-[18px]" /> Test complete</p>
           <div className="flex items-end gap-4">
             <div>
               <div className="text-[12px] font-semibold text-[var(--ma-faint)]">Your level</div>

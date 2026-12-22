@@ -49,3 +49,14 @@ export function daysToExam(examDate: string | null, now = new Date()): number | 
   const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
   return daysBetween(today, examDate);
 }
+
+/**
+ * Time left until the exam day begins in the browser's own time (only the date
+ * is stored, not the hour). Null once that moment has passed.
+ */
+export function timeToExam(examDate: string, now = Date.now()): { days: number; hours: number; minutes: number } | null {
+  const left = Date.parse(`${examDate}T00:00:00`) - now;
+  if (!(left > 0)) return null;
+  const total = Math.floor(left / 60_000);
+  return { days: Math.floor(total / 1440), hours: Math.floor(total / 60) % 24, minutes: total % 60 };
+}

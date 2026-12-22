@@ -60,6 +60,11 @@ export function VideoPlayer({ src, poster, title, portrait = false }: { src: str
     return () => document.removeEventListener('fullscreenchange', onFs);
   }, []);
 
+  const [tilt, setTilt] = useState(0);
+  const lastMove = useRef<{ x: number; at: number } | null>(null);
+  const settle = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(settle.current), []);
+
   const toggle = useCallback(() => {
     const v = videoRef.current;
     if (!v) return;
@@ -117,9 +122,22 @@ export function VideoPlayer({ src, poster, title, portrait = false }: { src: str
   const onTrackMove = (e: PointerEvent<HTMLDivElement>) => {
     const p = timeAt(e.clientX);
     setHover(p);
+    swing(e.clientX, e.timeStamp);
     if (scrubbing) seekTo(p.t);
   };
   const onTrackUp = () => setScrubbing(false);
+
+  // The time bubble swings with how fast it is moved: it trails behind, then
+  // hangs straight again once the pointer rests.
+  const swing = (x: number, at: number) => {
+    const prev = lastMove.current;
+    lastMove.current = { x, at };
+    if (!prev || at - prev.at > 100 || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const speed = (x - prev.x) / Math.max(8, at - prev.at); // px per ms
+    setTilt(Math.max(-24, Math.min(24, -speed * 16)));
+    window.clearTimeout(settle.current);
+    settle.current = window.setTimeout(() => setTilt(0), 90);
+  };
 
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
     if (!started) return;
@@ -229,8 +247,8 @@ export function VideoPlayer({ src, poster, title, portrait = false }: { src: str
             {hover && (
               <span
                 aria-hidden="true"
-                className="pointer-events-none absolute bottom-6 -translate-x-1/2 rounded-md bg-white px-2 py-0.5 font-mono text-xs font-semibold text-field-ink shadow"
-                style={{ left: hover.x }}
+                className="pointer-events-none absolute bottom-6 origin-bottom -translate-x-1/2 rounded-md bg-white px-2 py-0.5 font-mono text-xs font-semibold text-field-ink shadow transition-[rotate] duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] motion-reduce:transition-none"
+                style={{ left: hover.x, rotate: `${tilt}deg` }}
               >
                 {formatTime(hover.t)}
               </span>

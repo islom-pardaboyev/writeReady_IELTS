@@ -3,7 +3,7 @@ import { useNavigate, Link, Navigate } from 'react-router';
 import { Plus, Sparkles } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import { useUsage } from '../hooks/useUsage';
-import { daysToExam, targetBandValue } from '../lib/studyGoal';
+import { targetBandValue } from '../lib/studyGoal';
 import { AppShell } from '../components/layout/AppShell';
 import { Skeleton } from '../components/ui/Skeleton';
 import { SkeletonSwap } from '../components/ui/SkeletonSwap';
@@ -11,6 +11,7 @@ import { countFeedbackReports, getActivityDays, getProgressReports, type Feedbac
 import { readProgressCache, saveProgressCache } from '../lib/progressCache';
 import { EstimatedBandCard } from '../components/dashboard/EstimatedBandCard';
 import { NextStepCard } from '../components/dashboard/NextStepCard';
+import { ExamCountdown } from '../components/dashboard/ExamCountdown';
 import { ModeCards } from '../components/dashboard/ModeCards';
 import { ReportsTable } from '../components/dashboard/ReportsTable';
 import { ActivityCard, CenterCard } from '../components/dashboard/SideCards';
@@ -166,14 +167,13 @@ export function DashboardPage() {
     ? { band: targetBandValue(goalBand), label: 'Your target' }
     : next ? { band: next.next, label: 'Next band' } : null;
   const toTarget = goalBand && band !== null ? targetBandValue(goalBand) - band : null;
-  const examIn = daysToExam(profile?.goal?.examDate ?? null);
 
   return (
     <AppShell>
       <div className="min-h-screen bg-ds-bg px-4 leading-[normal] pb-[48px] pt-[24px] sm:px-[32px] sm:pt-[28px]">
         <div className="mx-auto flex max-w-[1240px] flex-col gap-[20px]">
 
-          <header className="gs-db-welcome flex flex-wrap items-end justify-between gap-[16px]">
+          <header className="gs-db-welcome flex flex-wrap items-end justify-between gap-[20px]">
             <div className="min-w-0">
               <div className="text-[13px] font-medium text-ds-subtle">{todayLabel.format(new Date())}</div>
               <h1 id="dashboard-title" className="m-0 mt-[4px] break-words font-display text-[32px] font-extrabold leading-[1.1] tracking-[-0.03em] text-ds-ink">
@@ -198,31 +198,32 @@ export function DashboardPage() {
                   ) : next ? (
                     <>You're <b className="font-bold text-ds-ink">{oneDecimal(next.toGo)}</b> away from band {oneDecimal(next.next)}. </>
                   ) : 'You are at band 9, the top of the scale. '}
-                  {examIn !== null ? (
-                    examIn === 0 ? 'Your exam is today. Good luck!' : <>Your exam is in <b className="font-bold text-ds-ink">{examIn}</b> {examIn === 1 ? 'day' : 'days'}.</>
-                  ) : band !== null && (stats?.wroteToday ? 'You have written today.' : 'One essay today keeps your week on track.')}
+                  {band !== null && (stats?.wroteToday ? 'You have written today.' : 'One essay today keeps your week on track.')}
                 </p>
               </SkeletonSwap>
+              <div className="mt-[14px] flex items-center gap-[8px]">
+                {/* On a phone the sidebar is closed, so the bell is here too. */}
+                <div className="md:hidden"><NotificationBell side="bottom" align="end" /></div>
+                <button
+                  type="button"
+                  data-tour="ask-ai"
+                  onClick={() => toggleAssistant()}
+                  className="flex h-[40px] cursor-pointer items-center gap-[6px] rounded-[10px] border border-ds-border bg-ds-surface px-[14px] font-[inherit] text-[14px] font-semibold text-ds-ink-2 transition-colors hover:border-ds-border-hover focus-ring-ds"
+                >
+                  <Sparkles className="size-[18px] text-ds-relax" aria-hidden="true" />Ask AI
+                </button>
+                <Link
+                  to="/writing/practice"
+                  data-tour="new-essay"
+                  className="flex h-[40px] items-center gap-[6px] rounded-[10px] bg-ds-primary px-[16px] text-[14px] font-bold text-white no-underline transition-colors hover:bg-ds-primary-hover hover:text-white hover:no-underline focus-ring-ds focus-visible:ring-offset-2 focus-visible:ring-offset-ds-bg"
+                >
+                  <Plus className="size-[18px]" aria-hidden="true" />New essay
+                </Link>
+              </div>
             </div>
-            <div className="flex items-center gap-[8px]">
-              {/* On a phone the sidebar is closed, so the bell is here too. */}
-              <div className="md:hidden"><NotificationBell side="bottom" align="end" /></div>
-              <button
-                type="button"
-                data-tour="ask-ai"
-                onClick={() => toggleAssistant()}
-                className="flex h-[40px] cursor-pointer items-center gap-[6px] rounded-[10px] border border-ds-border bg-ds-surface px-[14px] font-[inherit] text-[14px] font-semibold text-ds-ink-2 transition-colors hover:border-ds-border-hover focus-ring-ds"
-              >
-                <Sparkles className="size-[18px] text-ds-relax" aria-hidden="true" />Ask AI
-              </button>
-              <Link
-                to="/writing/practice"
-                data-tour="new-essay"
-                className="flex h-[40px] items-center gap-[6px] rounded-[10px] bg-ds-primary px-[16px] text-[14px] font-bold text-white no-underline transition-colors hover:bg-ds-primary-hover hover:text-white hover:no-underline focus-ring-ds focus-visible:ring-offset-2 focus-visible:ring-offset-ds-bg"
-              >
-                <Plus className="size-[18px]" aria-hidden="true" />New essay
-              </Link>
-            </div>
+            {user && !pending && profile && (
+              <ExamCountdown uid={user.uid} goal={profile.goal} onSaved={refreshProfile} />
+            )}
           </header>
 
           {/* Row A: the band and the next step */}

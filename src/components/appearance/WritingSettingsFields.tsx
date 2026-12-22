@@ -159,16 +159,9 @@ export function WritingSettingsFields({
             aria-labelledby={`${id}-exam`}
             aria-describedby={`${id}-exam-hint`}
             onClick={() => updateWritingSettings({ examLook: !s.examLook })}
-            className={`relative mt-0.5 inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors duration-200 motion-reduce:transition-none focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg-card)] ${
-              s.examLook ? "bg-[var(--ink-blue)]" : "bg-[var(--border-strong)]"
-            }`}
+            className={`squash mt-0.5 inline-flex h-6 w-11 shrink-0 rounded-full [--knob:20px] transition-colors duration-200 motion-reduce:transition-none focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg-card)] bg-[var(--border-strong)] [--ink:var(--ink-blue)]`}
           >
-            <span
-              aria-hidden="true"
-              className={`inline-block h-5 w-5 rounded-full bg-white shadow-[0_1px_2px_rgba(15,23,42,0.25)] transition-transform duration-200 motion-reduce:transition-none ${
-                s.examLook ? "translate-x-[22px]" : "translate-x-0.5"
-              }`}
-            />
+            <span aria-hidden="true" className="squash-knob rounded-full bg-white shadow-[0_1px_2px_rgba(15,23,42,0.25)]" />
           </button>
         </div>
       )}

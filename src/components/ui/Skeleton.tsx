@@ -6,5 +6,5 @@ import { cn } from '@/lib/utils';
  * Stands still under reduced motion.
  */
 export function Skeleton({ className }: { className?: string }) {
-  return <span aria-hidden="true" className={cn('block animate-pulse rounded-md bg-[var(--border-color)] motion-reduce:animate-none dark:bg-[var(--border-strong)]/60', className)} />;
+  return <span aria-hidden="true" className={cn('skeleton-shimmer block rounded-md bg-[var(--border-color)] dark:bg-[var(--border-strong)]/60', className)} />;
 }

@@ -164,14 +164,17 @@ export function ListRow({
   onSelect,
   children,
   className,
+  foldId,
 }: {
   selected: boolean;
   onSelect: () => void;
   children: ReactNode;
   className?: string;
+  /** Lets foldAway(foldId) close the row when it is deleted. */
+  foldId?: string;
 }) {
   return (
-    <div role="listitem">
+    <div role="listitem" data-fold={foldId}>
       <button
         type="button"
         data-row

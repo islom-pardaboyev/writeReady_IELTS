@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { DrawCheck } from '@/components/motion/DrawCheck';
 import { Link } from 'react-router';
-import { CircleCheck, Clock, Info, ListChecks, Tag, Timer, X } from 'lucide-react';
+import { Clock, Info, ListChecks, Tag, Timer, X } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import { Layout } from '@/components/layout/Layout';
 import { AppShell } from '@/components/layout/AppShell';
@@ -312,7 +313,7 @@ export function LevelTestPage() {
           {view === 'result' && (
             <section className="lt-rise mx-auto flex max-w-[720px] flex-col gap-[20px] rounded-[20px] border border-ds-border bg-ds-surface p-[32px] max-sm:p-[20px]">
               <p className="m-0 flex items-center gap-[6px] text-[13px] font-bold text-ds-success-text">
-                <CircleCheck className="size-[18px]" aria-hidden="true" />
+                <DrawCheck className="size-[18px]" />
                 Test complete
               </p>
               <div className="flex flex-wrap items-end gap-[20px]">

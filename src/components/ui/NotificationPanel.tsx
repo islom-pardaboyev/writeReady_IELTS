@@ -1,4 +1,6 @@
 import { useState, type ComponentType, type ReactNode } from 'react';
+import { SwipeRow } from '../motion/SwipeRow';
+import { foldAway } from '../../lib/foldAway';
 import { Link } from 'react-router';
 import { Popover } from 'radix-ui';
 import {
@@ -17,6 +19,8 @@ import {
 import type { Announcement } from '../../firebase/firestore';
 import type { Notification } from '../../types/blog';
 import { categoryOf, sitePath } from '@/lib/announcements';
+import { useGlide } from '@/hooks/useMotion';
+import { BusyBar } from '@/components/ui/BusyBar';
 import { TELEGRAM_CHANNEL_URL } from '@/lib/links';
 import { cn } from '@/lib/utils';
 import { SkeletonSwap } from './SkeletonSwap';
@@ -198,8 +202,9 @@ function ReviewRow({
             type="button"
             disabled={downloading}
             onClick={(e) => { e.stopPropagation(); onDownload(); }}
-            className="inline-flex h-[32px] cursor-pointer items-center gap-[6px] rounded-[8px] border-0 bg-ds-primary px-[12px] font-[inherit] text-[13px] font-semibold text-white transition-[filter] hover:brightness-[1.08] focus-ring-ds disabled:cursor-wait disabled:opacity-70"
+            className="inline-flex h-[32px] cursor-pointer items-center gap-[6px] rounded-[8px] border-0 bg-ds-primary px-[12px] font-[inherit] text-[13px] font-semibold text-white transition-[filter] hover:brightness-[1.08] focus-ring-ds disabled:cursor-wait relative isolate overflow-hidden"
           >
+            <BusyBar busy={downloading} />
             <Download size={14} strokeWidth={2.2} aria-hidden />
             {downloading ? 'Preparing…' : downloaded ? 'Downloaded' : 'Download feedback'}
           </button>
@@ -291,7 +296,7 @@ function AnnouncementRow({ a, unread, onActivate }: { a: Announcement; unread: b
 /** The account's own message (a bonus, a note from the team), written on the user document. */
 function NoteRow({ note, onDismiss }: { note: string; onDismiss: () => void }) {
   return (
-    <div className={cn(rowBase, 'bg-ds-primary-tint')}>
+    <div data-fold="note" className={cn(rowBase, 'bg-ds-primary-tint')}>
       <IconTile icon={Gift} className="bg-ds-warning-bg text-ds-warning-text-2" />
       <span className="flex min-w-0 flex-col gap-[4px] pr-[22px]">
         <span className="break-words text-[14px] leading-[1.45] text-ds-ink [text-wrap:pretty]">{note}</span>
@@ -301,7 +306,7 @@ function NoteRow({ note, onDismiss }: { note: string; onDismiss: () => void }) {
       </span>
       <button
         type="button"
-        onClick={onDismiss}
+        onClick={() => void foldAway('note').then(onDismiss)}
         aria-label="Dismiss this message"
         className={cn('absolute right-[8px] top-[10px] grid size-[28px] cursor-pointer place-items-center rounded-[8px] border-0 bg-transparent text-ds-muted focus-ring-ds', MUTED_HOVER)}
       >
@@ -366,7 +371,9 @@ export function NotificationPanel(p: NotificationPanelProps) {
     if (e.kind === 'announcement') {
       return (
         <li key={e.key} className="list-none">
-          <AnnouncementRow a={e.a} unread={!p.seen.has(e.a.id)} onActivate={() => p.onAnnouncementSeen(e.a)} />
+          <SwipeRow label="Mark read" disabled={p.seen.has(e.a.id)} onSwipe={() => p.onAnnouncementSeen(e.a)}>
+            <AnnouncementRow a={e.a} unread={!p.seen.has(e.a.id)} onActivate={() => p.onAnnouncementSeen(e.a)} />
+          </SwipeRow>
         </li>
       );
     }
@@ -374,6 +381,9 @@ export function NotificationPanel(p: NotificationPanelProps) {
     const markRead = () => p.onMarkRead(n);
     return (
       <li key={e.key} className="list-none">
+        {/* On a phone, an unread row can be swiped to mark it read. A tap does
+            the same, so nothing needs the swipe. */}
+        <SwipeRow label="Mark read" disabled={n.read} onSwipe={markRead}>
         {n.type === 'human_feedback' ? (
           <ReviewRow
             n={n}
@@ -388,10 +398,12 @@ export function NotificationPanel(p: NotificationPanelProps) {
         ) : (
           <OtherRow n={n} onActivate={markRead} />
         )}
+        </SwipeRow>
       </li>
     );
   };
 
+  const glide = useGlide<HTMLDivElement>();
   return (
     <Popover.Content
       side={p.side}
@@ -399,7 +411,7 @@ export function NotificationPanel(p: NotificationPanelProps) {
       sideOffset={p.sideOffset}
       collisionPadding={12}
       aria-label="Notifications"
-      className="z-[300] flex max-h-[min(640px,var(--radix-popover-content-available-height))] w-[400px] max-w-[calc(100vw-24px)] flex-col overflow-hidden rounded-[18px] border border-ds-border bg-ds-raised text-ds-ink shadow-[0_1px_2px_rgba(15,23,42,.08),0_16px_40px_rgba(15,23,42,.08)] outline-none dark:shadow-[0_16px_48px_rgba(0,0,0,.4)]"
+      className="origin-pop z-[300] flex max-h-[min(640px,var(--radix-popover-content-available-height))] w-[400px] max-w-[calc(100vw-24px)] flex-col overflow-hidden rounded-[18px] border border-ds-border bg-ds-raised text-ds-ink shadow-[0_1px_2px_rgba(15,23,42,.08),0_16px_40px_rgba(15,23,42,.08)] outline-none dark:shadow-[0_16px_48px_rgba(0,0,0,.4)]"
     >
       <div className="flex shrink-0 flex-col gap-[16px] px-[20px] pb-[12px] pt-[20px]">
         <div className="flex items-center justify-between gap-[12px]">
@@ -427,7 +439,7 @@ export function NotificationPanel(p: NotificationPanelProps) {
           </button>
         </div>
 
-        <div role="tablist" aria-label="Show" className={cn('flex gap-[2px] rounded-[10px] p-[3px]', MUTED)}>
+        <div ref={glide} role="tablist" aria-label="Show" className={cn('glide flex gap-[2px] rounded-[10px] p-[3px] [--gl-bg:var(--ds-raised)] [--gl-shadow:0_1px_2px_rgba(15,23,42,.08)]', MUTED)}>
           {(
             [
               ['all', 'All'],

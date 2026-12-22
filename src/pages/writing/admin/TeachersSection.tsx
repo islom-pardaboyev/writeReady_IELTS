@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { foldAway } from '@/lib/foldAway';
 import { GraduationCap, Pencil, Plus, RefreshCw, Trash2, Upload } from "lucide-react";
 import { adminDb as db } from "@/firebase/adminConfig";
 import {
@@ -195,6 +196,7 @@ export function TeachersSection({
   const remove = async (t: Teacher) => {
     if (!(await confirm(`Delete ${t.name}? They can no longer sign in, and students stop seeing them for Human Check.`, { title: "Delete teacher?", destructive: true, confirmLabel: "Delete teacher" }))) return;
     await deleteTeacherDoc(t.id, db);
+    await foldAway(t.id);
     setTeachers((prev) => prev.filter((x) => x.id !== t.id));
     select(null);
     onCountsChange?.();
@@ -258,7 +260,7 @@ export function TeachersSection({
           {shownTeachers.map((t) => {
             const c = counts[t.id];
             return (
-              <ListRow key={t.id} selected={t.id === selectedId} onSelect={() => select(t.id)}>
+              <ListRow key={t.id} foldId={t.id} selected={t.id === selectedId} onSelect={() => select(t.id)}>
                 <Initials name={t.name} size={36} src={t.photoBase64} />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">

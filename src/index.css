@@ -1076,14 +1076,32 @@ html.theme-spread *::after {
   transition: none !important;
 }
 
-/* SkeletonSwap (src/components/ui/SkeletonSwap.tsx): the grey placeholder
-   fades out while the real content fades in, in the same place. */
+/* SkeletonSwap (src/components/ui/SkeletonSwap.tsx): one edge sweeps across,
+   wiping the grey placeholder away and uncovering the real content behind it. */
 @media (prefers-reduced-motion: no-preference) {
-  .skeleton-swap-out { animation: skeleton-swap-out 220ms ease-out forwards; }
-  .skeleton-swap-in { animation: skeleton-swap-in 280ms cubic-bezier(0.2, 0, 0, 1) both; }
+  .skeleton-swap-out { animation: skeleton-wipe-out 500ms ease-in-out forwards; }
+  .skeleton-swap-in { animation: skeleton-wipe-in 500ms ease-in-out backwards; }
 }
-@keyframes skeleton-swap-out { to { opacity: 0; } }
-@keyframes skeleton-swap-in { from { opacity: 0; } }
+@keyframes skeleton-wipe-in {
+  from { mask-image: linear-gradient(100deg, #000 40%, transparent 60%); mask-size: 300% 100%; mask-position: 100% 0; }
+  to { mask-image: linear-gradient(100deg, #000 40%, transparent 60%); mask-size: 300% 100%; mask-position: 0 0; }
+}
+@keyframes skeleton-wipe-out {
+  from { mask-image: linear-gradient(100deg, transparent 40%, #000 60%); mask-size: 300% 100%; mask-position: 100% 0; }
+  to { mask-image: linear-gradient(100deg, transparent 40%, #000 60%); mask-size: 300% 100%; mask-position: 0 0; }
+}
+
+/* The shimmer on a placeholder (components/ui/Skeleton.tsx). */
+@media (prefers-reduced-motion: no-preference) {
+  .skeleton-shimmer {
+    background-image: linear-gradient(100deg, transparent 30%, var(--shimmer, rgb(255 255 255 / 0.75)) 50%, transparent 70%);
+    background-size: 200% 100%;
+    background-repeat: no-repeat;
+    animation: skeleton-shimmer 1.4s linear infinite;
+  }
+  .dark .skeleton-shimmer { --shimmer: rgb(255 255 255 / 0.09); }
+}
+@keyframes skeleton-shimmer { from { background-position: 150% 0; } to { background-position: -50% 0; } }
 
 /* A tick that pops in when a rule is met (password rules). */
 @media (prefers-reduced-motion: no-preference) {
@@ -1659,15 +1677,96 @@ html.tg-fullscreen .min-h-screen {
 /* Underline sweep: one bar under a tab list that slides to the open tab. */
 .sweep-tabs { position: relative; }
 .sweep-tabs::after {
-  content: ""; position: absolute; bottom: 2px; left: 0; height: 3px; border-radius: 3px;
+  content: ""; position: absolute; bottom: var(--sw-bottom, 2px); left: 0; height: var(--sw-height, 3px); border-radius: 3px;
   width: var(--sw-w, 0px); transform: translateX(var(--sw-x, 0px));
-  background: var(--ds-primary); opacity: 0; pointer-events: none;
+  background: var(--sw-color, var(--ds-primary)); opacity: 0; pointer-events: none;
 }
-.sweep-tabs[data-ready="true"]::after {
-  opacity: 1;
-  transition: transform 380ms cubic-bezier(0.22, 1, 0.36, 1), width 380ms cubic-bezier(0.22, 1, 0.36, 1);
+.sweep-tabs[data-ready="true"]::after { opacity: 1; }
+.sweep-tabs[data-live="true"]::after { transition: transform 380ms cubic-bezier(0.22, 1, 0.36, 1), width 380ms cubic-bezier(0.22, 1, 0.36, 1); }
+/* The tab's own underline steps aside for the sliding one. */
+.sweep-tabs[data-ready="true"] > [aria-selected="true"] { border-bottom-color: transparent; }
+@media (prefers-reduced-motion: reduce) { .sweep-tabs[data-live="true"]::after { transition: none; } }
+
+/* Tab pill glide: the chosen segment's background is one pill. Its front edge
+   leaves first and the back one catches up, so it stretches on the way. */
+.glide { position: relative; isolation: isolate; }
+.glide > * { position: relative; z-index: 1; }
+.glide::before {
+  content: ""; position: absolute; z-index: 0; pointer-events: none; opacity: 0;
+  top: var(--gl-t, 0px); height: var(--gl-h, 0px); left: var(--gl-l, 0px); right: var(--gl-r, 0px);
+  border-radius: var(--gl-radius, 8px); background: var(--gl-bg); box-shadow: var(--gl-shadow, none);
 }
-@media (prefers-reduced-motion: reduce) { .sweep-tabs[data-ready="true"]::after { transition: none; } }
+.glide[data-ready="true"]::before { opacity: 1; }
+/* Only the segment's own shadow goes: the keyboard focus ring is a box-shadow too and must stay. */
+.glide[data-ready="true"] > :is([aria-selected="true"], [aria-checked="true"]) { background: transparent; --tw-shadow: 0 0 #0000; }
+@media (prefers-reduced-motion: no-preference) {
+  .glide[data-live="true"][data-dir="right"]::before {
+    transition: right 220ms cubic-bezier(0.3, 0.7, 0.2, 1), left 300ms cubic-bezier(0.3, 0.7, 0.2, 1) 70ms;
+  }
+  .glide[data-live="true"][data-dir="left"]::before {
+    transition: left 220ms cubic-bezier(0.3, 0.7, 0.2, 1), right 300ms cubic-bezier(0.3, 0.7, 0.2, 1) 70ms;
+  }
+}
+
+/* Toggle squash: the knob is held by its two edges. The leading one moves first,
+   so it stretches along the way and lands round. Each switch sets --knob (its
+   size) and --pad (the gap to the track). */
+.squash { position: relative; }
+.squash .squash-knob {
+  position: absolute; top: var(--pad, 2px); height: var(--knob);
+  left: var(--pad, 2px); right: calc(100% - var(--pad, 2px) - var(--knob));
+}
+.squash:is([aria-checked="true"], [data-on="true"]) .squash-knob {
+  left: calc(100% - var(--pad, 2px) - var(--knob)); right: var(--pad, 2px);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .squash .squash-knob { transition: left 150ms ease-out, right 200ms cubic-bezier(0.3, 0.7, 0.2, 1) 70ms; }
+  .squash:is([aria-checked="true"], [data-on="true"]) .squash-knob {
+    transition: right 150ms ease-out, left 200ms cubic-bezier(0.3, 0.7, 0.2, 1) 70ms;
+  }
+}
+
+/* A popover grows out of the button that opened it (the notification bell). */
+.origin-pop { transform-origin: var(--radix-popover-content-transform-origin); }
+@media (prefers-reduced-motion: no-preference) {
+  .origin-pop[data-state="open"] { animation: menu-in 200ms cubic-bezier(0.16, 1, 0.3, 1); }
+  .origin-pop[data-state="closed"] { animation: menu-out 120ms ease-in forwards; }
+}
+
+/* Button to progress (components/ui/BusyBar.tsx): while the button works, its
+   own face fills like a bar. No percent is shown, because none is known. The
+   button needs `relative isolate overflow-hidden`. */
+.busy-bar { position: absolute; inset: 0; z-index: -1; border-radius: inherit; overflow: hidden; pointer-events: none; }
+.busy-bar::after {
+  content: ""; position: absolute; inset: 0; background: currentColor; opacity: 0.28; transform-origin: left center;
+  animation: busy-creep 7s cubic-bezier(0.1, 0.7, 0.3, 1) both;
+}
+.busy-bar[data-done]::after { animation: busy-finish 450ms ease-out both; }
+@keyframes busy-creep { from { transform: scaleX(0.04); } to { transform: scaleX(0.92); } }
+@keyframes busy-finish { 0% { transform: scaleX(0.6); } 55% { transform: scaleX(1); opacity: 0.28; } 100% { transform: scaleX(1); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .busy-bar { display: none; } }
+
+/* Magnetic button (useMagnetic): the button leans, its label leans further.
+   `translate` leaves `transform` (the sticker's tilt) alone. */
+.magnetic { translate: var(--mg-x, 0px) var(--mg-y, 0px); }
+.magnetic-label { display: inline-flex; align-items: center; translate: calc(var(--mg-x, 0px) * 0.6) calc(var(--mg-y, 0px) * 0.6); }
+.cta-sticker.magnetic {
+  transition: transform 260ms cubic-bezier(0.34, 1.4, 0.64, 1), translate 180ms ease-out, background-color 160ms, box-shadow 200ms;
+}
+.magnetic-label { transition: translate 180ms ease-out; }
+
+/* Liquid heart (components/blog/LiquidHeart.tsx): liking fills it like a glass;
+   the surface rocks and settles. Unliking drains it. */
+.liquid-level { transform: translateY(20px); }
+.liquid-heart[data-full] .liquid-level { transform: translateY(-3px); }
+.liquid-tilt, .liquid-wave { transform-box: view-box; transform-origin: 12px 12px; }
+@media (prefers-reduced-motion: no-preference) {
+  .liquid-heart[data-live] .liquid-level { transition: transform 1100ms cubic-bezier(0.35, 0.1, 0.25, 1); }
+  .liquid-heart[data-live][data-full] .liquid-tilt { animation: liquid-rock 1800ms ease-out; }
+  .liquid-heart[data-live][data-full] .liquid-wave { animation: liquid-run 1800ms cubic-bezier(0.2, 0.6, 0.3, 1); }
+}
+@keyframes liquid-rock { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-14deg); } 48% { transform: rotate(10deg); } 70% { transform: rotate(-5deg); } 86% { transform: rotate(2deg); } }
+@keyframes liquid-run { from { transform: translateX(0); } to { transform: translateX(24px); } }
 
 /* Spotlight border: a light that traces the card edge under the pointer. */
 .spotlight { position: relative; }
@@ -1708,6 +1807,14 @@ html.tg-fullscreen .min-h-screen {
     .sheet-spring { animation: sheet-spring 620ms both; animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1); }
   }
 }
+/* The strip that would show under a sheet while it overshoots. */
+@media (max-width: 899px) { .sheet-spring { box-shadow: 0 48px 0 var(--sheet-bg, var(--ds-surface)); } }
+@media (max-width: 639px) {
+  .sheet-spring-sm { box-shadow: 0 48px 0 var(--sheet-bg, var(--ds-surface)); }
+}
+@media (prefers-reduced-motion: no-preference) and (max-width: 639px) {
+  .sheet-spring-sm { animation: sheet-spring 620ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+}
 @keyframes sheet-fade { from { opacity: 0; transform: translateY(12px); } }
 @keyframes sheet-spring {
   0% { transform: translateY(100%); }
@@ -1719,4 +1826,46 @@ html.tg-fullscreen .min-h-screen {
 /* Sticky header shrink: the signed-in bars compact once the page has scrolled. */
 .hdr-shrink { transition: height 250ms cubic-bezier(0.22, 1, 0.36, 1), padding 250ms cubic-bezier(0.22, 1, 0.36, 1); }
 .hdr-shrink[data-scrolled="true"] { height: 44px; }
-@media (prefers-reduced-motion: reduce) { .hdr-shrink { transition: none; } }
+/* The bars whose height comes from their padding (the phone app bar, the report's header). */
+.hdr-shrink-pad { transition: padding 250ms cubic-bezier(0.22, 1, 0.36, 1); }
+.hdr-shrink-pad[data-scrolled="true"] { padding-block: var(--shrunk-pad, 2px); }
+@media (prefers-reduced-motion: reduce) { .hdr-shrink, .hdr-shrink-pad { transition: none; } }
+
+/* ---- Motion round 4 ---- */
+
+/* Toggle like ink: the "on" colour spreads out from the knob. The switch keeps
+   its "off" colour as its background and names the other in --ink. */
+.squash::before {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; background: var(--ink);
+  clip-path: circle(0% at calc(var(--pad, 2px) + var(--knob) / 2) 50%);
+}
+.squash:is([aria-checked="true"], [data-on="true"])::before {
+  clip-path: circle(150% at calc(100% - var(--pad, 2px) - var(--knob) / 2) 50%);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .squash::before { transition: clip-path 420ms cubic-bezier(0.4, 0, 0.2, 1); }
+}
+
+/* Number odometer (components/motion/Odometer.tsx). */
+@media (prefers-reduced-motion: no-preference) {
+  .odo { transition: translate 600ms cubic-bezier(0.25, 1.15, 0.4, 1); }
+}
+
+/* Checkmark draw (components/motion/DrawCheck.tsx). */
+@media (prefers-reduced-motion: no-preference) {
+  .draw-check circle { stroke-dasharray: 1; animation: draw-line 460ms cubic-bezier(0.65, 0, 0.35, 1) both; }
+  .draw-check path { stroke-dasharray: 1; animation: draw-line 300ms 420ms cubic-bezier(0.65, 0, 0.35, 1) both; }
+}
+@keyframes draw-line { from { stroke-dashoffset: 1; opacity: 0; } 1% { opacity: 1; } to { stroke-dashoffset: 0; } }
+
+/* Drag lift (hooks/useDragLift.ts): the carried copy and the rows parting. */
+.drag-ghost {
+  position: fixed; z-index: 60; margin: 0; pointer-events: none;
+  background: var(--bg-card); border-radius: 10px; scale: 1.015;
+  box-shadow: 0 18px 40px -12px rgb(15 23 42 / 0.35), 0 0 0 1px var(--border-color);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .drag-ghost { animation: drag-up 180ms ease-out; }
+  .drag-row { transition: translate 220ms cubic-bezier(0.22, 1, 0.36, 1); }
+}
+@keyframes drag-up { from { scale: 1; box-shadow: 0 0 0 0 transparent; } }

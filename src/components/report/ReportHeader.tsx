@@ -1,4 +1,6 @@
 import { Link } from 'react-router';
+import { useScrolled } from '@/hooks/useMotion';
+import { BusyBar } from '@/components/ui/BusyBar';
 import Logo from '/logo.svg';
 import { FOCUS, OUTLINE_BTN } from './ui';
 
@@ -12,9 +14,10 @@ export function ReportHeader({ questionOpen, onToggleQuestion, onDownload, downl
   onDownload?: () => void;
   downloading?: boolean;
 }) {
+  const scrolled = useScrolled();
   return (
     <header className="liquid-glass liquid-glass-bar sticky top-0 z-30 [--lg-tint:var(--ds-surface)]">
-      <div className="mx-auto flex max-w-[1200px] flex-wrap items-center gap-4 px-6 py-3 leading-normal">
+      <div data-scrolled={scrolled} className="hdr-shrink-pad [--shrunk-pad:6px] mx-auto flex max-w-[1200px] flex-wrap items-center gap-4 px-6 py-3 leading-normal">
         <Link
           to="/dashboard"
           className={`flex items-center gap-2 rounded-[6px] font-display text-[17px] font-extrabold tracking-[-0.01em] text-ds-ink no-underline hover:text-ds-ink hover:no-underline ${FOCUS}`}
@@ -35,7 +38,8 @@ export function ReportHeader({ questionOpen, onToggleQuestion, onDownload, downl
               </button>
             )}
             {onDownload && (
-              <button type="button" onClick={onDownload} disabled={downloading} className={`${OUTLINE_BTN} h-9`}>
+              <button type="button" onClick={onDownload} disabled={downloading} className={`${OUTLINE_BTN} relative isolate h-9 overflow-hidden`}>
+                <BusyBar busy={!!downloading} />
                 {downloading ? 'Saving PDF…' : 'Download PDF'}
               </button>
             )}

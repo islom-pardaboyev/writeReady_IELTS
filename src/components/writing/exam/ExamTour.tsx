@@ -164,7 +164,7 @@ const DASHBOARD_STEPS: TourStep[] = [
   {
     title: "Write an essay",
     body: "New essay opens Practice, the quickest way to start. Ask AI answers questions about IELTS writing.",
-    place: "below-end",
+    place: "below",
     target: "new-essay",
   },
   {

@@ -1,4 +1,5 @@
 import { Reveal, Figure } from "@/components/ui/Reveal";
+import { foldAway } from '@/lib/foldAway';
 import { useEffect, useMemo, useRef, useState } from "react";
 import { addDoc, collection, deleteDoc, doc, getDocs, query, updateDoc, where } from "firebase/firestore";
 import { Archive, ArchiveRestore, FileText, ImagePlus, Loader2, Lock, LockOpen, Plus, Trash2, Upload } from "lucide-react";
@@ -302,6 +303,7 @@ export function PromptsSection({
       await deleteTask1Chart(db, selected.id);
       forgetTask1Chart(selected.id);
     }
+    await foldAway(selected.id);
     setList((p) => p.filter((t) => t.id !== selected.id));
     setSelectedId(null);
   };
@@ -455,7 +457,7 @@ export function PromptsSection({
       ) : (
         <RowList label={copy.title}>
           {filtered.map((p) => (
-            <ListRow key={p.id} selected={p.id === selectedId} onSelect={() => { if (p.id !== selectedId) guard(() => select(p.id)); }}>
+            <ListRow key={p.id} foldId={p.id} selected={p.id === selectedId} onSelect={() => { if (p.id !== selectedId) guard(() => select(p.id)); }}>
               {hasImage && (
                 p.thumb ? (
                   <img src={p.thumb} alt="" width={56} height={40} loading="lazy" className="h-10 w-14 shrink-0 rounded-md border border-[var(--border-color)] bg-[var(--bg-subtle)] object-cover" />

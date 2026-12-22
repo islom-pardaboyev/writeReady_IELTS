@@ -662,8 +662,8 @@ function Relax() {
                     }}
                     className="flex items-center gap-3 rounded-md py-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600"
                   >
-                    <span className={`flex h-5 w-9 shrink-0 rounded-full p-0.5 transition-colors ${autoDetect ? "justify-end bg-brand-600" : "justify-start bg-slate-300 dark:bg-neutral-700"}`}>
-                      <span className="size-4 rounded-full bg-white shadow-[0_1px_2px_rgba(15,23,42,0.25)]" />
+                    <span data-on={autoDetect} className="squash block h-5 w-9 shrink-0 rounded-full bg-slate-300 [--ink:var(--color-brand-600)] [--knob:16px] dark:bg-neutral-700">
+                      <span className="squash-knob rounded-full bg-white shadow-[0_1px_2px_rgba(15,23,42,0.25)]" />
                     </span>
                     <span className="text-sm">Read the question from my image</span>
                   </button>

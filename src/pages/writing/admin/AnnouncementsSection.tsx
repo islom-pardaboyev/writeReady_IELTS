@@ -1,4 +1,5 @@
 import { Reveal } from "@/components/ui/Reveal";
+import { foldAway } from '@/lib/foldAway';
 import { useCallback, useEffect, useRef, useState } from "react";
 import { addDoc, collection, deleteDoc, doc, getDocs, orderBy, query, updateDoc } from "firebase/firestore";
 import { ArrowRight, ExternalLink, Megaphone, Pencil, Plus, Trash2 } from "lucide-react";
@@ -181,6 +182,7 @@ export function AnnouncementsSection({ intent, clearIntent }: SectionProps) {
   const remove = async (a: Announcement) => {
     if (!(await confirm(`Delete "${a.title || "this announcement"}"? Students will no longer see it.`, { title: "Delete announcement?", destructive: true, confirmLabel: "Delete" }))) return;
     await deleteDoc(doc(db, "announcements", a.id));
+    await foldAway(a.id);
     setItems((prev) => prev.filter((x) => x.id !== a.id));
     setSelectedId(null);
     setDraft(null);
@@ -216,7 +218,7 @@ export function AnnouncementsSection({ intent, clearIntent }: SectionProps) {
       ) : (
         <RowList label="Announcements">
           {shown.map((a) => (
-            <ListRow key={a.id} selected={a.id === selectedId} onSelect={() => { if (a.id !== selectedId) select(a.id); }}>
+            <ListRow key={a.id} foldId={a.id} selected={a.id === selectedId} onSelect={() => { if (a.id !== selectedId) select(a.id); }}>
               <CategoryIcon category={a.category} size={32} />
               <div className="min-w-0 flex-1">
                 <p className={cn("truncate text-sm font-medium", a.active ? "text-[var(--text-primary)]" : "text-[var(--text-secondary)]")}>{a.title || a.text}</p>

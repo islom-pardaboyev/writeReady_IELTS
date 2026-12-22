@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { DrawCheck } from '@/components/motion/DrawCheck';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { ArrowLeft, Check, Copy, Heart, PenLine, Server } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
@@ -316,7 +317,7 @@ export function SupportProjectPage() {
             {sent ? (
               <div role="status" className="flex flex-col items-start gap-4">
                 <span aria-hidden="true" className="grid size-12 place-items-center rounded-[14px] bg-ds-success-bg text-ds-success-text">
-                  <Check className="size-6" />
+                  <DrawCheck className="size-7" />
                 </span>
                 <h2 className="m-0 font-display text-[28px] font-extrabold leading-tight tracking-[-0.02em] text-ds-ink">Thank you, {sent.firstName}</h2>
                 <p className="m-0 text-[15px] leading-[1.6] text-ds-muted">

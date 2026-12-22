@@ -1,19 +1,19 @@
 import { useEffect, useState, type AnimationEvent, type ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 
-const SWAP_FALLBACK_MS = 600;
+const SWAP_FALLBACK_MS = 700;
 
 function reduceMotion() {
   return typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
 /**
- * Shows `skeleton` while `loading`, then fades it out while the real content
- * fades in, in the same place, so nothing jumps. Both sit in one grid cell
- * for the 220-280ms of the swap; after that only the content is left.
+ * Shows `skeleton` while `loading`, then one edge sweeps across: it wipes the
+ * skeleton away and uncovers the real content in the same place, so nothing
+ * jumps. Both sit in one grid cell for the 500ms of the swap; after that only the content is left.
  *
  * Content that is ready on the first render (cached data) shows at once, with
- * no fade. Under reduced motion the swap is instant.
+ * no sweep. Under reduced motion the swap is instant.
  *
  * `as="span"` for use inside text (a heading). `stretch` makes the content
  * fill the cell's height, for cards in a row that should stay level.

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useSweepTabs } from '../../hooks/useMotion';
+import { useGlide } from '../../hooks/useMotion';
 import { Link, Navigate, useNavigate, useParams } from 'react-router';
 import { ChevronLeft } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -34,7 +34,7 @@ export function TopicPage() {
   const [saveError, setSaveError] = useState<string | null>(null);
 
   const tab: Tab = (TABS as string[]).includes(tabParam ?? '') ? (tabParam as Tab) : 'words';
-  const tabsRef = useSweepTabs<HTMLDivElement>(tab);
+  const tabsRef = useGlide<HTMLDivElement>();
   const unknownTab = tabParam !== undefined && !(TABS as string[]).includes(tabParam);
 
   useEffect(() => {
