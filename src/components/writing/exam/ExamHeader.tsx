@@ -15,7 +15,7 @@ import {
   LogOut,
   type LucideIcon,
 } from "lucide-react";
-import { useAuth } from "@/hooks/useAuth";
+import { ModeBrand } from "@/components/writing/ModeBrand";
 import { NotificationBell } from "@/components/ui/NotificationBell";
 import { useTheme } from "@/hooks/useTheme";
 import {
@@ -30,15 +30,15 @@ import {
 } from "@/lib/writingSettings";
 
 /*
- * The top of every writing mode, made like the real IELTS on computer screen
- * (Inspera): the IELTS mark, the test taker's name, a connection icon, a
- * messages bell and the ☰ Options button. Options opens a full screen page as
- * on the test: "Go to submission page" in red, then Contrast and Text size,
- * plus WriteReady's own Font, Exit (back to the dashboard, answers thrown away)
- * and the mode's actions.
+ * The top of every writing mode: "‹ WriteReady › Mode" (goes back), the clock,
+ * a connection icon, a messages bell and the ☰ Options button. Options opens a
+ * full screen page: the submit row, then Contrast, Text size, Font, Exit (back
+ * to the dashboard, answers thrown away) and the mode's actions.
  */
 
 export type WritingMode = "mock" | "practice" | "quick" | "relax";
+
+const MODE_LABELS: Record<WritingMode, string> = { mock: "Mock Exam", practice: "Practice Mode", quick: "Quick Write", relax: "Relax Mode" };
 
 const FONT_LABELS: Record<WritingFont, string> = { exam: "Arial", sans: "Inter", serif: "Source Serif" };
 
@@ -47,17 +47,6 @@ export interface ExamAction {
   icon: LucideIcon;
   onClick: () => void;
   disabled?: boolean;
-}
-
-/** The registered name in place of the test's "Test taker ID". */
-function useTestTakerName(): string {
-  const { user, profile } = useAuth();
-  return (
-    user?.displayName?.trim() ||
-    profile?.studentLogin?.trim() ||
-    user?.email?.split("@")[0] ||
-    "Test taker"
-  );
 }
 
 function useOnline(): boolean {
@@ -102,21 +91,9 @@ export function useExamScreenProps() {
   };
 }
 
-/** The IELTS word mark, drawn as text so nothing is fetched. */
-function IeltsMark({ className = "" }: { className?: string }) {
-  return (
-    <span
-      aria-label="IELTS"
-      role="img"
-      className={`select-none font-black leading-none tracking-[-0.02em] text-[#e31837] ${className}`}
-      style={{ fontFamily: 'Arial, "Helvetica Neue", Helvetica, sans-serif' }}
-    >
-      IELTS
-    </span>
-  );
-}
-
 export function ExamHeader({
+  mode,
+  confirmLeave,
   status,
   submitLabel,
   onSubmit,
@@ -139,11 +116,10 @@ export function ExamHeader({
   actions?: ExamAction[];
   /** Called when the student confirms Exit: throw away this attempt's saved answers. The header then opens the dashboard. */
   onExit: () => void;
-  /** Kept so pages can still pass it; Exit asks for itself. */
+  /** Asked before going back; it calls preventDefault when the student stays. */
   confirmLeave?: (e: MouseEvent) => void;
 }) {
   const navigate = useNavigate();
-  const name = useTestTakerName();
   const online = useOnline();
   const [open, setOpen] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
@@ -155,18 +131,13 @@ export function ExamHeader({
 
   return (
     <header className="sticky top-0 z-30 flex h-14 shrink-0 items-stretch border-b border-neutral-300 bg-white text-black dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-100">
-      <div className="flex min-w-0 flex-1 items-start gap-4 pl-4 sm:gap-8">
-        <IeltsMark className="mt-[13px] shrink-0 text-[27px] sm:text-[30px]" />
-        <div className="min-w-0 pt-2 leading-tight">
-          <p className="truncate text-[15px] font-semibold sm:text-base" title="Test taker">
-            {name}
-          </p>
-          {status && (
-            <div className="mt-0.5 text-sm sm:hidden">
-              <span data-tour="timer" className="inline-flex">{status}</span>
-            </div>
-          )}
-        </div>
+      <div className="flex min-w-0 flex-1 flex-col justify-center pl-4 leading-tight">
+        <ModeBrand label={MODE_LABELS[mode]} confirmLeave={confirmLeave} />
+        {status && (
+          <div className="text-sm sm:hidden">
+            <span data-tour="timer" className="inline-flex">{status}</span>
+          </div>
+        )}
       </div>
 
       {status && (
@@ -343,7 +314,7 @@ function ExamOptions({
                 type="button"
                 onClick={onSubmit}
                 disabled={submitDisabled}
-                className={`${rowBase} bg-[#e31837] text-white hover:bg-[#c8102e]`}
+                className={`${rowBase} bg-neutral-900 text-white hover:bg-neutral-700 dark:bg-neutral-100 dark:text-black dark:hover:bg-white`}
               >
                 <Send aria-hidden="true" className="size-5 shrink-0" />
                 <span className="min-w-0 flex-1">{submitLabel}</span>
@@ -438,7 +409,7 @@ function ExamOptions({
               <button
                 type="button"
                 onClick={onExit}
-                className="h-12 rounded-[5px] bg-[#e31837] px-6 text-[16px] font-semibold text-white hover:bg-[#c8102e]"
+                className="h-12 rounded-[5px] bg-neutral-900 px-6 text-[16px] font-semibold text-white hover:bg-neutral-700 dark:bg-neutral-100 dark:text-black dark:hover:bg-white"
               >
                 Exit and delete
               </button>

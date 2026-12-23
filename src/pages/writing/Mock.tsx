@@ -535,7 +535,7 @@ function Mock({ source = "bank" }: { source?: MockSource }) {
         {timerAnnouncement}
       </div>
 
-      {/* ── Top bar, as on the real test (IELTS mark, name, ☰ Options) ── */}
+      {/* ── Top bar, as on the real test (WriteReady, clock, ☰ Options) ── */}
       <ExamHeader
         mode="mock"
         onExit={draft.discard}

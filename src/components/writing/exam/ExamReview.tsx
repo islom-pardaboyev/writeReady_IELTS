@@ -124,7 +124,7 @@ export function ExamReview({
             onClick={onSubmit}
             disabled={submitting}
             aria-busy={submitting}
-            className="h-12 rounded-[4px] bg-[#e31837] px-6 text-base font-semibold text-white transition-colors hover:bg-[#c8102e] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e31837] focus-visible:ring-offset-2 disabled:opacity-60"
+            className="h-12 rounded-[4px] bg-neutral-900 dark:bg-neutral-100 dark:text-black dark:hover:bg-white px-6 text-base font-semibold text-white transition-colors hover:bg-neutral-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 focus-visible:ring-offset-2 disabled:opacity-60"
           >
             {submitLabel}
           </button>

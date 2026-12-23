@@ -173,7 +173,7 @@ function ModeBackdrop({ mode }: { mode: WritingMode }) {
           </div>
         </div>
 
-        <div className="relative hidden w-3 shrink-0 before:absolute before:inset-y-0 before:left-1/2 before:w-[2px] before:-translate-x-1/2 before:bg-[#535353] md:block dark:before:bg-neutral-400" />
+        <div className="relative hidden w-3 shrink-0 before:absolute before:inset-y-0 before:left-1/2 before:w-[6px] before:-translate-x-1/2 before:bg-slate-300 md:block dark:before:bg-neutral-400" />
 
         <div className={examUi.answerPane}>
           <div className="exam-answer min-h-[300px] w-full flex-1 rounded-[3px] border border-neutral-400 bg-white dark:border-neutral-600 dark:bg-neutral-900" />
@@ -197,7 +197,7 @@ function ModeBackdrop({ mode }: { mode: WritingMode }) {
         </div>
       </div>
 
-      <div className="sticky bottom-0 mt-3 flex h-[54px] shrink-0 border-t border-neutral-300 bg-white md:mt-0 dark:border-neutral-700 dark:bg-neutral-900">
+      <div className="sticky bottom-0 mt-3 flex h-[54px] shrink-0 border-t border-slate-200 bg-white md:mt-0 dark:border-neutral-700 dark:bg-neutral-900">
         {copy.parts.map((part) => (
           <span
             key={part}

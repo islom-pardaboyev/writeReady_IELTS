@@ -315,7 +315,7 @@ function Practice() {
       className={examUi.screen}
       {...examScreen}
     >
-      {/* ── Top bar, as on the real test (IELTS mark, name, ☰ Options) ── */}
+      {/* ── Top bar, as on the real test (WriteReady, clock, ☰ Options) ── */}
       <ExamHeader
         mode="practice"
         onExit={draft.discard}

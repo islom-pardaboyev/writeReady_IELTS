@@ -546,7 +546,7 @@ function Quick({ source = "bank" }: { source?: QuickSource }) {
       className={examUi.screen}
       {...examScreen}
     >
-      {/* ── Top bar, as on the real test (IELTS mark, name, ☰ Options) ── */}
+      {/* ── Top bar, as on the real test (WriteReady, clock, ☰ Options) ── */}
       <ExamHeader
         mode="quick"
         onExit={draft.discard}
