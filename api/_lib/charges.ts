@@ -44,14 +44,40 @@ interface PendingCharge {
   prev?: number;
   /** The learning center whose monthly pool this 'paid' credit was counted in (./centerPool.ts). */
   pool?: string;
+  /** The essay the report is for (its contentKey, ./savedReports.ts), when the browser said which. */
+  essay?: string;
 }
 
 type UserData = Record<string, unknown>;
 
-export function newCharge(source: CreditSource, data: UserData, at: number, poolCenterId?: string): PendingCharge {
-  if (source === 'paid') return { source, at, cycle: planCycle(data.expiresAt).key, ...(poolCenterId ? { pool: poolCenterId } : {}) };
-  if (source === 'free') return { source, at, prev: lastFreeAt(data.freeUsage) };
-  return { source, at };
+export function newCharge(source: CreditSource, data: UserData, at: number, poolCenterId?: string, essayKey?: string): PendingCharge {
+  const essay = essayKey ? { essay: essayKey } : {};
+  if (source === 'paid') return { source, at, cycle: planCycle(data.expiresAt).key, ...(poolCenterId ? { pool: poolCenterId } : {}), ...essay };
+  if (source === 'free') return { source, at, prev: lastFreeAt(data.freeUsage), ...essay };
+  return { source, at, ...essay };
+}
+
+/**
+ * How long a report for one essay counts as "still being written". The
+ * function that writes it is stopped at 300 seconds (vercel.json), so a report
+ * still pending after this has failed, and the sweep gives its credit back.
+ */
+export const SAME_ESSAY_WINDOW_MS = 5 * 60 * 1000;
+
+/**
+ * The charge of a report for this same essay that was started a moment ago and
+ * has not been kept or given back yet, or null. Asking for the same essay again
+ * while it is being written (a second tab, a reload, a double click) would take
+ * a second credit and run the AI a second time for a report the student already
+ * has coming; api/pre-check.ts says so instead.
+ */
+export function runningChargeFor(data: UserData, essayKey: string, now = Date.now()): PendingCharge | null {
+  const pending = (data.pendingCharges && typeof data.pendingCharges === 'object' ? data.pendingCharges : {}) as Record<string, unknown>;
+  for (const value of Object.values(pending)) {
+    const charge = readCharge(value);
+    if (charge?.essay === essayKey && now - charge.at < SAME_ESSAY_WINDOW_MS) return charge;
+  }
+  return null;
 }
 
 function readCharge(value: unknown): PendingCharge | null {
@@ -64,6 +90,7 @@ function readCharge(value: unknown): PendingCharge | null {
     ...(typeof c.cycle === 'string' ? { cycle: c.cycle } : {}),
     ...(typeof c.prev === 'number' ? { prev: c.prev } : {}),
     ...(typeof c.pool === 'string' && c.pool ? { pool: c.pool } : {}),
+    ...(typeof c.essay === 'string' && c.essay ? { essay: c.essay } : {}),
   };
 }
 

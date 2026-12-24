@@ -26,6 +26,9 @@ import { loadFeedbackPdf } from '../lib/pdfLoad';
 import { autoSendPdf } from '../lib/autoSendPdf';
 import { inTelegram } from '../lib/telegramWebApp';
 import { useSingleRun } from '../hooks/useSingleRun';
+import {
+  COULD_NOT_REACH_MESSAGE, CONNECTION_LOST_MESSAGE, FIRST_WORDS_TIMEOUT_MS, PRE_CHECK_TIMEOUT_MS, STREAM_SILENCE_MS, stallGuard,
+} from '../lib/reportRequest';
 import { LogoLoader } from '@/components/ui/LogoLoader';
 import { ScoreCardDialog } from '@/components/ui/ScoreCardDialog';
 import { ReportLoader } from '@/components/report/ReportLoader';
@@ -417,6 +420,12 @@ function ReportForAddress() {
       .finally(() => setAutoSending((n) => n - 1));
   };
 
+  // Essays whose report is being asked for right now. A second call for the same
+  // essay (a double click, or an effect that fires twice) is dropped in
+  // loadFeedback, before it can take a second credit. `loadings` is state, which
+  // a second call made in the same moment still reads as false.
+  const asking = useRef<Partial<Record<TaskKey, boolean>>>({});
+
   // `task` is passed explicitly when the student chooses which essay to spend
   // their free report on: setSelectedTask would not have applied yet,
   // so reading selectedTask here would mark the wrong essay.
@@ -425,6 +434,7 @@ function ReportForAddress() {
   const loadFeedback = useCallback(async (task?: TaskKey, { fresh = false }: { fresh?: boolean } = {}) => {
     if (!reportData || !user) return;
     const taskKey = task ?? selectedTask;
+    if (asking.current[taskKey]) return;
 
     const essay = taskKey === 'task1' ? reportData.userText1 : reportData.userText2;
     const question =
@@ -457,10 +467,13 @@ function ReportForAddress() {
         return next;
       });
     }
+    asking.current[taskKey] = true;
     setLoadings((p) => ({ ...p, [taskKey]: true }));
     setAnalysis((p) => ({ ...p, [taskKey]: emptyProgress() }));
     setFeedbackErrors((p) => { const n = { ...p }; delete n[taskKey]; return n; });
 
+    // Ends the report request if it goes quiet (src/lib/reportRequest.ts).
+    const stall = stallGuard();
     try {
       // The AI marks Task 1 against the chart itself, on free and paid reports
       // alike, so it can check the student's figures. Mock, Practice and Quick Write keep the chart in
@@ -478,11 +491,19 @@ function ReportForAddress() {
       // Step 1: pre-check — Firebase auth + credit deduction (runs fast, separate timeout).
       // It gets the essay so it can hand back this student's saved report on
       // it instead of charging: reopening a report is free, on any device.
-      const preRes = await fetch('/api/pre-check', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${idToken}` },
-        body: JSON.stringify({ essayText: essay, questionText: question, taskType }),
-      });
+      let preRes: Response;
+      try {
+        preRes = await fetch('/api/pre-check', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${idToken}` },
+          body: JSON.stringify({ essayText: essay, questionText: question, taskType }),
+          signal: AbortSignal.timeout(PRE_CHECK_TIMEOUT_MS),
+        });
+      } catch {
+        // Only the request itself is caught here, so a bug in this page is never
+        // passed off as a bad connection.
+        throw new Error(COULD_NOT_REACH_MESSAGE);
+      }
       if (!preRes.ok) {
         const errText = await preRes.text();
         let errData: { error?: string } = {};
@@ -514,20 +535,32 @@ function ReportForAddress() {
       if (limitedReport === true) setAnalysis((p) => ({ ...p, [taskKey]: emptyProgress(true) }));
 
       // Step 2: feedback — token check + Claude stream
-      const res = await fetch('/api/feedback', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          essayText: essay,
-          questionText: question,
-          taskType,
-          preCheckToken,
-          mode: reportData.mode,
-          chartImage: chart || undefined,
-          // Lets the dashboard's PDF of this report fetch the same chart later.
-          chartId: taskKey === 'task1' ? reportData.task1?.id || undefined : undefined,
-        }),
-      });
+      // The server sends its first words after the AI's, so a long silence from
+      // here on means the connection is dead (src/lib/reportRequest.ts).
+      stall.watch(FIRST_WORDS_TIMEOUT_MS);
+      let res: Response;
+      try {
+        res = await fetch('/api/feedback', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          signal: stall.signal,
+          body: JSON.stringify({
+            essayText: essay,
+            questionText: question,
+            taskType,
+            preCheckToken,
+            mode: reportData.mode,
+            chartImage: chart || undefined,
+            // Lets the dashboard's PDF of this report fetch the same chart later.
+            chartId: taskKey === 'task1' ? reportData.task1?.id || undefined : undefined,
+          }),
+        });
+      } catch {
+        // The credit was taken by pre-check: the server gives it back when the
+        // report does not finish, or the sweep does (api/_lib/charges.ts).
+        throw new Error(CONNECTION_LOST_MESSAGE);
+      }
+      stall.watch(STREAM_SILENCE_MS);
 
       if (!res.ok) {
         const errText = await res.text();
@@ -544,19 +577,26 @@ function ReportForAddress() {
       // soon as the reply starts, so the loader shows the right number of steps.
       const tierEarly = res.headers.get('X-Report-Tier');
       const progress = new ReportStreamReader({ scoreOnly: tierEarly ? tierEarly === 'limited' : limitedReport === true });
-      if (reader) {
-        while (true) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          raw += decoder.decode(value, { stream: true });
-          // The bands and the fixes show the moment they are written (ReportLoader).
-          const seen = progress.update(raw);
-          if (seen) setAnalysis((p) => ({ ...p, [taskKey]: seen }));
+      try {
+        if (reader) {
+          while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            stall.watch(STREAM_SILENCE_MS);
+            raw += decoder.decode(value, { stream: true });
+            // The bands and the fixes show the moment they are written (ReportLoader).
+            const seen = progress.update(raw);
+            if (seen) setAnalysis((p) => ({ ...p, [taskKey]: seen }));
+          }
+          raw += decoder.decode(); // flush
+        } else {
+          raw = await res.text();
         }
-        raw += decoder.decode(); // flush
-      } else {
-        raw = await res.text();
+      } catch {
+        // Only the reading is caught: the report text is not parsed in here.
+        throw new Error(CONNECTION_LOST_MESSAGE);
       }
+      stall.stop();
 
       // pre-check decides which prompt runs, so it is the authority on whether
       // this report is the free score-only one. The model is never asked to
@@ -622,6 +662,8 @@ function ReportForAddress() {
       const restore = previous;
       if (restore) setFeedbacks((p) => (p[taskKey] ? p : { ...p, [taskKey]: restore }));
     } finally {
+      stall.stop();
+      asking.current[taskKey] = false;
       setLoadings((p) => ({ ...p, [taskKey]: false }));
     }
   // refreshProfile isn't memoized in AuthContext; including it would recreate

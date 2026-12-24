@@ -28,6 +28,12 @@ function freeUsedMessage(next: Date | null): string {
   return `You've used your free essay check (one every ${FREE_EVERY_DAYS} days).${when} Upgrade to Basic, Standard, or Premium for more reports.`;
 }
 
+// The page shows this text as it is. It must not contain "free essay check" or
+// "report limit reached": FeedbackPage.tsx takes those for a used-up allowance and
+// hides its Try again button.
+const IN_PROGRESS_MESSAGE =
+  'A report for this essay was started a moment ago and is not finished yet, so you were not charged again. Wait a minute, then press Try again: a finished report opens for free.';
+
 function savedResponse(saved: SavedReport) {
   return { saved: { raw: saved.raw, tier: saved.tier, reportId: saved.reportId } };
 }
@@ -75,10 +81,15 @@ async function handler(req: VercelRequest, res: VercelResponse) {
     }
   }
 
+  // Names the essay on the charge taken below, so a second request for it while
+  // its report is still being written is not charged again (IN_PROGRESS).
+  const keys = hasEssay ? essayKeys(taskType, questionText, essayText) : null;
+  const contentKey = keys?.contentKey;
+
   let saved: SavedReport | null = null;
-  if (hasEssay) {
+  if (keys) {
     try {
-      saved = await loadSavedReport(uid, essayKeys(taskType, questionText, essayText).contentKey);
+      saved = await loadSavedReport(uid, keys.contentKey);
     } catch (e) {
       // Not finding a saved report costs the student at most a fresh marking.
       console.error('pre-check: could not read saved reports:', e);
@@ -90,7 +101,7 @@ async function handler(req: VercelRequest, res: VercelResponse) {
   // An old score-only report (`saved` here) is upgraded by buying the full one.
   let credit: Credit;
   try {
-    credit = await consumeCredit(uid);
+    credit = await consumeCredit(uid, contentKey);
   } catch (e: unknown) {
     // The student holds the score-only report and cannot buy the full one
     // right now: give them what they have rather than an error.
@@ -100,6 +111,7 @@ async function handler(req: VercelRequest, res: VercelResponse) {
       if (e.code === 'CENTER_LIMIT') return res.status(429).json({ error: centerLimitMessage(e.renewsAt) });
       if (e.code === 'FREE_LIMIT_REACHED') return res.status(429).json({ error: freeUsedMessage(e.renewsAt) });
       if (e.code === 'FREE_BUSY') return res.status(429).json({ error: "Today's free reports are all taken. Yours is still yours: please try again tomorrow." });
+      if (e.code === 'IN_PROGRESS') return res.status(409).json({ error: IN_PROGRESS_MESSAGE, inProgress: true });
       if (e.code === 'USER_NOT_FOUND') return res.status(404).json({ error: 'User profile not found.' });
       if (e.code === 'PAUSED') return res.status(429).json({ error: "Several of your reports didn't finish today. You weren't charged for any of them, but new reports are paused until tomorrow. If this keeps happening, message @writeready_admin on Telegram." });
     }

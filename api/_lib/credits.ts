@@ -3,7 +3,7 @@ import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import { currentDayKey, resolvePaidStatus } from './shared.js';
 import { nextRenewal, planCycle, usedThisCycle } from './planCycle.js';
 import { nextRefundUsage, reportsPaused } from './essayGuard.js';
-import { chargeIdOf, clearCharge, newCharge, pendingChargeOf, poolRefundOf, refundFields, sweepStaleCharges, type CreditSource } from './charges.js';
+import { chargeIdOf, clearCharge, newCharge, pendingChargeOf, poolRefundOf, refundFields, runningChargeFor, sweepStaleCharges, type CreditSource } from './charges.js';
 import { poolCap, poolFields, poolRefundWrites, poolUsed } from './centerPool.js';
 import { FREE_REPORTS_PER_DAY, nextFreeReportAt } from './freeReport.js';
 import { underGlobalCap } from './globalCap.js';
@@ -22,7 +22,8 @@ import { underGlobalCap } from './globalCap.js';
  * All three buy the same full report.
  */
 
-type CreditErrorCode = 'USER_NOT_FOUND' | 'LIMIT_REACHED' | 'CENTER_LIMIT' | 'FREE_LIMIT_REACHED' | 'FREE_BUSY' | 'PAUSED';
+/** IN_PROGRESS: a report for this same essay was started a moment ago and has not finished (runningChargeFor in ./charges.ts). */
+type CreditErrorCode = 'USER_NOT_FOUND' | 'LIMIT_REACHED' | 'CENTER_LIMIT' | 'FREE_LIMIT_REACHED' | 'FREE_BUSY' | 'PAUSED' | 'IN_PROGRESS';
 export class CreditError extends Error {
   /** For LIMIT_REACHED and FREE_LIMIT_REACHED: when the allowance refills, or null when it will not. */
   renewsAt: Date | null = null;
@@ -48,7 +49,7 @@ export interface Credit {
   chargeId: string;
 }
 
-async function takeCredit(uid: string): Promise<Credit> {
+async function takeCredit(uid: string, essayKey?: string): Promise<Credit> {
   const db = getFirestore();
   const userRef = db.collection('users').doc(uid);
   // Asking for a report is the clearest sign a student is here, and this
@@ -99,7 +100,7 @@ async function takeCredit(uid: string): Promise<Credit> {
         ...sweep.fields,
         ...fields,
         ...seen,
-        pendingCharges: { ...swept, [chargeId]: newCharge(src, data, at, pooled ? centerId : undefined) },
+        pendingCharges: { ...swept, [chargeId]: newCharge(src, data, at, pooled ? centerId : undefined, essayKey) },
       }, { merge: true });
       writePool(pooled ? 1 : 0);
       return { source: src, token, chargeId };
@@ -110,6 +111,12 @@ async function takeCredit(uid: string): Promise<Credit> {
       writePool(0);
       return error;
     };
+
+    // This same essay is already being written: no second credit, whether the
+    // student has plenty left or (a free student) none. The read and the write
+    // are one transaction on this profile, so two requests arriving together
+    // cannot both get past here.
+    if (essayKey && runningChargeFor(data, essayKey, at)) return refuse(new CreditError('IN_PROGRESS'));
 
     // Too many reports the AI started and could not finish today. They were
     // all refunded; new ones wait for tomorrow (./essayGuard.ts).
@@ -175,9 +182,13 @@ export async function freeReportRoom(): Promise<boolean> {
   }
 }
 
-/** Takes the credit for one report, or throws a CreditError saying why there is none. */
-export async function consumeCredit(uid: string): Promise<Credit> {
-  const credit = await takeCredit(uid);
+/**
+ * Takes the credit for one report, or throws a CreditError saying why there is none.
+ * `essayKey` (the essay's contentKey) lets a second request for an essay whose
+ * report is still being written be refused as IN_PROGRESS instead of charged.
+ */
+export async function consumeCredit(uid: string, essayKey?: string): Promise<Credit> {
+  const credit = await takeCredit(uid, essayKey);
   if (credit.source === 'free' && !(await freeReportRoom())) {
     await refundCredit(uid, credit.source, credit.chargeId);
     throw new CreditError('FREE_BUSY');
