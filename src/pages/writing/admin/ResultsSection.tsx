@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { addDoc, collection, deleteDoc, doc, getDocs, updateDoc } from "firebase/firestore";
 import { ExternalLink, ImagePlus, Pencil, Plus, Trash2, Trophy } from "lucide-react";
 import { adminDb as db } from "@/firebase/adminConfig";
+import { forgetPublicResults } from "@/firebase/studentResults";
 import {
   BANDS, RESULTS_ON_HOME, RESULT_TESTS, RESULTS_COLLECTION, byNewest, formatTestDate, resultFromDoc,
   type ResultSkill, type ResultTest, type StudentResult,
@@ -145,6 +146,7 @@ export function ResultsSection({ intent, clearIntent }: SectionProps) {
       if (draft.id) {
         const id = draft.id;
         await updateDoc(doc(db, RESULTS_COLLECTION, id), { ...fields, updatedAt: new Date() });
+        forgetPublicResults();
         // The old picture is no longer used by anything.
         const oldId = draft.newImage ? coverIdOf(draft.imageUrl) : null;
         if (oldId) await removeCover(oldId);
@@ -152,6 +154,7 @@ export function ResultsSection({ intent, clearIntent }: SectionProps) {
         setDraft(null);
       } else {
         const ref = await addDoc(collection(db, RESULTS_COLLECTION), { ...fields, visible: true, createdAt: new Date() });
+        forgetPublicResults();
         await load();
         setDraft(null);
         setSelectedId(ref.id);
@@ -166,12 +169,14 @@ export function ResultsSection({ intent, clearIntent }: SectionProps) {
 
   const setVisible = async (r: StudentResult, visible: boolean) => {
     await updateDoc(doc(db, RESULTS_COLLECTION, r.id), { visible });
+    forgetPublicResults();
     setItems((prev) => prev.map((x) => (x.id === r.id ? { ...x, visible } : x)));
   };
 
   const remove = async (r: StudentResult) => {
     if (!(await confirm(`Delete ${r.name}'s result and certificate? It goes off the site straight away.`, { title: "Delete result?", destructive: true, confirmLabel: "Delete" }))) return;
     await deleteDoc(doc(db, RESULTS_COLLECTION, r.id));
+    forgetPublicResults();
     const picture = coverIdOf(r.imageUrl);
     if (picture) await removeCover(picture);
     await foldAway(r.id);

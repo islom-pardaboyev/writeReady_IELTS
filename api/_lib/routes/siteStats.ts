@@ -1,6 +1,7 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { getFirestore } from 'firebase-admin/firestore';
 import { initFirebase, readStaffToken, isAdminToken } from '../shared.js';
+import { ttlCache } from '../ttlCache.js';
 
 /**
  * The two numbers on the home page's first screen (src/lib/siteStats.ts):
@@ -42,6 +43,14 @@ const stored = async (): Promise<Stored> => {
 const wanted = (v: unknown): number | null =>
   typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= MAX ? Math.round(v) : null;
 
+/**
+ * What the public GET answers, kept for a minute on a warm server: a request
+ * that gets past the CDN (a new address, another region) would otherwise run
+ * three count queries and a read each time. An answer built while a count
+ * could not be read is not kept. The admin calls below always read live.
+ */
+const publicAnswer = ttlCache<{ body: { students: number | null; questions: number | null }; complete: boolean }>(60_000);
+
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   try { initFirebase(); } catch (e) {
     console.error('site-stats: Firebase init failed:', e);
@@ -51,11 +60,21 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method === 'GET') {
     res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=3600');
     try {
-      const [real, set] = await Promise.all([realCounts().catch(() => null), stored().catch(() => ({} as Stored))]);
-      return res.status(200).json({
-        students: wanted(set.students) ?? real?.students ?? null,
-        questions: wanted(set.questions) ?? real?.questions ?? null,
-      });
+      const { body } = await publicAnswer.get(async () => {
+        let complete = true;
+        const [real, set] = await Promise.all([
+          realCounts().catch(() => { complete = false; return null; }),
+          stored().catch(() => { complete = false; return {} as Stored; }),
+        ]);
+        return {
+          body: {
+            students: wanted(set.students) ?? real?.students ?? null,
+            questions: wanted(set.questions) ?? real?.questions ?? null,
+          },
+          complete,
+        };
+      }, (a) => a.complete);
+      return res.status(200).json(body);
     } catch (e) {
       console.error('site-stats: read failed:', e);
       return res.status(200).json({ students: null, questions: null });
@@ -82,6 +101,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         }
       }
       await getFirestore().collection('config').doc('siteStats').set(next, { merge: true });
+      publicAnswer.clear();
     }
     const [real, set] = await Promise.all([realCounts(), stored()]);
     return res.status(200).json({

@@ -75,7 +75,7 @@
       "headers": [{ "key": "Cache-Control", "value": "public, max-age=300, s-maxage=3600, stale-while-revalidate=86400" }]
     },
     {
-      "source": "/(.*)\\.(mp4|jpg|png|svg|webp|woff2)",
+      "source": "/(.*)\\.(mp4|jpg|png|svg|webp|woff2|ttf|ico)",
       "headers": [{ "key": "Cache-Control", "value": "public, max-age=86400, stale-while-revalidate=604800" }]
     },
     {

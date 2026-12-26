@@ -4,6 +4,7 @@ import { db } from './db.js';
 import { esc, tg } from './telegramApi.js';
 import { adminChatId, pressAllowed, type ReviewCallback } from './samples/review.js';
 import { emailProblem } from './emailShape.js';
+import { ttlCache } from './ttlCache.js';
 
 /**
  * Gifts from /support-the-project (src/pages/SupportProjectPage.tsx), and what
@@ -135,8 +136,19 @@ export interface WallEntry {
   confirmedAt: string;
 }
 
+/**
+ * The wall reads every confirmed gift, and the page that shows it is public,
+ * so a warm server keeps the answer for 30 seconds (decide() forgets it at
+ * once). Only the default `limit` is kept.
+ */
+const wallCache = ttlCache<{ count: number; supporters: WallEntry[] }>(30_000);
+
 /** The number of confirmed supporters and the newest `limit` of them. Names and messages only. */
-export async function wall(limit = 20): Promise<{ count: number; supporters: WallEntry[] }> {
+export function wall(limit = 20): Promise<{ count: number; supporters: WallEntry[] }> {
+  return limit === 20 ? wallCache.get(() => readWall(limit)) : readWall(limit);
+}
+
+async function readWall(limit: number): Promise<{ count: number; supporters: WallEntry[] }> {
   // Filtered on status alone and sorted here: an order by another field would need a composite index.
   const snap = await db().collection(SUPPORTERS).where('status', '==', 'confirmed').get();
   const entries = snap.docs
@@ -231,6 +243,9 @@ export async function decide(id: string, decision: Decision, actor: string): Pro
     gift = g;
     return { outcome: 'done', status: 'confirmed', emailed: false };
   });
+
+  // The wall may have changed (a gift confirmed, taken off or deleted).
+  wallCache.clear();
 
   // After the change is saved: a failed email must not undo the confirmation.
   const confirmed = gift as StoredGift | null;

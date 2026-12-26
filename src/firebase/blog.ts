@@ -53,13 +53,36 @@ function postFromDoc(id: string, data: Record<string, unknown>): BlogPost {
   };
 }
 
-export async function getBlogPosts(status?: string, dbInstance: Firestore = db): Promise<BlogPost[]> {
+/**
+ * The published posts, as the home page, the blog and every article's
+ * "related" list ask for them. Each of those reads every post in full (the
+ * article text is in the document), and a visit usually goes home, blog,
+ * article. So the list is kept in memory for a few minutes and shared, the
+ * way config/featureFlags is (src/lib/flags.ts). Only the visitors' read is
+ * kept: the admin panel (its own database, any status) always reads live,
+ * and anything saved here forgets the list at once. A failed read is not kept.
+ */
+const PUBLISHED_MAX_AGE = 5 * 60 * 1000;
+let published: { at: number; posts: Promise<BlogPost[]> } | null = null;
+
+async function readBlogPosts(status: string | undefined, dbInstance: Firestore): Promise<BlogPost[]> {
   const col = collection(dbInstance, 'blogPosts');
   const q = status
     ? query(col, where('status', '==', status), orderBy('publishedAt', 'desc'))
     : query(col, orderBy('publishedAt', 'desc'));
   const snap = await getDocs(q);
   return snap.docs.map((d) => postFromDoc(d.id, d.data() as Record<string, unknown>));
+}
+
+export async function getBlogPosts(status?: string, dbInstance: Firestore = db): Promise<BlogPost[]> {
+  if (status !== 'published' || dbInstance !== db) return readBlogPosts(status, dbInstance);
+  if (!published || Date.now() - published.at >= PUBLISHED_MAX_AGE) {
+    const mine = { at: Date.now(), posts: readBlogPosts(status, dbInstance) };
+    published = mine;
+    mine.posts.catch(() => { if (published === mine) published = null; });
+  }
+  // A copy, so a page that sorts or trims its list cannot change what the next page gets.
+  return [...(await published.posts)];
 }
 
 export async function getBlogPost(slug: string): Promise<BlogPost | null> {
@@ -91,15 +114,18 @@ export async function saveBlogPost(data: Omit<BlogPost, 'id'>, dbInstance: Fires
     likeCount: data.likeCount ?? 0,
     commentCount: data.commentCount ?? 0,
   });
+  published = null;
   return ref.id;
 }
 
 export async function updateBlogPost(id: string, data: Partial<BlogPost>, dbInstance: Firestore = db): Promise<void> {
   await updateDoc(doc(dbInstance, 'blogPosts', id), data as Record<string, unknown>);
+  published = null;
 }
 
 export async function deleteBlogPost(id: string, dbInstance: Firestore = db): Promise<void> {
   await deleteDoc(doc(dbInstance, 'blogPosts', id));
+  published = null;
 }
 
 export async function getComments(postId: string): Promise<BlogComment[]> {
