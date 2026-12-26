@@ -64,6 +64,38 @@ VITE_USE_EMULATORS=1 npm run dev
 - Order for a change of shape: add the new field and read both, deploy; move the
   data; remove the old field in a later deploy. A rollback then still works.
 
+## Indexes
+
+`firestore.indexes.json` lists the composite indexes the code's queries need.
+Only two queries combine a filter with a sort on another field; everything
+else uses a single field (built in) or equality filters only (Firestore
+merges those without a composite index):
+
+| Index | Used by |
+|---|---|
+| `feedback_reports`: `uid` ↑, `createdAt` ↓ | the dashboard progress chart and the error-pattern history (`src/firebase/firestore.ts`) |
+| `blogPosts`: `status` ↑, `publishedAt` ↓ | the blog list on the home page, the blog and the related posts (`src/firebase/blog.ts`) |
+
+A new query that filters on one field and sorts on another needs its entry
+here. The emulator does not check indexes, so a missing one only shows up on
+the live database as a "requires an index" error with a link.
+
+Before the first deploy of this file, compare it with what the project
+already has, because the same two queries run today with indexes someone
+made in the console:
+
+```bash
+firebase firestore:indexes --project writing-database-d0b7c
+```
+
+Add anything listed there that is missing from the file (and its
+`fieldOverrides`), then deploy. Answer **no** if the CLI offers to delete
+indexes that are not in the file; `--force` would delete them without asking.
+
+```bash
+firebase deploy --only firestore:indexes
+```
+
 ## Backups
 
 Set up once (the last two need the Blaze plan):
