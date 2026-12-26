@@ -225,7 +225,12 @@ export async function markNotificationsRead(userId: string): Promise<void> {
     where('read', '==', false),
   );
   const snap = await getDocs(q);
-  await Promise.all(snap.docs.map((d) => updateDoc(d.ref, { read: true })));
+  // One request for every 400 rows (the repo's batch size) instead of one per row.
+  for (let i = 0; i < snap.docs.length; i += 400) {
+    const batch = writeBatch(db);
+    for (const d of snap.docs.slice(i, i + 400)) batch.update(d.ref, { read: true });
+    await batch.commit();
+  }
 }
 
 export async function createLikeNotification(
@@ -258,6 +263,7 @@ export async function getUnreadNotificationCount(userId: string): Promise<number
     collection(db, 'notifications', userId, 'items'),
     where('read', '==', false),
   );
-  const snap = await getDocs(q);
-  return snap.size;
+  // Counted by the database: one read for every thousand rows, not one for each unread notification.
+  const snap = await getCountFromServer(q);
+  return snap.data().count;
 }

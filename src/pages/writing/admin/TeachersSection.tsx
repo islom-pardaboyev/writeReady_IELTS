@@ -7,6 +7,7 @@ import {
   createTeacher,
   deleteTeacher as deleteTeacherDoc,
   getHumanReviewsForTeacher,
+  getHumanReviewsForTeachers,
   getTeachers,
   secureLegacyTeacherLogins,
   teacherEarningUZS,
@@ -76,13 +77,15 @@ export function TeachersSection({
       const rows = await getTeachers(db, { withLogins: true });
       setTeachers(rows);
       const next: Record<string, { pending: number; checked: number }> = {};
-      await Promise.all(rows.map(async (t) => {
-        const reviews = await getHumanReviewsForTeacher(t.id, db);
+      // One query for every 30 teachers, not one per teacher.
+      const reviewsOf = await getHumanReviewsForTeachers(rows.map((t) => t.id), db);
+      for (const t of rows) {
+        const reviews = reviewsOf.get(t.id) ?? [];
         next[t.id] = {
           pending: reviews.filter((r) => r.status === "pending").length,
           checked: reviews.filter((r) => r.status === "checked").length,
         };
-      }));
+      }
       setCounts(next);
       setLoadFailed(false);
     } catch (e) {

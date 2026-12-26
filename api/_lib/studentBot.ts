@@ -583,6 +583,48 @@ async function allowance(user: BotUser, now = Date.now()): Promise<Allowance> {
   return allowanceOf(user, await loadAccount(user), now);
 }
 
+/** How many site accounts one request reads for a send loop (see accountBatches). */
+const ACCOUNT_BATCH = 50;
+
+/**
+ * The site accounts of the students a send loop (the daily practice, the
+ * reminders) is about to reach, for `loadAccount`'s answer without one read
+ * per student. The accounts are read ACCOUNT_BATCH at a time with a single
+ * getAll, and a batch is read only when the loop gets to its first student:
+ * a student far down the list is read minutes later than one at the top, as
+ * they were with a read each, so something the loop decides on (a free report
+ * spent on the site in the meantime) is as fresh as before, and students the
+ * loop never reaches before its deadline cost no read at all. A batch that
+ * cannot be read falls back to the one-student read, so a failure never stops
+ * a send. Nothing is kept after the loop: this is not a cache.
+ */
+function accountBatches(users: readonly BotUser[]): (user: BotUser) => Promise<Record<string, unknown> | null> {
+  const place = new Map(users.map((u, i) => [u.telegramId, i]));
+  const batches = new Map<number, Promise<Map<string, Record<string, unknown> | null> | null>>();
+  const batchOf = (n: number) => {
+    let batch = batches.get(n);
+    if (!batch) {
+      const uids = [...new Set(users.slice(n * ACCOUNT_BATCH, (n + 1) * ACCOUNT_BATCH).map((u) => u.uid).filter((uid): uid is string => Boolean(uid)))];
+      batch = uids.length
+        ? db().getAll(...uids.map((uid) => db().collection('users').doc(uid)))
+            .then((snaps) => new Map(snaps.map((s): [string, Record<string, unknown> | null] => [s.id, s.exists ? (s.data() ?? {}) : null])))
+            .catch((e) => {
+              console.error('bot: could not read a batch of accounts, reading them one at a time:', e);
+              return null;
+            })
+        : Promise.resolve(new Map());
+      batches.set(n, batch);
+    }
+    return batch;
+  };
+  return async (user) => {
+    if (!user.uid) return null;
+    const at = place.get(user.telegramId);
+    const found = at === undefined ? null : await batchOf(Math.floor(at / ACCOUNT_BATCH));
+    return found ? found.get(user.uid) ?? null : loadAccount(user);
+  };
+}
+
 /** What a report was paid with, and what to put back if it fails. */
 type Spent =
   | { from: 'account'; credit: Credit; remindAt: number | null }
@@ -1518,7 +1560,8 @@ async function adminStats(now = new Date()): Promise<AdminStats> {
   const since = Timestamp.fromMillis(dayStart);
   const bots = store.collection(BOT_USERS);
   const days = Array.from({ length: 7 }, (_, i) => tashkentDay(new Date(now.getTime() - i * DAY_MS)));
-  const statsDocs = await Promise.all([...days, 'all'].map((id) => store.collection(BOT_STATS).doc(id).get()));
+  // The seven days and the running total, in one request instead of eight.
+  const statsDocs = await store.getAll(...[...days, 'all'].map((id) => store.collection(BOT_STATS).doc(id)));
   const stat = (i: number, field: string) => Number(statsDocs[i].data()?.[field] ?? 0);
 
   const [students, newToday, newWeek, connected, wordOn, linksWaiting, accounts, accountsToday, reportsToday, reviewsWaiting] = await Promise.all([
@@ -1734,10 +1777,11 @@ async function sendQuestion(user: BotUser, id: string, intro?: string | null): P
  * The student's target band and exam date: from the site account once
  * connected (set on /welcome), else from the bot record (set in the Mini App).
  */
-export async function goalOf(user: BotUser): Promise<StudyGoal | undefined> {
+export async function goalOf(user: BotUser, account?: Record<string, unknown> | null): Promise<StudyGoal | undefined> {
   if (user.uid) {
-    const snap = await db().collection('users').doc(user.uid).get().catch(() => null);
-    const fromAccount = readGoal(snap?.data()?.goal);
+    // A caller that has read the account already (the daily practice, a batch at a time) hands it in.
+    const profile = account !== undefined ? account : (await db().collection('users').doc(user.uid).get().catch(() => null))?.data();
+    const fromAccount = readGoal(profile?.goal);
     if (fromAccount) return fromAccount;
   }
   return readGoal(user.goal);
@@ -1767,13 +1811,13 @@ export async function pickToday(user: BotUser, today: string): Promise<string> {
 }
 
 /** Today's daily message: the question, after the week's score on Sunday. */
-async function sendPractice(user: BotUser, today: string): Promise<void> {
+async function sendPractice(user: BotUser, today: string, account?: Record<string, unknown> | null): Promise<void> {
   if (planFor(today) === 'summary') {
     const streak = liveStreak({ streak: user.streak ?? 0, lastAnswerDay: user.lastAnswerDay ?? null }, today);
     await send(user.chatId, summaryText(user.practiceWeek, streak, today));
   }
   // "⏳ 23 days to your exam" above the question, when the student gave a date.
-  const countdown = countdownLine(await goalOf(user).catch(() => undefined), today);
+  const countdown = countdownLine(await goalOf(user, account).catch(() => undefined), today);
   await sendQuestion(user, await pickToday(user, today), countdown);
   await userRef(user.telegramId).set({ lastWordDay: today }, { merge: true });
 }
@@ -1945,12 +1989,15 @@ export async function sendDailyPractice(
   let stopped = 0;
   // Sunday sends two messages each: the week's score, then the question.
   const gapMs = planFor(today) === 'summary' ? 90 : 45;
-  const { left } = await runPool(due, async ({ telegramId }) => {
+  // Each message shows the student's exam countdown, which lives on the site account.
+  const accountOf = accountBatches(due);
+  const { left } = await runPool(due, async (item) => {
+    const { telegramId } = item;
     let user: BotUser | null = null;
     try {
       user = await claimDay(telegramId, today);
       if (!user) return;
-      await sendPractice(user, today);
+      await sendPractice(user, today, await accountOf(item));
       sent++;
     } catch (e) {
       if (e instanceof TelegramError && e.unreachable) {
@@ -1985,13 +2032,16 @@ export async function sendReminders(
   const snap = await db().collection(BOT_USERS).where('remindAt', '<=', now).get();
   let sent = 0;
   let stopped = 0;
+  const waiting = snap.docs.map((doc) => doc.data() as BotUser);
+  // Only students who still want the message need their account looked at.
+  const accountOf = accountBatches(waiting.filter((user) => !user.remindersOff));
   // Whoever is left keeps remindAt, so the next hour takes them.
-  const { left } = await runPool(snap.docs.map((doc) => doc.data() as BotUser), async (user) => {
+  const { left } = await runPool(waiting, async (user) => {
     const was = user.remindAt ?? null;
     let claimed = false;
     try {
       // Not if it was spent on the site in the meantime, or turned off.
-      const due = !user.remindersOff && (await allowance(user, now)).free > 0;
+      const due = !user.remindersOff && allowanceOf(user, await accountOf(user), now).free > 0;
       claimed = await moveReminder(user.telegramId, was, null);
       if (!due || !claimed) return;
       await send(

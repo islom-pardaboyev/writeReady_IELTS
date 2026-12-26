@@ -17,6 +17,7 @@ import {
 } from 'firebase/firestore';
 import { db } from './config';
 import type { Teacher, HumanReview, HumanReviewTaskPart } from '../types';
+import { slices } from '../lib/chunks';
 
 function toDate(val: unknown): Date {
   if (val instanceof Timestamp) return val.toDate();
@@ -178,6 +179,28 @@ function sortByRequestedAtDesc(reviews: HumanReview[]): HumanReview[] {
 export async function getHumanReviewsForTeacher(teacherId: string, dbInstance: Firestore = db): Promise<HumanReview[]> {
   const snap = await getDocs(query(collection(dbInstance, 'humanReviews'), where('teacherId', '==', teacherId)));
   return sortByRequestedAtDesc(snap.docs.map((d) => mapReview(d.id, d.data())));
+}
+
+/**
+ * The reviews of every teacher in the list, newest first, with a query for
+ * each 30 teachers (`in`) instead of one per teacher. Every id in the list is
+ * in the answer, with no reviews as an empty list, so a teacher nobody has
+ * written to is not mistaken for one that was not read.
+ */
+export async function getHumanReviewsForTeachers(teacherIds: string[], dbInstance: Firestore = db): Promise<Map<string, HumanReview[]>> {
+  const ids = [...new Set(teacherIds)];
+  const byTeacher = new Map<string, HumanReview[]>(ids.map((id) => [id, []]));
+  const snaps = await Promise.all(
+    slices(ids).map((slice) => getDocs(query(collection(dbInstance, 'humanReviews'), where('teacherId', 'in', slice)))),
+  );
+  for (const snap of snaps) {
+    for (const d of snap.docs) {
+      const review = mapReview(d.id, d.data());
+      byTeacher.get(review.teacherId)?.push(review);
+    }
+  }
+  for (const [id, list] of byTeacher) byTeacher.set(id, sortByRequestedAtDesc(list));
+  return byTeacher;
 }
 
 export async function getHumanReviewsForStudent(uid: string, dbInstance: Firestore = db): Promise<HumanReview[]> {

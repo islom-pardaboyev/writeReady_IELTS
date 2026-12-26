@@ -127,7 +127,11 @@ async function allStatus(db: Db, now: number): Promise<{ centers: Record<string,
   const authById = new Map(auths.docs.map((d) => [d.id, d.data()]));
   const linkKeys = [...new Set(auths.docs.map((d) => str(d.data().currentLink)).filter(Boolean))];
   const links = new Map<string, LinkRecord | null>();
-  await Promise.all(linkKeys.map(async (k) => links.set(k, toLink((await db.collection(LINKS).doc(k).get()).data()))));
+  // One request for every current link, not one per teacher and center. getAll refuses an empty list.
+  if (linkKeys.length) {
+    const found = await db.getAll(...linkKeys.map((k) => db.collection(LINKS).doc(k)));
+    for (const snap of found) links.set(snap.id, toLink(snap.data()));
+  }
   const stateOf = (kind: StaffKind, id: string): AccessState => {
     const a = authById.get(staffAuthId(kind, id));
     const link = a && str(a.currentLink) ? links.get(str(a.currentLink)) ?? null : null;

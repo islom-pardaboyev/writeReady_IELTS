@@ -123,8 +123,9 @@ async function staffStatus(db: Db, centerId: string, now: number) {
     const snap = await db.collection('centerInvites').doc(token).get();
     if (snap.exists && snap.data()!.centerId === centerId) {
       const rec = toRecord(snap.data()!);
-      const joinedSnap = await studentsRef.where('inviteId', '==', token).get();
-      const joined = joinedSnap.docs
+      // Who joined by this link is in the students already read above: no second query.
+      const joined = studentDocs.docs
+        .filter((d) => d.data().inviteId === token)
         .map((d) => ({ uid: d.id, fullName: String(d.data().fullName ?? ''), joinedAt: ms(d.data().addedAt) }))
         .sort((a, b) => (b.joinedAt ?? 0) - (a.joinedAt ?? 0));
       invite = { token, state: inviteState(rec, now), createdAt: rec.createdAt, expiresAt: rec.expiresAt, terminatedAt: rec.terminatedAt, joined };

@@ -14,6 +14,7 @@ import {
   where,
   serverTimestamp,
   Timestamp,
+  writeBatch,
   type Firestore, updateDoc,
 } from 'firebase/firestore';
 import { db } from './config';
@@ -127,17 +128,24 @@ export async function saveAvatarId(uid: string, id: string | null): Promise<void
 // own `adminDb` instead of the main site's `db`.
 export async function deleteUserAccount(uid: string, dbInstance: Firestore = db): Promise<void> {
   const uidFilteredCollections = ['feedback_reports', 'saved_reports', 'report_archive', 'score_verifications', 'submissions', 'humanReviews'];
-  for (const col of uidFilteredCollections) {
-    const snap = await getDocs(query(collection(dbInstance, col), where('uid', '==', uid)));
-    await Promise.all(snap.docs.map((d) => deleteDoc(d.ref)));
+  // Everything that goes with the account is found first, then deleted 400 at
+  // a time in batches (one request each), not one request per document.
+  const found = await Promise.all([
+    ...uidFilteredCollections.map((col) => getDocs(query(collection(dbInstance, col), where('uid', '==', uid)))),
+    getDocs(collection(dbInstance, 'notifications', uid, 'items')),
+  ]);
+  const refs = [
+    ...found.flatMap((snap) => snap.docs.map((d) => d.ref)),
+    // Photos students uploaded before the upload was removed; kept so they go with the account.
+    doc(dbInstance, 'profile_photos', uid),
+  ];
+  for (let i = 0; i < refs.length; i += 400) {
+    const batch = writeBatch(dbInstance);
+    for (const ref of refs.slice(i, i + 400)) batch.delete(ref);
+    await batch.commit();
   }
 
-  // Photos students uploaded before the upload was removed; kept so they go with the account.
-  await deleteDoc(doc(dbInstance, 'profile_photos', uid));
-
-  const notifSnap = await getDocs(collection(dbInstance, 'notifications', uid, 'items'));
-  await Promise.all(notifSnap.docs.map((d) => deleteDoc(d.ref)));
-
+  // The profile goes last, so a failure above leaves it to try again from.
   await deleteDoc(doc(dbInstance, 'users', uid));
 }
 
