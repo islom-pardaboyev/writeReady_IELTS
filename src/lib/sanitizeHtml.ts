@@ -103,6 +103,14 @@ function copyAttributes(from: Element, to: Element, tag: string): void {
     }
   }
 
+  if (tag === 'img') {
+    // Pictures inside the text of an article are read further down, so they are fetched when they scroll near,
+    // not up front. Set here, never copied from the stored HTML, so a post cannot ask for the opposite.
+    // The cover picture above the text is a separate element that loads first.
+    to.setAttribute('loading', 'lazy');
+    to.setAttribute('decoding', 'async');
+  }
+
   if (tag === 'a' && to.hasAttribute('href')) {
     // A link that opens a new tab must not be able to steer the page that opened it.
     to.setAttribute('rel', 'noopener noreferrer');

@@ -65,6 +65,8 @@ export function InstallPrompt() {
           alt=""
           width={40}
           height={40}
+          loading="lazy"
+          decoding="async"
           className="mt-0.5 hidden h-10 w-10 shrink-0 rounded-xl sm:block"
         />
 

@@ -33,7 +33,7 @@ function ChartPreview({ src, className, pdfHeight }: { src: string; className: s
   if (isPdfSrc(src)) {
     return <object data={src} type="application/pdf" className={`w-full ${pdfHeight}`} aria-label="Task 1 chart" />;
   }
-  return <img src={src} alt="Task 1 chart" width={1200} height={800} loading="lazy" className={className} />;
+  return <img src={src} alt="Task 1 chart" width={1200} height={800} loading="lazy" decoding="async" className={className} />;
 }
 
 const COPY = {
@@ -460,7 +460,7 @@ export function PromptsSection({
             <ListRow key={p.id} foldId={p.id} selected={p.id === selectedId} onSelect={() => { if (p.id !== selectedId) guard(() => select(p.id)); }}>
               {hasImage && (
                 p.thumb ? (
-                  <img src={p.thumb} alt="" width={56} height={40} loading="lazy" className="h-10 w-14 shrink-0 rounded-md border border-[var(--border-color)] bg-[var(--bg-subtle)] object-cover" />
+                  <img src={p.thumb} alt="" width={56} height={40} loading="lazy" decoding="async" className="h-10 w-14 shrink-0 rounded-md border border-[var(--border-color)] bg-[var(--bg-subtle)] object-cover" />
                 ) : (
                   <span className="h-10 w-14 shrink-0 rounded-md bg-[var(--bg-subtle)]" />
                 )

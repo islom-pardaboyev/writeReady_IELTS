@@ -51,7 +51,7 @@ function timeSince(at: number, now: number): string {
 
 function Avatar({ name, photo, size }: { name: string; photo?: string; size: number }) {
   return photo ? (
-    <img src={photo} alt="" width={size} height={size} className="shrink-0 rounded-full object-cover" style={{ width: size, height: size }} />
+    <img src={photo} alt="" width={size} height={size} decoding="async" className="shrink-0 rounded-full object-cover" style={{ width: size, height: size }} />
   ) : (
     <span
       aria-hidden="true"

@@ -109,7 +109,7 @@ export function SiteFooter() {
         <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,170px),1fr))] gap-10 border-b border-white/[0.12] pb-12">
           <div className="flex min-w-0 flex-col gap-4 sm:col-span-2">
             <Link to="/" className="flex items-center gap-2.5 text-lg font-extrabold text-white no-underline hover:text-white hover:no-underline">
-              <img src={Logo} alt="" width={32} height={32} className="size-8" />
+              <img src={Logo} alt="" width={32} height={32} loading="lazy" decoding="async" className="size-8" />
               <span className="font-display">
                 WriteReady <span className="font-medium opacity-70">IELTS</span>
               </span>

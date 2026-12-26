@@ -59,7 +59,7 @@ export function TeacherPickerModal({ open, onClose, onSelect, submitting }: Teac
                   className="flex items-center gap-3 p-3 rounded-xl border border-slate-200 dark:border-neutral-800 hover:border-emerald-400 dark:hover:border-emerald-500 hover:bg-emerald-50/50 dark:hover:bg-emerald-950/30 transition-colors text-left disabled:opacity-50 disabled:pointer-events-none"
                 >
                   {t.photoBase64 ? (
-                    <img src={t.photoBase64} alt={t.name} width={44} height={44} loading="lazy" className="w-11 h-11 rounded-full object-cover shrink-0" />
+                    <img src={t.photoBase64} alt={t.name} width={44} height={44} loading="lazy" decoding="async" className="w-11 h-11 rounded-full object-cover shrink-0" />
                   ) : (
                     <div className="w-11 h-11 rounded-full bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 font-bold flex items-center justify-center shrink-0">
                       {t.name.slice(0, 2).toUpperCase()}

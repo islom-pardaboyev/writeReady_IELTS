@@ -86,6 +86,10 @@ export function ArticleBody({ post, preview = false }: { post: ArticleFields; pr
           alt={post.title}
           width={680}
           height={320}
+          // The post's cover sits right under the title: fetched first, never lazily.
+          loading="eager"
+          fetchPriority="high"
+          decoding="async"
           className="w-full rounded-xl mb-8 object-cover max-h-80"
         />
       )}

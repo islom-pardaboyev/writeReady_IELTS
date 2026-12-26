@@ -21,7 +21,7 @@ export default function WrAvatar({
       {border === "stars" && <span className="wr-fx">{A(5).map((a, i) => <i key={a} style={{ ["--a" as string]: `${a + 20}deg`, ["--d" as string]: `${-i * 0.32}s` }} />)}</span>}
       {border === "fire" && <span className="wr-fx">{A(7).map((a, i) => <i key={a} style={{ ["--a" as string]: `${a + 8}deg`, ["--d" as string]: `${-i * 0.17}s` }} />)}</span>}
       {border === "crown" && <Crown />}
-      <img className="wr-img" src={src} alt={alt} width={size} height={size} referrerPolicy="no-referrer" />
+      <img className="wr-img" src={src} alt={alt} width={size} height={size} decoding="async" referrerPolicy="no-referrer" />
     </span>
   );
 }

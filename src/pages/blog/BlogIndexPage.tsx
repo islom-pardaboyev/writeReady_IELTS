@@ -144,6 +144,10 @@ function BlogIndexView({ posts, loading }: { posts: BlogPost[]; loading: boolean
                       alt=""
                       width={760}
                       height={400}
+                      // The biggest picture in the first screen: fetched first, never lazily.
+                      loading="eager"
+                      fetchPriority="high"
+                      decoding="async"
                       className="h-[260px] w-full rounded-[22px] object-cover transition-transform duration-300 group-hover:-translate-y-1 motion-reduce:transition-none sm:h-[340px] lg:h-[400px]"
                     />
                   ) : (
@@ -189,6 +193,7 @@ function BlogIndexView({ posts, loading }: { posts: BlogPost[]; loading: boolean
                         width={400}
                         height={260}
                         loading={index < 3 ? undefined : 'lazy'}
+                        decoding="async"
                         className="h-[260px] w-full rounded-[18px] object-cover transition-transform duration-300 group-hover:-translate-y-1 motion-reduce:transition-none"
                       />
                     ) : (

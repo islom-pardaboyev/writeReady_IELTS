@@ -23,7 +23,7 @@ const ROW_GRID = "grid grid-cols-[28px_56px_minmax(0,2fr)_repeat(4,minmax(0,1fr)
 export function TopicThumb({ topic, className }: { topic: Pick<Topic, "tint" | "cover_image_url">; className?: string }) {
   return (
     <div className={cn("overflow-hidden rounded-[10px]", className)} style={{ background: topic.tint }}>
-      {topic.cover_image_url && <img src={topic.cover_image_url} alt="" className="size-full object-cover" loading="lazy" />}
+      {topic.cover_image_url && <img src={topic.cover_image_url} alt="" className="size-full object-cover" loading="lazy" decoding="async" />}
     </div>
   );
 }

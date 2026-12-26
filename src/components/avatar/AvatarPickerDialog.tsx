@@ -170,7 +170,7 @@ export default function AvatarPickerDialog({ onClose, onSaved }: Props) {
                       onClick={() => { if (!locked) setDraft(id); }}
                       className={`relative size-[64px] cursor-pointer rounded-full border-0 bg-transparent p-0 sm:size-[72px] ${OUTLINE} ${draft === id ? RING : 'shadow-[0_0_0_1px_var(--ds-border)]'}`}
                     >
-                      <LoadingImg src={avatarSrc(id)!} alt="" width={72} height={72} className={`block size-full rounded-full ${locked ? 'opacity-40 grayscale' : ''}`} />
+                      <LoadingImg src={avatarSrc(id)!} alt="" width={72} height={72} loading="lazy" decoding="async" className={`block size-full rounded-full ${locked ? 'opacity-40 grayscale' : ''}`} />
                       {locked && (
                         <span className="absolute inset-0 grid place-items-center">
                           <Lock className="size-[20px] text-ds-ink" aria-hidden="true" />

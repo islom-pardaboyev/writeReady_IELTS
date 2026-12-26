@@ -154,6 +154,7 @@ export function BlogPostPage() {
                       width={80}
                       height={64}
                       loading="lazy"
+                      decoding="async"
                       className="w-20 h-16 object-cover rounded-lg shrink-0"
                     />
                   ) : (

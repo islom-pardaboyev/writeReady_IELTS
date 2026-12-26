@@ -336,7 +336,7 @@ export function TeachersSection({
           <Field label="IELTS certificate" optional>
             <div className="flex items-center gap-3">
               {editing.certificateBase64 ? (
-                <img src={editing.certificateBase64} alt="IELTS certificate" width={64} height={48} loading="lazy" className="h-12 w-16 rounded-md border border-[var(--border-color)] object-cover" />
+                <img src={editing.certificateBase64} alt="IELTS certificate" width={64} height={48} loading="lazy" decoding="async" className="h-12 w-16 rounded-md border border-[var(--border-color)] object-cover" />
               ) : (
                 <span className="h-12 w-16 rounded-md bg-[var(--bg-subtle)]" />
               )}
@@ -449,7 +449,7 @@ export function TeachersSection({
               className="overflow-hidden rounded-xl border border-[var(--border-color)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
               aria-label="Open the certificate at full size"
             >
-              <img src={selected.certificateBase64} alt="IELTS certificate" loading="lazy" className="max-h-56 object-contain" />
+              <img src={selected.certificateBase64} alt="IELTS certificate" loading="lazy" decoding="async" className="max-h-56 object-contain" />
             </button>
           </DetailSection>
         )}
