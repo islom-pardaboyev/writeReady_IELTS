@@ -13,8 +13,11 @@ const BORDER_LABEL: Record<BorderId, string> = { ring: 'Ring', glow: 'Glow', orb
 
 interface Props {
   onClose: () => void;
-  /** Gets what was chosen before, for Undo. */
-  onSaved: (previous: string | null) => void;
+  /**
+   * Called as soon as Save is pressed, with what was chosen before (for Undo) and the save itself:
+   * the avatar has already changed on screen, and the caller tells the student if the save fails.
+   */
+  onSaved: (previous: string | null, saving: Promise<void>) => void;
 }
 
 /** A picture in a circle; the account's own one falls back to initials. */
@@ -55,8 +58,6 @@ export default function AvatarPickerDialog({ onClose, onSaved }: Props) {
   const saved = avatarSrc(profile?.avatarId) ? profile!.avatarId! : null;
   const [draft, setDraft] = useState<string | null>(saved);
   const [tab, setTab] = useState<string>(saved?.split('/')[0] ?? AVATAR_TABS[0].key);
-  const [saving, setSaving] = useState(false);
-  const [failed, setFailed] = useState<string | null>(null);
   const savedBorder = profile?.borderId ?? null;
   const [draftBorder, setDraftBorder] = useState<BorderId | null>(savedBorder);
   // How many AI reports they have had: the stickers and borders open by it (api/_lib/avatarUnlock.ts).
@@ -85,22 +86,16 @@ export default function AvatarPickerDialog({ onClose, onSaved }: Props) {
     setTab(next.split('/')[0]);
   };
 
-  const save = async () => {
-    setSaving(true);
-    setFailed(null);
-    try {
-      // A border needs a picture to go around, so initials drop it.
-      const wanted = draftSrc ? draftBorder : null;
-      await setLook({
-        ...(draft !== saved ? { avatar: draft } : {}),
-        ...(wanted !== savedBorder ? { border: wanted } : {}),
-      });
-      onSaved(saved);
-    } catch (e) {
-      console.error('Saving the avatar failed:', e);
-      setFailed(e instanceof Error ? e.message : 'Could not save your avatar. Please try again.');
-      setSaving(false);
-    }
+  const save = () => {
+    // A border needs a picture to go around, so initials drop it.
+    const wanted = draftSrc ? draftBorder : null;
+    // setLook changes the profile before it first waits, so the new avatar is already showing behind this
+    // dialog. It closes now instead of waiting for the saves; if one fails, setLook puts the old look back
+    // and the provider says why (src/components/avatar/AvatarPickerProvider.tsx).
+    onSaved(saved, setLook({
+      ...(draft !== saved ? { avatar: draft } : {}),
+      ...(wanted !== savedBorder ? { border: wanted } : {}),
+    }));
   };
 
   return (
@@ -243,8 +238,6 @@ export default function AvatarPickerDialog({ onClose, onSaved }: Props) {
               </div>
             </div>
 
-            {failed && <p role="alert" className="m-0 px-[20px] pt-[12px] text-[13px] font-semibold text-ds-danger-text sm:px-[24px] sm:pb-[12px] sm:pt-0">{failed}</p>}
-
             <div className="flex flex-wrap items-center justify-between gap-[12px] px-[20px] pt-[20px] sm:border-t sm:border-ds-border sm:px-[24px] sm:py-[16px]">
               <button type="button" onClick={surprise} className={`${PLAIN_BUTTON} max-sm:hidden`}>
                 <Shuffle className="size-[18px]" aria-hidden="true" />
@@ -255,10 +248,10 @@ export default function AvatarPickerDialog({ onClose, onSaved }: Props) {
                 <button
                   type="button"
                   onClick={save}
-                  disabled={!changed || saving}
+                  disabled={!changed}
                   className="h-[44px] cursor-pointer rounded-[10px] border-0 bg-ds-primary px-[20px] font-[inherit] text-[14px] font-semibold text-white transition-colors hover:bg-ds-primary-hover disabled:cursor-default disabled:opacity-45 disabled:hover:bg-ds-primary focus-ring-ds focus-visible:ring-offset-2 max-sm:h-[52px] max-sm:w-full max-sm:text-[16px]"
                 >
-                  {saving ? 'Saving…' : 'Save avatar'}
+                  Save avatar
                 </button>
               </div>
             </div>

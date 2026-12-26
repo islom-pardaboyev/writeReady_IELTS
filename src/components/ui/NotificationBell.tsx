@@ -49,6 +49,13 @@ export function NotificationBell({ side = 'bottom', align = 'end', variant = 'de
   // file, and that window covers the page, so the pill's time starts only when
   // the student is back: the first pointer move, tap or key press.
   const [toast, setToast] = useState(false);
+  // Said when a row marked read at once was refused (or never arrived), after it has been put back.
+  const [failure, setFailure] = useState<string | null>(null);
+  useEffect(() => {
+    if (!failure) return;
+    const id = window.setTimeout(() => setFailure(null), 5000);
+    return () => window.clearTimeout(id);
+  }, [failure]);
   useEffect(() => {
     if (!toast) return;
     let id: number | undefined;
@@ -105,17 +112,35 @@ export function NotificationBell({ side = 'bottom', align = 'end', variant = 'de
 
   const markRead = (n: Notification) => {
     if (n.read) return;
+    // Read at once; if the database refuses, the row and the badge go back, so neither claims it was saved.
     setItems((list) => list.map((x) => (x.id === n.id ? { ...x, read: true } : x)));
     setUnreadCount((c) => Math.max(0, c - 1));
-    markNotificationRead(user.uid, n.id).then(changed).catch(() => {});
+    markNotificationRead(user.uid, n.id).then(changed, (e) => {
+      console.error(e);
+      setItems((list) => list.map((x) => (x.id === n.id ? { ...x, read: false } : x)));
+      setUnreadCount((c) => c + 1);
+      setFailure('Could not mark that as read. Please try again.');
+      // The badge is counted again by the database, in case another change crossed this one.
+      changed();
+    });
   };
 
   const markAllRead = () => {
+    const before = { items, unreadCount };
     setItems((list) => list.map((x) => ({ ...x, read: true })));
     setUnreadCount(0);
     markAnnouncementsSeen(announcements.map((a) => a.id));
     if (note) dismissNote();
-    markNotificationsRead(user.uid).then(changed).catch(() => {});
+    // Only the notifications are put back on a failure: announcements are seen on this device, and the
+    // account's note has its own write, so neither depends on this one.
+    markNotificationsRead(user.uid).then(changed, (e) => {
+      console.error(e);
+      setItems(before.items);
+      setUnreadCount(before.unreadCount);
+      setFailure('Could not mark them all as read. Please try again.');
+      // Rows saved before it failed are read for real: the badge is counted again by the database.
+      changed();
+    });
   };
 
   const openReview = (n: Notification) => {
@@ -183,6 +208,11 @@ export function NotificationBell({ side = 'bottom', align = 'end', variant = 'de
             <span className="flex items-center gap-2 rounded-full bg-[#0b7a55] px-5 py-2.5 text-sm font-bold text-white shadow-lg motion-safe:animate-[rise-in_0.25s_ease-out] [--rise:12px]">
               <DrawCheck className="size-4" />
               Downloaded
+            </span>
+          )}
+          {failure && (
+            <span className="rounded-full bg-ds-danger px-5 py-2.5 text-sm font-bold text-white shadow-lg motion-safe:animate-[rise-in_0.25s_ease-out] [--rise:12px]">
+              {failure}
             </span>
           )}
         </div>,

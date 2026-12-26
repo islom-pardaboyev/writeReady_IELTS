@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../../hooks/useAuth';
 import { getComments, addComment, toggleCommentLike, createLikeNotification } from '../../firebase/blog';
 import type { BlogComment } from '../../types/blog';
@@ -43,6 +43,14 @@ export function CommentSection({ postId }: Props) {
   const [loading, setLoading] = useState(true);
   const [text, setText] = useState('');
   const [posting, setPosting] = useState(false);
+  // What went wrong with the last post or like, said once and cleared by the next try.
+  const [notice, setNotice] = useState<string | null>(null);
+  // Which comments this person has liked, as far as this page has learned from the database's answers.
+  // The like documents are not read up front (that would be one read per comment), so a comment
+  // not tapped yet is taken as "not liked", and the answer to the tap puts it right.
+  const liked = useRef(new Map<string, boolean>());
+  // Comments whose like is on its way: a second tap waits, so the two cannot cross.
+  const busy = useRef(new Set<string>());
 
   useEffect(() => {
     getComments(postId).then((c) => {
@@ -63,39 +71,65 @@ export function CommentSection({ postId }: Props) {
       createdAt: new Date(),
       likeCount: 0,
     };
+    setNotice(null);
     setComments((prev) => [optimistic, ...prev]);
     setText('');
+    let id: string;
     try {
-      await addComment(postId, {
+      id = await addComment(postId, {
         userId: optimistic.userId,
         displayName: optimistic.displayName,
         photoURL: optimistic.photoURL,
         text: optimistic.text,
       });
-      const fresh = await getComments(postId);
-      setComments(fresh);
     } catch (e) {
+      // Not saved: the comment leaves the list and its words go back in the box, unless a new one is being typed.
       console.error(e);
       setComments((prev) => prev.filter((c) => c.id !== optimistic.id));
+      setText((now) => now || optimistic.text);
+      setNotice('Your comment could not be posted. Check your connection and try again.');
+      setPosting(false);
+      return;
+    }
+    // Saved. It takes its real id now, so it can be liked before the list is read again.
+    setComments((prev) => prev.map((c) => (c.id === optimistic.id ? { ...c, id } : c)));
+    try {
+      setComments(await getComments(postId));
+    } catch (e) {
+      // Only the refresh failed: the comment is posted, so it stays (and is not posted twice).
+      console.error(e);
     }
     setPosting(false);
   };
 
   const handleCommentLike = async (comment: BlogComment) => {
     // A comment that is still being posted has no record to like yet.
-    if (!user || comment.id.startsWith('temp-')) return;
-    let newCount: number;
+    if (!user || comment.id.startsWith('temp-') || busy.current.has(comment.id)) return;
+    busy.current.add(comment.id);
+    setNotice(null);
+    // Shown at once: one more, or one fewer if an earlier tap here already liked it.
+    // The database's own count replaces it when it answers.
+    const step = liked.current.get(comment.id) ? -1 : 1;
+    const bump = (by: number) =>
+      setComments((prev) => prev.map((c) => (c.id === comment.id ? { ...c, likeCount: Math.max(0, c.likeCount + by) } : c)));
+    bump(step);
+    let answer: { liked: boolean; count: number };
     try {
-      newCount = await toggleCommentLike(postId, comment.id, user.uid);
+      answer = await toggleCommentLike(postId, comment.id, user.uid);
     } catch (e) {
       console.error(e);
+      bump(-step);
+      setNotice('Your like could not be saved. Please try again.');
       return;
+    } finally {
+      busy.current.delete(comment.id);
     }
+    liked.current.set(comment.id, answer.liked);
     setComments((prev) =>
-      prev.map((c) => (c.id === comment.id ? { ...c, likeCount: newCount } : c)),
+      prev.map((c) => (c.id === comment.id ? { ...c, likeCount: answer.count } : c)),
     );
     // Only a new like tells the author; taking a like back stays silent.
-    if (newCount <= comment.likeCount) return;
+    if (!answer.liked) return;
     await createLikeNotification(
       postId,
       '',
@@ -139,6 +173,8 @@ export function CommentSection({ postId }: Props) {
           </Button>
         )}
       </div>
+
+      {notice && <p role="alert" className="-mt-3 mb-5 text-sm text-red-600 dark:text-red-400">{notice}</p>}
 
       {/* Comments list */}
       {loading ? (

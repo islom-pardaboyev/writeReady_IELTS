@@ -194,14 +194,19 @@ async function toggleLike(likeRef: DocumentReference, counterRef: DocumentRefere
   return { liked: true, count: current + 1 };
 }
 
+/**
+ * `liked` is whether this person's like exists now, `count` the comment's total.
+ * The page shows the tap at once and lets this answer replace it; `liked` is
+ * what tells it (and the author's notification) which way the tap went.
+ */
 export async function toggleCommentLike(
   postId: string,
   commentId: string,
   userId: string,
-): Promise<number> {
+): Promise<{ liked: boolean; count: number }> {
   const likeRef = doc(db, 'blogPosts', postId, 'comments', commentId, 'likes', userId);
   const commentRef = doc(db, 'blogPosts', postId, 'comments', commentId);
-  return (await toggleLike(likeRef, commentRef, userId)).count;
+  return toggleLike(likeRef, commentRef, userId);
 }
 
 export async function togglePostLike(postId: string, userId: string): Promise<boolean> {

@@ -165,10 +165,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // The plain avatars go straight through, at the same time.
     const sticker = typeof avatar === 'string' && avatar.startsWith('animated/');
     const earned = { ...(sticker ? { avatarId: avatar } : {}), ...(border !== undefined ? { borderId: border } : {}) };
-    await Promise.all([
-      avatar !== undefined && !sticker ? saveAvatarId(user.uid, avatar) : null,
-      Object.keys(earned).length ? saveReward(user, earned) : null,
-    ]);
+    // Shown at once, everywhere the avatar is drawn; the saves follow. The two saves can end differently
+    // (the plain picture accepted while the server says no to a border), so a failure puts back only
+    // what it was saving, and only if nothing has changed that field since.
+    const was = { avatarId: profile?.avatarId, borderId: profile?.borderId };
     setProfile((p) => {
       if (!p) return p;
       const next = { ...p };
@@ -176,6 +176,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (border !== undefined) next.borderId = border ?? undefined;
       return next;
     });
+    const putBack = (avatarToo: boolean, borderToo: boolean) =>
+      setProfile((p) => {
+        if (!p) return p;
+        const next = { ...p };
+        if (avatarToo && avatar !== undefined && next.avatarId === (avatar ?? '')) next.avatarId = was.avatarId;
+        if (borderToo && border !== undefined && next.borderId === (border ?? undefined)) next.borderId = was.borderId;
+        return next;
+      });
+    const [plain, reward] = await Promise.allSettled([
+      avatar !== undefined && !sticker ? saveAvatarId(user.uid, avatar) : null,
+      Object.keys(earned).length ? saveReward(user, earned) : null,
+    ]);
+    if (plain.status === 'rejected') putBack(true, false);
+    if (reward.status === 'rejected') putBack(sticker, border !== undefined);
+    const failure = plain.status === 'rejected' ? plain : reward.status === 'rejected' ? reward : null;
+    if (failure) throw failure.reason;
   };
   const setAvatar = (id: string | null) => setLook({ avatar: id });
 

@@ -1,7 +1,7 @@
 import { useRevealAfterLoading } from '../../hooks/useRevealAfterLoading';
 import { Odometer } from '../../components/motion/Odometer';
 import { LiquidHeart } from '../../components/blog/LiquidHeart';
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { useParams, Link } from 'react-router';
 import { Layout } from '../../components/layout/Layout';
 import { getBlogPost, getBlogPosts, togglePostLike, isPostLiked } from '../../firebase/blog';
@@ -22,7 +22,11 @@ export function BlogPostPage() {
   const [related, setRelated] = useState<BlogPost[]>([]);
   const [liked, setLiked] = useState(false);
   const [likeCount, setLikeCount] = useState(0);
-  const [likeLoading, setLikeLoading] = useState(false);
+  // A like is on its way: a second tap waits, because the database flips whatever it holds, so two crossing would undo each other.
+  const likeBusy = useRef(false);
+  // The person has tapped on this post, so a slower "did I like it already?" answer must not overwrite their tap.
+  const likeTapped = useRef(false);
+  const [likeError, setLikeError] = useState(false);
   // The heart only moves for a like made now, not for one already there on arrival.
   const [likeTouched, setLikeTouched] = useState(false);
   const sweep = useRevealAfterLoading(loading);
@@ -34,6 +38,7 @@ export function BlogPostPage() {
     // fetch is still in flight, an out-of-order response must not replace
     // the newer post's data.
     let cancelled = false;
+    likeTapped.current = false;
     setLoading(true);
 
     getBlogPost(slug)
@@ -61,7 +66,7 @@ export function BlogPostPage() {
           setRelated(all.filter((r) => r.category === p.category && r.id !== p.id).slice(0, 3));
           if (user) {
             const isLiked = await isPostLiked(p.id, user.uid);
-            if (cancelled) return;
+            if (cancelled || likeTapped.current) return;
             setLiked(isLiked);
           }
         }
@@ -72,13 +77,33 @@ export function BlogPostPage() {
   }, [slug, user]);
 
   const handleLike = async () => {
-    if (!post || !user || likeLoading) return;
-    setLikeLoading(true);
+    if (!post || !user || likeBusy.current) return;
+    likeBusy.current = true;
+    likeTapped.current = true;
     setLikeTouched(true);
-    const newLiked = await togglePostLike(post.id, user.uid);
-    setLiked(newLiked);
-    setLikeCount((c) => newLiked ? c + 1 : Math.max(0, c - 1));
-    setLikeLoading(false);
+    setLikeError(false);
+    // Shown at once; the database's answer follows. A like it refuses goes back to how it was.
+    const wasLiked = liked;
+    const wasCount = likeCount;
+    setLiked(!wasLiked);
+    setLikeCount(wasLiked ? Math.max(0, wasCount - 1) : wasCount + 1);
+    try {
+      const nowLiked = await togglePostLike(post.id, user.uid);
+      // The database flips what it holds, which may not be what the page believed (a like made on
+      // another device, or the page's own check not arrived yet): its answer wins, and so does its
+      // direction for the count, which moves one up for a like and one down for a taken-back one.
+      if (nowLiked !== !wasLiked) {
+        setLiked(nowLiked);
+        setLikeCount(Math.max(0, wasCount + (nowLiked ? 1 : -1)));
+      }
+    } catch (e) {
+      console.error(e);
+      setLiked(wasLiked);
+      setLikeCount(wasCount);
+      setLikeError(true);
+    } finally {
+      likeBusy.current = false;
+    }
   };
 
   if (loading) {
@@ -121,7 +146,7 @@ export function BlogPostPage() {
           <Button
             variant="outline"
             onClick={handleLike}
-            disabled={!user || likeLoading}
+            disabled={!user}
             className={liked ? 'bg-red-50 border-red-300 text-red-600 dark:bg-red-900/20 dark:border-red-700 hover:bg-red-50' : ''}
           >
             <LiquidHeart full={liked} live={likeTouched} />
@@ -129,6 +154,7 @@ export function BlogPostPage() {
             <span>{liked ? 'Liked' : 'Like'}</span>
           </Button>
           {!user && <span className="text-xs text-[var(--text-secondary)]">Sign in to like this post</span>}
+          {likeError && <span role="alert" className="text-xs text-red-600 dark:text-red-400">Your like could not be saved. Please try again.</span>}
         </div>
 
         {/* Comments */}
