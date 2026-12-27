@@ -15,6 +15,7 @@
     { "source": "/api/blog-image", "destination": "/api/combined?route=blog-image" },
     { "source": "/api/site-stats", "destination": "/api/combined?route=site-stats" },
     { "source": "/api/samples", "destination": "/api/combined?route=samples" },
+    { "source": "/api/recent-exams", "destination": "/api/combined?route=recent-exams" },
     { "source": "/api/sample-review", "destination": "/api/combined?route=sample-review" },
     { "source": "/api/center-invite", "destination": "/api/combined?route=center-invite" },
     { "source": "/api/promo", "destination": "/api/combined?route=promo" },

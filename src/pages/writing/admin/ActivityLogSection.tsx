@@ -144,9 +144,10 @@ function ActivityLogView({
       />
 
       <div className="mb-5 flex flex-col gap-3 rounded-xl border border-[var(--border-color)] bg-[var(--bg-card)] p-3">
-        <div className="flex items-center gap-3">
+        {/* On a phone the chips and the search each take a row of their own. */}
+        <div className="flex flex-wrap items-center gap-3">
           <span className="w-11 shrink-0 text-xs font-medium text-[var(--ad-faint)]">What</span>
-          <div className="min-w-0 flex-1">
+          <div className="min-w-0 flex-1 basis-[calc(100%-3.5rem)] sm:basis-0">
             <FilterChips
               label="Filter by kind of change"
               value={f.kind}
@@ -154,14 +155,14 @@ function ActivityLogView({
               options={KIND_ORDER.map((id) => ({ id, label: KIND_LABELS[id], count: kindCounts[id] }))}
             />
           </div>
-          <div className="w-[300px] shrink-0">
+          <div className="w-full lg:w-[300px] lg:shrink-0">
             <SearchField inputRef={searchRef} value={f.search} onChange={(search) => set({ search })} placeholder="Search email, center or detail…" label="Search the log" />
           </div>
         </div>
 
-        <div className="flex items-center gap-3 border-t border-[var(--ad-divider)] pt-3">
+        <div className="flex flex-wrap items-center gap-3 border-t border-[var(--ad-divider)] pt-3">
           <span className="w-11 shrink-0 text-xs font-medium text-[var(--ad-faint)]">When</span>
-          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+          <div className="flex min-w-0 flex-1 basis-[calc(100%-3.5rem)] flex-wrap items-center gap-2 sm:basis-0">
             <FilterChips
               label="Filter by date"
               value={f.date}

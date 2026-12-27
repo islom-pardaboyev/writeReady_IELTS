@@ -309,7 +309,7 @@ export function pageExtras(path: string, data: PageData = {}): PageExtras | null
   }
 }
 
-/** The modes as the home page describes them (src/pages/LandingPage.tsx, MODES). */
+/** The modes as the home page describes them (components/landing/home/Sections.tsx, WAYS). */
 const MODES = [
   ['Mock exam', '60 minutes', 'Task 1 and Task 2 back to back, timed exactly like test day.'],
   ['Practice', 'no timer', 'Both tasks at your own pace, with a new question whenever you want one.'],
@@ -326,12 +326,12 @@ const MODES = [
 export function homeSummary(): ReactNode {
   return (
     <main className="mx-auto w-full max-w-[720px] px-4 pb-16 pt-10">
-      <h1 className="font-display text-3xl font-extrabold">WriteReady IELTS: same band again? Here’s why.</h1>
+      <h1 className="font-display text-3xl font-extrabold">WriteReady IELTS: rehearse it here, not in the exam room.</h1>
       <p className={P}>
-        Stop guessing. Sit a timed IELTS Writing mock on a screen like the real computer-based exam, and minutes later you know which of the
-        four criteria is holding your band down, and what to work on next. Feedback is in Uzbek and English.
+        Write real questions from recent IELTS exams, on a screen laid out like the computer-based test. When exam day comes, nothing on
+        it is new. Feedback, when you want it, is in Uzbek and English.
       </p>
-      <p className={P}><a href="/writing/mock">Start a free mock exam</a>. No card needed. One free full report every {FREE_EVERY_DAYS} days.</p>
+      <p className={P}><a href="/writing/mock">Start a free mock exam</a>. Free to write. No card needed. One free full report every {FREE_EVERY_DAYS} days.</p>
 
       <h2 className={H2}>Know your band before exam day</h2>
       <p className={P}>

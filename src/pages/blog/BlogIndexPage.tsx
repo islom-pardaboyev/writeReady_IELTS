@@ -8,6 +8,7 @@ import { Skeleton } from '../../components/ui/Skeleton';
 import { SkeletonSwap } from '../../components/ui/SkeletonSwap';
 import { useAuth } from '../../hooks/useAuth';
 import { useFlip } from '../../hooks/useMotion';
+import explainingArt from '../../assets/people/explaining.svg';
 
 /** The colour field of a post's cover, by category: the same fields as the home page's band strip. */
 const COVER: Record<string, string> = {
@@ -119,13 +120,16 @@ function BlogIndexView({ posts, loading }: { posts: BlogPost[]; loading: boolean
                 Check back for IELTS tips and guides. Until then, read Band 7+ sample answers, open to everyone with no account.
               </p>
             </div>
-            <Link
+            <div className="flex flex-col items-start gap-4 md:items-center">
+              <img src={explainingArt} alt="" width={1010} height={1140} className="hidden h-44 w-auto drop-shadow-[0_0_2px_rgb(255_255_255/0.9)] md:block" />
+              <Link
               to="/questions"
               className="inline-flex h-[52px] items-center justify-center gap-2 rounded-xl bg-[var(--lime)] px-6 text-base font-bold text-[#14132b] no-underline transition-colors hover:bg-[var(--lime-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-brand-700"
             >
               Browse sample answers
               <ArrowRight className="size-[1.125rem]" aria-hidden="true" />
-            </Link>
+              </Link>
+            </div>
           </div>
         ) : (
           <>

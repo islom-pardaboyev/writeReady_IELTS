@@ -2,6 +2,8 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router';
 import { ArrowRight, X, ZoomIn } from 'lucide-react';
+import levelArt from '@/assets/people/level.svg';
+import crew1Art from '@/assets/people/crew1.svg';
 import { TELEGRAM_CONTACT_URL } from '@/lib/legal';
 import { RESULTS_ON_HOME, type StudentResult } from '@/lib/studentResults';
 
@@ -14,12 +16,11 @@ const TINTS = ['bg-field-mint', 'bg-field-amber', 'bg-[var(--field-lilac)]', 'bg
 const MONO = "font-mono";
 
 /**
- * The home page's results, laid out as in the landing handoff: the newest
- * certificate on an indigo panel with its band, then a bar asking for more.
- * The section heading is the page's (LandingPage.tsx). Nothing until the first
- * result is added.
+ * The home page's results: the newest certificate on an indigo card with its
+ * band, and a dashed card asking for the next one. The section heading is the
+ * page's (LandingPage.tsx). Nothing until the first result is added.
  */
-export function HomeResults({ heading }: { heading: ReactNode }) {
+export function HomeResults({ heading, className }: { heading: ReactNode; className: string }) {
   const [results, setResults] = useState<StudentResult[]>([]);
   const [open, setOpen] = useState(false);
   useEffect(() => {
@@ -34,65 +35,40 @@ export function HomeResults({ heading }: { heading: ReactNode }) {
 
   const featured = results[0];
   if (!featured) return null;
+  const button = 'inline-flex min-h-12 items-center rounded-xl px-5 font-semibold no-underline hover:no-underline';
   return (
-    <section id="results" aria-labelledby="results-title" className="scroll-mt-24 px-6 pt-20 lg:pt-28">
-      <div className="mx-auto max-w-[1160px]">
-        {heading}
-        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,320px),1fr))] items-center gap-10 rounded-[28px] bg-brand-700 p-[clamp(24px,4vw,44px)] text-white dark:bg-brand-900">
-          <button
-            type="button"
-            onClick={() => setOpen(true)}
-            className="relative block aspect-[4/3] w-full cursor-zoom-in overflow-hidden rounded-[18px] border-0 bg-white/10 p-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lime)]"
-          >
-            <img
-              src={featured.imageUrl}
-              alt={`${featured.name}'s IELTS certificate`}
-              loading="lazy"
-              decoding="async"
-              className="absolute inset-4 m-auto block h-[calc(100%-2rem)] w-[calc(100%-2rem)] object-contain drop-shadow-[0_24px_32px_rgba(10,6,60,.35)]"
-            />
-          </button>
-          <div className="flex flex-col gap-[18px]">
-            <div className="flex flex-wrap items-center gap-2.5">
-              <span className="rounded-full bg-[var(--lime)] px-2.5 py-[5px] text-[12px] font-extrabold uppercase tracking-[.06em] text-[#14132b]">
-                {featured.badge || 'Real certificate'}
-              </span>
-              <span className="text-[13px] text-white/75">{meta(featured, true)}</span>
-            </div>
-            <h3 className="m-0 font-display text-[clamp(24px,3vw,32px)] font-extrabold tracking-[-0.02em] text-white">{featured.name}</h3>
-            <p className="m-0 flex items-baseline gap-3.5">
-              <span className="font-mono text-[88px] font-bold leading-none text-[var(--lime)]">{featured.band}</span>
-              <span className="text-[15px] text-white/85">Writing band</span>
-            </p>
-            <div className="flex flex-wrap gap-2.5">
-              <button
-                type="button"
-                onClick={() => setOpen(true)}
-                className="cursor-pointer rounded-xl border-0 bg-white px-[18px] py-3 font-[inherit] text-sm font-bold text-[#14132b] transition-colors hover:bg-[var(--lime)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lime)] focus-visible:ring-offset-2 focus-visible:ring-offset-brand-700"
-              >
-                See certificate
-              </button>
-              {results.length > 1 && (
-                <Link
-                  to="/results"
-                  className="rounded-xl border-[1.5px] border-white/35 px-4 py-[10.5px] text-sm font-semibold text-white no-underline transition-colors hover:bg-white/10 hover:text-white hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
-                >
-                  More results
-                </Link>
-              )}
-            </div>
+    <section id="results" aria-labelledby="results-title" className={className}>
+      {heading}
+      <div className="grid gap-4 lg:grid-cols-[7fr_5fr]">
+        <div className="relative min-w-0 overflow-hidden rounded-[32px] bg-[#4f46e5] p-[clamp(24px,3.4vw,44px)] text-white">
+          <p className="m-0 font-semibold">{featured.badge || meta(featured, true)}</p>
+          <p className="m-0 mb-5 mt-2.5 flex flex-col">
+            <span className="font-mono text-[clamp(72px,8vw,112px)] font-semibold leading-none tracking-[-0.05em] text-[var(--lime)]">{featured.band}</span>
+            <span className="font-semibold">IELTS Writing</span>
+          </p>
+          <h3 className="m-0 max-w-[62%] font-display text-[clamp(22px,2.2vw,30px)] font-extrabold tracking-[-0.02em] text-white">{featured.name}</h3>
+          <p className="m-0 mb-[22px] mt-0.5 max-w-[62%] text-base text-[#e0e0ff]">{meta(featured, true)}</p>
+          <div className="relative z-[1] flex flex-col items-start gap-2.5 sm:flex-row sm:flex-wrap">
+            <button type="button" onClick={() => setOpen(true)} className={`${button} cursor-pointer border-0 bg-ds-surface font-[inherit] text-ds-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white`}>
+              See the certificate
+            </button>
+            {results.length > 1 && (
+              <Link to="/results" className={`${button} border border-solid border-white/40 text-white hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white`}>
+                More results
+              </Link>
+            )}
           </div>
+          <img src={levelArt} alt="" loading="lazy" decoding="async" className="pointer-events-none absolute bottom-0 right-1.5 h-[64%] w-auto max-w-[34%] object-contain object-bottom" />
         </div>
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-4 rounded-[18px] border border-ds-border bg-ds-surface px-6 py-[18px]">
-          <span className="text-[15px] text-ds-ink-2">Got your score? Share it and inspire the next student.</span>
-          <a
-            href={TELEGRAM_CONTACT_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="rounded-full bg-ds-inverse px-[18px] py-[11px] text-sm font-bold text-ds-inverse-text no-underline transition-colors hover:bg-ds-inverse-hover hover:text-ds-inverse-text hover:no-underline focus-ring-ds"
-          >
-            Share your result<span className="sr-only"> (opens in a new tab)</span>
-          </a>
+        <div className="flex min-w-0 items-end gap-2.5 overflow-hidden rounded-[32px] border-2 border-dashed border-[#a5a1ee] bg-ds-primary-soft text-ds-ink">
+          <div className="min-w-0 max-w-[62%] flex-[1_0_auto] self-center py-7 pl-[clamp(20px,2.6vw,34px)]">
+            <p className="m-0 font-display text-[30px] font-extrabold leading-[1.1] tracking-[-0.03em]">Yours next.</p>
+            <p className="m-0 mb-5 mt-2.5 max-w-[260px]">Got your result? Send us your certificate and we will add it here.</p>
+            <a href={TELEGRAM_CONTACT_URL} target="_blank" rel="noopener noreferrer" className={`${button} whitespace-nowrap bg-ds-inverse text-ds-inverse-text hover:text-ds-inverse-text focus-ring-ds`}>
+              Share your result<span className="sr-only"> (opens in a new tab)</span>
+            </a>
+          </div>
+          <img src={crew1Art} alt="" loading="lazy" decoding="async" className="ml-auto mr-1.5 mt-5 block h-[290px] w-auto min-w-0 max-w-[38%] flex-[0_1_auto] -scale-x-100 object-contain object-bottom" />
         </div>
       </div>
       {open && <Lightbox result={featured} onClose={() => setOpen(false)} />}

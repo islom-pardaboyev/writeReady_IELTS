@@ -141,7 +141,7 @@ export function TopicList() {
 
       <Card>
         <div className="flex flex-wrap items-center gap-3 border-b border-[var(--border-color)] px-5 py-4">
-          <div className="w-full max-w-[360px] flex-1">
+          <div className="w-full max-w-[360px] basis-full sm:flex-1 sm:basis-0">
             <SearchField value={q} onChange={setQ} placeholder="Search topics" label="Search topics" inputRef={searchRef} />
           </div>
           <FilterChips

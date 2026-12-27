@@ -6,7 +6,7 @@ import { withErrorTracking } from './_lib/errorTracking.js';
  * most 12 functions and the site already had 12 before the Telegram bot, so
  * these share one. vercel.json rewrites each address here with ?route=, so
  * the addresses themselves (/api/seen, /api/telegram, /api/bot-link,
- * /api/bot-daily, /api/bot-broadcast, /api/email-code, /api/report-pdf, /api/blog-image, /api/site-stats, /api/samples,
+ * /api/bot-daily, /api/bot-broadcast, /api/email-code, /api/report-pdf, /api/blog-image, /api/site-stats, /api/recent-exams, /api/samples,
  * /api/center-invite, /api/promo, /api/avatar, /api/question-bot, /api/tg-app, /api/vocab, /api/vocab-admin, /api/bot-update-notice, /api/support, /api/support-wall, /api/client-error, /api/health) stay the same for the
  * browser, Telegram and the cron jobs.
  *
@@ -30,6 +30,7 @@ const ROUTES: Record<string, () => Promise<{ default: Handler }>> = {
   'sample-review': () => import('./_lib/routes/sampleReview.js'),
   'center-invite': () => import('./_lib/routes/centerInvite.js'),
   'latest-report': () => import('./_lib/routes/latestReport.js'),
+  'recent-exams': () => import('./_lib/routes/recentExams.js'),
   promo: () => import('./_lib/routes/promo.js'),
   avatar: () => import('./_lib/routes/avatar.js'),
   'question-bot': () => import('./_lib/routes/questionBot.js'),

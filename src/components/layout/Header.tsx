@@ -91,6 +91,7 @@ const navLinkClass =
 // colours turn muddy on the brand band.
 type NavItem = [to: string, label: string, mark: string];
 const VISITOR_LINKS: NavItem[] = [
+  ["/#questions", "Questions", "#c8f528"],
   ["/#how", "How it works", "#ffdf8a"],
   ["/#practice", "Practice", "#dcd0ff"],
   ["/#results", "Results", "#bdeedb"],
@@ -263,7 +264,7 @@ export function Header({ onBrand = false }: { onBrand?: boolean } = {}) {
       <header
         ref={root}
         data-site-header
-        className={`pointer-events-none sticky top-0 z-30 px-2 pb-3 pt-3 [--hdr-card:var(--bg-card)] [--hdr-border:var(--border-color)] [--hdr-ink:var(--ink-blue)] [--hdr-accent-fg:var(--accent-foreground)] [--hdr-accent:var(--accent)] [--hdr-subtle:var(--bg-subtle)] [--hdr-t2:var(--text-secondary)] [--hdr-text:var(--text-primary)] [--hp:0] sm:px-4${onBrand ? " hdr-brand [--wb:1] [--hdr-bg:var(--color-brand-700)] dark:[--hdr-bg:var(--color-brand-900)]" : ""}`}
+        className={`pointer-events-none sticky top-0 z-30 px-2 pb-3 pt-3 [--hdr-card:var(--bg-card)] [--hdr-border:var(--border-color)] [--hdr-ink:var(--ink-blue)] [--hdr-accent-fg:var(--accent-foreground)] [--hdr-accent:var(--accent)] [--hdr-subtle:var(--bg-subtle)] [--hdr-t2:var(--text-secondary)] [--hdr-text:var(--text-primary)] [--hp:0] sm:px-4${onBrand ? " hdr-brand [--wb:1] [--hdr-bg:#4f46e5] dark:[--hdr-bg:#2e2880]" : ""}`}
         style={
           onBrand
             ? ({
@@ -277,7 +278,7 @@ export function Header({ onBrand = false }: { onBrand?: boolean } = {}) {
       >
         <div
           ref={bar}
-          className="liquid-glass relative pointer-events-auto mx-auto grid h-[68px] max-w-[1280px] grid-cols-[1fr_auto] items-center gap-2 rounded-full lg:grid-cols-[1fr_auto_1fr] px-4 sm:px-6"
+          className="liquid-glass relative pointer-events-auto mx-auto grid h-[68px] max-w-[1280px] grid-cols-[1fr_auto] items-center gap-2 rounded-full lg:grid-cols-[1fr_auto_1fr] px-4 max-[389px]:gap-1 max-[389px]:px-2.5 sm:px-6"
           style={
             onBrand
               ? {
@@ -310,7 +311,7 @@ export function Header({ onBrand = false }: { onBrand?: boolean } = {}) {
             className="size-8 sm:size-[40px]"
             alt=""
           />
-          <span className="font-display font-extrabold text-base sm:text-lg text-[var(--text-primary)] whitespace-nowrap">
+          <span className="font-display font-extrabold text-base sm:text-lg text-[var(--text-primary)] whitespace-nowrap max-[339px]:sr-only">
             WriteReady{" "}
             <span className="hidden text-[var(--ink-blue)] sm:inline">
               IELTS
@@ -476,7 +477,7 @@ export function Header({ onBrand = false }: { onBrand?: boolean } = {}) {
                 to="/writing/mock"
                 data-cta
                 ref={magnet}
-                className="cta-sticker magnetic ml-1 inline-flex items-center rounded-full bg-[var(--lime)] px-4 py-2.5 text-sm font-bold whitespace-nowrap text-[#14132b] no-underline hover:bg-[var(--lime-hover)] hover:text-[#14132b] hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink-blue)] focus-visible:ring-offset-2 md:px-5"
+                className="cta-sticker magnetic ml-1 inline-flex items-center rounded-full bg-[var(--lime)] px-4 py-2.5 text-sm font-bold whitespace-nowrap text-[#14132b] no-underline hover:bg-[var(--lime-hover)] hover:text-[#14132b] hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink-blue)] focus-visible:ring-offset-2 max-[389px]:ml-0 max-[389px]:px-2.5 max-[389px]:text-[13px] md:px-5"
               >
                 <span className="magnetic-label">
                   Start Free

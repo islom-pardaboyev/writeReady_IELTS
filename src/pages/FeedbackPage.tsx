@@ -5,6 +5,8 @@ import { useAuth } from '../hooks/useAuth';
 import { AppShell } from '../components/layout/AppShell';
 import { Button } from '../components/ui/Button';
 import { decodeReport } from '../lib/reportEncoding';
+import { CharacterNote } from '../components/ui/CharacterNote';
+import concernedArt from '../assets/people/concerned.svg';
 import { mayStartFeedback } from '../lib/feedbackIntent';
 import type { ReportData } from '../lib/reportEncoding';
 import { getFeedbackReportHistory, getProgressReports } from '../firebase/firestore';
@@ -771,9 +773,10 @@ function ReportForAddress() {
   if (decodeError) {
     return (
       <AppShell minimal>
-        <div className="flex flex-col items-center justify-center py-24 gap-4">
-          <p className="text-[var(--text-muted)]">Invalid feedback link.</p>
-          <Link to="/dashboard"><Button>Back to Dashboard</Button></Link>
+        <div className="px-4 py-12">
+          <CharacterNote as="h1" art={concernedArt} title="This report link is broken" action={<Link to="/dashboard"><Button>Back to dashboard</Button></Link>}>
+            Part of the address is missing or changed. Your reports are still safe: open them from your dashboard.
+          </CharacterNote>
         </div>
       </AppShell>
     );

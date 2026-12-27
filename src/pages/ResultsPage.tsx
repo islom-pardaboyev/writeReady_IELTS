@@ -1,6 +1,9 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { Layout } from '@/components/layout/Layout';
+import { CharacterNote } from '@/components/ui/CharacterNote';
+import cuteArt from '@/assets/people/cute.svg';
+import concernedArt from '@/assets/people/concerned.svg';
 import { ResultsStripView } from '@/components/results/ResultsStrip';
 import { getPublicResults } from '@/firebase/studentResults';
 import type { StudentResult } from '@/lib/studentResults';
@@ -24,7 +27,9 @@ export function ResultsPage() {
   return (
     <Layout>
       {failed ? (
-        <Message>The results could not be loaded. Refresh the page to try again.</Message>
+        <Message art={concernedArt} title="The results did not load" action={<button type="button" onClick={() => window.location.reload()} className={ACTION}>Try again</button>}>
+          Check your connection, then try again.
+        </Message>
       ) : (
       <SkeletonSwap
         loading={results === null}
@@ -35,8 +40,8 @@ export function ResultsPage() {
         }
       >
       {results === null ? null : results.length === 0 ? (
-        <Message>
-          No results here yet. <Link to="/" className="text-[var(--ink-blue)]">Back to the home page</Link>
+        <Message art={cuteArt} title="No results here yet" action={<Link to="/" className={ACTION}>Back to the home page</Link>}>
+          When a student shares an IELTS score, it shows on this page.
         </Message>
       ) : (
         <ResultsStripView results={results} page />
@@ -47,13 +52,15 @@ export function ResultsPage() {
   );
 }
 
-function Message({ children }: { children: ReactNode }) {
+const ACTION = 'inline-flex h-11 cursor-pointer items-center justify-center rounded-full border-0 bg-[var(--ink-blue-solid)] px-6 font-[inherit] text-[15px] font-bold text-white no-underline hover:no-underline focus-ring';
+
+function Message({ art, title, action, children }: { art: string; title: string; action: ReactNode; children: ReactNode }) {
   return (
     <div className="mx-auto w-full max-w-[960px] px-4 py-12 sm:px-6">
-      <h1 className="m-0 font-display text-[clamp(2.25rem,5vw,3.5rem)] font-extrabold leading-[1.05] tracking-[-0.035em] text-[var(--text-primary)]">
+      <h1 className="m-0 text-center font-display text-[clamp(2.25rem,5vw,3.5rem)] font-extrabold leading-[1.05] tracking-[-0.035em] text-[var(--text-primary)]">
         Our students' results
       </h1>
-      <p className="mt-4 text-[var(--text-secondary)]">{children}</p>
+      <CharacterNote art={art} title={title} action={action} className="mt-8">{children}</CharacterNote>
     </div>
   );
 }

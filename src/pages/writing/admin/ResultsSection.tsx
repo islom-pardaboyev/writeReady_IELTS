@@ -214,7 +214,9 @@ export function ResultsSection({ intent, clearIntent }: SectionProps) {
         <RowList label="Results">
           {items.map((r) => (
             <ListRow key={r.id} foldId={r.id} selected={r.id === selectedId} onSelect={() => { if (r.id !== selectedId) select(r.id); }}>
-              <img src={r.imageUrl} alt="" width={32} height={40} loading="lazy" decoding="async" className="h-10 w-8 shrink-0 rounded border border-[var(--border-color)] bg-white object-cover object-top" />
+              {r.imageUrl
+                ? <img src={r.imageUrl} alt="" width={32} height={40} loading="lazy" decoding="async" className="h-10 w-8 shrink-0 rounded border border-[var(--border-color)] bg-white object-cover object-top" />
+                : <span aria-hidden="true" className="h-10 w-8 shrink-0 rounded border border-dashed border-[var(--border-color)]" />}
               <div className="min-w-0 flex-1">
                 <p className={cn("truncate text-sm font-medium", r.visible ? "text-[var(--text-primary)]" : "text-[var(--text-secondary)]")}>{r.name}</p>
                 <p className="mt-0.5 truncate text-xs text-[var(--text-secondary)]">

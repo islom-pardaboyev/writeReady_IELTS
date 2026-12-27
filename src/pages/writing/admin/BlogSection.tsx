@@ -317,11 +317,11 @@ export function BlogSection({ intent, clearIntent }: SectionProps) {
               <ListRow key={p.id} foldId={p.id} selected={p.id === selectedId} onSelect={() => { if (p.id !== selectedId) open(p.id); }}>
                 <div className="min-w-0 flex-1">
                   <p className="line-clamp-2 text-sm font-medium text-[var(--text-primary)]">{p.title || "Untitled post"}</p>
-                  <p className="mt-1 flex items-center gap-2 text-xs text-[var(--text-secondary)]">
+                  <div className="mt-1 flex items-center gap-2 text-xs text-[var(--text-secondary)]">
                     <Badge variant={st.variant} className="text-[0.7rem]">{st.label}</Badge>
                     {p.publishedAt && <span>{formatDate(p.publishedAt)}</span>}
                     {p.status === "published" && <span className="tabular-nums">{p.viewCount} views</span>}
-                  </p>
+                  </div>
                 </div>
               </ListRow>
             );

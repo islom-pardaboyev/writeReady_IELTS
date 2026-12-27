@@ -6,7 +6,7 @@ import Logo from '/logo.svg';
 const TELEGRAM_URL = 'https://t.me/writeready_admin';
 
 interface Props {
-  /** A character drawing from src/assets/states (Open Peeps, CC0). */
+  /** A character drawing from src/assets/people (Open Peeps, CC0). */
   art: string;
   /** The colour field behind the character. */
   field?: 'bg-field-amber' | 'bg-field-mint' | 'bg-field-lilac';

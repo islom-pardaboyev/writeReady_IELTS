@@ -4,6 +4,8 @@ import { Link } from 'react-router';
 import { ArrowRight, Check, CircleCheck, Flame, Layers, Search } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { wordKey, useHome, plural, type Home, type TopicSummary } from './api';
+import { CharacterNote } from '@/components/ui/CharacterNote';
+import explainingArt from '@/assets/people/explaining.svg';
 import { CARD, CefrBadge, ErrorPanel, FOCUS, PageHeader, PageSkeleton, ProgressBar, TopicCover, VocabShell } from './parts';
 
 /** /vocabulary: all topics (design 01-All-topics). */
@@ -167,10 +169,9 @@ export function VocabularyPage() {
         ) : !home ? (
           <PageSkeleton />
         ) : home.topics.length === 0 ? (
-          <div className={cn(CARD, 'p-8 text-center')}>
-            <p className="m-0 text-[16px] font-semibold text-ds-ink">No topics yet</p>
-            <p className="mt-1 mb-0 text-[14px] text-ds-muted">New vocabulary topics will appear here soon.</p>
-          </div>
+          <CharacterNote art={explainingArt} title="No topics yet" action={<Link to="/dashboard" className={cn('inline-flex h-11 items-center rounded-full bg-ds-primary px-6 text-[15px] font-bold text-white no-underline hover:no-underline', FOCUS)}>Back to dashboard</Link>}>
+            New vocabulary topics will appear here soon.
+          </CharacterNote>
         ) : (
           <>
             <ContinueCard home={home} />

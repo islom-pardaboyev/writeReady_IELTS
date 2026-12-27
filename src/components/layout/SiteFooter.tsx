@@ -106,8 +106,9 @@ export function SiteFooter() {
   return (
     <footer className="bg-ds-cta px-6 pb-8 pt-[72px] text-white dark:border-t dark:border-ds-border dark:bg-[#0b0b14]">
       <div className="mx-auto max-w-[1160px]">
-        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,170px),1fr))] gap-10 border-b border-white/[0.12] pb-12">
-          <div className="flex min-w-0 flex-col gap-4 sm:col-span-2">
+        {/* Two columns of links on a phone; the brand and all four in one row on a wide screen. */}
+        <div className="grid grid-cols-2 gap-x-6 gap-y-10 border-b border-white/[0.12] pb-12 sm:gap-x-10 md:grid-cols-4 lg:grid-cols-[1.7fr_1fr_1fr_1.25fr_1fr]">
+          <div className="col-span-2 flex min-w-0 flex-col gap-4 md:col-span-4 lg:col-span-1">
             <Link to="/" className="flex items-center gap-2.5 text-lg font-extrabold text-white no-underline hover:text-white hover:no-underline">
               <img src={Logo} alt="" width={32} height={32} loading="lazy" decoding="async" className="size-8" />
               <span className="font-display">

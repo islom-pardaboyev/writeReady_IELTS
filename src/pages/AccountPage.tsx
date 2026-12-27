@@ -239,7 +239,7 @@ export function AccountPage() {
                 <Pencil className="size-[13px]" aria-hidden="true" />
               </span>
             </button>
-            <div className="min-w-0 flex-1">
+            <div className="min-w-0 flex-1 basis-[calc(100%-96px)] sm:basis-0">
               <h1 className="m-0 break-words font-display text-[28px] font-extrabold tracking-[-0.03em]">
                 <span className="sr-only">My account: </span>
                 {displayName}
@@ -248,7 +248,7 @@ export function AccountPage() {
                 <span className={`rounded-full px-[8px] py-[2px] text-[11px] font-bold uppercase tracking-[0.04em] ${chip}`}>{PLAN_INFO[plan].label}</span>
                 {profile.centerName && <span className="rounded-full bg-ds-chip px-[8px] py-[2px] text-[11px] font-bold text-ds-subtle">{profile.centerName}</span>}
                 <span className="min-w-0 truncate">{profile.studentLogin ? `@${profile.studentLogin}` : user.email}</span>
-                {joined && <><span aria-hidden>·</span><span>Member since {monthYear.format(joined)}</span></>}
+                {joined && <span className="sm:before:mr-[8px] sm:before:content-['·']">Member since {monthYear.format(joined)}</span>}
               </div>
             </div>
             <button
