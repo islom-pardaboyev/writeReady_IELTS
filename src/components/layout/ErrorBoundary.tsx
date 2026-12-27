@@ -1,5 +1,9 @@
 import { Component, useState, type ErrorInfo, type ReactNode } from 'react';
 import { Button } from '@/components/ui/Button';
+import { LogoLoader } from '@/components/ui/LogoLoader';
+import { StateScreen } from '@/components/layout/StateScreen';
+import concerned from '@/assets/states/concerned.svg';
+import calm from '@/assets/states/calm.svg';
 import { sendReport } from '@/lib/report';
 import { reportClientError } from '@/lib/errorTracking';
 import { isReloadingForNewBuild, isStaleBuildError, reloadToNewestBuild } from '@/lib/staleBuild';
@@ -51,7 +55,8 @@ export class ErrorBoundary extends Component<Props, State> {
 
 function UpdatingCard() {
   return (
-    <div className="min-h-screen flex items-center justify-center p-6 bg-[var(--bg-base)]">
+    <div className="flex min-h-dvh flex-col items-center justify-center gap-6 bg-[var(--bg-base)] p-6">
+      <LogoLoader />
       <p role="status" className="text-sm text-[var(--text-secondary)]">
         Updating WriteReady to the newest version…
       </p>
@@ -80,59 +85,56 @@ function CrashCard({ error, stack }: { error: Error; stack: string }) {
     }
   };
 
+  const goHome = () => window.location.assign('/');
+
+  if (status === 'sent') {
+    return (
+      <StateScreen key="sent" art={calm} field="bg-field-mint" title="Report" marked="sent." lead="Thank you. We will look at it.">
+        <Button onClick={goHome} className="mt-7 h-12 w-full rounded-full px-8 sm:w-auto">
+          Back to home
+        </Button>
+      </StateScreen>
+    );
+  }
+
   return (
-    <div className="min-h-screen flex items-center justify-center p-6 bg-[var(--bg-base)]">
-      <div className="w-full max-w-md rounded-2xl border border-[var(--border-color)] bg-[var(--bg-card)] p-7 shadow-lg">
-        <div className="text-3xl mb-3" aria-hidden="true">😕</div>
-        <h1 className="text-lg font-bold text-[var(--text-primary)]">Something went wrong</h1>
+    <StateScreen
+      key="crash"
+      art={concerned}
+      title="Something went"
+      marked="wrong."
+      lead="Sorry about that. Telling us what you were doing helps us fix it. The technical details are added for you."
+    >
+      <div className="mt-6 text-left">
+        <label htmlFor="crash-note" className="mb-1.5 block text-sm font-semibold text-[var(--text-primary)]">
+          What were you doing? <span className="font-normal text-[var(--text-secondary)]">(optional)</span>
+        </label>
+        <textarea
+          id="crash-note"
+          name="crash-note"
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+          maxLength={2000}
+          rows={3}
+          placeholder="I clicked Finish and the page went blank…"
+          className="w-full resize-none rounded-lg border border-[var(--border-color)] bg-[var(--bg-input)] px-3.5 py-2.5 text-base text-[var(--text-primary)] outline-none placeholder:text-[var(--text-secondary)]/60 focus:border-[var(--ink-blue)] focus:ring-1 focus:ring-[var(--ink-blue)] sm:text-sm"
+        />
 
-        {status === 'sent' ? (
-          <>
-            <p className="mt-2 text-sm leading-6 text-[var(--text-secondary)]">
-              Thank you. Your report has been sent, and we will look at it.
-            </p>
-            <Button onClick={() => window.location.assign('/')} className="w-full mt-6">
-              Back to home
-            </Button>
-          </>
-        ) : (
-          <>
-            <p className="mt-2 text-sm leading-6 text-[var(--text-secondary)]">
-              Sorry about that. Telling us what you were doing helps us fix it. The
-              technical details are added for you.
-            </p>
-
-            <label htmlFor="crash-note" className="block mt-5 mb-1.5 text-xs font-semibold uppercase tracking-wide text-[var(--text-secondary)]">
-              What were you doing? <span className="font-normal normal-case">(optional)</span>
-            </label>
-            <textarea
-              id="crash-note"
-              name="crash-note"
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-              maxLength={2000}
-              rows={3}
-              placeholder="I clicked Finish and the page went blank…"
-              className="w-full px-3.5 py-2.5 text-sm rounded-lg resize-none bg-[var(--bg-input)] text-[var(--text-primary)] border border-[var(--border-color)] outline-none focus:border-[var(--ink-blue)] focus:ring-1 focus:ring-[var(--ink-blue)] placeholder:text-[var(--text-secondary)]/60"
-            />
-
-            {status === 'failed' && (
-              <p role="alert" className="mt-2 text-xs text-red-600 dark:text-red-400">
-                {failure || 'Could not send the report.'}
-              </p>
-            )}
-
-            <div className="flex flex-col gap-2.5 mt-5">
-              <Button onClick={send} loading={status === 'sending'} className="w-full">
-                {status === 'failed' ? 'Try sending again' : 'Send report'}
-              </Button>
-              <Button variant="secondary" onClick={() => window.location.assign('/')} className="w-full">
-                Back to home without sending
-              </Button>
-            </div>
-          </>
+        {status === 'failed' && (
+          <p role="alert" className="mt-2 text-sm text-red-600 dark:text-red-400">
+            {failure || 'Could not send the report.'}
+          </p>
         )}
+
+        <div className="mt-5 flex flex-col gap-2.5 sm:flex-row">
+          <Button onClick={send} loading={status === 'sending'} className="h-12 rounded-full px-7">
+            {status === 'failed' ? 'Try sending again' : 'Send report'}
+          </Button>
+          <Button variant="outline" onClick={goHome} className="h-12 rounded-full px-7">
+            Back to home without sending
+          </Button>
+        </div>
       </div>
-    </div>
+    </StateScreen>
   );
 }
