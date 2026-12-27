@@ -105,7 +105,7 @@ export function AnnouncementCard() {
           aria-labelledby={titleId}
           onKeyDown={onKeyDown}
           className={cn(
-            "fixed inset-x-4 bottom-[5.5rem] z-[250] sm:inset-x-auto sm:bottom-6 sm:left-6 sm:w-[380px]",
+            "announcement-card fixed inset-x-4 bottom-[5.5rem] z-[250] sm:inset-x-auto sm:bottom-6 sm:left-6 sm:w-[380px]",
             "rounded-xl border border-[var(--border-color)] bg-[var(--bg-card)] shadow-[var(--shadow-lg)]",
             "transition-[opacity,translate,scale] duration-[420ms] ease-[cubic-bezier(0.16,1,0.3,1)]",
             "starting:translate-y-4 starting:scale-[0.98] starting:opacity-0",

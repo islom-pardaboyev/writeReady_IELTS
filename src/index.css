@@ -1908,3 +1908,8 @@ html.tg-fullscreen .min-h-screen {
 }
 @keyframes home-rise { from { opacity: 0.2; transform: translateY(28px); } }
 @keyframes home-say { from { opacity: 0; transform: translateY(10px) scale(0.8); } }
+
+/* The announcement card waits while a dialog or sheet is open, so it never sits on its buttons. */
+body:has([role="dialog"], [role="alertdialog"]) .announcement-card {
+  display: none;
+}

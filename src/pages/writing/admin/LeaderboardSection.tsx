@@ -229,7 +229,7 @@ export function LeaderboardSection() {
               >
                 <ChevronLeft size={18} aria-hidden="true" />
               </button>
-              <span className="min-w-[190px] text-center leading-tight">
+              <span className="min-w-[150px] text-center leading-tight sm:min-w-[190px]">
                 <b className="block text-sm font-bold text-[var(--text-primary)]">{monthName(prevDate)} → {monthName(currDate)}</b>
                 <span className="text-xs text-[var(--text-secondary)]">{monthNote}</span>
               </span>
@@ -299,7 +299,7 @@ export function LeaderboardSection() {
               </div>
 
               {ranked.length > 0 ? (
-                <div className="overflow-x-auto rounded-xl border border-[var(--border-color)] bg-[var(--bg-card)]">
+                <div className="relative overflow-x-auto rounded-xl border border-[var(--border-color)] bg-[var(--bg-card)]">
                   <table className="w-full min-w-[640px] table-fixed text-sm">
                     <thead>
                       <tr className="border-b border-[var(--border-color)] text-left text-xs font-semibold text-[var(--text-secondary)]">
