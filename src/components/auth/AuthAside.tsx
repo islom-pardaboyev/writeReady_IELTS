@@ -46,9 +46,9 @@ export function AuthAside({ face, say, plate }: Mood & { plate: string }) {
           WriteReady IELTS
         </Link>
         <p className="mt-[clamp(0.75rem,3dvh,2rem)] max-w-[18ch] text-balance font-display text-[clamp(1.5rem,min(2.6vw,4.6dvh),2.5rem)] font-extrabold leading-[1.1] tracking-[-0.03em] text-white">
-          Find out which sentences{' '}
+          Rehearse it here, not in the{' '}
           <span className="relative inline-block whitespace-nowrap">
-            cost you marks.
+            exam room.
             <PenUnderline className="stroke-amber-300" />
           </span>
         </p>
