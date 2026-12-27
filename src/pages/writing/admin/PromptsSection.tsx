@@ -1,3 +1,4 @@
+import wordsArt from "@/assets/people/words.svg";
 import { Reveal, Figure } from "@/components/ui/Reveal";
 import { foldAway } from '@/lib/foldAway';
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -603,7 +604,7 @@ export function PromptsSection({
     );
   } else {
     detail = (
-      <EmptyState
+      <EmptyState art={wordsArt}
         icon={FileText}
         title="Select a prompt"
         className="py-24"

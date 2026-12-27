@@ -3,6 +3,9 @@ import { ChevronLeft, ChevronRight, CircleCheck, Info, Search, TriangleAlert, ty
 import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/Button";
+import { PageBanner, type BannerTone } from "@/components/ui/PageBanner";
+import calmArt from "@/assets/people/calm.svg";
+import writeArt from "@/assets/people/write.svg";
 
 // ── Form field: label above, hint or error below ────────────────────────────
 export function Field({
@@ -122,41 +125,39 @@ interface StatItem {
   onClick?: () => void;
 }
 
+const STAT_FIELDS = ["bg-field-lilac", "bg-field-mint", "bg-field-amber"] as const;
+
 export function StatStrip({ items, className, minCell = 200 }: { items: StatItem[]; className?: string; minCell?: number }) {
   return (
-    <div className={cn("overflow-hidden rounded-xl border border-[var(--border-color)] bg-[var(--bg-card)]", className)}>
-      {/* Each cell draws its right and bottom edge; the grid is pulled 1px out of the card so the last edges hide. */}
-      <div className="-mb-px -mr-px grid" style={{ gridTemplateColumns: `repeat(auto-fit, minmax(${minCell}px, 1fr))` }}>
-        {items.map((s) => {
-          const body = (
-            <>
-              <span className="text-sm text-[var(--text-secondary)]">{s.label}</span>
-              <span className="flex items-baseline gap-2">
-                <span className="font-mono text-[1.75rem] font-semibold leading-tight tabular-nums text-[var(--text-primary)]">{s.value}</span>
-                {s.delta && (
-                  <span className={cn("text-xs font-medium", s.deltaTone === "up" ? "text-[var(--ad-ok)]" : "text-[var(--ad-text-3)]")}>{s.delta}</span>
-                )}
-              </span>
-              {s.hint && <span className="text-xs text-[var(--ad-faint)]">{s.hint}</span>}
-            </>
-          );
-          const cell = "flex flex-col gap-1.5 border-b border-r border-[var(--ad-divider)] px-5 py-[18px] text-left";
-          return s.onClick ? (
-            <button
-              key={s.label}
-              type="button"
-              onClick={s.onClick}
-              className={cn(cell, "transition-colors hover:bg-[var(--ad-row-hover)] focus-visible:bg-[var(--ad-row-hover)] focus-visible:outline-none")}
-            >
-              {body}
-            </button>
-          ) : (
-            <div key={s.label} className={cell}>
-              {body}
-            </div>
-          );
-        })}
-      </div>
+    // min(…, 42%) keeps two tiles on a row on a phone.
+    <div className={cn("grid gap-3", className)} style={{ gridTemplateColumns: `repeat(auto-fit, minmax(min(${minCell}px, 42%), 1fr))` }}>
+      {items.map((s, i) => {
+        const body = (
+          <>
+            <span className="text-sm font-medium text-field-ink/80">{s.label}</span>
+            <span className="flex flex-wrap items-baseline gap-x-2">
+              <span className="font-mono text-[1.75rem] font-semibold leading-tight tabular-nums text-field-ink">{s.value}</span>
+              {s.delta && <span className="text-xs font-semibold text-field-ink/80">{s.delta}</span>}
+            </span>
+            {s.hint && <span className="text-xs text-field-ink/75">{s.hint}</span>}
+          </>
+        );
+        const cell = cn("flex min-w-0 flex-col gap-1.5 rounded-[18px] px-4 py-4 text-left sm:px-5", STAT_FIELDS[i % STAT_FIELDS.length]);
+        return s.onClick ? (
+          <button
+            key={s.label}
+            type="button"
+            onClick={s.onClick}
+            className={cn(cell, "transition-[transform,box-shadow] duration-150 hover:-translate-y-0.5 hover:shadow-[var(--shadow-md)] focus-ring motion-reduce:transform-none")}
+          >
+            {body}
+          </button>
+        ) : (
+          <div key={s.label} className={cell}>
+            {body}
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -259,6 +260,7 @@ export function EmptyState({
   action,
   className,
   wellClassName = "bg-field-lilac text-field-ink",
+  art = calmArt,
 }: {
   icon: LucideIcon;
   title: string;
@@ -267,13 +269,24 @@ export function EmptyState({
   className?: string;
   /** The icon well's colours. A failed load passes the warning tint. */
   wellClassName?: string;
+  /** The character shown with it. A failed load passes null and keeps the plain icon. */
+  art?: string | null;
 }) {
   return (
     <div className={cn("flex flex-col items-center px-6 py-14 text-center", className)}>
-      <span className={cn("mb-4 flex size-12 items-center justify-center rounded-xl", wellClassName)}>
-        <Icon size={22} aria-hidden="true" />
-      </span>
-      <p className="text-sm font-semibold text-[var(--text-primary)]">{title}</p>
+      {art ? (
+        <span className={cn("relative mb-4 flex h-32 w-40 items-end justify-center rounded-[22px] pt-2", wellClassName)}>
+          <img src={art} alt="" className="block h-28 w-auto dark:drop-shadow-[0_0_2px_rgb(255_255_255/0.85)]" />
+          <span className="absolute left-2 top-2 flex size-8 items-center justify-center rounded-xl bg-[var(--bg-card)] text-[var(--text-primary)]">
+            <Icon size={16} aria-hidden="true" />
+          </span>
+        </span>
+      ) : (
+        <span className={cn("mb-4 flex size-12 items-center justify-center rounded-xl", wellClassName)}>
+          <Icon size={22} aria-hidden="true" />
+        </span>
+      )}
+      <p className="font-display text-base font-extrabold tracking-[-0.01em] text-[var(--text-primary)]">{title}</p>
       {children && <p className="mt-1 max-w-[42ch] text-sm text-[var(--text-secondary)] text-balance">{children}</p>}
       {action && <div className="mt-4">{action}</div>}
     </div>
@@ -285,6 +298,7 @@ export function LoadError({ what, onRetry, className }: { what: string; onRetry:
   return (
     <EmptyState
       icon={TriangleAlert}
+      art={null}
       title={`Could not load ${what}`}
       className={className}
       wellClassName="bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300"
@@ -329,7 +343,7 @@ export function Panel({
   bodyClassName?: string;
 }) {
   return (
-    <section className={cn("rounded-xl border border-[var(--border-color)] bg-[var(--bg-card)]", className)}>
+    <section className={cn("rounded-[22px] border border-[var(--border-color)] bg-[var(--bg-card)]", className)}>
       <header className="flex items-start justify-between gap-4 px-5 pt-5 pb-3">
         <div className="min-w-0">
           <h2 className="font-display text-base font-extrabold tracking-[-0.01em] text-[var(--text-primary)]">{title}</h2>
@@ -343,15 +357,23 @@ export function Panel({
 }
 
 // ── Page heading for non list-detail pages ──────────────────────────────────
-export function PageHeading({ title, description, actions }: { title: string; description?: ReactNode; actions?: ReactNode }) {
+export function PageHeading({
+  title,
+  description,
+  actions,
+  tone = "lilac",
+  art = writeArt,
+}: {
+  title: string;
+  description?: ReactNode;
+  actions?: ReactNode;
+  tone?: BannerTone;
+  art?: string;
+}) {
   return (
-    <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
-      <div className="min-w-0">
-        <h1 className="admin-title text-[var(--text-primary)]">{title}</h1>
-        {description && <p className="mt-1 text-sm text-[var(--text-secondary)]">{description}</p>}
-      </div>
-      {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
-    </div>
+    <PageBanner compact tone={tone} art={art} title={title} actions={actions} className="mb-5">
+      {description}
+    </PageBanner>
   );
 }
 

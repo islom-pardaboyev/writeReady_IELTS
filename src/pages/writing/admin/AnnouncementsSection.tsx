@@ -1,3 +1,4 @@
+import explainingArt from "@/assets/people/explaining.svg";
 import { Reveal } from "@/components/ui/Reveal";
 import { foldAway } from '@/lib/foldAway';
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -349,7 +350,7 @@ export function AnnouncementsSection({ intent, clearIntent }: SectionProps) {
     );
   } else {
     detail = (
-      <EmptyState
+      <EmptyState art={explainingArt}
         icon={Megaphone}
         title="Select an announcement"
         className="py-24"

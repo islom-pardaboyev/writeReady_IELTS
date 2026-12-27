@@ -1,3 +1,4 @@
+import levelArt from "@/assets/people/level.svg";
 import { Reveal, Figure } from "@/components/ui/Reveal";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { collection, collectionGroup, documentId, getDocs, query, where } from "firebase/firestore";
@@ -180,6 +181,8 @@ function RevenueView({
   return (
     <div className="mx-auto w-full max-w-[1240px] px-4 py-8 sm:px-6 lg:px-10">
       <PageHeading
+        tone="mint"
+        art={levelArt}
         title="Revenue"
         description="Money that came in each month, what teachers earned from it and what the AI cost."
         actions={

@@ -93,18 +93,16 @@ export function ListPane({
 }) {
   return (
     <>
-      <div className="shrink-0 border-b border-[var(--border-color)] px-4 pt-5 pb-3">
-        <div className="mb-3 flex items-center justify-between gap-3">
-          <h1 className="min-w-0 truncate font-display text-xl font-extrabold tracking-[-0.02em] text-[var(--text-primary)]">
-            {title}
-            {typeof count === "number" && (
-              <span className="ml-2 text-sm font-normal tabular-nums text-[var(--text-secondary)]">{count}</span>
-            )}
-          </h1>
-          {action && <div className="flex shrink-0 items-center gap-1.5">{action}</div>}
-        </div>
-        {toolbar && <div className="flex flex-col gap-2.5">{toolbar}</div>}
+      <div className="flex shrink-0 items-center justify-between gap-3 bg-field-lilac px-4 py-4 text-field-ink">
+        <h1 className="min-w-0 truncate font-display text-[22px] font-extrabold tracking-[-0.025em] text-inherit">
+          {title}
+          {typeof count === "number" && (
+            <span className="ml-2 rounded-full bg-[var(--bg-card)] px-2 py-0.5 align-middle font-mono text-xs font-semibold tabular-nums text-[var(--text-primary)]">{count}</span>
+          )}
+        </h1>
+        {action && <div className="flex shrink-0 items-center gap-1.5">{action}</div>}
       </div>
+      {toolbar && <div className="flex shrink-0 flex-col gap-2.5 border-b border-[var(--border-color)] px-4 py-3">{toolbar}</div>}
       <div className="staff-scroll min-h-0 flex-1 overflow-y-auto">{children}</div>
       {footer && <div className="shrink-0 border-t border-[var(--border-color)] px-4 py-3">{footer}</div>}
     </>

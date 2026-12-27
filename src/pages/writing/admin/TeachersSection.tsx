@@ -1,3 +1,4 @@
+import teacherArt from "@/assets/people/teacher.svg";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { foldAway } from '@/lib/foldAway';
 import { GraduationCap, Pencil, Plus, RefreshCw, Trash2, Upload } from "lucide-react";
@@ -461,7 +462,7 @@ export function TeachersSection({
     );
   } else {
     detail = (
-      <EmptyState
+      <EmptyState art={teacherArt}
         icon={GraduationCap}
         title="Select a teacher"
         className="py-24"

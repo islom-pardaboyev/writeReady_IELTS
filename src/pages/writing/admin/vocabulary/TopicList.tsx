@@ -1,3 +1,4 @@
+import wordsArt from "@/assets/people/words.svg";
 import { Reveal } from "@/components/ui/Reveal";
 import { useDragLift } from "@/hooks/useDragLift";
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from "react";
@@ -103,6 +104,8 @@ export function TopicList() {
   return (
     <div className="mx-auto w-full max-w-[1180px] px-4 py-8 sm:px-6 lg:px-11">
       <PageHeading
+        tone="lilac"
+        art={wordsArt}
         title="Vocabulary"
         description="Topics, words and exercises shown in the Telegram mini app."
         actions={

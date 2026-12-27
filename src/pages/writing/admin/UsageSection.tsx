@@ -1,3 +1,4 @@
+import compareArt from "@/assets/people/compare.svg";
 import { Reveal } from "@/components/ui/Reveal";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { collection, documentId, getDocs, limit, orderBy, query, where } from "firebase/firestore";
@@ -143,6 +144,8 @@ function UsageView({ days, calls, loading, failed, onRefresh }: { days: AiUsageD
   return (
     <div className="mx-auto w-full max-w-[1240px] px-4 py-8 sm:px-6 lg:px-10">
       <PageHeading
+        tone="lilac"
+        art={compareArt}
         title="AI usage"
         description={`What the Claude calls cost in tokens over the last ${WINDOW_DAYS} days. Counted per call, from the server.`}
         actions={

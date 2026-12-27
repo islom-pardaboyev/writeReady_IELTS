@@ -1,3 +1,5 @@
+import levelArt from "@/assets/people/level.svg";
+import { PageHeading } from "@/components/staff/parts";
 import { Reveal, Figure } from "@/components/ui/Reveal";
 import { useEffect, useRef } from "react";
 import { cn } from "@/lib/utils";
@@ -58,10 +60,7 @@ export function PilotSection({ overview, byUid, reportsStatus, usersLoading, use
 
   return (
     <div className="admin-page">
-      <div>
-        <h1 className="admin-title">Pilot users</h1>
-        <p className="mt-1 text-sm text-[var(--text-secondary)]"><Figure loading={waiting}>{summary}</Figure></p>
-      </div>
+      <PageHeading tone="amber" art={levelArt} title="Pilot users" description={<Figure loading={waiting}>{summary}</Figure>} />
 
       <StatStrip
         items={[

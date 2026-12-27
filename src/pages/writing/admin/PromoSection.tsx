@@ -1,3 +1,5 @@
+import phoneArt from "@/assets/people/phone.svg";
+import { PageHeading } from "@/components/staff/parts";
 import { Reveal } from "@/components/ui/Reveal";
 import { foldAway } from '@/lib/foldAway';
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -392,13 +394,7 @@ export function PromoSection({
   return (
     <div className="admin-page">
       {dialog}
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="admin-title">Promo codes</h1>
-          <p className="mt-1 text-sm text-[var(--text-secondary)]">Students enter these on the Pricing page for free reports or a discount.</p>
-        </div>
-        <Button onClick={openNew}>+ New code</Button>
-      </div>
+      <PageHeading tone="amber" art={phoneArt} title="Promo codes" description="Students enter these on the Pricing page for free reports or a discount." actions={<Button onClick={openNew}>+ New code</Button>} />
 
       {notice && <Notice tone={notice.tone}>{notice.text}</Notice>}
       {failed && <LoadError what="the promo codes" onRetry={load} />}

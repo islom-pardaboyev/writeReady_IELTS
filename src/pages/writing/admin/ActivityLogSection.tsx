@@ -1,3 +1,4 @@
+import wordsArt from "@/assets/people/words.svg";
 import { Reveal } from "@/components/ui/Reveal";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { collection, getDocs, limit, orderBy, query } from "firebase/firestore";
@@ -129,6 +130,8 @@ function ActivityLogView({
   return (
     <div className="mx-auto w-full max-w-[1240px] px-4 py-8 sm:px-6 lg:px-10">
       <PageHeading
+        tone="lilac"
+        art={wordsArt}
         title="Activity log"
         description="Every change made in this panel to someone's money, plan or account. Recorded from 28 November 2026."
         actions={

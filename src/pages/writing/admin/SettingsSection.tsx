@@ -1,3 +1,5 @@
+import calmArt from "@/assets/people/calm.svg";
+import { PageHeading } from "@/components/staff/parts";
 import { useEffect, useState } from "react";
 import {
   getFeatureFlag,
@@ -98,10 +100,7 @@ export function SettingsSection() {
 
   return (
     <div className="admin-page">
-      <div>
-        <h1 className="admin-title">Settings</h1>
-        <p className="mt-1 text-sm text-[var(--text-secondary)]">Site-wide switches. Changes apply to every visitor right away.</p>
-      </div>
+      <PageHeading tone="mint" art={calmArt} title="Settings" description="Site-wide switches. Changes apply to every visitor right away." />
 
       <div className="flex max-w-[820px] flex-col gap-7">
         <div>

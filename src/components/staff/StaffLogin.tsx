@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/PasswordInput";
 import { Field, Notice } from "./parts";
+import teacherArt from "@/assets/people/teacher.svg";
 
 /** The staff panels' centered card: the sign-in form and the setup page (/setup/:token). */
 export function StaffCard({
@@ -24,10 +25,15 @@ export function StaffCard({
           <img src={Logo} width={36} height={36} alt="" />
           <span className="text-base font-bold">WriteReady</span>
         </div>
-        <div className="rounded-3xl border border-[var(--border-color)] bg-[var(--bg-card)] p-6 sm:p-8">
-          <h1 className="font-display text-2xl font-extrabold tracking-[-0.025em]">{title}</h1>
-          <div className="mt-1 text-sm text-[var(--text-secondary)]">{description}</div>
-          {children}
+        <div className="overflow-hidden rounded-3xl border border-[var(--border-color)] bg-[var(--bg-card)]">
+          <div className="flex h-32 items-end justify-center bg-brand-600 pt-3">
+            <img src={teacherArt} alt="" className="block h-28 w-auto" />
+          </div>
+          <div className="p-6 sm:p-8">
+            <h1 className="font-display text-2xl font-extrabold tracking-[-0.025em]">{title}</h1>
+            <div className="mt-1 text-sm text-[var(--text-secondary)]">{description}</div>
+            {children}
+          </div>
         </div>
         {footer && <div className="mt-5 text-sm text-[var(--text-secondary)]">{footer}</div>}
       </div>

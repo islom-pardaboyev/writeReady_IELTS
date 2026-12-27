@@ -1,3 +1,4 @@
+import teacherArt from "@/assets/people/teacher.svg";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { onAuthStateChanged, signInWithCustomToken, signOut } from "firebase/auth";
 import { CircleCheck, Download, FileText, Inbox, RefreshCw, Wallet } from "lucide-react";
@@ -359,14 +360,14 @@ export default function TeacherPortalPage() {
       </DetailSection>
     </DetailView>
   ) : (
-    <EmptyState icon={Inbox} title="Select an essay" className="py-24">
+    <EmptyState art={teacherArt} icon={Inbox} title="Select an essay" className="py-24">
       {counts.pending ? `You have ${counts.pending} ${counts.pending === 1 ? "essay" : "essays"} waiting. Pick one on the left to download it and send your feedback.` : "Pick a review on the left to see it."}
     </EmptyState>
   );
 
   const earningsPage = (
     <div className="mx-auto w-full max-w-[860px] px-4 py-8 sm:px-6 lg:px-10">
-      <PageHeading title="Earnings" description="What you earned for checked reviews, after the WriteReady fee." />
+      <PageHeading tone="mint" art={teacherArt} title="Earnings" description="What you earned for checked reviews, after the WriteReady fee." />
       <StatStrip
         items={[
           { label: "This month", value: earnings.thisMonth.total.toLocaleString("en-US"), hint: `UZS, ${earnings.thisMonth.count} ${earnings.thisMonth.count === 1 ? "review" : "reviews"}` },

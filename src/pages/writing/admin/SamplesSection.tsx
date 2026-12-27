@@ -1,3 +1,4 @@
+import writeArt from "@/assets/people/write.svg";
 import { Reveal } from "@/components/ui/Reveal";
 import { useCallback, useEffect, useState } from "react";
 import { collection, getDocs, query, where } from "firebase/firestore";
@@ -94,6 +95,8 @@ export function SamplesSection() {
   return (
     <div className="mx-auto w-full max-w-[860px] px-4 py-8 sm:px-6 lg:px-10">
       <PageHeading
+        tone="mint"
+        art={writeArt}
         title="Sample answers"
         description="Essays students offered as sample answers, waiting for Approve or Reject in Telegram."
         actions={

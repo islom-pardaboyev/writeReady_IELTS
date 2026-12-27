@@ -1,3 +1,4 @@
+import crew2Art from "@/assets/people/crew2.svg";
 import { Reveal } from "@/components/ui/Reveal";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { addDoc, collection, deleteField, doc, increment, serverTimestamp, updateDoc } from "firebase/firestore";
@@ -816,7 +817,7 @@ export function UsersSection({
     );
   } else {
     detail = (
-      <EmptyState icon={Users} title="Select a user" className="py-24">
+      <EmptyState art={crew2Art} icon={Users} title="Select a user" className="py-24">
         Pick someone on the left to see their plan and balance, change their plan or top up their balance.
       </EmptyState>
     );

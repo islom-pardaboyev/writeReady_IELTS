@@ -1,3 +1,4 @@
+import aweArt from "@/assets/people/awe.svg";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { addDoc, collection, doc, documentId, getDocs, increment, query, updateDoc, where } from "firebase/firestore";
 import { ChevronLeft, ChevronRight, CircleCheck, Gift, Minus, Plus, RefreshCw, Trophy, TriangleAlert } from "lucide-react";
@@ -215,6 +216,8 @@ export function LeaderboardSection() {
   return (
     <div className="mx-auto w-full max-w-[1240px] px-4 py-8 sm:px-6 lg:px-10">
       <PageHeading
+        tone="amber"
+        art={aweArt}
         title="Leaderboard"
         description="Who raised their average band the most. The biggest rises get a bonus."
         actions={

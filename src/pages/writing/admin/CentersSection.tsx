@@ -1,3 +1,4 @@
+import crewArt from "@/assets/people/crew.svg";
 import { Reveal } from "@/components/ui/Reveal";
 import { foldAway } from '@/lib/foldAway';
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -1108,7 +1109,7 @@ export function CentersSection({ intent, clearIntent }: SectionProps) {
     );
   } else {
     detail = (
-      <EmptyState
+      <EmptyState art={crewArt}
         icon={Building2}
         title="Select a learning center"
         className="py-24"

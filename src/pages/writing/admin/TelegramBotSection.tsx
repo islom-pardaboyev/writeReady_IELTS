@@ -1,3 +1,5 @@
+import phoneArt from "@/assets/people/phone.svg";
+import { PageHeading } from "@/components/staff/parts";
 import { Reveal, Figure } from "@/components/ui/Reveal";
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from "react";
 import { useLocation, useSearchParams } from "react-router";
@@ -736,16 +738,18 @@ export function TelegramBotSection({ registerRefresh, intent, clearIntent }: Sec
   return (
     <div className="admin-page">
       {dialog}
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="admin-title">Telegram bot</h1>
-          <p className="mt-1 text-sm text-[var(--text-secondary)]">
+      <PageHeading
+        tone="mint"
+        art={phoneArt}
+        title="Telegram bot"
+        description={
+          <>
             Send posts to students through{" "}
-            <a href={TELEGRAM_BOT_URL} target="_blank" rel="noopener noreferrer" className="text-[var(--ink-blue)] hover:underline">@writeready_student_bot</a>.
-          </p>
-        </div>
-        <Button onClick={() => setTab("post")}>New post</Button>
-      </div>
+            <a href={TELEGRAM_BOT_URL} target="_blank" rel="noopener noreferrer" className="font-semibold text-inherit underline">@writeready_student_bot</a>.
+          </>
+        }
+        actions={<Button onClick={() => setTab("post")}>New post</Button>}
+      />
 
       <UnderlineTabs<Tab>
         label="Telegram bot"

@@ -1,3 +1,4 @@
+import writeArt from "@/assets/people/write.svg";
 import { Reveal } from "@/components/ui/Reveal";
 import { foldAway } from '@/lib/foldAway';
 import { markdownToHtml } from "@/lib/markdownToHtml";
@@ -497,7 +498,7 @@ export function BlogSection({ intent, clearIntent }: SectionProps) {
     detail = notice ? (
       <div className="mx-auto max-w-[820px] px-6 py-8 lg:px-10"><Notice tone={notice.tone}>{notice.text}</Notice></div>
     ) : (
-      <EmptyState
+      <EmptyState art={writeArt}
         icon={Newspaper}
         title="Select a post"
         className="py-24"

@@ -1,3 +1,4 @@
+import levelArt from "@/assets/people/level.svg";
 import { Reveal } from "@/components/ui/Reveal";
 import { foldAway } from '@/lib/foldAway';
 import { useCallback, useEffect, useState } from "react";
@@ -346,7 +347,7 @@ export function ResultsSection({ intent, clearIntent }: SectionProps) {
     );
   } else {
     detail = (
-      <EmptyState
+      <EmptyState art={levelArt}
         icon={Trophy}
         title="Select a result"
         className="py-24"

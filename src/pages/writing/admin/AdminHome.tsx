@@ -1,3 +1,5 @@
+import crewArt from "@/assets/people/crew.svg";
+import { PageBanner } from "@/components/ui/PageBanner";
 import { Reveal, Figure } from "@/components/ui/Reveal";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { collection, getDocs, limit, orderBy, query, Timestamp, where, type QueryConstraint } from "firebase/firestore";
@@ -187,19 +189,20 @@ export function AdminHome({
 
   return (
     <div className="admin-page">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="admin-title">{greeting(today)}</h1>
-          <p className="mt-1 text-sm text-[var(--text-secondary)]">
-            {longDate(today)} · {loading ? <Figure loading>{null}</Figure> : allClear ? "All clear, nothing needs review." : issues > 0 ? `${issues} ${issues === 1 ? "thing needs" : "things need"} review.` : "Some figures could not be loaded."}
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Button variant="outline" onClick={() => go("task1", { action: "new" })}>+ Task 1 prompt</Button>
-          <Button variant="outline" onClick={() => go("task2", { action: "new" })}>+ Task 2 prompt</Button>
-          <Button onClick={() => go("telegram", { action: "new" })}>Send a bot post</Button>
-        </div>
-      </div>
+      <PageBanner
+        compact
+        art={crewArt}
+        title={greeting(today)}
+        actions={
+          <>
+            <Button variant="outline" onClick={() => go("task1", { action: "new" })}>+ Task 1 prompt</Button>
+            <Button variant="outline" onClick={() => go("task2", { action: "new" })}>+ Task 2 prompt</Button>
+            <Button variant="outline" className="!border-transparent !bg-[var(--lime)] !text-[#14132b] hover:!bg-[var(--lime-hover)]" onClick={() => go("telegram", { action: "new" })}>Send a bot post</Button>
+          </>
+        }
+      >
+        {longDate(today)} · {loading ? <Figure loading>{null}</Figure> : allClear ? "All clear, nothing needs review." : issues > 0 ? `${issues} ${issues === 1 ? "thing needs" : "things need"} review.` : "Some figures could not be loaded."}
+      </PageBanner>
 
       <StatStrip
         items={[

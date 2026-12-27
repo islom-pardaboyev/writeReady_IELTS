@@ -1,3 +1,5 @@
+import crew2Art from "@/assets/people/crew2.svg";
+import crewArt from "@/assets/people/crew.svg";
 import { Reveal, Figure } from "@/components/ui/Reveal";
 import { foldAway } from '@/lib/foldAway';
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -512,6 +514,7 @@ export default function CenterAdminPage() {
   const overview = (
     <div className="mx-auto w-full max-w-[1040px] px-4 py-8 sm:px-6 lg:px-10">
       <PageHeading
+        art={crewArt}
         title={centerName || "Overview"}
         description={new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}
         actions={<Button onClick={() => { setSection("students"); selectStudent("invite"); }}><Link2 aria-hidden="true" /> Invite students</Button>}
@@ -792,7 +795,7 @@ export default function CenterAdminPage() {
     );
   } else {
     studentDetail = (
-      <EmptyState
+      <EmptyState art={crew2Art}
         icon={Users}
         title="Select a student"
         className="py-24"
