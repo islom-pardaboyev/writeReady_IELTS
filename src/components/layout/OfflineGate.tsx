@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { StateScreen } from "@/components/layout/StateScreen";
-import concerned from "@/assets/states/concerned.svg";
+import concerned from "@/assets/people/concerned.svg";
 
 /**
  * Closes the app while the device is off the network.

@@ -1886,3 +1886,9 @@ html.tg-fullscreen .min-h-screen {
 @media (prefers-reduced-motion: reduce) {
   .ny-tree, .ny-bulb { animation: none; }
 }
+
+/* The sign-in student's speech bubble pops in on every new line (AuthAside). */
+@media (prefers-reduced-motion: no-preference) {
+  .desk-say { animation: desk-say 260ms cubic-bezier(0.2, 0.9, 0.3, 1.4); }
+}
+@keyframes desk-say { from { transform: scale(0.86); } }

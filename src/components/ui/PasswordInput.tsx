@@ -3,9 +3,12 @@ import { useState } from "react"
 import { Eye, EyeOff } from "lucide-react"
 import { cn } from "@/lib/utils"
 
-interface PasswordInputProps extends Omit<React.ComponentProps<"input">, "type"> {}
+interface PasswordInputProps extends Omit<React.ComponentProps<"input">, "type"> {
+  /** Told when the eye button shows or hides the password. */
+  onShowChange?: (shown: boolean) => void
+}
 
-function PasswordInput({ className, ...props }: PasswordInputProps) {
+function PasswordInput({ className, onShowChange, ...props }: PasswordInputProps) {
   const [show, setShow] = useState(false)
 
   return (
@@ -23,7 +26,7 @@ function PasswordInput({ className, ...props }: PasswordInputProps) {
       />
       <button
         type="button"
-        onClick={() => setShow((v) => !v)}
+        onClick={() => { setShow(!show); onShowChange?.(!show) }}
         className="absolute right-1.5 top-1/2 -translate-y-1/2 inline-flex size-8 items-center justify-center rounded-md text-[var(--text-secondary)] hover:text-[var(--text-primary)] focus-ring-exam"
         aria-label={show ? "Hide password" : "Show password"}
         aria-pressed={show}

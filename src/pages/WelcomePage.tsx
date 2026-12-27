@@ -4,6 +4,8 @@ import { ArrowLeft, Check } from 'lucide-react';
 import Logo from '/logo.svg';
 import { useAuth } from '../hooks/useAuth';
 import { Button } from '../components/ui/Button';
+import { DeskStrip } from '../components/auth/AuthAside';
+import type { DeskFace } from '../lib/deskMood';
 import { Label } from '../components/ui/label';
 import { cn } from '../lib/utils';
 import { TARGET_BANDS, saveGoal, type TargetBand } from '../lib/studyGoal';
@@ -56,6 +58,21 @@ export function WelcomePage() {
   const validDate = /^\d{4}-\d{2}-\d{2}$/.test(examDate) && examDate >= todayIso();
   const stepTwoReady = notBooked || validDate;
 
+  // The student from the sign-in page answers each choice.
+  const daysLeft = validDate ? Math.round((Date.parse(examDate) - Date.parse(todayIso())) / 86_400_000) : null;
+  const desk: { face: DeskFace; say: string } =
+    step === 1
+      ? band
+        ? { face: 'cute', say: `Band ${band}. Let’s work for it.` }
+        : { face: 'smile', say: 'You’re in! Two quick questions.' }
+      : saving
+      ? { face: 'cute', say: 'Saving your desk.' }
+      : notBooked
+      ? { face: 'calm', say: 'No rush. Practise first.' }
+      : daysLeft === null
+      ? { face: 'explaining', say: 'When is the big day?' }
+      : { face: 'awe', say: daysLeft === 0 ? 'Today? Good luck!' : `${daysLeft} ${daysLeft === 1 ? 'day' : 'days'} to go.` };
+
   return (
     <div className="flex min-h-dvh flex-col bg-[var(--bg-card)] font-sans dark:bg-[var(--bg-base)]">
       <div className="flex h-16 shrink-0 items-center px-4 sm:px-8">
@@ -70,8 +87,9 @@ export function WelcomePage() {
         </Link>
       </div>
 
-      <main id="main-content" tabIndex={-1} className="flex flex-1 justify-center px-4 pb-10 pt-[clamp(1rem,6dvh,4.5rem)] outline-none sm:px-8">
+      <main id="main-content" tabIndex={-1} className="flex flex-1 justify-center px-4 pb-10 pt-[clamp(0.5rem,3dvh,2.5rem)] outline-none sm:px-8">
         <div className="w-full max-w-[440px]">
+          <DeskStrip {...desk} className="mb-6 [@media(max-height:700px)]:hidden" />
           <div className="flex items-center gap-3">
             <div className="grid flex-1 grid-cols-2 gap-1.5" aria-hidden="true">
               <span className="h-1.5 rounded-full bg-[var(--ink-blue)]" />

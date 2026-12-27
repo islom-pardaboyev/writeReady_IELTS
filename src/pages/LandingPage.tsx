@@ -35,7 +35,7 @@ import { LazyChatBot } from '../components/ui/LazyChatBot';
  * "Before you start" card there (components/writing/WritingGate.tsx).
  */
 
-// The four bands of one sample report, also drawn on the sign-in page (components/landing/ReportSample.tsx).
+// The four bands of one sample report.
 const SCORE_FIELDS = [
   { name: 'Task Response', band: 6.5, text: 'Did you answer every part of the question with a clear position?', field: 'bg-ds-primary-soft text-ds-ink' },
   { name: 'Coherence & Cohesion', band: 7, text: 'Are your ideas logically ordered and well linked?', field: 'bg-field-amber text-field-ink' },

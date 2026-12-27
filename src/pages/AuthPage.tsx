@@ -11,7 +11,8 @@ import { SegmentedControl } from '../components/appearance/SegmentedControl';
 import { getAuth, signInWithEmailAndPassword } from 'firebase/auth';
 // The server's own check (api/_lib/emailShape.ts): the browser lets "name@gmail" through.
 import { emailProblem } from '@shared/emailShape';
-import { AuthAside } from '../components/auth/AuthAside';
+import { AuthAside, DeskStrip } from '../components/auth/AuthAside';
+import { deskMood } from '../lib/deskMood';
 import { AuthNotice } from '../components/auth/AuthNotice';
 import { EmailCodeSignIn, isAddressRefused, sendEmailCode } from '../components/auth/EmailCodeSignIn';
 import { TelegramSignIn } from '../components/auth/TelegramSignIn';
@@ -77,6 +78,9 @@ export function AuthPage() {
   // The email on the sign-up form is not a full address: that field is marked.
   const [badEmail, setBadEmail] = useState(false);
   const [loading, setLoading] = useState(false);
+  // For the student at the desk beside the form (AuthAside).
+  const [focus, setFocus] = useState<'email' | 'password' | null>(null);
+  const [passwordShown, setPasswordShown] = useState(false);
   // One sign-in at a time. `loading` disables the buttons, but only after the
   // next paint; a quick double tap (or Enter twice) lands before that.
   const inFlight = useRef(false);
@@ -285,12 +289,24 @@ export function AuthPage() {
   // The Sign in / Create account switch, on the two main forms only.
   const showSwitch = mode !== 'student' && !pending && !useCode;
 
+  const desk = deskMood({
+    signingUp: mode === 'signup',
+    view: pending ? 'code' : useCode ? 'forgot' : mode === 'student' ? 'centre' : 'form',
+    focus,
+    passwordShown,
+    problem: !!error || showUnmetRules,
+    busy: loading,
+  });
+  // The nameplate takes the first word of the email, as it is typed.
+  const name = (mode === 'student' ? studentLogin : email).match(/^\p{L}+/u)?.[0].slice(0, 12);
+  const plate = name ? `${name[0].toUpperCase()}${name.slice(1)}’s desk` : 'Your desk';
+
   return (
     // The gaps and the field height shrink with the screen's height (--auth-gap,
     // --auth-field), so the whole form shows without scrolling on a laptop or a
     // phone. The aside is one screen tall and never adds to the page.
     <div className="grid min-h-dvh bg-[var(--bg-card)] font-sans [--auth-field:clamp(2.5rem,6dvh,3rem)] [--auth-gap:clamp(0.5rem,1.75dvh,1.25rem)] dark:bg-[var(--bg-base)] lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-      <AuthAside />
+      <AuthAside {...desk} plate={plate} />
 
       <main id="main-content" tabIndex={-1} className="flex min-w-0 flex-col outline-none">
         <div className="flex h-[clamp(2.75rem,7dvh,4rem)] shrink-0 items-center px-4 sm:px-8">
@@ -317,7 +333,20 @@ export function AuthPage() {
             Create account changes the form's height, and a centred form would
             jump. */}
         <div className="flex flex-1 justify-center px-4 pb-2 pt-[clamp(0.25rem,4dvh,4.5rem)] sm:px-8 sm:pb-[var(--auth-gap)]">
-          <div className="w-full max-w-[420px]">
+          <div
+            className="w-full max-w-[420px]"
+            onFocus={(e) => {
+              const { id } = e.target;
+              // The eye button keeps the password in view.
+              if (id === 'auth-password' || id === 's-pass' || e.target.hasAttribute('aria-pressed')) setFocus('password');
+              else if (id === 'auth-email' || id === 's-login' || id === 'code-email') setFocus('email');
+              else setFocus(null);
+            }}
+            onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setFocus(null); }}
+          >
+            {/* Phones taller than the form needs; shorter ones get the form alone. */}
+            <DeskStrip {...desk} className="mb-4 hidden [@media(min-height:860px)]:flex lg:!hidden" />
+
             {showSwitch && (
               <>
                 <span id="auth-switch-label" className="sr-only">Sign in or create an account</span>
@@ -358,6 +387,7 @@ export function AuthPage() {
                   </FloatField>
                   <FloatField id="s-pass" label="Password from your centre">
                     <PasswordInput
+                      onShowChange={setPasswordShown}
                       id="s-pass"
                       name="password"
                       autoComplete="current-password"
@@ -441,6 +471,7 @@ export function AuthPage() {
                     <div className="flex flex-col gap-1.5">
                       <FloatField id="auth-password" label={mode === 'signup' ? 'Choose a password' : 'Password'}>
                       <PasswordInput
+                        onShowChange={setPasswordShown}
                         id="auth-password"
                         name="password"
                         value={password}
@@ -482,7 +513,7 @@ export function AuthPage() {
 
                   {mode === 'signup' && (
                     <p className="mt-2 text-center text-xs leading-relaxed text-[var(--text-secondary)]">
-                      We will email you a 6-digit code to confirm the address is yours. By creating an account you agree to our{' '}
+                      With email, we send a 6-digit code to confirm the address is yours. By creating an account in any of these ways, you confirm you are 13 or older and agree to our{' '}
                       <Link to="/terms" className="font-medium text-[var(--text-primary)] underline underline-offset-2 hover:text-[var(--ink-blue)]">
                         Terms of Service
                       </Link>{' '}
@@ -490,7 +521,7 @@ export function AuthPage() {
                       <Link to="/privacy" className="font-medium text-[var(--text-primary)] underline underline-offset-2 hover:text-[var(--ink-blue)]">
                         Privacy Policy
                       </Link>
-                      .
+                      . Under 18? Ask a parent, guardian or teacher to agree with you.
                     </p>
                   )}
                 </>
