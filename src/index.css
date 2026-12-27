@@ -1869,3 +1869,20 @@ html.tg-fullscreen .min-h-screen {
   .drag-row { transition: translate 220ms cubic-bezier(0.22, 1, 0.36, 1); }
 }
 @keyframes drag-up { from { scale: 1; box-shadow: 0 0 0 0 transparent; } }
+
+/* The New Year tree beside the sidebar logo (components/layout/NewYearTree.tsx). */
+.ny-tree { transform-origin: 50% 95%; animation: ny-sway 3.6s ease-in-out infinite; }
+.ny-bulb { animation: ny-blink 1.8s ease-in-out infinite; }
+.ny-bulb-2 { animation-delay: 0.6s; }
+.ny-bulb-3 { animation-delay: 1.2s; }
+@keyframes ny-sway {
+  0%, 100% { transform: rotate(-2.5deg); }
+  50% { transform: rotate(2.5deg); }
+}
+@keyframes ny-blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.3; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ny-tree, .ny-bulb { animation: none; }
+}

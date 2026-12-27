@@ -24,7 +24,6 @@ import { AssistantEntryGuard } from './components/writing/AssistantEntryGuard';
 import { GoalRedirect } from './components/layout/GoalRedirect';
 import { loadedQuestionPages, loadQuestionPages } from './pages/questions/loadQuestionPages';
 import { LogoLoader } from '@/components/ui/LogoLoader';
-import { SeasonEffect } from '@/components/layout/SeasonEffect';
 
 // The landing page (with its animation library) and the sign-in page are
 // their own downloads, so the Mini App and the signed-in pages load less.
@@ -106,8 +105,6 @@ export default function App() {
       <BrowserRouter>
         {/* A writing mode never opens while Grammarly or a similar tool is on: the press shows a card instead. */}
         <AssistantEntryGuard />
-        {/* Admin -> Settings -> Season decoration. Skips the writing modes itself. */}
-        <SeasonEffect />
         {/* Inside the router so a crashed page can still offer a way back,
             and so the report carries the route the user was actually on. */}
         <ErrorBoundary>

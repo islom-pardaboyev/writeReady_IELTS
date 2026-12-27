@@ -22,23 +22,17 @@ interface StoredFlags {
   maintenanceEndsAt?: Timestamp | null;
   /** Admin -> Telegram bot: whether the site shows the student bot to visitors. */
   showTelegramBot?: boolean;
-  /** Admin -> Settings -> Season decoration: falling leaves, falling snow, or nothing. */
-  seasonVibe?: string;
 }
 
-const SEASON_VIBES = ['off', 'autumn', 'winter'] as const;
-
-// The site asks for this once when it opens, so the other switches visitors
-// need ride along: whether to show the Telegram bot, and the season
-// decoration. Same document, no extra read.
+// The site asks for this once when it opens, so the other switch visitors
+// need rides along: whether to show the Telegram bot. Same document, no extra
+// read.
 function toStatus(data: StoredFlags | undefined) {
   return {
     enabled: data?.maintenanceMode === true,
     startedAt: data?.maintenanceStartedAt?.toMillis() ?? null,
     endsAt: data?.maintenanceEndsAt?.toMillis() ?? null,
     showTelegramBot: data?.showTelegramBot === true,
-    // One field, so at most one season is ever on. Anything unknown reads as off.
-    seasonVibe: SEASON_VIBES.find((v) => v === data?.seasonVibe) ?? 'off',
   };
 }
 
@@ -62,7 +56,7 @@ export function planMaintenanceUpdate(
   body: unknown,
   current: StoredFlags | undefined,
   now: Date,
-): { error: string } | { fields: Required<Omit<StoredFlags, 'showTelegramBot' | 'seasonVibe'>> } {
+): { error: string } | { fields: Required<Omit<StoredFlags, 'showTelegramBot'>> } {
   const { enabled, amount, unit } = (body ?? {}) as Record<string, unknown>;
   if (typeof enabled !== 'boolean') return { error: 'enabled must be a boolean.' };
   if (!enabled) {

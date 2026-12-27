@@ -43,6 +43,7 @@ import { Sidebar } from "@/components/ui/sidebar";
 import { useSidebar } from "@/components/ui/sidebar-context";
 import { IS_MAC, TOGGLE_SIDEBAR_EVENT, compactShortcut, openCommandPalette, useShortcutBindings, useShortcutHints, type ShortcutId } from "@/lib/shortcuts";
 import { announceOpening } from "./OpeningToast";
+import { NewYearTree } from "./NewYearTree";
 import { syncLatestReport, useLatestReport } from "@/lib/latestReports";
 import { useTheme } from "@/hooks/useTheme";
 import { centerOf } from "@/contexts/themeContextDef";
@@ -211,8 +212,13 @@ export function AppSidebar() {
       {/* Logo row */}
       <div className={cn("flex items-center gap-[10px] pb-[16px] pt-[20px]", collapsed ? "flex-col px-[12px]" : "pl-[20px] pr-[12px]")}>
         <Link to="/dashboard" onClick={handleNavClick} className="flex min-w-0 flex-1 items-center gap-[10px] text-ds-ink no-underline hover:no-underline">
-          <img src={Logo} width={32} height={32} alt="" className="size-[32px] shrink-0 rounded-[9px]" />
+          <span className="relative shrink-0">
+            <img src={Logo} width={32} height={32} alt="" className="block size-[32px] rounded-[9px]" />
+            {/* Collapsed: there is no name to stand beside, so the tree sits on the logo's corner. */}
+            {collapsed && <NewYearTree className="absolute -right-[12px] -top-[8px] h-[26px] w-[21px]" />}
+          </span>
           {!collapsed && <span className="truncate font-display text-[16px] font-extrabold tracking-[-0.01em] text-ds-ink">WriteReady</span>}
+          {!collapsed && <NewYearTree className="-ml-[4px]" />}
           {collapsed && <span className="sr-only">WriteReady</span>}
         </Link>
         {!isMobile && (
