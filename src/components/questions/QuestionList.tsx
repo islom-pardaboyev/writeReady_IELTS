@@ -1,3 +1,4 @@
+import { PageBanner } from '@/components/ui/PageBanner';
 import { useDeferredValue, useMemo, useState } from 'react';
 import { useFlip } from '@/hooks/useMotion';
 import { Link } from 'react-router';
@@ -146,26 +147,23 @@ export function QuestionList({ data, initialTask = 'all' }: { data: QuestionInde
   return (
     <div className="min-h-screen bg-ds-bg px-4 pb-[48px] pt-[24px] leading-[normal] text-ds-ink sm:p-[32px]">
       <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-[20px]">
-        <header className="flex flex-wrap items-end justify-between gap-[16px]">
-          <div>
-            <h1 className="m-0 font-display text-[32px] font-extrabold tracking-[-0.03em] max-sm:text-[28px]">
-              Band 7+ <em className="font-accent text-[36px] font-normal tracking-normal text-ds-primary-text max-sm:text-[32px]">sample</em> answers
-            </h1>
-            <p className="m-0 mt-[6px] max-w-[620px] text-[15px] text-ds-muted">
-              Real exam questions with an outline, vocabulary in Uzbek and grammar notes. Read one, then write your own and get a band score.
-            </p>
-          </div>
-          {data.questions.length > 0 && (
-            <dl className="m-0 flex gap-[20px]">
+        <PageBanner
+          tone="lilac"
+          art="/people/words.svg"
+          title={<>Band 7+ <em className="font-accent font-bold">sample</em> answers</>}
+          actions={data.questions.length > 0 && (
+            <dl className="m-0 flex gap-[8px]">
               {GROUPS.map((g) => (
-                <div key={g} className="flex flex-col-reverse">
+                <div key={g} className="flex flex-col-reverse rounded-[14px] bg-ds-surface px-[16px] py-[8px] text-ds-ink">
                   <dt className="text-[12px] text-ds-subtle">{taskLabel(g)}</dt>
-                  <dd className="m-0 font-mono text-[24px] font-semibold tabular-nums">{count(g)}</dd>
+                  <dd className="m-0 font-mono text-[22px] font-semibold tabular-nums">{count(g)}</dd>
                 </div>
               ))}
             </dl>
           )}
-        </header>
+        >
+          Real exam questions with an outline, vocabulary in Uzbek and grammar notes. Read one, then write your own and get a band score.
+        </PageBanner>
 
         <div className="sticky top-[var(--sticky-top,0px)] z-[2] flex flex-wrap items-center gap-[10px] bg-ds-bg py-[8px] max-md:top-[var(--sticky-top,49px)]">
           <div role="group" aria-label="Task" className="flex gap-[4px] rounded-[10px] bg-[#EBEBF1] p-[3px] dark:bg-ds-chip">

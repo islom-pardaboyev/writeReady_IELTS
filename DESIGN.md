@@ -576,6 +576,9 @@ Solid, compact and quiet; one per screen carries the ink.
 
 - **Header (public site, `src/components/layout/Header.tsx`):** one header for the whole site, the sample-answer pages included (their frame, `QuestionsShell`, uses it; the build renders it to static HTML inside a signed-out account context, and its account-only parts load lazily).  a floating bar with no beta notice. It is a rounded pill, 68px high and 1280px wide at the top of the page, and over the first 140px of scrolling (GSAP, scrubbed) it narrows to 1040px and 56px, with the glass denser and a shadow. On a page that opens on the brand band (the home page, the pricing page for visitors, the blog) the header takes `onBrand`: at the top it has no background of its own, so it reads as part of the band, with white text, an amber logo word and an amber Start Free button; as the page scrolls it turns into the white pill with the normal ink and the indigo button, switching colour over a narrow stretch so the text is never grey on glass. Under reduced motion it stays in its scrolled form.
 
+### Page banner (`src/components/ui/PageBanner.tsx`)
+Every page outside the four writing modes opens with the same colour block: the display heading (one or two words may take the accent face), one line about the page, its actions, and one of the illustrated students standing on the bottom edge (hidden on phones). Indigo for brand pages (pricing, the guides), lilac for reading (FAQ, legal, sample answers, vocabulary), mint for help and review, amber for the calculator and the example report. Staff pages use the `compact` size.
+
 ### List and Detail (signature component)
 Staff work through records, not pages.
 - **List pane:** title row (18px semibold title with its count, primary action at the top right), then a toolbar (search, filter chips) with 10px gaps, a hairline, the scrolling rows and an optional footer.

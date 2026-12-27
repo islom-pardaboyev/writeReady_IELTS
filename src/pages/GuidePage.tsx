@@ -1,3 +1,5 @@
+import { PageBanner } from '@/components/ui/PageBanner';
+import writeArt from '@/assets/people/write.svg';
 import { useEffect } from 'react';
 import { Link, useLocation } from 'react-router';
 import { ArrowRight } from 'lucide-react';
@@ -13,11 +15,11 @@ import { LEGAL } from '@/lib/legal';
 const H2 = 'm-0 font-display text-[1.625rem] font-extrabold leading-tight tracking-[-0.03em] text-[var(--text-primary)]';
 const BODY = 'text-[1.0625rem] leading-[1.75] text-[var(--text-secondary)]';
 
-function Cta({ to, label }: { to: string; label: string }) {
+function Cta({ to, label, lime }: { to: string; label: string; lime?: boolean }) {
   return (
     <Link
       to={to}
-      className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-ds-primary px-5 text-[15px] font-bold text-white no-underline transition-colors hover:bg-ds-primary-hover hover:text-white hover:no-underline focus-ring-ds focus-visible:ring-offset-2"
+      className={`inline-flex h-11 items-center justify-center gap-2 rounded-xl px-5 text-[15px] font-bold no-underline transition-colors hover:no-underline focus-ring-ds focus-visible:ring-offset-2 ${lime ? 'bg-[var(--lime)] text-[#14132b] hover:bg-[var(--lime-hover)] hover:text-[#14132b]' : 'bg-ds-primary text-white hover:bg-ds-primary-hover hover:text-white'}`}
     >
       {label}
       <ArrowRight className="size-4" aria-hidden="true" />
@@ -35,15 +37,9 @@ export function GuidePage({ page }: { page: Guide }) {
   return (
     <Layout>
       <article className="mx-auto w-full max-w-[760px] px-6 py-12">
-        <header>
-          <h1 className="m-0 font-display text-[clamp(2.25rem,5vw,3.5rem)] font-extrabold leading-[1.05] tracking-[-0.035em] text-balance text-[var(--text-primary)]">
-            {page.h1}
-          </h1>
-          <p className={`mt-4 ${BODY}`}>{page.lead}</p>
-          <div className="mt-6">
-            <Cta to={page.cta.to} label={page.cta.label} />
-          </div>
-        </header>
+        <PageBanner art={writeArt} title={page.h1} actions={<Cta to={page.cta.to} label={page.cta.label} lime />} className="lg:-mx-16 lg:w-auto">
+          {page.lead}
+        </PageBanner>
 
         {page.sections.map((s) => (
           <section key={s.heading} className="mt-12" lang={s.uz ? 'uz' : undefined}>

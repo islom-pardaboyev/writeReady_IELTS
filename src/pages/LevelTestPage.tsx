@@ -1,3 +1,4 @@
+import levelArt from '@/assets/people/level.svg';
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { DrawCheck } from '@/components/motion/DrawCheck';
 import { Link } from 'react-router';
@@ -195,8 +196,8 @@ export function LevelTestPage() {
           {view === 'start' && (
             <section className="lt-rise overflow-hidden rounded-[20px] border border-ds-border bg-ds-surface">
               <div className="bg-ds-hero px-[36px] pt-[36px] text-white max-sm:px-[20px] max-sm:pt-[28px]">
-                <p className="lt-rise m-0 text-[13px] font-bold uppercase tracking-[0.06em] text-ds-lime" style={after(80)}>Free level test</p>
-                <h1 ref={titleRef} tabIndex={-1} style={after(150)} className="lt-rise m-0 mt-[10px] font-display text-[40px] font-extrabold leading-[1.05] tracking-[-0.035em] outline-none max-sm:text-[32px]">
+                <img src={levelArt} alt="" aria-hidden="true" className="float-right ml-4 hidden h-[150px] w-auto sm:block" />
+                <h1 ref={titleRef} tabIndex={-1} style={after(150)} className="lt-rise m-0 font-display text-[40px] font-extrabold leading-[1.05] tracking-[-0.035em] outline-none max-sm:text-[32px]">
                   Find your English level in <em className="font-accent font-normal tracking-normal text-ds-lime">{TEST_MINUTES} minutes</em>
                 </h1>
                 <p style={after(220)} className="lt-rise m-0 mt-[12px] max-w-[560px] text-[16px] leading-[1.55] text-[#E6E3FF]">

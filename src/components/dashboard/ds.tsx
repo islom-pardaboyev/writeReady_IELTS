@@ -3,8 +3,8 @@ import type { ReactNode } from 'react';
 // Small pieces the redesigned app pages share (design_handoff_writeready_app).
 // Colours are the --ds-* tokens in src/index.css, so dark mode follows.
 
-/** A white card: 1px border, radius 16, flat. */
-export const DS_CARD = 'rounded-[16px] border border-ds-border bg-ds-surface';
+/** A white card: 1px border, radius 22, flat. */
+export const DS_CARD = 'rounded-[22px] border border-ds-border bg-ds-surface';
 
 /** Section title H3: 16 / 700. */
 export const DS_H3 = 'm-0 font-display text-[16px] font-bold text-ds-ink';

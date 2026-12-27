@@ -1,3 +1,5 @@
+import { PageBanner } from '@/components/ui/PageBanner';
+import compareArt from '@/assets/people/compare.svg';
 import { Link } from 'react-router';
 import { ArrowRight } from 'lucide-react';
 import { Header } from '@/components/layout/Header';
@@ -22,21 +24,23 @@ export function SampleReportPage() {
       <Header />
 
       <main className="mx-auto flex max-w-[1200px] flex-col gap-6 px-4 pb-16 pt-6 sm:px-6">
-        <div className="flex flex-col gap-4 rounded-2xl border border-ds-border bg-ds-surface p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
-          <div className="flex min-w-0 flex-col gap-1">
-            <h1 className="m-0 font-display text-xl font-extrabold tracking-[-0.02em]">Example report</h1>
-            <p className="m-0 text-[15px] leading-relaxed text-ds-ink-2">
-              This essay and its bands are made up to show what you get. Click through the tabs, then write your own essay.
-            </p>
-          </div>
-          <Link
-            to="/writing/mock"
-            className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-ds-primary px-5 text-[15px] font-bold text-white no-underline transition-colors hover:bg-ds-primary-hover focus-ring-ds focus-visible:ring-offset-2"
-          >
-            Write your own essay
-            <ArrowRight className="size-4" aria-hidden="true" />
-          </Link>
-        </div>
+        <PageBanner
+          tone="amber"
+          art={compareArt}
+          title="Example"
+          accent="report"
+          actions={
+            <Link
+              to="/writing/mock"
+              className="inline-flex h-11 items-center justify-center gap-2 rounded-full bg-[#14132b] px-6 text-[15px] font-bold text-white no-underline transition-transform hover:-translate-y-0.5 hover:text-white hover:no-underline focus-ring-ds motion-reduce:transform-none"
+            >
+              Write your own essay
+              <ArrowRight className="size-4" aria-hidden="true" />
+            </Link>
+          }
+        >
+          This essay and its bands are made up to show what you get. Click through the tabs, then write your own essay.
+        </PageBanner>
 
         <FeedbackReport
           sample

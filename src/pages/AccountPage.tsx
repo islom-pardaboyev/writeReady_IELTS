@@ -1,3 +1,4 @@
+import writeArt from '@/assets/people/write.svg';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useNavigate, useLocation, useSearchParams, Link } from 'react-router';
 import { Keyboard, Lock, LogOut, Palette, UserRound, type LucideIcon, Pencil } from 'lucide-react';
@@ -223,7 +224,8 @@ export function AccountPage() {
     <AppShell>
       <div className="min-h-screen bg-ds-bg px-4 pb-[56px] pt-[24px] leading-[normal] text-ds-ink sm:px-[32px] sm:pt-[32px]">
         <div className="mx-auto flex max-w-[1100px] flex-col gap-[20px]">
-          <header className="flex flex-wrap items-center gap-[16px]">
+          <header className="relative flex flex-wrap items-center gap-[16px] rounded-[28px] bg-field-lilac p-[20px] text-field-ink sm:p-[28px] lg:pr-[230px]">
+            <img src={writeArt} alt="" aria-hidden="true" className="absolute bottom-0 right-[36px] hidden h-[128px] w-auto lg:block dark:drop-shadow-[0_0_2px_rgb(255_255_255/0.85)]" />
             <button
               type="button"
               onClick={openAvatarPicker}
@@ -235,7 +237,7 @@ export function AccountPage() {
               ) : (
                 <ProfileAvatar src={avatarUrl} name={displayName} size="md" />
               )}
-              <span className="absolute bottom-[-2px] right-[-2px] grid size-[30px] place-items-center rounded-full border-[3px] border-ds-bg bg-ds-primary text-white">
+              <span className="absolute bottom-[-2px] right-[-2px] grid size-[30px] place-items-center rounded-full border-[3px] border-field-lilac bg-ds-primary text-white">
                 <Pencil className="size-[13px]" aria-hidden="true" />
               </span>
             </button>
@@ -244,7 +246,7 @@ export function AccountPage() {
                 <span className="sr-only">My account: </span>
                 {displayName}
               </h1>
-              <div className="mt-[4px] flex flex-wrap items-center gap-[8px] text-[13px] text-ds-muted">
+              <div className="mt-[4px] flex flex-wrap items-center gap-[8px] text-[13px] text-field-ink/80">
                 <span className={`rounded-full px-[8px] py-[2px] text-[11px] font-bold uppercase tracking-[0.04em] ${chip}`}>{PLAN_INFO[plan].label}</span>
                 {profile.centerName && <span className="rounded-full bg-ds-chip px-[8px] py-[2px] text-[11px] font-bold text-ds-subtle">{profile.centerName}</span>}
                 <span className="min-w-0 truncate">{profile.studentLogin ? `@${profile.studentLogin}` : user.email}</span>

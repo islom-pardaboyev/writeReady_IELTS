@@ -14,13 +14,13 @@ function cellTone(n: number): string {
   return 'bg-ds-track';
 }
 
-function Stat({ value, label, loading }: { value: number; label: string; loading: boolean }) {
+function Stat({ value, label, loading, field }: { value: number; label: string; loading: boolean; field: string }) {
   return (
-    <div className="rounded-[10px] bg-ds-panel px-[12px] py-[10px]">
+    <div className={`rounded-[14px] px-[12px] py-[10px] text-field-ink ${field}`}>
       <SkeletonSwap loading={loading} skeleton={<DsSkeleton className="h-[26px] w-[28px]" />}>
-        <div className="font-mono text-[20px] font-semibold tabular-nums text-ds-ink">{value}</div>
+        <div className="font-mono text-[22px] font-semibold tabular-nums">{value}</div>
       </SkeletonSwap>
-      <div className="text-[12px] text-ds-subtle">{label}</div>
+      <div className="text-[12px] text-field-ink/75">{label}</div>
     </div>
   );
 }
@@ -45,9 +45,9 @@ export function ActivityCard({ stats, loading }: { stats: DashboardStats | null;
         <span className="text-[13px] text-ds-faint">Last 14 days</span>
       </div>
       <div className="grid grid-cols-3 gap-[8px]">
-        <Stat value={active} label="active days" loading={loading} />
-        <Stat value={essays} label="essays" loading={loading} />
-        <Stat value={stats?.bestStreak ?? 0} label="best streak" loading={loading} />
+        <Stat field="bg-field-lilac" value={active} label="active days" loading={loading} />
+        <Stat field="bg-field-mint" value={essays} label="essays" loading={loading} />
+        <Stat field="bg-field-amber" value={stats?.bestStreak ?? 0} label="best streak" loading={loading} />
       </div>
       <div>
         <ol aria-label={`You wrote on ${active} of the last 14 days`} className="m-0 grid list-none grid-cols-[repeat(14,1fr)] gap-[4px] p-0">

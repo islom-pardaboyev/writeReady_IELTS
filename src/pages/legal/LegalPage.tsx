@@ -1,3 +1,5 @@
+import { PageBanner } from '@/components/ui/PageBanner';
+import wordsArt from '@/assets/people/words.svg';
 import { useEffect, type ReactNode } from "react";
 import { Layout } from "@/components/layout/Layout";
 import { LEGAL } from "@/lib/legal";
@@ -23,16 +25,13 @@ export function LegalPage({ title, intro, sections, children }: LegalPageProps) 
   return (
     <Layout>
       <article className="mx-auto w-full max-w-[760px] px-6 py-12">
-        <header>
-          <h1 className="text-[clamp(1.875rem,4vw,2.5rem)] font-black tracking-[-0.02em] text-[var(--text-primary)]">{title}</h1>
-          <p className="mt-3 text-[1.0625rem] leading-[1.75] text-[var(--text-secondary)]">{intro}</p>
-          <p className="mt-4 text-sm text-[var(--text-secondary)]">
-            Last updated {LEGAL.updated}.
-          </p>
-        </header>
+        <PageBanner tone="lilac" art={wordsArt} title={title}>
+          <p className="m-0">{intro}</p>
+          <p className="m-0 mt-2 text-sm">Last updated {LEGAL.updated}.</p>
+        </PageBanner>
 
-        <nav aria-labelledby="contents-heading" className="mt-8 rounded-xl border border-[var(--border-color)] bg-[var(--bg-card)] p-5">
-          <h2 id="contents-heading" className="text-sm font-bold uppercase tracking-[0.06em] text-[var(--text-secondary)]">
+        <nav aria-labelledby="contents-heading" className="mt-8 rounded-[22px] border border-[var(--border-color)] bg-[var(--bg-card)] p-6">
+          <h2 id="contents-heading" className="font-display text-base font-extrabold tracking-[-0.01em] text-[var(--text-primary)]">
             On this page
           </h2>
           <ol className="mt-3 grid gap-1.5 sm:grid-cols-2">

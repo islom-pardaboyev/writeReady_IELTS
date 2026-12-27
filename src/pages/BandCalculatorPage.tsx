@@ -1,3 +1,5 @@
+import { PageBanner } from '@/components/ui/PageBanner';
+import compareArt from '@/assets/people/compare.svg';
 import { useEffect, useState } from 'react';
 import { Odometer } from '@/components/motion/Odometer';
 import { Link, useLocation, useNavigate } from 'react-router';
@@ -230,14 +232,9 @@ export function BandCalculatorPage() {
           </Link>
         </header>
 
-        <div className="flex max-w-[640px] flex-col gap-2.5">
-          <h1 className="m-0 font-display text-[clamp(30px,4vw,40px)] font-extrabold leading-[1.08] tracking-[-0.03em] text-balance">
-            IELTS band score calculator
-          </h1>
-          <p className={cn('m-0 text-base leading-[1.6] text-pretty', TEXT_2)}>
-            Enter your four scores and see your overall band, rounded the same way IELTS does it.
-          </p>
-        </div>
+        <PageBanner tone="amber" art={compareArt} title="IELTS band score" accent="calculator">
+          Enter your four scores and see your overall band, rounded the same way IELTS does it.
+        </PageBanner>
 
         <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,400px),1fr))] items-stretch gap-6">
           {/* ── Inputs ── */}

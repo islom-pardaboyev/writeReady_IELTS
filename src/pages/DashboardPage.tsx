@@ -1,3 +1,4 @@
+import writeArt from '@/assets/people/write.svg';
 import { useMemo, useEffect, useState } from 'react';
 import { useNavigate, Link, Navigate } from 'react-router';
 import { Plus, Sparkles } from 'lucide-react';
@@ -173,30 +174,30 @@ export function DashboardPage() {
       <div className="min-h-screen bg-ds-bg px-4 leading-[normal] pb-[48px] pt-[24px] sm:px-[32px] sm:pt-[28px]">
         <div className="mx-auto flex max-w-[1240px] flex-col gap-[20px]">
 
-          <header className="gs-db-welcome flex flex-wrap items-end justify-between gap-[20px]">
-            <div className="min-w-0">
-              <div className="text-[13px] font-medium text-ds-subtle">{todayLabel.format(new Date())}</div>
-              <h1 id="dashboard-title" className="m-0 mt-[4px] break-words font-display text-[32px] font-extrabold leading-[1.1] tracking-[-0.03em] text-ds-ink">
+          <header className="gs-db-welcome flex flex-wrap items-center justify-between gap-[20px] rounded-[28px] bg-field-lilac p-[20px] text-field-ink sm:rounded-[32px] sm:p-[28px]">
+            <div className="min-w-0 flex-[1_1_360px]">
+              <div className="text-[13px] font-medium text-field-ink/75">{todayLabel.format(new Date())}</div>
+              <h1 id="dashboard-title" className="m-0 mt-[4px] break-words font-display text-[32px] font-extrabold leading-[1.1] tracking-[-0.03em] text-field-ink sm:text-[40px]">
                 <SkeletonSwap
                   as="span"
                   loading={pending}
                   skeleton={<><span className="sr-only">Dashboard</span><Skeleton className="h-9 w-64 max-w-full" /></>}
                 >
                   {user && profile ? (
-                    <>{greeting()}, <span className="font-accent text-[36px] tracking-normal text-ds-primary-text">{firstName}</span></>
+                    <>{greeting()}, <span className="font-accent text-[1.1em] tracking-normal text-ds-primary-text">{firstName}</span></>
                   ) : 'Dashboard'}
                 </SkeletonSwap>
               </h1>
               <SkeletonSwap loading={pending || statsLoading} skeleton={<Skeleton className="mt-3 h-4 w-80 max-w-full" />}>
-                <p className="m-0 mt-[6px] text-[15px] text-ds-muted">
+                <p className="m-0 mt-[8px] text-[15px] text-field-ink/80">
                   {band === null ? (
                     goalBand ? `Write your first essay to see how far you are from band ${goalBand}. ` : 'Write your first essay to get a band estimate. '
                   ) : goalBand && toTarget !== null ? (
                     toTarget > 0
-                      ? <>You're <b className="font-bold text-ds-ink">{oneDecimal(toTarget)}</b> away from your target, band {goalBand}. </>
+                      ? <>You're <b className="font-bold text-field-ink">{oneDecimal(toTarget)}</b> away from your target, band {goalBand}. </>
                       : <>You're at your target, band {goalBand}. </>
                   ) : next ? (
-                    <>You're <b className="font-bold text-ds-ink">{oneDecimal(next.toGo)}</b> away from band {oneDecimal(next.next)}. </>
+                    <>You're <b className="font-bold text-field-ink">{oneDecimal(next.toGo)}</b> away from band {oneDecimal(next.next)}. </>
                   ) : 'You are at band 9, the top of the scale. '}
                   {band !== null && (stats?.wroteToday ? 'You have written today.' : 'One essay today keeps your week on track.')}
                 </p>
@@ -221,8 +222,16 @@ export function DashboardPage() {
                 </Link>
               </div>
             </div>
+            <img
+              src={writeArt}
+              alt=""
+              aria-hidden="true"
+              className="-mb-[28px] hidden h-[156px] w-auto self-end xl:block dark:drop-shadow-[0_0_2px_rgb(255_255_255/0.85)]"
+            />
             {user && !pending && profile && (
-              <ExamCountdown uid={user.uid} goal={profile.goal} onSaved={refreshProfile} />
+              <div className="w-full rounded-[22px] bg-ds-surface p-[18px] text-ds-ink sm:w-auto">
+                <ExamCountdown uid={user.uid} goal={profile.goal} onSaved={refreshProfile} />
+              </div>
             )}
           </header>
 
@@ -232,7 +241,7 @@ export function DashboardPage() {
             <SkeletonSwap
               stretch
               loading={statsLoading}
-              skeleton={<section aria-hidden="true" className="min-h-[320px] animate-pulse rounded-[16px] bg-ds-hero/80 motion-reduce:animate-none" />}
+              skeleton={<section aria-hidden="true" className="min-h-[320px] animate-pulse rounded-[22px] bg-ds-hero/80 motion-reduce:animate-none" />}
             >
               <NextStepCard stats={stats} anyTask1={anyTask1} />
             </SkeletonSwap>

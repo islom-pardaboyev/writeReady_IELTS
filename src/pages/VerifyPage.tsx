@@ -1,3 +1,4 @@
+import compareArt from '@/assets/people/compare.svg';
 import { useEffect, useId, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { AlertTriangle, Check, CircleSlash, Download, Info, Link2, SearchX } from 'lucide-react';
@@ -339,7 +340,10 @@ function TaskTiles({ task, heading = false }: { task: VerifiedTask; heading?: bo
 
 function Outcome({ icon, title, body, children }: { icon: React.ReactNode; title: string; body: string; children?: React.ReactNode }) {
   return (
-    <section className="flex flex-col items-start rounded-[20px] border border-ds-border bg-ds-surface p-[24px] max-sm:p-[18px]">
+    <section className="flex flex-col items-start overflow-hidden rounded-[22px] border border-ds-border bg-ds-surface p-[24px] max-sm:p-[18px]">
+      <div aria-hidden="true" className="-mx-[24px] -mt-[24px] mb-[20px] flex h-[140px] items-end justify-center self-stretch bg-field-lilac pt-[12px] max-sm:-mx-[18px] max-sm:-mt-[18px]">
+        <img src={compareArt} alt="" className="block h-full w-auto dark:drop-shadow-[0_0_2px_rgb(255_255_255/0.85)]" />
+      </div>
       <span className="grid size-[44px] place-items-center rounded-[12px] bg-ds-chip text-ds-muted">{icon}</span>
       <h1 className="m-0 mt-[14px] font-display text-[22px] font-extrabold tracking-[-0.02em]">{title}</h1>
       <p className="m-0 mt-[6px] max-w-[52ch] text-[14px] leading-[1.55] text-ds-muted">{body}</p>

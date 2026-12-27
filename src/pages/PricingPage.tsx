@@ -1,3 +1,5 @@
+import { PageBanner } from '@/components/ui/PageBanner';
+import phoneArt from '@/assets/people/phone.svg';
 import { useCallback, useEffect, useState } from "react";
 import { Link, Navigate } from "react-router";
 import { Check, Gift, GraduationCap, Infinity as InfinityIcon, Sparkles, TicketPercent } from "lucide-react";
@@ -228,14 +230,10 @@ export function PricingPage() {
     <Frame>
       <div className="min-h-screen bg-ds-bg px-4 pb-[56px] pt-[24px] leading-[normal] text-ds-ink sm:px-[32px] sm:pt-[32px]">
         <div className="mx-auto flex max-w-[1200px] flex-col gap-[24px]">
-          <header className="mx-auto max-w-[680px] text-center">
-            {/* What hurts first (a score with no reasons), then the relief, then the plans with one highlighted button. */}
-            <h1 className="m-0 text-balance font-display text-[36px] font-extrabold tracking-[-0.035em] max-sm:text-[30px]">One essay a month is a start</h1>
-            <p className="m-0 mt-[8px] text-[15px] text-ds-muted">
-              The free plan gives you one full report every 30 days. Paid plans give you the same report more often, in Uzbek and
-              English, and check your practice sentences. From {formatSum(PLAN_INFO.basic.monthlyPriceUZS)} UZS a month, and nothing renews automatically.
-            </p>
-          </header>
+          <PageBanner art={phoneArt} say="Start free." title="One essay a month is" accent="a start">
+            The free plan gives you one full report every 30 days. Paid plans give you the same report more often, in Uzbek and
+            English, and check your practice sentences. From {formatSum(PLAN_INFO.basic.monthlyPriceUZS)} UZS a month, and nothing renews automatically.
+          </PageBanner>
 
           {/* Two separate things to pay for, so nobody tops up the balance hoping for reports. */}
           <section aria-label="What you can pay for" className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,300px),1fr))] gap-[12px]">

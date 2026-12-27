@@ -6,15 +6,15 @@ import { announceOpening } from '../layout/OpeningToast';
 import { compactShortcut, useShortcutBindings, useShortcutHints, type ShortcutId } from '../../lib/shortcuts';
 import { DS_H3, Kbd } from './ds';
 
-// "Start writing": the four modes, each in its own colour. Hover sets the
-// border to the mode colour. A mode the student cannot open is drawn disabled:
+// "Start writing": the four modes, each on its own colour field. A mode the student cannot open is drawn disabled:
 // dashed, grey, a lock for its icon, and not clickable.
 
-const MODES: { id: string; shortcut: ShortcutId; Icon: typeof Timer; tile: string; hover: string; title: string; desc: string }[] = [
-  { id: 'mock', shortcut: 'openMock', Icon: Timer, tile: 'bg-[#4B3CF0] text-white', hover: 'hover:border-ds-primary hover:shadow-[0_4px_14px_rgba(75,60,240,0.08)]', title: 'Mock exam', desc: 'Both tasks · 60 min, like test day' },
-  { id: 'practice', shortcut: 'openPractice', Icon: PenLine, tile: 'bg-ds-mode-practice-bg text-ds-mode-practice-fg', hover: 'hover:border-ds-success hover:shadow-[0_4px_14px_rgba(14,159,110,0.08)]', title: 'Practice', desc: 'Both tasks · plan first, no clock' },
-  { id: 'quick', shortcut: 'openQuick', Icon: Zap, tile: 'bg-ds-mode-quick-bg text-ds-mode-quick-fg', hover: 'hover:border-ds-warning-icon hover:shadow-[0_4px_14px_rgba(224,161,0,0.1)]', title: 'Quick write', desc: 'One task · timer if you want it' },
-  { id: 'relax', shortcut: 'openRelax', Icon: Coffee, tile: 'bg-ds-mode-relax-bg text-ds-mode-relax-fg', hover: 'hover:border-ds-relax hover:shadow-[0_4px_14px_rgba(124,92,230,0.08)]', title: 'Relax', desc: 'Your own question · no clock' },
+// Each card stands on its own colour field, with the icon in a white well.
+const MODES: { id: string; shortcut: ShortcutId; Icon: typeof Timer; field: string; ink: string; soft: string; icon: string; title: string; desc: string }[] = [
+  { id: 'mock', shortcut: 'openMock', Icon: Timer, field: 'bg-brand-600', ink: 'text-white', soft: 'text-white/85', icon: 'text-brand-600', title: 'Mock exam', desc: 'Both tasks · 60 min, like test day' },
+  { id: 'practice', shortcut: 'openPractice', Icon: PenLine, field: 'bg-field-mint', ink: 'text-field-ink', soft: 'text-field-ink/75', icon: 'text-[#0b7a55]', title: 'Practice', desc: 'Both tasks · plan first, no clock' },
+  { id: 'quick', shortcut: 'openQuick', Icon: Zap, field: 'bg-field-amber', ink: 'text-field-ink', soft: 'text-field-ink/75', icon: 'text-[#8a5a00]', title: 'Quick write', desc: 'One task · timer if you want it' },
+  { id: 'relax', shortcut: 'openRelax', Icon: Coffee, field: 'bg-field-lilac', ink: 'text-field-ink', soft: 'text-field-ink/75', icon: 'text-[#5a3fd1]', title: 'Relax', desc: 'Your own question · no clock' },
 ];
 
 export function ModeCards() {
@@ -34,12 +34,12 @@ export function ModeCards() {
         {MODES.map((m) => {
           const key = bindings[m.shortcut];
           const locked = !!profile && m.id === 'practice' && practiceLocked(profile);
-          const card = 'gs-db-mode-card flex items-center gap-[12px] rounded-[14px] border p-[16px] text-left';
+          const card = 'gs-db-mode-card flex items-center gap-[12px] rounded-[22px] border p-[16px] text-left';
 
           if (locked) {
             return (
               <div key={m.id} role="link" aria-disabled="true" className={`${card} cursor-not-allowed select-none border-dashed border-ds-border-hover bg-transparent`}>
-                <span className="grid size-[40px] shrink-0 place-items-center rounded-[10px] bg-ds-chip text-ds-faint" aria-hidden="true">
+                <span className="grid size-[40px] shrink-0 place-items-center rounded-[14px] bg-ds-chip text-ds-faint" aria-hidden="true">
                   <Lock className="size-[20px]" strokeWidth={2} />
                 </span>
                 <span className="min-w-0 flex-1">
@@ -60,22 +60,22 @@ export function ModeCards() {
               key={m.id}
               to={`/writing/${m.id}`}
               onClick={() => announceOpening(`/writing/${m.id}`)}
-              className={`${card} border-ds-border bg-ds-surface text-ds-ink no-underline transition-[border-color,box-shadow] duration-150 hover:no-underline focus-ring-ds ${m.hover}`}
+              className={`${card} border-transparent ${m.field} ${m.ink} no-underline transition-transform duration-150 hover:-translate-y-0.5 hover:no-underline focus-ring-ds focus-visible:ring-offset-2 motion-reduce:transform-none ${m.id === 'mock' ? 'hover:text-white' : 'hover:text-field-ink'}`}
             >
-              <span className={`grid size-[40px] shrink-0 place-items-center rounded-[10px] ${m.tile}`} aria-hidden="true">
+              <span className={`grid size-[44px] shrink-0 place-items-center rounded-[14px] bg-white ${m.icon}`} aria-hidden="true">
                 <m.Icon className="size-[22px]" strokeWidth={2} />
               </span>
               <span className="min-w-0 flex-1">
-                <span className="flex flex-wrap items-center gap-x-[8px] gap-y-[2px] text-[15px] font-bold text-ds-ink">
+                <span className="flex flex-wrap items-center gap-x-[8px] gap-y-[2px] font-display text-[16px] font-extrabold">
                   {m.title}
                   {m.id === 'quick' && (
-                    <span className="rounded-full bg-ds-lime px-[7px] py-[1px] text-[11px] font-extrabold text-[#14142B]">Start here</span>
+                    <span className="rounded-full bg-[#14132b] px-[8px] py-[2px] font-sans text-[11px] font-bold text-white">Start here</span>
                   )}
                 </span>
-                <span className="mt-[2px] block text-[13px] text-ds-subtle">{m.desc}</span>
+                <span className={`mt-[2px] block text-[13px] ${m.soft}`}>{m.desc}</span>
               </span>
               {key && showHints && (
-                <span aria-hidden="true" className="hidden sm:inline-flex">
+                <span aria-hidden="true" className="hidden rounded-[8px] bg-ds-surface sm:inline-flex">
                   <Kbd>{compactShortcut(key)}</Kbd>
                 </span>
               )}

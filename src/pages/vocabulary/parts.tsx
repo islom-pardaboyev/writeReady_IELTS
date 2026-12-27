@@ -1,3 +1,6 @@
+import { PageBanner } from '@/components/ui/PageBanner';
+import wordsArt from '@/assets/people/words.svg';
+import calmArt from '@/assets/people/calm.svg';
 import { useState, type ReactNode } from 'react';
 import { Link, Navigate, useLocation } from 'react-router';
 import { LayoutGrid, RefreshCw } from 'lucide-react';
@@ -89,13 +92,9 @@ export function SectionTabs({ active }: { active: 'topics' | 'review' }) {
 
 export function PageHeader({ title, sub, active }: { title: string; sub: string; active: 'topics' | 'review' }) {
   return (
-    <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-      <div>
-        <h1 className="m-0 font-display text-[clamp(2rem,4.6vw,2.75rem)] font-extrabold leading-[1.05] tracking-[-0.03em] text-ds-ink">{title}</h1>
-        <p className="mt-2 mb-0 text-[16px] leading-[1.5] text-ds-muted">{sub}</p>
-      </div>
-      <SectionTabs active={active} />
-    </header>
+    <PageBanner tone={active === 'topics' ? 'lilac' : 'mint'} art={active === 'topics' ? wordsArt : calmArt} title={title} actions={<SectionTabs active={active} />}>
+      {sub}
+    </PageBanner>
   );
 }
 

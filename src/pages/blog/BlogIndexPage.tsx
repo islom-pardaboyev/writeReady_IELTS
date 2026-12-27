@@ -1,3 +1,4 @@
+import wordsArt from '@/assets/people/words.svg';
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router';
 import { ArrowRight } from 'lucide-react';
@@ -58,7 +59,8 @@ function BlogIndexView({ posts, loading }: { posts: BlogPost[]; loading: boolean
     <Layout brandHeader>
       {/* Header band on the brand field, with the category filters in it */}
       <header className="bg-brand-700 text-white dark:bg-brand-900">
-        <div className="mx-auto max-w-[1280px] px-4 pb-8 pt-10 sm:px-6 sm:pt-14">
+        <div className="relative mx-auto max-w-[1280px] px-4 pb-8 pt-10 sm:px-6 sm:pt-14">
+          <img src={wordsArt} alt="" aria-hidden="true" className="absolute bottom-0 right-6 hidden h-[190px] w-auto md:block lg:right-16" />
           <h1 className="font-display text-[clamp(2.5rem,6vw,4rem)] font-extrabold leading-[1.02] tracking-[-0.04em]">IELTS Blog</h1>
           <p className="mt-3 text-lg text-white/85">Tips, strategies and insights for IELTS success.</p>
           <div role="group" aria-label="Categories" className="mt-8 flex flex-wrap gap-2.5">

@@ -1,3 +1,4 @@
+import phoneArt from '@/assets/people/phone.svg';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { signInWithCustomToken } from 'firebase/auth';
@@ -30,7 +31,6 @@ import { freeReportBackOn, hasFreeReport } from '@/lib/freeAllowance';
 import { TELEGRAM_BOT_URL } from '@/lib/links';
 import { cn } from '@/lib/utils';
 import { initDataFromAddress, inTelegram, matchTelegramColours, scrollToTop, takeEarlyOpen, telegramWebApp, telegramWebAppLoaded, type TelegramWebApp } from '@/lib/telegramWebApp';
-import Logo from '/logo.svg';
 
 /**
  * The streak and the week as they will be once an answer is saved, so the top
@@ -557,8 +557,10 @@ export function TelegramAppPage() {
   if (phase === 'outside') {
     return shell(
       <div className="flex min-h-[80dvh] flex-col items-center justify-center text-center">
-        <img src={Logo} width={48} height={48} className="size-12" alt="" />
-        <h1 className="mt-4 text-xl font-extrabold">Open this page in Telegram</h1>
+        <div className="grid w-full place-items-end justify-items-center overflow-hidden rounded-[28px] bg-field-lilac pt-5">
+          <img src={phoneArt} alt="" aria-hidden="true" className="h-[168px] w-auto dark:drop-shadow-[0_0_2px_rgb(255_255_255/0.85)]" />
+        </div>
+        <h1 className="mt-5 font-display text-2xl font-extrabold tracking-[-0.02em]">Open this page in Telegram</h1>
         <p className="mt-2 text-pretty leading-relaxed text-[var(--ma-muted)]">
           This is WriteReady's Telegram app. Open our bot and tap <b>Open WriteReady</b> next to the message box.
         </p>

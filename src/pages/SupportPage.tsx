@@ -1,3 +1,5 @@
+import { PageBanner } from '@/components/ui/PageBanner';
+import smileArt from '@/assets/people/smile.svg';
 import { useMemo, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { ArrowUpRight, Check, ChevronDown, ChevronUp, Copy, Keyboard, Mail, Megaphone, Search, Send } from 'lucide-react';
@@ -42,12 +44,9 @@ export function SupportPage() {
   const body = (
     <div className="min-h-screen bg-ds-bg px-4 pb-[48px] pt-[24px] leading-[normal] text-ds-ink sm:p-[32px]">
       <div className="mx-auto flex max-w-[880px] flex-col gap-[20px]">
-        <header>
-          <h1 className="m-0 font-display text-[32px] font-extrabold tracking-[-0.03em]">Help &amp; support</h1>
-          <p className="m-0 mt-[6px] text-[15px] text-ds-muted">
-            Search the answers first. If you're still stuck, a real person from WriteReady will reply.
-          </p>
-        </header>
+        <PageBanner tone="mint" art={smileArt} title="Help &" accent="support">
+          Search the answers first. If you're still stuck, a real person from WriteReady will reply.
+        </PageBanner>
 
         <section className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,300px),1fr))] gap-[24px] rounded-[16px] border border-ds-border bg-ds-surface p-[24px]">
           <div className="flex flex-col gap-[12px]">
