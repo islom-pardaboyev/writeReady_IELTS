@@ -1,6 +1,6 @@
 # WriteReady IELTS
 
-AI feedback for IELTS Writing, explained in English and Uzbek: **[writeready.uz](https://www.writeready.uz)**
+A rehearsal for the IELTS Writing test: real questions from recent exams, a screen laid out like the computer-based test, and feedback in English and Uzbek. **[writeready.uz](https://www.writeready.uz)**
 
 ![WriteReady home page](docs/screenshots/home.png)
 
@@ -30,7 +30,9 @@ You get one full report free every 30 days, in Quick write or Relax. See [pricin
 
 ![Feedback report](docs/screenshots/feedback.png)
 
-**3. Track your progress.** Your current band, your weakest criterion, the next step and your past reports.
+Open the [sample report](https://www.writeready.uz/sample-report) to try it without an account.
+
+**3. Track your progress.** Your current band, your weakest criterion, the next step, the days left to your exam and your past reports.
 
 ![Student dashboard](docs/screenshots/dashboard.png)
 
