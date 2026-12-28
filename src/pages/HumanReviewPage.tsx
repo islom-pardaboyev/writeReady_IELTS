@@ -35,7 +35,12 @@ export function HumanReviewPage() {
         else if (!r && !navigator.onLine) setFailed(true);
         else setReview(null);
       })
-      .catch((e) => {
+      .catch((e: { code?: string }) => {
+        // The rules refuse to read a review that does not exist or belongs to someone else: that is "not found".
+        if (e.code === 'permission-denied') {
+          setReview(null);
+          return;
+        }
         console.error('Could not load the review', e);
         setFailed(true);
       });
