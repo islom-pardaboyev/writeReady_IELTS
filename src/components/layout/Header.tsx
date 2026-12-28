@@ -194,9 +194,13 @@ const dropdownLinkClass =
 /**
  * One header on every public page. At the top of the page it is a flat row on
  * the page's own background; as the page scrolls it narrows into a floating
- * glass pill with a shadow. Pages do not get their own variants of it.
+ * glass pill with a shadow.
+ *
+ * `onHero` is for the home page only: its indigo hero runs up behind the
+ * header, so at the top the bar has no background and its text is white; the
+ * glass and the normal ink come in as the page scrolls.
  */
-export function Header() {
+export function Header({ onHero = false }: { onHero?: boolean } = {}) {
   const { user, profile, logOut, avatarUrl } = useAuth();
   const links = user ? STUDENT_LINKS : VISITOR_LINKS;
   const { pathname } = useLocation();
@@ -225,7 +229,9 @@ export function Header() {
         gsap.to(bar.current, { maxWidth: 1040, height: 56, ease: "none", scrollTrigger });
       });
       mm.add("(prefers-reduced-motion: reduce)", () => {
-        gsap.set(root.current, { "--hp": 1 });
+        // On the hero the change still happens on scroll, in one step.
+        if (onHero) gsap.to(root.current, { "--hp": 1, duration: 0.01, scrollTrigger: { start: 10, toggleActions: "play none none reverse" } });
+        else gsap.set(root.current, { "--hp": 1 });
         gsap.set(bar.current, { maxWidth: 1040, height: 56 });
       });
       revert = () => mm.revert();
@@ -234,7 +240,7 @@ export function Header() {
       live = false;
       revert?.();
     };
-  }, []);
+  }, [onHero]);
 
   // Re-render when the browser decides the app became installable, which it
   // does a moment after load rather than at mount.
@@ -259,7 +265,9 @@ export function Header() {
       <header
         ref={root}
         data-site-header
-        className="pointer-events-none sticky top-0 z-30 px-2 pb-3 pt-3 [--hp:0] sm:px-4"
+        className={`pointer-events-none sticky top-0 z-30 px-2 pb-3 pt-3 [--hp:0] sm:px-4${onHero ? " [--hdr-accent-fg:var(--accent-foreground)] [--hdr-accent:var(--accent)] [--hdr-border:var(--border-color)] [--hdr-card:var(--bg-card)] [--hdr-ink:var(--ink-blue)] [--hdr-subtle:var(--bg-subtle)] [--hdr-t2:var(--text-secondary)] [--hdr-text:var(--text-primary)]" : ""}`}
+        // --sw: 0 to 1 over a narrow stretch of the scroll, where the text and buttons change colour.
+        style={onHero ? ({ "--sw": "clamp(0, calc((var(--hp) - 0.1) * 20), 1)" } as React.CSSProperties) : undefined}
       >
         <div
           ref={bar}
@@ -269,6 +277,20 @@ export function Header() {
               // Liquid glass (.liquid-glass in index.css): none at the top, in by the first few pixels of scroll.
               "--g": "clamp(0, calc(var(--hp) * 4), 1)",
               "--lg-fill": "calc(48% + 34% * var(--hp))",
+              ...(onHero && {
+                // The glass and the dark text arrive together, and the glass is denser, so the text is readable on the indigo all the way.
+                "--g": "clamp(0, calc((var(--hp) - 0.06) * 14), 1)",
+                "--lg-fill": "82%",
+                "--lg-tint": "var(--hdr-card)",
+                "--text-primary": "color-mix(in srgb, var(--hdr-text) calc(var(--sw) * 100%), #fff)",
+                "--text-secondary": "color-mix(in srgb, var(--hdr-t2) calc(var(--sw) * 100%), rgb(255 255 255 / 0.9))",
+                "--border-color": "color-mix(in srgb, var(--hdr-border) calc(var(--sw) * 100%), rgb(255 255 255 / 0.3))",
+                "--ink-blue": "color-mix(in srgb, var(--hdr-ink) calc(var(--sw) * 100%), var(--lime))",
+                "--bg-card": "color-mix(in srgb, var(--hdr-card) calc(var(--sw) * 100%), transparent)",
+                "--bg-subtle": "color-mix(in srgb, var(--hdr-subtle) calc(var(--sw) * 100%), rgb(255 255 255 / 0.16))",
+                "--accent": "color-mix(in srgb, var(--hdr-accent) calc(var(--sw) * 100%), rgb(255 255 255 / 0.2))",
+                "--accent-foreground": "color-mix(in srgb, var(--hdr-accent-fg) calc(var(--sw) * 100%), #fff)",
+              }),
             } as React.CSSProperties
           }
         >

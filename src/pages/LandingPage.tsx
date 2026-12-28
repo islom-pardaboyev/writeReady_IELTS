@@ -44,7 +44,8 @@ function figures({ students, questions }: SiteStats): string[] {
 function Hero() {
   const stats = useSiteStats();
   return (
-    <section id="hero" aria-labelledby="hero-title" className="overflow-x-clip bg-[#4f46e5] text-white dark:bg-[#2e2880]">
+    // Runs up behind the header (92px tall: 68px bar, 12px above and below), which is see-through until the page scrolls.
+    <section id="hero" aria-labelledby="hero-title" className="-mt-[92px] overflow-x-clip pt-[92px] bg-[#4f46e5] text-white dark:bg-[#2e2880]">
       <div className={`${WRAP} pt-[clamp(28px,4.4vw,60px)]`}>
         <h1 id="hero-title" className="home-rise m-0 text-balance font-display text-[clamp(43px,7vw,98px)] font-extrabold leading-[0.99] tracking-[-0.045em] text-white max-[359px]:text-[36px]">
           Rehearse it <em className="font-accent text-[var(--lime)]">here,</em>
@@ -116,7 +117,7 @@ export function LandingPage() {
   return (
     <div ref={root} className="bg-ds-bg font-sans text-[17px] text-ds-ink">
       <SkipLink />
-      <Header />
+      <Header onHero />
 
       <main id="main-content" tabIndex={-1} className="outline-none">
         <Hero />
