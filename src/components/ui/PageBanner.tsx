@@ -47,8 +47,9 @@ export function PageBanner({ title, accent, children, tone = 'indigo', art, say,
       <div className={cn('flex min-w-0 flex-1 flex-col justify-center', compact ? 'py-5 sm:min-h-[132px]' : 'py-7 sm:min-h-[208px] sm:py-9')}>
         <Title
           className={cn(
-            'm-0 text-balance font-display font-extrabold leading-[1.06] tracking-[-0.035em] text-inherit',
-            compact ? 'text-[26px] sm:text-[30px]' : 'text-[clamp(30px,4.6vw,50px)]',
+            'm-0 text-balance font-display font-extrabold tracking-[-0.035em] text-inherit',
+            // The line height comes after the size: cn() drops one that comes before it.
+            compact ? 'text-[26px] leading-[1.06] sm:text-[30px]' : 'text-[clamp(30px,4.6vw,50px)] leading-[1.06]',
           )}
         >
           {title}
@@ -60,7 +61,7 @@ export function PageBanner({ title, accent, children, tone = 'indigo', art, say,
           )}
         </Title>
         {children && (
-          <div className={cn('mt-2 max-w-[56ch] text-pretty leading-relaxed', compact ? 'text-sm' : 'text-[15px] sm:text-base', indigo ? 'text-white/90' : 'text-field-ink/80')}>
+          <div className={cn('mt-2 max-w-[56ch] text-pretty', compact ? 'text-sm leading-relaxed' : 'text-[15px] leading-relaxed sm:text-base', indigo ? 'text-white/90' : 'text-field-ink/80')}>
             {children}
           </div>
         )}
