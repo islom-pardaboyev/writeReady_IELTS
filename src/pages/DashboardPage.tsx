@@ -52,6 +52,9 @@ export function DashboardPage() {
   const [progress, setProgress] = useState<FeedbackReport[]>([]);
   const [reportsLoading, setReportsLoading] = useState(true);
   const [reportCount, setReportCount] = useState<number | null>(null);
+  // Set when the reports could not be read and there is no saved copy to show; `attempt` reads them again.
+  const [reportsFailed, setReportsFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   // Essays finished per day (saved PDFs), for the streak; null until loaded.
   const [activity, setActivity] = useState<Record<string, number> | null>(null);
 
@@ -90,13 +93,17 @@ export function DashboardPage() {
         setProgress(reports);
         if (count !== null) saveProgressCache(uid, count, reports);
       })
-      .catch((e) => console.error('Failed to load feedback reports:', e))
+      .then(() => setReportsFailed(false))
+      .catch((e) => {
+        console.error('Failed to load feedback reports:', e);
+        if (!saved) setReportsFailed(true);
+      })
       .finally(() => setReportsLoading(false));
     getActivityDays(user.uid).then(setActivity);
   // refreshProfile isn't memoized in AuthContext; including it would re-run
   // this effect (and re-fetch reports) on every auth re-render.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user?.uid, user?.email, navigate]);
+  }, [user?.uid, user?.email, navigate, attempt]);
 
   const isPaidPlan = isPaidPlanFn(profile?.plan);
   const isPro = isPaidPlan;
@@ -188,7 +195,7 @@ export function DashboardPage() {
                   ) : 'Dashboard'}
                 </SkeletonSwap>
               </h1>
-              <SkeletonSwap loading={pending || statsLoading} skeleton={<Skeleton className="mt-3 h-4 w-80 max-w-full" />}>
+              {!reportsFailed && <SkeletonSwap loading={pending || statsLoading} skeleton={<Skeleton className="mt-3 h-4 w-80 max-w-full" />}>
                 <p className="m-0 mt-[8px] text-[15px] text-field-ink/80">
                   {band === null ? (
                     goalBand ? `Write your first essay to see how far you are from band ${goalBand}. ` : 'Write your first essay to get a band estimate. '
@@ -201,7 +208,7 @@ export function DashboardPage() {
                   ) : 'You are at band 9, the top of the scale. '}
                   {band !== null && (stats?.wroteToday ? 'You have written today.' : 'One essay today keeps your week on track.')}
                 </p>
-              </SkeletonSwap>
+              </SkeletonSwap>}
               <div className="mt-[14px] flex items-center gap-[8px]">
                 {/* On a phone the sidebar is closed, so the bell is here too. */}
                 <div className="md:hidden"><NotificationBell side="bottom" align="end" /></div>
@@ -235,8 +242,24 @@ export function DashboardPage() {
             )}
           </header>
 
+          {reportsFailed && (
+            <div role="alert" className="flex flex-wrap items-center justify-between gap-[14px] rounded-[22px] bg-field-amber p-[20px] text-field-ink">
+              <div className="min-w-0 flex-[1_1_280px]">
+                <h2 className="m-0 font-display text-[20px] font-extrabold tracking-[-0.02em]">Your reports did not load</h2>
+                <p className="m-0 mt-[4px] text-[14px] text-field-ink/80">Your essays are safe. Check your internet and try again.</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => { setReportsFailed(false); setReportsLoading(true); setAttempt((n) => n + 1); }}
+                className="h-[42px] cursor-pointer rounded-[10px] border-0 bg-[#14132b] px-[18px] font-[inherit] text-[14px] font-bold text-white focus-ring-ds focus-visible:ring-offset-2"
+              >
+                Try again
+              </button>
+            </div>
+          )}
+
           {/* Row A: the band and the next step */}
-          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,380px),1fr))] gap-[20px]">
+          {!reportsFailed && <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,380px),1fr))] gap-[20px]">
             <EstimatedBandCard stats={stats} loading={statsLoading} target={target} anyTask1={anyTask1} />
             <SkeletonSwap
               stretch
@@ -245,14 +268,14 @@ export function DashboardPage() {
             >
               <NextStepCard stats={stats} anyTask1={anyTask1} />
             </SkeletonSwap>
-          </div>
+          </div>}
 
           {/* Row B: the four modes */}
           <ModeCards />
 
           {/* Row C: the reports, and the side column */}
           <div className="flex flex-wrap items-start gap-[20px]">
-            <SkeletonSwap
+            {!reportsFailed && <SkeletonSwap
               className="min-w-0 flex-[2_1_560px]"
               loading={pending}
               skeleton={<div aria-hidden="true" className={`h-[420px] animate-pulse motion-reduce:animate-none ${DS_CARD}`} />}
@@ -287,7 +310,7 @@ export function DashboardPage() {
                 </Link>
               </section>
             )}
-            </SkeletonSwap>
+            </SkeletonSwap>}
 
             <div className="flex min-w-0 flex-[1_1_300px] flex-col gap-[20px]">
               {isStudent && (
