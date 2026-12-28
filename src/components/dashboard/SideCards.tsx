@@ -2,6 +2,7 @@ import { Flame, School } from 'lucide-react';
 import type { DashboardStats } from '../../lib/dashboardStats';
 import { dayMonth, DS_CARD, DS_H3, DsSkeleton } from './ds';
 import { SkeletonSwap } from '../ui/SkeletonSwap';
+import { InlineState, STATE_ACTION } from '../ui/InlineState';
 
 // The side column of the dashboard: activity, teacher reviews and, for a
 // learning-center student, their center.
@@ -25,7 +26,7 @@ function Stat({ value, label, loading, field }: { value: number; label: string; 
   );
 }
 
-export function ActivityCard({ stats, loading }: { stats: DashboardStats | null; loading: boolean }) {
+export function ActivityCard({ stats, loading, failed = false, onRetry }: { stats: DashboardStats | null; loading: boolean; failed?: boolean; onRetry?: () => void }) {
   const days = stats?.days ?? [];
   const active = days.filter((d) => d.count > 0).length;
   const essays = days.reduce((n, d) => n + d.count, 0);
@@ -37,6 +38,15 @@ export function ActivityCard({ stats, loading }: { stats: DashboardStats | null;
       : stats?.wroteToday
         ? `${streak}-day streak. You wrote today.`
         : `${streak}-day streak. Write today to keep it.`;
+
+  if (failed) {
+    return (
+      <section data-tour="activity" aria-labelledby="activity-title" className={`gs-db-stat flex flex-col gap-[16px] p-[20px] ${DS_CARD}`}>
+        <h2 id="activity-title" className={DS_H3}>Activity</h2>
+        <InlineState tone="failed" title="Activity did not load" action={<button type="button" onClick={onRetry} className={STATE_ACTION}>Try again</button>} />
+      </section>
+    );
+  }
 
   return (
     <section data-tour="activity" aria-labelledby="activity-title" className={`gs-db-stat flex flex-col gap-[16px] p-[20px] ${DS_CARD}`}>

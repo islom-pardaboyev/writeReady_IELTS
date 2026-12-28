@@ -18,7 +18,8 @@ import { ReportsTable } from '../components/dashboard/ReportsTable';
 import { ActivityCard, CenterCard } from '../components/dashboard/SideCards';
 import { BandTrendChart } from '../components/dashboard/BandTrendChart';
 import { HumanReviewsCard } from '../components/dashboard/HumanReviewsCard';
-import { DS_CARD, oneDecimal } from '../components/dashboard/ds';
+import { DS_CARD, DS_H3, oneDecimal } from '../components/dashboard/ds';
+import { InlineState, STATE_ACTION } from '../components/ui/InlineState';
 import { toggleAssistant } from '../lib/shortcuts';
 import { dashboardStats, hasProgress, isTask1, nextHalfBand, RECENT } from '../lib/dashboardStats';
 import { profileName } from '../lib/profileInfo';
@@ -57,6 +58,7 @@ export function DashboardPage() {
   const [attempt, setAttempt] = useState(0);
   // Essays finished per day (saved PDFs), for the streak; null until loaded.
   const [activity, setActivity] = useState<Record<string, number> | null>(null);
+  const [activityFailed, setActivityFailed] = useState(false);
 
   useEffect(() => {
     // Redirect admin/center-admin accounts away from user dashboard
@@ -99,7 +101,12 @@ export function DashboardPage() {
         if (!saved) setReportsFailed(true);
       })
       .finally(() => setReportsLoading(false));
-    getActivityDays(user.uid).then(setActivity);
+    getActivityDays(user.uid)
+      .then((days) => { setActivity(days); setActivityFailed(false); })
+      .catch((e) => {
+        console.error('Failed to load activity:', e);
+        setActivityFailed(true);
+      });
   // refreshProfile isn't memoized in AuthContext; including it would re-run
   // this effect (and re-fetch reports) on every auth re-render.
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -126,7 +133,7 @@ export function DashboardPage() {
   // The account is still being read: the plan, the name and the allowance are not known yet, so those parts
   // show placeholders instead of the free-plan version that would flash and then change.
   const pending = loading || (!!user && !profile);
-  const statsLoading = reportsLoading || activity === null;
+  const statsLoading = reportsLoading || (activity === null && !activityFailed);
   const stats = useMemo(
     () => (statsLoading ? null : dashboardStats(progress, new Date(), activity ?? {})),
     [progress, activity, statsLoading],
@@ -323,7 +330,12 @@ export function DashboardPage() {
                   expiresAt={subscriptionExpiresAt}
                 />
               )}
-              <ActivityCard stats={stats} loading={statsLoading} />
+              <ActivityCard
+                stats={stats}
+                loading={statsLoading}
+                failed={activityFailed && activity === null}
+                onRetry={() => { setActivityFailed(false); setAttempt((n) => n + 1); }}
+              />
               <TelegramBotCard paidPlan={isPaidPlan} variant="dashboard" />
             </div>
           </div>
@@ -335,7 +347,14 @@ export function DashboardPage() {
             <div aria-hidden="true" className={`h-[290px] animate-pulse motion-reduce:animate-none ${DS_CARD}`} />
           ) : hasProgress(progress) ? (
             <BandTrendChart reports={progress} target={target} />
-          ) : null}
+          ) : !reportsFailed && (
+            <section aria-labelledby="trend-empty-title" className={`flex flex-col gap-[14px] p-[20px] ${DS_CARD}`}>
+              <h2 id="trend-empty-title" className={DS_H3}>Band trend</h2>
+              <InlineState tone="empty" title="No trend yet" action={<Link to="/writing/quick" className={STATE_ACTION}>Write an essay</Link>}>
+                Your band trend shows here after two checked essays.
+              </InlineState>
+            </section>
+          )}
         </div>
       </div>
       {user && <UnfinishedWorkModal uid={user.uid} blocked={tourOpen} />}

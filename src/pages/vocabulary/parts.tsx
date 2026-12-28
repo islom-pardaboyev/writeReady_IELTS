@@ -1,3 +1,4 @@
+import { InlineState, STATE_ACTION } from '@/components/ui/InlineState';
 import { PageBanner } from '@/components/ui/PageBanner';
 import wordsArt from '@/assets/people/words.svg';
 import calmArt from '@/assets/people/calm.svg';
@@ -51,10 +52,7 @@ export function PageSkeleton() {
 
 export function ErrorPanel({ message, onRetry }: { message: string; onRetry?: () => void }) {
   return (
-    <div role="alert" className={cn(CARD, 'flex flex-col items-start gap-3 p-6')}>
-      <p className="m-0 text-[15px] font-semibold text-ds-ink">{message}</p>
-      {onRetry && <button type="button" onClick={onRetry} className={BTN_SECONDARY}>Try again</button>}
-    </div>
+    <InlineState tone="failed" title={message} action={onRetry && <button type="button" onClick={onRetry} className={STATE_ACTION}>Try again</button>} />
   );
 }
 

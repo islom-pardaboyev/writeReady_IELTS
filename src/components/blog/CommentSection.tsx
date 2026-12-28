@@ -6,6 +6,7 @@ import { Button } from '../ui/Button';
 import { Textarea } from '../ui/textarea';
 import { Avatar, AvatarImage, AvatarFallback } from '../ui/avatar';
 import { LogoLoader } from '../ui/LogoLoader';
+import { InlineState, STATE_ACTION } from '../ui/InlineState';
 
 function relativeTime(d: Date | null): string {
   if (!d) return '';
@@ -41,6 +42,8 @@ export function CommentSection({ postId }: Props) {
   const { user } = useAuth();
   const [comments, setComments] = useState<BlogComment[]>([]);
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [text, setText] = useState('');
   const [posting, setPosting] = useState(false);
   // What went wrong with the last post or like, said once and cleared by the next try.
@@ -53,11 +56,22 @@ export function CommentSection({ postId }: Props) {
   const busy = useRef(new Set<string>());
 
   useEffect(() => {
-    getComments(postId).then((c) => {
-      setComments(c);
-      setLoading(false);
-    });
-  }, [postId]);
+    let cancelled = false;
+    setLoading(true);
+    setFailed(false);
+    getComments(postId)
+      .then((c) => {
+        if (cancelled) return;
+        setComments(c);
+        setFailed(c.length === 0 && !navigator.onLine);
+      })
+      .catch((e) => {
+        console.error('Could not load comments', e);
+        if (!cancelled) setFailed(true);
+      })
+      .finally(() => { if (!cancelled) setLoading(false); });
+    return () => { cancelled = true; };
+  }, [postId, attempt]);
 
   const handlePost = async () => {
     if (!user || !text.trim() || posting) return;
@@ -181,8 +195,12 @@ export function CommentSection({ postId }: Props) {
         <div className="flex justify-center py-8">
           <LogoLoader size={40} label="Loading comments" />
         </div>
+      ) : failed && comments.length === 0 ? (
+        <InlineState tone="failed" title="Comments did not load" action={<button type="button" onClick={() => setAttempt((n) => n + 1)} className={STATE_ACTION}>Try again</button>}>
+          Check your internet, then try again.
+        </InlineState>
       ) : comments.length === 0 ? (
-        <p className="text-sm text-[var(--text-secondary)] text-center py-6">No comments yet. Be the first!</p>
+        <InlineState tone="empty" title="No comments yet">Be the first to say what you think.</InlineState>
       ) : (
         <div className="flex flex-col gap-5">
           {comments.map((c) => (

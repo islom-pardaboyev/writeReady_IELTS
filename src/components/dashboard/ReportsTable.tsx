@@ -1,3 +1,4 @@
+import { Link } from 'react-router';
 import { useState } from 'react';
 import { Download, FileText, Loader2 } from 'lucide-react';
 import { CRITERIA, reportBand, type Criterion } from '@shared/bandScore';
@@ -5,6 +6,7 @@ import type { FeedbackReport } from '../../firebase/firestore';
 import { isTask1 } from '../../lib/dashboardStats';
 import { bandTone, dayMonth, DS_CARD, DS_H3, DsSkeleton, Segmented } from './ds';
 import { SkeletonSwap } from '../ui/SkeletonSwap';
+import { STATE_ACTION } from '../ui/InlineState';
 
 // "Recent reports": the newest five AI reports, filtered by task, with each
 // criterion, the overall band and the PDF when it is still kept.
@@ -91,6 +93,7 @@ export function ReportsTable({
           <FileText className="size-[22px] text-ds-faint" aria-hidden="true" />
           <p className="m-0 text-[14px] font-semibold text-ds-ink">{reports.length === 0 ? 'No reports yet' : `No Task ${filter} reports yet`}</p>
           <p className="m-0 text-[13px] text-ds-subtle">Submit an essay for AI feedback and it shows here.</p>
+          <Link to="/writing/quick" className={`mt-[8px] ${STATE_ACTION}`}>Write an essay</Link>
         </div>
       ) : (
         <ul className="m-0 list-none p-0">

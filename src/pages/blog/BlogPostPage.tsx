@@ -13,12 +13,19 @@ import { ArticleBody } from '../../components/blog/ArticleBody';
 import { articleOutline } from '../../lib/articleOutline';
 import { ArticleRail } from '../../components/blog/ArticleRail';
 import { Skeleton } from '../../components/ui/Skeleton';
+import { CharacterNote } from '../../components/ui/CharacterNote';
+import { STATE_ACTION } from '../../components/ui/InlineState';
+import concernedArt from '../../assets/people/concerned.svg';
+import explainingArt from '../../assets/people/explaining.svg';
 
 export function BlogPostPage() {
   const { slug } = useParams<{ slug: string }>();
   const { user } = useAuth();
   const [post, setPost] = useState<BlogPost | null>(null);
   const [loading, setLoading] = useState(true);
+  // The article could not be read (as opposed to not existing); `attempt` reads it again.
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [related, setRelated] = useState<BlogPost[]>([]);
   const [liked, setLiked] = useState(false);
   const [likeCount, setLikeCount] = useState(0);
@@ -40,11 +47,13 @@ export function BlogPostPage() {
     let cancelled = false;
     likeTapped.current = false;
     setLoading(true);
+    setFailed(false);
 
     getBlogPost(slug)
       .catch((err) => {
         // Offline, or the database refused: say so instead of loading forever.
         console.error('Could not load the blog post', err);
+        if (!cancelled) setFailed(true);
         return null;
       })
       .then(async (p) => {
@@ -74,7 +83,7 @@ export function BlogPostPage() {
       .catch((err) => console.error('Could not load related posts or likes', err));
 
     return () => { cancelled = true; };
-  }, [slug, user]);
+  }, [slug, user, attempt]);
 
   const handleLike = async () => {
     if (!post || !user || likeBusy.current) return;
@@ -125,11 +134,25 @@ export function BlogPostPage() {
   }
 
   if (!post) {
+    // With no connection the database answers "no such post" from its empty cache.
+    const unread = failed || !navigator.onLine;
     return (
       <Layout>
-        <div className="text-center py-20">
-          <p className="text-xl font-bold">Post not found</p>
-          <Link to="/blog" className="text-brand-600 mt-4 inline-block">← Back to blog</Link>
+        <div className="px-4 py-12">
+          <CharacterNote
+            as="h1"
+            art={unread ? concernedArt : explainingArt}
+            field={unread ? 'bg-field-amber' : 'bg-field-lilac'}
+            title={unread ? 'This article did not load' : 'Post not found'}
+            action={
+              <>
+                {unread && <button type="button" onClick={() => setAttempt((n) => n + 1)} className={STATE_ACTION}>Try again</button>}
+                <Link to="/blog" className={STATE_ACTION}>Back to the blog</Link>
+              </>
+            }
+          >
+            {unread ? 'Check your internet, then try again.' : 'It may have been moved or removed. The other articles are on the blog.'}
+          </CharacterNote>
         </div>
       </Layout>
     );

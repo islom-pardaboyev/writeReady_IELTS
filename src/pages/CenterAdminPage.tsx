@@ -544,8 +544,9 @@ export default function CenterAdminPage() {
       )}
       <StatStrip
         items={[
-          { label: "Students", value: <Figure loading={studentsLoading && students.length === 0}>{students.length}</Figure>, onClick: () => setSection("students") },
-          { label: "Places used", value: <Figure loading={studentsLoading && students.length === 0}>{`${students.length} of ${limit}`}</Figure>, hint: studentsLoading && students.length === 0 ? undefined : full ? "All places are used" : `${limit - students.length} left` },
+          // A list that could not be read is "…", not 0.
+          { label: "Students", value: studentsFailed && students.length === 0 ? "…" : <Figure loading={studentsLoading && students.length === 0}>{students.length}</Figure>, onClick: () => setSection("students") },
+          { label: "Places used", value: studentsFailed && students.length === 0 ? "…" : <Figure loading={studentsLoading && students.length === 0}>{`${students.length} of ${limit}`}</Figure>, hint: studentsFailed && students.length === 0 ? "Could not load. Reload the page to retry." : studentsLoading && students.length === 0 ? undefined : full ? "All places are used" : `${limit - students.length} left` },
           {
             label: "Need attention",
             value: analyticsFailed ? "…" : <Figure loading={!analyticsLoaded}>{attention.length}</Figure>,

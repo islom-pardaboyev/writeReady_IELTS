@@ -304,7 +304,7 @@ export function BlogSection({ intent, clearIntent }: SectionProps) {
         <RowSkeletons />
       ) : loadError ? (
         <EmptyState icon={Newspaper} title="Could not load posts" action={<Button variant="outline" size="sm" onClick={load}>Try again</Button>}>
-          The database refused the request. Check the Firestore rules for blogPosts.
+          The request failed. Check your connection, then try again.
         </EmptyState>
       ) : filtered.length === 0 ? (
         <EmptyState icon={Newspaper} title={posts.length ? "No posts match" : "No posts yet"}>

@@ -1,3 +1,7 @@
+import { CharacterNote } from '../components/ui/CharacterNote';
+import { STATE_ACTION } from '../components/ui/InlineState';
+import concernedArt from '../assets/people/concerned.svg';
+import explainingArt from '../assets/people/explaining.svg';
 import { useEffect, useState } from "react";
 import { useParams, Link, useNavigate } from "react-router";
 import { AppShell } from "../components/layout/AppShell";
@@ -20,13 +24,22 @@ export function HumanReviewPage() {
     if (!authLoading && !user) navigate("/auth");
   }, [user, authLoading, navigate]);
 
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     if (!id || !user) return;
-    getHumanReview(id).then((r) => {
-      if (r && r.uid === user.uid) setReview(r);
-      else setReview(null);
-    });
-  }, [id, user]);
+    setFailed(false);
+    getHumanReview(id)
+      .then((r) => {
+        if (r && r.uid === user.uid) setReview(r);
+        else if (!r && !navigator.onLine) setFailed(true);
+        else setReview(null);
+      })
+      .catch((e) => {
+        console.error('Could not load the review', e);
+        setFailed(true);
+      });
+  }, [id, user, attempt]);
 
   const handleDownload = () => {
     if (!review?.feedbackDocBase64) return;
@@ -38,6 +51,24 @@ export function HumanReviewPage() {
     );
     downloadBlob(blob, review.feedbackFileName || "feedback.docx");
   };
+
+  if (failed) {
+    return (
+      <AppShell>
+        <div className="px-4 py-12">
+          <CharacterNote
+            as="h1"
+            art={concernedArt}
+            field="bg-field-amber"
+            title="This review did not load"
+            action={<button type="button" onClick={() => setAttempt((n) => n + 1)} className={STATE_ACTION}>Try again</button>}
+          >
+            Your essay is safe. Check your internet, then try again.
+          </CharacterNote>
+        </div>
+      </AppShell>
+    );
+  }
 
   if (review === undefined) {
     return (
@@ -55,13 +86,15 @@ export function HumanReviewPage() {
   if (review === null) {
     return (
       <AppShell>
-        <div className="mx-auto w-full max-w-[560px] px-4 py-20 text-center sm:px-6">
-          <h1 className="m-0 font-display text-[22px] font-extrabold tracking-[-0.02em] text-[var(--text-primary)]">
-            This review could not be found.
-          </h1>
-          <Link to="/dashboard" className="mt-6 inline-block no-underline">
-            <Button variant="outline" size="lg" className="rounded-full">Back to dashboard</Button>
-          </Link>
+        <div className="px-4 py-12">
+          <CharacterNote
+            as="h1"
+            art={explainingArt}
+            title="This review could not be found"
+            action={<Link to="/dashboard" className={STATE_ACTION}>Back to the dashboard</Link>}
+          >
+            It may belong to another account, or the link is not complete.
+          </CharacterNote>
         </div>
       </AppShell>
     );

@@ -4,7 +4,8 @@ import { Clock, Download } from 'lucide-react';
 import { getHumanReviewsForStudent } from '@/firebase/teachers';
 import { useFeatureFlag } from '@/hooks/useFeatureFlag';
 import type { HumanReview } from '@/types';
-import { DS_CARD } from './ds';
+import { DS_CARD, DsSkeleton } from './ds';
+import { InlineState, STATE_ACTION } from '@/components/ui/InlineState';
 
 const day = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' });
 
@@ -13,17 +14,18 @@ export function HumanReviewsCard({ uid }: { uid: string }) {
   const enabled = useFeatureFlag('humanCheck');
   const [reviews, setReviews] = useState<HumanReview[] | null>(null);
   const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let off = false;
     getHumanReviewsForStudent(uid)
-      .then((r) => { if (!off) setReviews(r); })
+      .then((r) => { if (!off) { setReviews(r); setFailed(false); } })
       .catch((e) => {
         console.error('Failed to load human reviews:', e);
         if (!off) setFailed(true);
       });
     return () => { off = true; };
-  }, [uid]);
+  }, [uid, attempt]);
 
   // A review already paid for stays listed even while new ones are turned off.
   if (!enabled && !reviews?.length) return null;
@@ -32,13 +34,18 @@ export function HumanReviewsCard({ uid }: { uid: string }) {
     <section aria-labelledby="hc-title" className={`flex flex-col gap-3 p-[24px] ${DS_CARD}`}>
       <h2 id="hc-title" className="m-0 font-display text-[18px] font-extrabold text-ds-ink">Human Check</h2>
       {failed ? (
-        <p className="m-0 text-[14px] text-ds-muted">Your teacher reviews could not be loaded. Reload the page to try again.</p>
+        <InlineState tone="failed" title="Your teacher reviews did not load" action={<button type="button" onClick={() => { setFailed(false); setAttempt((n) => n + 1); }} className={STATE_ACTION}>Try again</button>}>
+          Check your internet, then try again.
+        </InlineState>
       ) : reviews === null ? (
-        <p className="m-0 text-[14px] text-ds-muted">Loading…</p>
+        <div role="status" aria-label="Loading your reviews" className="flex flex-col gap-2">
+          <DsSkeleton className="h-[20px] w-3/4" />
+          <DsSkeleton className="h-[20px] w-1/2" />
+        </div>
       ) : reviews.length === 0 ? (
-        <p className="m-0 text-[14px] text-ds-muted">
+        <InlineState tone="empty" title="No teacher reviews yet">
           A real IELTS teacher can mark your essay. After writing, choose Human Check next to Get AI feedback.
-        </p>
+        </InlineState>
       ) : (
         <ul className="m-0 flex list-none flex-col p-0">
           {reviews.map((r) => (

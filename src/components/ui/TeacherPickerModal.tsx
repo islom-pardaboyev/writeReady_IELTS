@@ -4,6 +4,7 @@ import { getActiveTeachers } from '../../firebase/teachers';
 import type { Teacher } from '../../types';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from './dialog';
 import { LogoLoader } from './LogoLoader';
+import { InlineState, STATE_ACTION } from './InlineState';
 
 interface TeacherPickerModalProps {
   open: boolean;
@@ -15,6 +16,7 @@ interface TeacherPickerModalProps {
 export function TeacherPickerModal({ open, onClose, onSelect, submitting }: TeacherPickerModalProps) {
   const [teachers, setTeachers] = useState<Teacher[]>([]);
   const [loading, setLoading] = useState(true);
+  const [attempt, setAttempt] = useState(0);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -25,7 +27,7 @@ export function TeacherPickerModal({ open, onClose, onSelect, submitting }: Teac
       .then(setTeachers)
       .catch(() => setError('Could not load teachers. Please try again.'))
       .finally(() => setLoading(false));
-  }, [open]);
+  }, [open, attempt]);
 
   return (
     <Dialog open={open} onOpenChange={(v) => { if (!v) onClose(); }}>
@@ -46,9 +48,11 @@ export function TeacherPickerModal({ open, onClose, onSelect, submitting }: Teac
               <LogoLoader size={44} label="Loading teachers" />
             </div>
           ) : error ? (
-            <p className="text-sm text-red-500 py-6 text-center">{error}</p>
+            <InlineState tone="failed" title="Teachers did not load" action={<button type="button" onClick={() => setAttempt((n) => n + 1)} className={STATE_ACTION}>Try again</button>}>
+              Check your internet, then try again.
+            </InlineState>
           ) : teachers.length === 0 ? (
-            <p className="text-sm text-slate-500 dark:text-neutral-400 py-6 text-center">No teachers are available right now. Please try again later.</p>
+            <InlineState tone="empty" title="No teachers available">Please try again later.</InlineState>
           ) : (
             <div className="flex flex-col gap-2.5 max-h-80 overflow-y-auto">
               {teachers.map((t) => (

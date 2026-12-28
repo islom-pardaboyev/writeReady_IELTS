@@ -1,3 +1,4 @@
+import { InlineState, STATE_ACTION } from '@/components/ui/InlineState';
 import { useCallback, useEffect, useState } from 'react';
 import type { User } from 'firebase/auth';
 import type { useConfirm } from '@/hooks/useConfirm';
@@ -30,14 +31,28 @@ export function TelegramCard({ user, confirm, onDisconnected }: {
     return data;
   }, [user]);
 
+  const [listFailed, setListFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+
   useEffect(() => {
     let live = true;
     call<{ accounts?: Connected[] }>({ action: 'list' })
       .then((d) => { if (live) setAccounts(d.accounts ?? []); })
       // Without the list there is nothing to act on; the rest of the page still works.
-      .catch((e) => console.error('account: could not read the Telegram connection:', e));
+      .catch((e) => {
+        console.error('account: could not read the Telegram connection:', e);
+        if (live) setListFailed(true);
+      });
     return () => { live = false; };
-  }, [call]);
+  }, [call, attempt]);
+
+  if (listFailed) {
+    return (
+      <section aria-label="Telegram">
+        <InlineState tone="failed" title="Your Telegram connection did not load" action={<button type="button" onClick={() => { setListFailed(false); setAttempt((n) => n + 1); }} className={STATE_ACTION}>Try again</button>} />
+      </section>
+    );
+  }
 
   if (!accounts.length) return null;
 

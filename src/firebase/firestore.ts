@@ -203,14 +203,10 @@ export async function countFeedbackReports(uid: string): Promise<number> {
 // src/lib/activity.ts). Empty when the student has none, or the read fails:
 // the streak then falls back to checked reports alone.
 export async function getActivityDays(uid: string): Promise<Record<string, number>> {
-  try {
-    const snap = await getDoc(doc(db, 'activity', uid));
-    const days = snap.exists() ? snap.data().days : null;
-    return days && typeof days === 'object' ? (days as Record<string, number>) : {};
-  } catch (err) {
-    console.error('Could not load writing activity:', err);
-    return {};
-  }
+  // A failed read throws, so the page can say so instead of showing an empty streak.
+  const snap = await getDoc(doc(db, 'activity', uid));
+  const days = snap.exists() ? snap.data().days : null;
+  return days && typeof days === 'object' ? (days as Record<string, number>) : {};
 }
 
 export type AnnouncementCategory = 'announcement' | 'update' | 'maintenance' | 'tip' | 'offer';

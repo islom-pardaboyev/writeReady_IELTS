@@ -1,5 +1,5 @@
 import wordsArt from '@/assets/people/words.svg';
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router';
 import { ArrowRight } from 'lucide-react';
 import { Layout } from '../../components/layout/Layout';
@@ -9,6 +9,10 @@ import { Skeleton } from '../../components/ui/Skeleton';
 import { SkeletonSwap } from '../../components/ui/SkeletonSwap';
 import { useAuth } from '../../hooks/useAuth';
 import { useFlip } from '../../hooks/useMotion';
+import { useLoad } from '../../hooks/useLoad';
+import { CharacterNote } from '../../components/ui/CharacterNote';
+import { STATE_ACTION } from '../../components/ui/InlineState';
+import concernedArt from '../../assets/people/concerned.svg';
 import explainingArt from '../../assets/people/explaining.svg';
 
 /** The colour field of a post's cover, by category: the same fields as the home page's band strip. */
@@ -32,21 +36,12 @@ function readTime(content: string): number {
 }
 
 export function BlogIndexPage() {
-  const [posts, setPosts] = useState<BlogPost[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    getBlogPosts('published').then((p) => {
-      setPosts(p);
-      setLoading(false);
-    });
-  }, []);
-
-  return <BlogIndexView posts={posts} loading={loading} />;
+  const { data, loading, failed, retry } = useLoad(() => getBlogPosts('published'), []);
+  return <BlogIndexView posts={data ?? []} loading={loading} failed={failed} onRetry={retry} />;
 }
 
 /** The blog list for the posts it is given (the page above fetches them; a design preview can pass its own). */
-function BlogIndexView({ posts, loading }: { posts: BlogPost[]; loading: boolean }) {
+function BlogIndexView({ posts, loading, failed, onRetry }: { posts: BlogPost[]; loading: boolean; failed: boolean; onRetry: () => void }) {
   const { user } = useAuth();
   const [activeCategory, setActiveCategory] = useState<string>('All');
   const gridRef = useFlip<HTMLUListElement>(activeCategory);
@@ -85,6 +80,11 @@ function BlogIndexView({ posts, loading }: { posts: BlogPost[]; loading: boolean
       </header>
 
       <div className="mx-auto max-w-[1280px] px-4 pb-20 pt-12 sm:px-6 sm:pb-24 sm:pt-14">
+        {failed ? (
+          <CharacterNote art={concernedArt} field="bg-field-amber" title="The posts did not load" action={<button type="button" onClick={onRetry} className={STATE_ACTION}>Try again</button>}>
+            Check your internet, then try again.
+          </CharacterNote>
+        ) : (
         <SkeletonSwap
           loading={loading}
           skeleton={
@@ -248,6 +248,7 @@ function BlogIndexView({ posts, loading }: { posts: BlogPost[]; loading: boolean
           </>
         )}
         </SkeletonSwap>
+        )}
       </div>
     </Layout>
   );

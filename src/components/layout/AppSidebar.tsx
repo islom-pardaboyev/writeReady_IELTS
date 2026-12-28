@@ -133,7 +133,7 @@ function useStreak(uid: string | undefined): { streak: number; wroteToday: boole
     if (!uid) return;
     let alive = true;
     const reports = readProgressCache(uid)?.reports ?? [];
-    void getActivityDays(uid).then((finished) => {
+    void getActivityDays(uid).catch((e): Record<string, number> => { console.error(e); return {}; }).then((finished) => {
       if (!alive) return;
       const stats = dashboardStats(reports, new Date(), finished);
       setState({ streak: stats.streak, wroteToday: stats.wroteToday });

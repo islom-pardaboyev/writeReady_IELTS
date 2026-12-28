@@ -27,7 +27,7 @@ export function ResultsPage() {
   return (
     <Layout>
       {failed ? (
-        <Message art={concernedArt} title="The results did not load" action={<button type="button" onClick={() => window.location.reload()} className={ACTION}>Try again</button>}>
+        <Message art={concernedArt} field="bg-field-amber" title="The results did not load" action={<button type="button" onClick={() => window.location.reload()} className={ACTION}>Try again</button>}>
           Check your connection, then try again.
         </Message>
       ) : (
@@ -54,13 +54,13 @@ export function ResultsPage() {
 
 const ACTION = 'inline-flex h-11 cursor-pointer items-center justify-center rounded-full border-0 bg-[var(--ink-blue-solid)] px-6 font-[inherit] text-[15px] font-bold text-white no-underline hover:no-underline focus-ring';
 
-function Message({ art, title, action, children }: { art: string; title: string; action: ReactNode; children: ReactNode }) {
+function Message({ art, field, title, action, children }: { art: string; field?: 'bg-field-amber'; title: string; action: ReactNode; children: ReactNode }) {
   return (
     <div className="mx-auto w-full max-w-[960px] px-4 py-12 sm:px-6">
       <h1 className="m-0 text-center font-display text-[clamp(2.25rem,5vw,3.5rem)] font-extrabold leading-[1.05] tracking-[-0.035em] text-[var(--text-primary)]">
         Our students' results
       </h1>
-      <CharacterNote art={art} title={title} action={action} className="mt-8">{children}</CharacterNote>
+      <CharacterNote art={art} field={field} title={title} action={action} className="mt-8">{children}</CharacterNote>
     </div>
   );
 }
