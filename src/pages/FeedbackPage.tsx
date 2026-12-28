@@ -805,28 +805,34 @@ function ReportForAddress() {
   }
 
   if (profile && !canGetFeedback && !hasAnyFeedback) {
+    const backOn = freeReportBackOn(profile?.freeUsage);
     return (
       <AppShell minimal>
-        <div className="bg-[var(--bg-base)] min-h-[calc(100vh-56px)] py-10 flex items-center">
+        <div className="flex min-h-[calc(100vh-56px)] items-center bg-[var(--bg-base)] py-10">
           <div className="container mx-auto max-w-xl px-4">
-            <div className="bg-[var(--ink-blue-solid)] rounded-2xl p-10 text-center text-white">
-              <div className="w-14 h-14 rounded-2xl bg-white/15 flex items-center justify-center mx-auto mb-5">
-                <Lock className="w-6 h-6" />
-              </div>
-              <h2 className="text-2xl font-bold mb-3">
-                You&rsquo;ve used your free report
-              </h2>
-              <p className="text-white/70 mb-7 leading-relaxed">
-                Your essay has been saved. The free plan gives 1 full AI report every {FREE_EVERY_DAYS} days,
-                and that report covers one essay. {freeReportBackOn(profile?.freeUsage) && `Your next one is ready on ${freeReportBackOn(profile?.freeUsage)}. `}
-                Or upgrade to Basic, Standard or Premium for more reports each month.
+            <div className="rounded-[22px] border border-[var(--border-color)] bg-[var(--bg-card)] p-6 sm:p-8">
+              <span className="mb-4 flex size-11 items-center justify-center rounded-[14px] bg-[var(--accent)] text-[var(--accent-foreground)]">
+                <Lock className="size-5" aria-hidden />
+              </span>
+              <h1 className="font-display text-2xl font-extrabold text-[var(--text-primary)]">You&rsquo;ve used your free report</h1>
+              <p className="mt-2 max-w-prose text-base leading-relaxed text-[var(--text-secondary)]">
+                Your essay is saved. The free plan gives one full AI report every {FREE_EVERY_DAYS} days, and that
+                report covers one essay.
               </p>
-              <div className="flex gap-3 justify-center flex-wrap">
+              {backOn && (
+                <p className="mt-4 rounded-[14px] bg-[var(--bg-subtle)] px-4 py-3 text-sm text-[var(--text-primary)]">
+                  Your next free report is ready on <strong>{backOn}</strong>.
+                </p>
+              )}
+              <p className="mt-4 text-sm text-[var(--text-secondary)]">
+                Basic, Standard and Premium give you more reports each month.
+              </p>
+              <div className="mt-6 flex flex-wrap gap-3">
                 <Link to="/pricing">
-                  <Button variant="gold" size="lg">Upgrade to Pro</Button>
+                  <Button>See paid plans</Button>
                 </Link>
                 <Link to="/dashboard">
-                  <Button variant="secondary">Back to Dashboard</Button>
+                  <Button variant="secondary">Back to dashboard</Button>
                 </Link>
               </div>
             </div>
