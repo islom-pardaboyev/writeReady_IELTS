@@ -1272,8 +1272,8 @@ html.theme-spread *::after {
    The site header's pill and the app's sticky top bars: a thin, see-through
    pane that blurs and brightens what scrolls under it, with a light catching
    its top edge and a bright rim that fades round the sides.
-     --g        how much glass shows, 0 to 1 (the home page's header has none
-                while it sits on the brand band, then it comes in on scroll)
+     --g        how much glass shows, 0 to 1 (the site header has none at the
+                top of a page, then it comes in on scroll)
      --lg-tint  the pane's colour; --lg-fill how much of it (the rest is see-through)
      --lg-hi    the highlights' strength: bright on light, faint on dark */
 .liquid-glass {

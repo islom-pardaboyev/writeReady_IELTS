@@ -98,7 +98,7 @@ const planOf = (id: Exclude<CoveringPlan, "free">) => PLANS.find((p) => p.id ===
 
 /** A visitor sees the public header, sitting on the page's brand band. */
 function PublicFrame({ children }: { children: React.ReactNode }) {
-  return <Layout brandHeader>{children}</Layout>;
+  return <Layout>{children}</Layout>;
 }
 
 export function PricingPage() {

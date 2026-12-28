@@ -51,7 +51,7 @@ function BlogIndexView({ posts, loading, failed, onRetry }: { posts: BlogPost[];
     : posts.filter((p) => p.category === activeCategory);
 
   return (
-    <Layout brandHeader>
+    <Layout>
       {/* Header band on the brand field, with the category filters in it */}
       <header className="bg-brand-700 text-white dark:bg-brand-900">
         <div className="relative mx-auto max-w-[1280px] px-4 pb-8 pt-10 sm:px-6 sm:pt-14">

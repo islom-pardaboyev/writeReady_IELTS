@@ -192,13 +192,11 @@ const dropdownLinkClass =
  * so tablets and phones get the menu button instead.
  */
 /**
- * `onBrand` is for pages that open on the brand colour (the home page, the
- * pricing page and the blog): at the top of the page the bar has no background
- * of its own, so it reads as part of that band, with white text and an amber
- * button. As the page scrolls it narrows into a white pill and the colours
- * turn to the normal ink, so it stays readable over anything.
+ * One header on every public page. At the top of the page it is a flat row on
+ * the page's own background; as the page scrolls it narrows into a floating
+ * glass pill with a shadow. Pages do not get their own variants of it.
  */
-export function Header({ onBrand = false }: { onBrand?: boolean } = {}) {
+export function Header() {
   const { user, profile, logOut, avatarUrl } = useAuth();
   const links = user ? STUDENT_LINKS : VISITOR_LINKS;
   const { pathname } = useLocation();
@@ -210,9 +208,8 @@ export function Header({ onBrand = false }: { onBrand?: boolean } = {}) {
   const root = useRef<HTMLElement>(null);
   const bar = useRef<HTMLDivElement>(null);
 
-  // The bar is a floating pill of liquid glass. As the page scrolls (the first
-  // 140px) it narrows and shortens and its glass gets denser: --hp runs 0 to 1
-  // on the header and everything below reads it. Under reduced motion it simply
+  // As the page scrolls (the first 140px) the bar narrows and shortens and its
+  // glass comes in: --hp runs 0 to 1 on the header and everything below reads it. Under reduced motion it simply
   // stays in its scrolled form.
   // GSAP arrives in its own download a moment after the page, so it is not
   // part of every page's first load (the Mini App and dashboard never use it).
@@ -225,12 +222,10 @@ export function Header({ onBrand = false }: { onBrand?: boolean } = {}) {
       mm.add("(prefers-reduced-motion: no-preference)", () => {
         const scrollTrigger = { start: 0, end: 140, scrub: 0.4 };
         gsap.to(root.current, { "--hp": 1, ease: "none", scrollTrigger });
-        // The band behind a brand-field header stays opaque until the hero has scrolled up under it.
-        gsap.to(root.current, { "--wb": 0, ease: "none", scrollTrigger: { start: 76, end: 84, scrub: true } });
         gsap.to(bar.current, { maxWidth: 1040, height: 56, ease: "none", scrollTrigger });
       });
       mm.add("(prefers-reduced-motion: reduce)", () => {
-        gsap.set(root.current, { "--hp": 1, "--wb": 0 });
+        gsap.set(root.current, { "--hp": 1 });
         gsap.set(bar.current, { maxWidth: 1040, height: 56 });
       });
       revert = () => mm.revert();
@@ -264,42 +259,17 @@ export function Header({ onBrand = false }: { onBrand?: boolean } = {}) {
       <header
         ref={root}
         data-site-header
-        className={`pointer-events-none sticky top-0 z-30 px-2 pb-3 pt-3 [--hdr-card:var(--bg-card)] [--hdr-border:var(--border-color)] [--hdr-ink:var(--ink-blue)] [--hdr-accent-fg:var(--accent-foreground)] [--hdr-accent:var(--accent)] [--hdr-subtle:var(--bg-subtle)] [--hdr-t2:var(--text-secondary)] [--hdr-text:var(--text-primary)] [--hp:0] sm:px-4${onBrand ? " hdr-brand [--wb:1] [--hdr-bg:#4f46e5] dark:[--hdr-bg:#2e2880]" : ""}`}
-        style={
-          onBrand
-            ? ({
-                // --sw: 0 to 1 over a narrow stretch, where the text and buttons change colour; --bw: the pill's glass coming in just before it.
-                "--sw": "clamp(0, calc((var(--hp) - 0.38) * 10), 1)",
-                "--bw": "clamp(0, calc((var(--hp) - 0.15) * 3), 1)",
-                background: "color-mix(in srgb, var(--hdr-bg) calc(var(--wb, 1) * 100%), transparent)",
-              } as React.CSSProperties)
-            : undefined
-        }
+        className="pointer-events-none sticky top-0 z-30 px-2 pb-3 pt-3 [--hp:0] sm:px-4"
       >
         <div
           ref={bar}
           className="liquid-glass relative pointer-events-auto mx-auto grid h-[68px] max-w-[1280px] grid-cols-[1fr_auto] items-center gap-2 rounded-full lg:grid-cols-[1fr_auto_1fr] px-4 max-[389px]:gap-1 max-[389px]:px-2.5 sm:px-6"
           style={
-            onBrand
-              ? {
-                  "--text-primary": "color-mix(in srgb, var(--hdr-text) calc(var(--sw) * 100%), #fff)",
-                  "--text-secondary": "color-mix(in srgb, var(--hdr-t2) calc(var(--sw) * 100%), rgb(255 255 255 / 0.85))",
-                  "--border-color": "color-mix(in srgb, var(--hdr-border) calc(var(--sw) * 100%), rgb(255 255 255 / 0))",
-                  "--ink-blue": "color-mix(in srgb, var(--hdr-ink) calc(var(--sw) * 100%), var(--lime))",
-                  "--bg-card": "color-mix(in srgb, var(--hdr-card) calc(var(--sw) * 100%), transparent)",
-                  // The account button, the current page's pill and link hovers use these two pairs.
-                  "--bg-subtle": "color-mix(in srgb, var(--hdr-subtle) calc(var(--sw) * 100%), rgb(255 255 255 / 0.16))",
-                  "--accent": "color-mix(in srgb, var(--hdr-accent) calc(var(--sw) * 100%), rgb(255 255 255 / 0.2))",
-                  "--accent-foreground": "color-mix(in srgb, var(--hdr-accent-fg) calc(var(--sw) * 100%), #fff)",
-                  // Liquid glass (.liquid-glass in index.css): none on the band, coming in with --bw as the bar becomes a pill.
-                  "--g": "var(--bw)",
-                  "--lg-tint": "var(--hdr-card)",
-                  "--lg-fill": "calc(48% + 22% * var(--hp))",
-                } as React.CSSProperties
-              : ({
-                  // Liquid glass (.liquid-glass in index.css), a little denser once the page has scrolled.
-                  "--lg-fill": "calc(48% + 22% * var(--hp))",
-                } as React.CSSProperties)
+            {
+              // Liquid glass (.liquid-glass in index.css): none at the top, in by the first few pixels of scroll.
+              "--g": "clamp(0, calc(var(--hp) * 4), 1)",
+              "--lg-fill": "calc(48% + 34% * var(--hp))",
+            } as React.CSSProperties
           }
         >
         <LiquidGlassRefraction target={bar} />

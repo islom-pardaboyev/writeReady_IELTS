@@ -116,7 +116,7 @@ export function LandingPage() {
   return (
     <div ref={root} className="bg-ds-bg font-sans text-[17px] text-ds-ink">
       <SkipLink />
-      <Header onBrand />
+      <Header />
 
       <main id="main-content" tabIndex={-1} className="outline-none">
         <Hero />
