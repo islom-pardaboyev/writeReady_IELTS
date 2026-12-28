@@ -1,4 +1,5 @@
 import teacherArt from "@/assets/people/teacher.svg";
+import { Link } from "react-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { onAuthStateChanged, signInWithCustomToken, signOut } from "firebase/auth";
 import { CircleCheck, Download, FileText, Inbox, RefreshCw, Wallet } from "lucide-react";
@@ -231,7 +232,22 @@ export default function TeacherPortalPage() {
   }, [reviews]);
 
   if (!isLoggedIn) {
-    return <StaffLogin title="Teacher sign-in" description="Review the essays students send you for Human Check." onSubmit={login} />;
+    return (
+      <StaffLogin
+        title="Teacher sign-in"
+        description="Review the essays students send you for Human Check."
+        onSubmit={login}
+        tone="mint"
+        art={teacherArt}
+        points={["Essays students send you", "Return your feedback file", "See what you have earned"]}
+        footer={
+          <p>
+            Signing in for a learning center? Use the{" "}
+            <Link to="/center-admin" className="font-medium text-[var(--ink-blue)] underline underline-offset-2">learning center portal</Link>.
+          </p>
+        }
+      />
+    );
   }
 
   const nav: StaffNavGroup<Section>[] = [

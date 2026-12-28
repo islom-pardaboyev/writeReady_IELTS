@@ -6,6 +6,13 @@ import { PasswordInput } from "@/components/ui/PasswordInput";
 import { Field, Notice } from "./parts";
 import teacherArt from "@/assets/people/teacher.svg";
 
+/** Each portal has its own colour and drawing, so nobody signs in at the wrong one. */
+const TONES = {
+  lilac: "bg-[#dcd0ff] dark:bg-[#2c2662]",
+  mint: "bg-[#bdeedb] dark:bg-[#123b2e]",
+  amber: "bg-[#ffdf8a] dark:bg-[#3d3214]",
+} as const;
+
 /** The staff panels' centered card: the sign-in form and the setup page (/setup/:token). */
 export function StaffCard({
   title,
@@ -60,10 +67,18 @@ export function StaffLogin({
   loginLabel = "Login",
   onSubmit,
   footer,
+  tone,
+  art,
+  points,
 }: {
   title: string;
   description: string;
   loginLabel?: string;
+  tone: keyof typeof TONES;
+  /** A drawing from src/assets/people. */
+  art: string;
+  /** What this portal is for, in three short lines. */
+  points: readonly string[];
   onSubmit: (login: string, password: string) => Promise<string | null>;
   footer?: ReactNode;
 }) {
@@ -88,7 +103,29 @@ export function StaffLogin({
   };
 
   return (
-    <StaffCard title={title} description={description} footer={footer}>
+    <div className="staff-shell flex min-h-dvh items-center justify-center bg-[var(--bg-base)] px-4 py-8 text-[var(--text-primary)]">
+      <div className="grid w-full max-w-[420px] overflow-hidden rounded-[22px] border border-[var(--border-color)] bg-[var(--bg-card)] md:max-w-[880px] md:grid-cols-2">
+        <div className={`${TONES[tone]} relative flex flex-col p-6 text-[#14132b] md:p-9 dark:text-[var(--text-primary)]`}>
+          <div className="flex items-center gap-2.5">
+            <img src={Logo} width={36} height={36} alt="" />
+            <span className="font-display text-base font-extrabold">WriteReady</span>
+          </div>
+          <ul className="mt-9 hidden flex-col gap-3 md:flex">
+            {points.map((point) => (
+              <li key={point} className="rounded-[14px] bg-white/70 px-4 py-3 text-[15px] font-semibold dark:bg-black/25">
+                {point}
+              </li>
+            ))}
+          </ul>
+          <img
+            src={art}
+            alt=""
+            className="absolute bottom-0 right-4 h-[76px] w-auto md:static md:-mb-9 md:mt-auto md:h-[190px] md:self-center md:pt-6"
+          />
+        </div>
+        <div className="flex flex-col justify-center p-6 sm:p-9">
+          <h1 className="font-display text-[28px] font-extrabold leading-[1.15] tracking-[-0.025em]">{title}</h1>
+          <p className="mt-2 text-sm leading-6 text-[var(--text-secondary)]">{description}</p>
           <form onSubmit={handle} className="mt-6 flex flex-col gap-4" noValidate>
             <Field label={loginLabel} htmlFor="staff-login">
               <Input
@@ -112,10 +149,13 @@ export function StaffLogin({
               />
             </Field>
             {error && <Notice tone="error">{error}</Notice>}
-            <Button type="submit" loading={loading} className="mt-1 w-full">
+            <Button type="submit" loading={loading} className="mt-1 h-11 w-full">
               {loading ? "Signing in…" : "Sign in"}
             </Button>
           </form>
-    </StaffCard>
+          {footer && <div className="mt-5 text-sm leading-6 text-[var(--text-secondary)]">{footer}</div>}
+        </div>
+      </div>
+    </div>
   );
 }

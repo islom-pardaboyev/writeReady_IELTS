@@ -3,6 +3,7 @@ import { signInWithCustomToken } from "firebase/auth";
 import { adminAuth } from "@/firebase/adminConfig";
 import { auth } from "@/firebase/config";
 import { StaffLogin } from "@/components/staff/StaffLogin";
+import adminArt from "@/assets/people/compare.svg";
 
 export function AdminLogin({ onLogin }: { onLogin: (user: string) => void }) {
   const navigate = useNavigate();
@@ -56,6 +57,9 @@ export function AdminLogin({ onLogin }: { onLogin: (user: string) => void }) {
       title="Admin sign-in"
       description="Manage prompts, users, partners and the site."
       onSubmit={submit}
+      tone="lilac"
+      art={adminArt}
+      points={["Task 1 and Task 2 questions", "Students, plans and revenue", "Centers, teachers, blog and settings"]}
       footer={
         <p>
           Signing in for a learning center or as a teacher? Use the{" "}

@@ -1,5 +1,6 @@
 import crew2Art from "@/assets/people/crew2.svg";
 import crewArt from "@/assets/people/crew.svg";
+import { Link } from "react-router";
 import { Reveal, Figure } from "@/components/ui/Reveal";
 import { foldAway } from '@/lib/foldAway';
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -491,7 +492,15 @@ export default function CenterAdminPage() {
         description="Invite your students and follow their results."
         loginLabel="Username"
         onSubmit={login}
-        footer="Forgot your password? Ask WriteReady for a new setup link."
+        tone="amber"
+        art={crewArt}
+        points={["Invite your students", "See who needs attention", "Follow their results"]}
+        footer={
+          <p>
+            Forgot your password? Ask WriteReady for a new setup link. Teacher?{" "}
+            <Link to="/teacher-portal" className="font-medium text-[var(--ink-blue)] underline underline-offset-2">Teacher sign-in</Link>.
+          </p>
+        }
       />
     );
   }
