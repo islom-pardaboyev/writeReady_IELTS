@@ -161,7 +161,7 @@ function UsageView({ days, calls, loading, failed, onRefresh }: { days: AiUsageD
       <Reveal loading={loading && days.length === 0}>{loading && days.length === 0 ? (
         <RowSkeletons rows={4} />
       ) : !hasData ? (
-        <EmptyState icon={Activity} title="No AI calls recorded yet">Numbers appear here after the first report runs on the new logging.</EmptyState>
+        !failed && <EmptyState icon={Activity} title="No AI calls recorded yet">Numbers appear here after the first report runs on the new logging.</EmptyState>
       ) : (
         <div className="flex flex-col gap-5">
           <StatStrip

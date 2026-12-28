@@ -208,7 +208,7 @@ function RevenueView({
 
       <Reveal loading={loading && items.length === 0}>{loading && items.length === 0 ? (
         <div className="mt-5"><RowSkeletons rows={4} /></div>
-      ) : (
+      ) : failed && items.length === 0 ? null : (
         <div className="mt-5 flex flex-col gap-5">
           <StatStrip
             items={[

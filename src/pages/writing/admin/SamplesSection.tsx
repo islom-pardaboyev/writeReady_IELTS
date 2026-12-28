@@ -115,7 +115,7 @@ export function SamplesSection() {
       <Reveal loading={loading && samples.length === 0}>{loading && samples.length === 0 ? (
         <RowSkeletons rows={3} />
       ) : samples.length === 0 ? (
-        <EmptyState icon={Quote} title="Nothing waiting">Every shared essay has been approved or rejected.</EmptyState>
+        !failed && <EmptyState icon={Quote} title="Nothing waiting">Every shared essay has been approved or rejected.</EmptyState>
       ) : (
         <Panel title={`${samples.length} waiting`} bodyClassName="flex flex-col divide-y divide-[var(--border-color)]">
           {samples.map((s) => (
