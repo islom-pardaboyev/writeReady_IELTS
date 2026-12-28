@@ -7,12 +7,15 @@ import compareArt from '@/assets/people/compare.svg';
 import phoneArt from '@/assets/people/phone.svg';
 import teacherArt from '@/assets/people/teacher.svg';
 import { TELEGRAM_BOT_URL } from '@/lib/links';
+import { SAMPLE_FEEDBACK } from '@/components/report/sampleReport';
+import { SentenceFix } from './SentenceFix';
 import { BTN, FOCUS, H2, H2_SMALL, H3, LIFT, SECTION, external } from './ui';
 
 /*
  * The home page's middle: the four steps, the four ways to write, vocabulary,
  * sample answers, the Telegram question of the day and the two kinds of
- * feedback. The examples in them are written for this page.
+ * feedback. The examples in them are written for this page, except the report
+ * preview, which comes from the made-up essay on /sample-report.
  */
 
 const STEPS = [
@@ -271,31 +274,57 @@ export function Daily() {
 const TILE = `flex min-w-0 flex-col justify-between gap-5 rounded-[22px] border border-ds-border bg-ds-surface p-6 text-ds-ink no-underline hover:border-ds-primary hover:text-ds-ink hover:no-underline ${LIFT} ${FOCUS}`;
 const TILE_TITLE = 'block font-display text-[23px] font-extrabold tracking-[-0.02em]';
 
+const { scores } = SAMPLE_FEEDBACK;
+const CRITERIA = [
+  { name: 'Task Response', band: scores.taskAchievement, field: 'bg-ds-primary-soft text-ds-ink' },
+  { name: 'Coherence and Cohesion', band: scores.coherenceCohesion, field: 'bg-field-amber text-field-ink' },
+  { name: 'Lexical Resource', band: scores.lexicalResource, field: 'bg-field-mint text-field-ink' },
+  { name: 'Grammatical Range and Accuracy', band: scores.grammaticalRangeAccuracy, field: 'bg-field-lilac text-field-ink' },
+];
+
+/** What an AI report looks like: the bands and three corrected sentences of the sample report. */
+function ReportPreview() {
+  return (
+    <div className="grid items-center gap-x-10 gap-y-8 rounded-3xl border border-ds-border bg-ds-panel p-[clamp(20px,3.4vw,44px)] text-ds-ink lg:grid-cols-2">
+      <div className="min-w-0">
+        <h3 className={H3}>AI feedback</h3>
+        <p className="m-0 mb-6 mt-2 text-ds-muted">An estimated band and sentence corrections in Uzbek and English. One free report every 30 days.</p>
+        <div className="mb-2 flex items-center justify-between gap-4 rounded-2xl bg-[#4f46e5] px-5 py-4 text-white">
+          <p className="m-0 font-semibold">
+            Estimated band
+            <span className="block text-sm font-normal">Sample Task 2 essay</span>
+          </p>
+          <p className="m-0 font-display text-[52px] font-extrabold leading-none tracking-[-0.03em] text-[var(--lime)]">{scores.overall.toFixed(1)}</p>
+        </div>
+        <dl className="m-0 grid grid-cols-2 gap-2">
+          {CRITERIA.map(({ name, band, field }) => (
+            <div key={name} className={`flex flex-col justify-between gap-2 rounded-2xl px-4 py-3.5 ${field}`}>
+              <dt className="text-sm font-semibold leading-snug">{name}</dt>
+              <dd className="m-0 font-display text-[26px] font-extrabold leading-none">{band.toFixed(1)}</dd>
+            </div>
+          ))}
+        </dl>
+        <Link to="/sample-report" className={`${BTN} mt-6 max-sm:w-full`}>Open a sample report</Link>
+      </div>
+      <SentenceFix />
+    </div>
+  );
+}
+
 export function SecondOpinion() {
   return (
     <section aria-labelledby="opinion-title" className={SECTION}>
       <h2 id="opinion-title" className="m-0 mb-6 font-display text-[clamp(30px,2.8vw,38px)] font-extrabold leading-[1.1] tracking-[-0.03em] text-ds-ink">
         Want a second opinion?
       </h2>
-      <div className="grid gap-6 lg:grid-cols-2">
-        <div className="flex items-end gap-2 overflow-hidden rounded-3xl bg-field-amber text-field-ink">
-          <div className="min-w-0 flex-1 self-center py-7 pl-[clamp(20px,2.6vw,34px)]">
-            <h3 className={H3}>Human Check</h3>
-            <p className="m-0 mt-2">A real IELTS teacher marks your essay. You see the price first.</p>
-            <Link to="/writing/quick" className={`mt-3 inline-flex min-h-11 items-center font-bold text-field-ink underline hover:text-field-ink ${FOCUS}`}>Write an essay</Link>
-          </div>
-          <img src={teacherArt} alt="" loading="lazy" decoding="async" className="mr-3 mt-5 block h-auto w-[36%] max-w-[190px] self-end" />
+      <ReportPreview />
+      <div className="mt-6 flex items-end gap-2 overflow-hidden rounded-3xl bg-field-amber text-field-ink">
+        <div className="min-w-0 flex-1 self-center py-7 pl-[clamp(20px,3.4vw,44px)]">
+          <h3 className={H3}>Human Check</h3>
+          <p className="m-0 mt-2">A real IELTS teacher marks your essay. You see the price first.</p>
+          <Link to="/writing/quick" className={`mt-3 inline-flex min-h-11 items-center font-bold text-field-ink underline hover:text-field-ink ${FOCUS}`}>Write an essay</Link>
         </div>
-        <div className="rounded-3xl border border-ds-border px-[clamp(20px,2.6vw,34px)] py-7 text-ds-ink">
-          <h3 className={H3}>AI feedback</h3>
-          <p className="m-0 mb-4 mt-2 text-ds-muted">An estimated band and sentence corrections in Uzbek and English. One free report every 30 days.</p>
-          <p className="m-0 text-lg leading-[1.7]">
-            The number of cars <s className="text-[#c10007] decoration-2 dark:text-[#ff8a8e]">have</s>{' '}
-            <strong className="rounded-[5px] bg-field-mint px-1.5 py-px text-field-ink">has</strong> increased since 2010.
-          </p>
-          <p lang="uz" className="m-0 mt-1.5 text-[15px] text-ds-muted">Ega birlikda (the number), shuning uchun “has”.</p>
-          <Link to="/sample-report" className={`mt-3 inline-flex min-h-11 items-center font-semibold text-ds-primary-text ${FOCUS}`}>Open a sample report</Link>
-        </div>
+        <img src={teacherArt} alt="" loading="lazy" decoding="async" className="mr-3 mt-5 block h-auto w-[36%] max-w-[190px] self-end sm:mr-[clamp(20px,3.4vw,44px)]" />
       </div>
       <div className="mt-6 grid gap-4 md:grid-cols-3">
         <Link to="/auth?mode=signup" className={TILE}>
