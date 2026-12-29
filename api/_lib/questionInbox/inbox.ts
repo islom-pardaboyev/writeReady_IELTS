@@ -320,7 +320,7 @@ async function handleChannelPost(post: TgPost, ask: () => AskModel): Promise<voi
     } catch {
       return;
     }
-    await offerQuestion(id2, source, { ...read, task: 'task2', question: read.alsoTask2, themes: read.alsoThemes, visual: 'none', canRedraw: false, panels: [], note: '', alsoTask2: '' }, origin);
+    await offerQuestion(id2, source, { ...read, task: 'task2', question: read.alsoTask2, themes: read.alsoThemes, visual: 'none', canRedraw: false, panels: [], perRow: 0, note: '', alsoTask2: '' }, origin);
   }
 }
 
@@ -362,7 +362,7 @@ async function offerQuestion(id: string, source: InboxItem['source'], read: Read
     Object.assign(item, { chart: kept, chartSource: 'bank', status: 'pending' });
   } else if (read.task === 'task1' && read.canRedraw) {
     try {
-      const { full, thumb } = drawChart(read.panels);
+      const { full, thumb } = drawChart(read.panels, read.perRow);
       Object.assign(item, { chart: full, thumb, chartSource: 'redrawn', status: 'pending' });
     } catch (e) {
       console.error(`inbox: could not draw the chart of ${id}:`, e);

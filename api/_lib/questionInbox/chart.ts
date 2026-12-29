@@ -623,10 +623,10 @@ function tableChart(p: Panel, top: number, w: number): { svg: string; height: nu
 const GAP = 24;
 
 /** How many panels go in a row, and how wide each is drawn. */
-function layout(panels: Panel[]): { cols: number; w: number } {
+function layout(panels: Panel[], perRow = 0): { cols: number; w: number } {
   const n = panels.length;
   if (n <= 1) return { cols: 1, w: WIDTH };
-  if (panels.every((p) => p.kind === 'pie')) return { cols: n === 4 ? 2 : Math.min(n, 3), w: 680 };
+  if (panels.every((p) => p.kind === 'pie')) return { cols: pieCols(n, perRow), w: 680 };
   return { cols: 2, w: 800 };
 }
 
@@ -679,13 +679,21 @@ function shareAxes(panels: Panel[]): Panel[] {
   return panels.map((p) => (range.has(p) ? { ...p, yMin: range.get(p)!.lo, yMax: range.get(p)!.hi } : p));
 }
 
-function chartSvg(panels0: Panel[]): string {
+/**
+ * Pies to a row. Five or more keep the two columns of the original when it has
+ * them, so pairs (members and public, for each question) stay side by side.
+ */
+function pieCols(n: number, perRow: number): number {
+  return n === 4 || (n > 4 && perRow === 2) ? 2 : Math.min(n, 3);
+}
+
+function chartSvg(panels0: Panel[], perRow: number): string {
   const panels = shareAxes(panels0);
   const colorOf = pieColors(panels);
   const shared = sharedLegendPies(panels);
   const { cols, w } = shared
-    ? { cols: panels.length === 4 ? 2 : Math.min(panels.length, 3), w: panels.length === 1 ? 620 : 540 }
-    : layout(panels);
+    ? { cols: pieCols(panels.length, perRow), w: panels.length === 1 ? 620 : 540 }
+    : layout(panels, perRow);
   const drawPanel = (p: Panel, top: number) =>
     p.kind === 'pie' ? pieChart(p, top, w, colorOf, !shared) : p.kind === 'table' ? tableChart(p, top, w) : axisChart(p, top, w);
 
@@ -750,8 +758,8 @@ function svgToPng(svg: string, size: { width: number } | { zoom: number }): Buff
  * The full chart (1400px for each 1200 of SVG width, sharp in a PDF) and the
  * 96px list thumbnail, as data URLs.
  */
-export function drawChart(panels: Panel[]): { full: string; thumb: string } {
-  const svg = chartSvg(panels);
+export function drawChart(panels: Panel[], perRow = 0): { full: string; thumb: string } {
+  const svg = chartSvg(panels, perRow);
   return {
     full: `data:image/png;base64,${svgToPng(svg, { zoom: 1400 / WIDTH }).toString('base64')}`,
     thumb: `data:image/png;base64,${svgToPng(svg, { width: 96 }).toString('base64')}`,

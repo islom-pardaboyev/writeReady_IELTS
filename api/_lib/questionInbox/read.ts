@@ -30,6 +30,8 @@ export interface ReadPost {
   /** False for a diagram, map or process, or a chart too unclear to read. */
   canRedraw: boolean;
   panels: Panel[];
+  /** How many charts the picture prints side by side; 0 when not known. */
+  perRow: number;
   /** Anything the admin should check: a value that was hard to read, a cut-off picture. */
   note: string;
   /** A Task 2 question in the same post as a Task 1 (exam-day posts often list both); empty otherwise. */
@@ -44,6 +46,9 @@ export interface ReadPost {
   /** What reading the post cost in US dollars (one call, both tasks); null when not known. */
   costUsd?: number | null;
 }
+
+/** More charts than this are not redrawn at all: a chart with some missing is worse than none. */
+const MAX_PANELS = 12;
 
 const KINDS: PanelKind[] = ['line', 'bar', 'pie', 'table'];
 const VISUALS: Visual[] = ['line', 'bar', 'pie', 'table', 'mixed', 'diagram', 'map', 'process', 'none'];
@@ -63,7 +68,7 @@ visual: what the Task 1 picture shows ("mixed" for two kinds together, e.g. a pi
 
 canRedraw: true only for line graphs, bar charts (side by side or stacked), pie charts and tables (or a mix of these as separate panels) whose values you can read. False for diagrams, maps, processes and anything else; for one chart that draws bars and a line in the same plot, or has a second value axis on the right; and when the picture is missing, cut off or too blurry to read.
 
-panels (empty unless canRedraw is true): one per chart or table in the picture, top to bottom.
+panels (empty unless canRedraw is true): one per chart or table in the picture, row by row from the top, left to right in each row. Include every one, however many there are: a picture with six pies gives six panels.
 - kind: "line", "bar", "pie" or "table".
 - title: the chart's own title, as printed; empty if it has none. Never a channel name.
 - xLabel, yLabel: the axis titles as printed; empty when there is none. unit: the unit of the values, e.g. "%", "million tonnes", "$"; empty when none.
@@ -76,6 +81,8 @@ panels (empty unless canRedraw is true): one per chart or table in the picture, 
 - pieLabels: pie only: "inside" when the values are printed inside the slices (the slice names are then usually in a legend); "outside" when each slice has its name and value printed next to it, often with a short line. Use "inside" for the other kinds.
 - Read every value as precisely as the gridlines and printed labels allow. Read each bar or point against the printed axis numbers, not against its height in the picture: on an axis from 57 to 64, a bar halfway up is 60.5. When a value is printed on the chart, use it exactly. Do not round to make the numbers tidy.
 - Several charts of the same thing (two pies for two years, a bar chart for men and one for women) use the same slice or category names in every panel, spelled the same, so they get the same colour.
+
+perRow: how many charts the picture prints side by side in a full row (six pies in three rows of two: 2); 1 when they are under each other, 0 when panels is empty.
 
 note: one short sentence for the person checking your work when something is uncertain (a value you could not read well, a legend you guessed); otherwise empty.
 
@@ -121,6 +128,7 @@ const READ_SCHEMA = obj({
       pieLabels: { type: 'string', enum: ['inside', 'outside'] },
     }),
   },
+  perRow: { type: 'integer' },
   note: str,
   alsoTask2: str,
   examDate: str,
@@ -160,7 +168,7 @@ export function buildReadRequest(post: PostInput) {
 /** The full instructions without the part about reading a chart's numbers. */
 const PEEK_SYSTEM = SYSTEM.slice(0, SYSTEM.indexOf('\ncanRedraw:')) + SYSTEM.slice(SYSTEM.indexOf('\nalsoTask2:'));
 
-const { canRedraw: _canRedraw, panels: _panels, note: _note, ...PEEK_FIELDS } = READ_SCHEMA.properties as Record<string, unknown>;
+const { canRedraw: _canRedraw, panels: _panels, perRow: _perRow, note: _note, ...PEEK_FIELDS } = READ_SCHEMA.properties as Record<string, unknown>;
 const PEEK_SCHEMA = obj(PEEK_FIELDS);
 
 /** The cheap first look at a picture: which question it is, not what its chart says. */
@@ -240,7 +248,7 @@ function cleanRead(raw: unknown): ReadPost {
   const r = (raw ?? {}) as Record<string, unknown>;
   const task = r.task === 'task1' || r.task === 'task2' ? r.task : 'none';
   const visual = VISUALS.includes(r.visual as Visual) ? (r.visual as Visual) : 'none';
-  const panels: Panel[] = arr(r.panels, 4).map((p0) => {
+  const panels: Panel[] = arr(r.panels, MAX_PANELS).map((p0) => {
     const p = (p0 ?? {}) as Record<string, unknown>;
     const kind = KINDS.includes(p.kind as PanelKind) ? (p.kind as PanelKind) : 'bar';
     const categories = arr(p.categories, 40).map((c) => s(c, 80));
@@ -270,13 +278,15 @@ function cleanRead(raw: unknown): ReadPost {
   const drawable = panels.length > 0 && panels.every((p) => (p.kind === 'table'
     ? p.rows.length > 0
     : p.categories.length > 0 && p.series.some((x) => x.values.some((v) => v !== null))));
-  const canRedraw = task === 'task1' && r.canRedraw === true && drawable;
+  const tooMany = Array.isArray(r.panels) && r.panels.length > MAX_PANELS;
+  const canRedraw = task === 'task1' && r.canRedraw === true && drawable && !tooMany;
   return {
     task,
     question: s(r.question, 2000),
     visual,
     canRedraw,
     panels: canRedraw ? panels : [],
+    perRow: canRedraw ? num(r.perRow) ?? 0 : 0,
     note: s(r.note, 300),
     alsoTask2: task === 'task1' ? s(r.alsoTask2, 2000) : '',
     examDate: s(r.examDate, 10),
